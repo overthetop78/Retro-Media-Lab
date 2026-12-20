@@ -1,8 +1,8 @@
-using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Interfaces;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 using RetroMediaLab.Chips.CPU.ARM.ARM250.Interfaces;
-using C = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250Constants;
+using Arm250Constants = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
@@ -18,13 +18,13 @@ public sealed partial class Arm250 : IDisposable, ICpuArm26, IArm250Memory, IArm
     public Arm250(IArmBus bus, ReadOnlyMemory<byte> rom, int ramBytes)
     {
         ArgumentNullException.ThrowIfNull(bus);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(ramBytes, C.MaximumRamBytes);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(ramBytes, Arm250Constants.MaximumRamBytes);
         _rom = rom;
         _memory = new MemoryController(ramBytes, rom);
         _ioc = new IoController();
         _video = new VideoController();
-        _cpu = new CpuArm26(bus, Arm26Model.Arm250);
-        _memory.SoundInterruptChanged = active => _ioc.SetIrqB(C.SoundInterrupt, active);
+        _cpu = new CpuArm26(bus, Arm26Configuration.Arm250);
+        _memory.SoundInterruptChanged = active => _ioc.SetIrqB(Arm250Constants.SoundInterrupt, active);
         _video.FlybackChanged = _ioc.SetFlyback;
         _video.VideoFrameStarted = _memory.BeginVideoFrame;
         _video.CursorFrameStarted = _memory.BeginCursorFrame;

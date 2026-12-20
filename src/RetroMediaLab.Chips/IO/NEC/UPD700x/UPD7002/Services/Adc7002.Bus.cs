@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants;
+using Adc7002Constants = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants;
 
 namespace RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Services;
 
@@ -15,7 +15,7 @@ public sealed partial class Adc7002
         if (_writeActive && writeHigh)
         {
             _writeActive = false;
-            if (_writeRegister == C.StatusRegister) StartConversion();
+            if (_writeRegister == Adc7002Constants.StatusRegister) StartConversion();
             else Write(_writeRegister, _writeData);
         }
 
@@ -30,9 +30,9 @@ public sealed partial class Adc7002
         if (!writeHigh)
         {
             _writeActive = true;
-            _writeRegister = register & C.RegisterMask;
+            _writeRegister = register & Adc7002Constants.RegisterMask;
             _writeData = input;
-            if (_writeRegister == C.StatusRegister)
+            if (_writeRegister == Adc7002Constants.StatusRegister)
             {
                 var previousEoc = EndOfConversionHigh;
                 PrepareCommand(input);

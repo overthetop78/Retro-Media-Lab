@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Enums;
 using RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Interfaces;
-using C = RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Constants.Ns16450Constants;
+using Ns16450Constants = RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Constants.Ns16450Constants;
 
 namespace RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Services;
 
@@ -28,7 +28,7 @@ public sealed partial class Ns16450 : INs16450
     private long _clockPeriod;
     private bool _reset;
 
-    public Ns16450(int ticksPerSecond, int sourceClockHz = C.DefaultClockHz,
+    public Ns16450(int ticksPerSecond, int sourceClockHz = Ns16450Constants.DefaultClockHz,
         int clockDivider = 1, bool externalReceiveClock = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerSecond);
@@ -55,8 +55,8 @@ public sealed partial class Ns16450 : INs16450
     public bool Rts => _rts;
     public bool Out1 => _out1;
     public bool Out2 => _out2;
-    private bool Loopback => (_modemControl & C.Loopback) != 0;
-    private bool DivisorAccess => (_lineControl & C.DivisorAccess) != 0;
+    private bool Loopback => (_modemControl & Ns16450Constants.Loopback) != 0;
+    private bool DivisorAccess => (_lineControl & Ns16450Constants.DivisorAccess) != 0;
 
     public void SetReset(bool active)
     {
@@ -69,7 +69,7 @@ public sealed partial class Ns16450 : INs16450
     {
         // DLL/DLM and SCR have no specified master-reset value in the reset-function table.
         _interruptEnable = _lineControl = _modemControl = 0;
-        _lineStatus = C.InitialLineStatus;
+        _lineStatus = Ns16450Constants.InitialLineStatus;
         _holdingFull = _transmitInterrupt = false;
         ResetSerial();
         _busWriteActive = _busReadActive = false;
@@ -81,17 +81,17 @@ public sealed partial class Ns16450 : INs16450
 
     public byte Read(int register)
     {
-        switch ((Ns16450Register)(register & C.RegisterMask))
+        switch ((Ns16450Register)(register & Ns16450Constants.RegisterMask))
         {
             case Ns16450Register.DataDivisorLow:
                 if (DivisorAccess) return (byte)_divisor;
                 var received = _received;
-                _lineStatus &= unchecked((byte)~C.DataReady);
-                ClearReceiveInterrupt(C.DataReady);
+                _lineStatus &= unchecked((byte)~Ns16450Constants.DataReady);
+                ClearReceiveInterrupt(Ns16450Constants.DataReady);
                 UpdateInterrupt();
                 return received;
             case Ns16450Register.InterruptEnableDivisorHigh:
-                return DivisorAccess ? (byte)(_divisor >> C.ByteBits) : _interruptEnable;
+                return DivisorAccess ? (byte)(_divisor >> Ns16450Constants.ByteBits) : _interruptEnable;
             case Ns16450Register.InterruptId:
                 var interrupt = PendingInterrupt();
                 if (interrupt == Ns16450Interrupt.TransmitEmpty)
@@ -104,8 +104,8 @@ public sealed partial class Ns16450 : INs16450
             case Ns16450Register.ModemControl: return _modemControl;
             case Ns16450Register.LineStatus:
                 var status = _lineStatus;
-                _lineStatus &= unchecked((byte)~C.ReceiveErrors);
-                ClearReceiveInterrupt(C.ReceiveErrors);
+                _lineStatus &= unchecked((byte)~Ns16450Constants.ReceiveErrors);
+                ClearReceiveInterrupt(Ns16450Constants.ReceiveErrors);
                 UpdateInterrupt();
                 return status;
             case Ns16450Register.ModemStatus:
@@ -120,13 +120,13 @@ public sealed partial class Ns16450 : INs16450
     public void Write(int register, byte value)
     {
         if (_reset) return;
-        switch ((Ns16450Register)(register & C.RegisterMask))
+        switch ((Ns16450Register)(register & Ns16450Constants.RegisterMask))
         {
             case Ns16450Register.DataDivisorLow:
                 if (DivisorAccess)
                 {
                     var previousBaudOut = BaudOutHigh;
-                    _divisor = (ushort)((_divisor & ~C.ByteMask) | value);
+                    _divisor = (ushort)((_divisor & ~Ns16450Constants.ByteMask) | value);
                     ReloadClockPeriod(previousBaudOut);
                 }
                 else
@@ -138,14 +138,14 @@ public sealed partial class Ns16450 : INs16450
                 if (DivisorAccess)
                 {
                     var previousBaudOut = BaudOutHigh;
-                    _divisor = (ushort)((_divisor & C.ByteMask) | value << C.ByteBits);
+                    _divisor = (ushort)((_divisor & Ns16450Constants.ByteMask) | value << Ns16450Constants.ByteBits);
                     ReloadClockPeriod(previousBaudOut);
                 }
                 else
                 {
-                    if ((value & C.EnableTransmitEmpty) != 0 && (_interruptEnable & C.EnableTransmitEmpty) == 0
-                        && (_lineStatus & C.HoldingEmpty) != 0) _transmitInterrupt = true;
-                    _interruptEnable = (byte)(value & C.InterruptEnableMask);
+                    if ((value & Ns16450Constants.EnableTransmitEmpty) != 0 && (_interruptEnable & Ns16450Constants.EnableTransmitEmpty) == 0
+                        && (_lineStatus & Ns16450Constants.HoldingEmpty) != 0) _transmitInterrupt = true;
+                    _interruptEnable = (byte)(value & Ns16450Constants.InterruptEnableMask);
                 }
                 break;
             case Ns16450Register.LineControl:
@@ -153,7 +153,7 @@ public sealed partial class Ns16450 : INs16450
                 RefreshOutputs();
                 break;
             case Ns16450Register.ModemControl:
-                _modemControl = (byte)(value & C.ModemControlMask);
+                _modemControl = (byte)(value & Ns16450Constants.ModemControlMask);
                 RefreshOutputs();
                 RefreshModem();
                 break;
@@ -167,13 +167,13 @@ public sealed partial class Ns16450 : INs16450
 
     private Ns16450Interrupt PendingInterrupt()
     {
-        if ((_interruptEnable & C.EnableLineStatus) != 0 && (_receiveInterruptStatus & C.ReceiveErrors) != 0)
+        if ((_interruptEnable & Ns16450Constants.EnableLineStatus) != 0 && (_receiveInterruptStatus & Ns16450Constants.ReceiveErrors) != 0)
             return Ns16450Interrupt.LineStatus;
-        if ((_interruptEnable & C.EnableReceivedData) != 0 && (_receiveInterruptStatus & C.DataReady) != 0)
+        if ((_interruptEnable & Ns16450Constants.EnableReceivedData) != 0 && (_receiveInterruptStatus & Ns16450Constants.DataReady) != 0)
             return Ns16450Interrupt.ReceivedData;
-        if ((_interruptEnable & C.EnableTransmitEmpty) != 0 && _transmitInterrupt)
+        if ((_interruptEnable & Ns16450Constants.EnableTransmitEmpty) != 0 && _transmitInterrupt)
             return Ns16450Interrupt.TransmitEmpty;
-        if ((_interruptEnable & C.EnableModemStatus) != 0 && _modemDelta != 0)
+        if ((_interruptEnable & Ns16450Constants.EnableModemStatus) != 0 && _modemDelta != 0)
             return Ns16450Interrupt.ModemStatus;
         return Ns16450Interrupt.None;
     }

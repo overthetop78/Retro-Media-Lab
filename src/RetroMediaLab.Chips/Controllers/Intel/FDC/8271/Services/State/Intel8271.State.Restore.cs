@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 using SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase;
 using WritePhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271WritePhase;
@@ -13,7 +13,7 @@ public sealed partial class Intel8271
     public void RestoreState(Intel8271State state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.FormatVersion != C.StateFormatVersion || state.InputClock != _clock || state.ChipClock != _chipClock
+        if (state.FormatVersion != Intel8271Constants.StateFormatVersion || state.InputClock != _clock || state.ChipClock != _chipClock
             || state.Buffer is null || !Enum.IsDefined(state.Phase) || !Enum.IsDefined(state.SerialPhase) || !Enum.IsDefined(state.WritePhase)
             || state.Special?.Length != _special.Length
             || state.Parameters?.Length != _parameters.Length

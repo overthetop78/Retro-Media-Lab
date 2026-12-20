@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Constants.A3020BoardConstants;
+using A3020BoardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Constants.A3020BoardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Services;
 
@@ -10,12 +10,12 @@ internal partial class A3020Board
     public int? VideoHeight => Height;
     public double? VideoFramesPerSecond => _integrated is null
         ? _vidc.FramesPerSecond
-        : _vidc.FramesPerSecond * _integrated.VideoClockHz / C.MasterClockHz;
+        : _vidc.FramesPerSecond * _integrated.VideoClockHz / A3020BoardConstants.MasterClockHz;
     public double? VideoFrameDurationSeconds => _lastFrameSeconds > 0 ? _lastFrameSeconds : null;
     public int FloppyDriveCount => _floppyDriveCount;
-    public int HardDiskDriveCount => _arm250Board?.HardDiskDriveCount ?? (_hardDisk is null ? 0 : C.HardDiskDrives);
+    public int HardDiskDriveCount => _arm250Board?.HardDiskDriveCount ?? (_hardDisk is null ? 0 : A3020BoardConstants.HardDiskDrives);
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Stereo;
-    public string? NonvolatileMemoryFile => C.CmosFile;
+    public string? NonvolatileMemoryFile => A3020BoardConstants.CmosFile;
     public IEmulatorTapeTransport? TapeTransport => null;
     public bool TapeHasChanges => false;
     public EmulationTapeSignal RecordedTape => throw new NotSupportedException();

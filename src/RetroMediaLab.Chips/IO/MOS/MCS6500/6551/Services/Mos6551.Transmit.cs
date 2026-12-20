@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Enums;
-using C = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Constants.Mos6551Constants;
+using Mos6551Constants = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Constants.Mos6551Constants;
 
 namespace RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Services;
 
@@ -19,16 +19,16 @@ public sealed partial class Mos6551
         if (_pendingTransmitInterrupt)
         {
             _pendingTransmitInterrupt = false;
-            if (_transmitInterrupt) RaiseInterrupt(C.TransmitEmpty);
+            if (_transmitInterrupt) RaiseInterrupt(Mos6551Constants.TransmitEmpty);
         }
         if (_echo)
         {
-            SetTransmit(!_cts && !_echoAwaitStart && (_status & C.Overrun) == 0 ? _echoDelayedRxd : true);
+            SetTransmit(!_cts && !_echoAwaitStart && (_status & Mos6551Constants.Overrun) == 0 ? _echoDelayedRxd : true);
             return;
         }
         // Une écriture en période MARK n'attend pas le prochain cycle périodique d'IRQ.
         if (_transmitOutput == Mos6551TransmitOutput.Mark && !_cts
-            && ((!Rts && (_status & C.TransmitEmpty) == 0) || _breakPending))
+            && ((!Rts && (_status & Mos6551Constants.TransmitEmpty) == 0) || _breakPending))
             _transmitState = Mos6551TransmitState.Start;
         if (_transmitState == Mos6551TransmitState.Start)
         {
@@ -38,11 +38,11 @@ public sealed partial class Mos6551
         ++_transmitTicks;
         if (_transmitState == Mos6551TransmitState.Data)
         {
-            if (_transmitTicks < C.Oversampling) return;
+            if (_transmitTicks < Mos6551Constants.Oversampling) return;
             _transmitTicks = 0;
             if (_transmitStep < _dataBits)
             {
-                var bit = (_transmitShift & (C.LeastSignificantBit << _transmitStep)) != 0;
+                var bit = (_transmitShift & (Mos6551Constants.LeastSignificantBit << _transmitStep)) != 0;
                 _transmitParity ^= bit;
                 ++_transmitStep;
                 DriveTransmit(bit);
@@ -51,9 +51,9 @@ public sealed partial class Mos6551
             {
                 var bit = _parity switch
                 {
-                    C.OddParity => !_transmitParity,
-                    C.EvenParity => _transmitParity,
-                    C.MarkParity => true,
+                    Mos6551Constants.OddParity => !_transmitParity,
+                    Mos6551Constants.EvenParity => _transmitParity,
+                    Mos6551Constants.MarkParity => true,
                     _ => false
                 };
                 ++_transmitStep;
@@ -86,10 +86,10 @@ public sealed partial class Mos6551
         _transmitState = Mos6551TransmitState.Data;
         if (_cts || Rts && !_breakPending)
             _transmitOutput = Mos6551TransmitOutput.Mark;
-        else if ((_status & C.TransmitEmpty) == 0)
+        else if ((_status & Mos6551Constants.TransmitEmpty) == 0)
         {
             _transmitOutput = Mos6551TransmitOutput.Data;
-            _status |= C.TransmitEmpty;
+            _status |= Mos6551Constants.TransmitEmpty;
         }
         else if (_break || _breakPending)
         {

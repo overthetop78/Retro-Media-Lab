@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -22,12 +22,12 @@ public sealed partial class Upd765DriveControl
         }
         var generation = _resetGeneration;
         if (_seekingMask != 0)
-        for (var unit = 0; unit < C.DriveCount; unit++)
+        for (var unit = 0; unit < Upd765Constants.DriveCount; unit++)
             if (_seeking[unit] && !Ready(unit))
             {
                 _ready[unit] = false;
                 if (SignalsBusy && SelectedUnit == unit) ResetDriveSignals();
-                Complete(unit, C.Abnormal | C.NotReady);
+                Complete(unit, Upd765Constants.Abnormal | Upd765Constants.NotReady);
                 if (_resetGeneration != generation) return;
             }
         var remaining = (long)ticks * _controllerClock;
@@ -40,7 +40,7 @@ public sealed partial class Upd765DriveControl
             remaining -= elapsed;
             if (polling) _pollClockUnits -= elapsed;
             if (_seekingMask != 0)
-            for (var unit = 0; unit < C.DriveCount; unit++)
+            for (var unit = 0; unit < Upd765Constants.DriveCount; unit++)
                 if (_seeking[unit]) _delay[unit] = Math.Max(0, _delay[unit] - elapsed);
             if (ReadyScanBusy && SeekPreparationDue)
             {
@@ -66,5 +66,5 @@ public sealed partial class Upd765DriveControl
         }
     }
     private long ClockTicks(int milliseconds) => Math.Max(1,
-        (long)_boardClock * milliseconds * C.ReferenceClockHz / C.MillisecondsPerSecond / _controllerClock);
+        (long)_boardClock * milliseconds * Upd765Constants.ReferenceClockHz / Upd765Constants.MillisecondsPerSecond / _controllerClock);
 }

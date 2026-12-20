@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Constants.BbcSerialUlaConstants;
+using BbcSerialUlaConstants = RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Constants.BbcSerialUlaConstants;
 
 namespace RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Services;
 
@@ -14,7 +14,7 @@ public sealed partial class BbcSerialUla
     public Action<bool, bool, bool, bool>? SerialPinsChanged { get; set; }
     public Action<bool, bool, bool>? SerialClocksRaised { get; set; }
     public long SourceClockPhase => _pendingClockTicks == 0 ? _sourcePhase
-        : (_sourcePhase + (long)_pendingClockTicks * C.MasterClock) % _clockDenominator;
+        : (_sourcePhase + (long)_pendingClockTicks * BbcSerialUlaConstants.MasterClock) % _clockDenominator;
 
     /// <summary>Entrées retenues ; leur changement ne crée pas de front d'horloge.</summary>
     public void SetTransmitPins(bool data, bool requestToSendHigh)

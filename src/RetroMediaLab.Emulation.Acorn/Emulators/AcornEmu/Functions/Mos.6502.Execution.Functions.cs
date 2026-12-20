@@ -1,6 +1,6 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Interfaces;
-using M = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Mos6502ExecutionConstants;
+using Mos6502ExecutionConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Mos6502ExecutionConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
 
@@ -26,7 +26,7 @@ internal static class Mos6502ExecutionFunctions
 
     private static string Read(MachineConfiguration configuration)
     {
-        string value = configuration.Options.GetValueOrDefault(M.Option, EmulatorConstants.Arm26Interpreter);
+        string value = configuration.Options.GetValueOrDefault(Mos6502ExecutionConstants.Option, EmulatorConstants.Arm26Interpreter);
         _ = ReadValue(value);
         return value;
     }
@@ -34,7 +34,7 @@ internal static class Mos6502ExecutionFunctions
     internal static void Apply(IAcornMachine machine, MachineConfiguration configuration)
     {
         if (Supports(configuration))
-            machine.SetOption(M.Option, Read(configuration));
+            machine.SetOption(Mos6502ExecutionConstants.Option, Read(configuration));
     }
 
     internal static IReadOnlyList<EmulationSettingsBlock> Append(
@@ -44,8 +44,8 @@ internal static class Mos6502ExecutionFunctions
             return blocks;
         var result = blocks.ToArray();
         int cpuBlock = Array.FindIndex(result, block => block.Tab == EmulationMachineTab.Cpu);
-        string blockId = cpuBlock >= 0 ? result[cpuBlock].Id : M.Option;
-        var field = new EmulationSettingsField(M.Option, EmulationMachineTab.Cpu, blockId,
+        string blockId = cpuBlock >= 0 ? result[cpuBlock].Id : Mos6502ExecutionConstants.Option;
+        var field = new EmulationSettingsField(Mos6502ExecutionConstants.Option, EmulationMachineTab.Cpu, blockId,
             EmulatorConstants.Arm26ExecutionResource, EmulationSettingsEditor.Selection,
             Read(configuration),
             [new(EmulatorConstants.Arm26Interpreter, EmulatorConstants.Arm26InterpreterResource),

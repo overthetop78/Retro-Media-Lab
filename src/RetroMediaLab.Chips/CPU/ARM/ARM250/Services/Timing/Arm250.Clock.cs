@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250Constants;
+using Arm250Constants = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
@@ -6,7 +6,7 @@ public sealed partial class Arm250
 {
     private byte _videoControl;
     private long _videoPhase;
-    private int _videoClockHz = C.ReferenceClockHz;
+    private int _videoClockHz = Arm250Constants.ReferenceClockHz;
     public byte VideoControl => _videoControl;
     public int VideoClockHz => _videoClockHz;
     public bool ReservedVideoClock => (_videoControl & 0x0c) == 0x0c;
@@ -19,9 +19,9 @@ public sealed partial class Arm250
         _videoControl = value;
         switch ((value >> 2) & 3)
         {
-            case 0: _videoClockHz = C.ReferenceClockHz; break;
-            case 1: _videoClockHz = C.VgaClockHz; break;
-            case 2: _videoClockHz = C.HighVideoClockHz; break;
+            case 0: _videoClockHz = Arm250Constants.ReferenceClockHz; break;
+            case 1: _videoClockHz = Arm250Constants.VgaClockHz; break;
+            case 2: _videoClockHz = Arm250Constants.HighVideoClockHz; break;
             // Reserved selection: retain the prior effective clock, without inventing a frequency.
         }
     }
@@ -31,8 +31,8 @@ public sealed partial class Arm250
     {
         ArgumentOutOfRangeException.ThrowIfNegative(referenceTicks);
         long clocks = _videoPhase + (long)referenceTicks * _videoClockHz;
-        _videoPhase = clocks % C.ReferenceClockHz;
-        long whole = clocks / C.ReferenceClockHz;
+        _videoPhase = clocks % Arm250Constants.ReferenceClockHz;
+        long whole = clocks / Arm250Constants.ReferenceClockHz;
         while (whole > int.MaxValue / 4)
         {
             _video.AdvanceMasterClocks(int.MaxValue / 4);

@@ -9,8 +9,8 @@
 - [ ] Implémenter les états AcornEmu avec les contrats Emulation déjà existants.
   - [ ] Inventorier précisément les états persistants de la machine et de ses composants.
   - [ ] Sauvegarde et restauration matérielles complètes.
-    - [ ] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/ModelBPlus/Services/ModelBPlusMemory.cs`, créer `Contracts/ModelBPlusMemoryState.cs` et `Services/ModelBPlusMemory.State.cs`, puis compléter `BbcMicroState.cs` et `BbcMicroMachine.State.cs` dans le dossier Common : inclure la mémoire privée/shadow du B+ dans les données du parcours commun.
-    - [ ] Compléter `tests/RetroMediaLab.LocalEmulationTests/Emulation/AcornEmuStateTests.cs` et `AcornEmuMemoryStateTests.cs` : vérifier la reprise des B+ 64/128 Kio et les verrous de sélection mémoire, puis consigner les résultats dans ce document.
+    - [ ] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/ModelBPlus/Services/ModelBPlus.Memory.cs`, créer `Contracts/ModelBPlusMemoryState.cs` et `Services/ModelBPlusMemory.State.cs`, puis compléter `BbcMicroState.cs` et `BbcMicroMachine.State.cs` dans le dossier Common : inclure la mémoire privée/shadow du B+ dans les données du parcours commun.
+    - [ ] Compléter `tests/RetroMediaLab.LocalEmulationTests/Emulation/AcornEmu.State.Tests.cs` et `AcornEmuMemoryStateTests.cs` : vérifier la reprise des B+ 64/128 Kio et les verrous de sélection mémoire, puis consigner les résultats dans ce document.
     - [ ] Modifier les implémentations des composants dans `src/RetroMediaLab.Chips/`, leurs assemblages dans `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/` et `Services/EmulatorCore.cs` avec des états explicites conservant registres, mémoires, horloges, signaux, périphériques et opérations en cours ; ne déclarer le support qu'après restauration complète validée.
 
 ## Résultats intermédiaires

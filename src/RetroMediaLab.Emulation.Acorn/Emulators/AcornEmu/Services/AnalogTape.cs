@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.AnalogTapeConstants;
+using AnalogTapeConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.AnalogTapeConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -41,13 +41,13 @@ internal sealed class AnalogTape(int clock, TapeSignalMode signalMode = TapeSign
             : (short)0;
     internal EmulationTapeSignal RecordedSignal => new(
         _recorded is null ? _signal?.Samples ?? ReadOnlyMemory<short>.Empty : _recorded.ToArray(),
-        _signal?.SampleRate ?? C.RecordingSampleRate);
+        _signal?.SampleRate ?? AnalogTapeConstants.RecordingSampleRate);
     public EmulationTapeState TapeState => _state;
     public bool TapeActive => _state != EmulationTapeState.Paused &&
         (_seekTarget is not null || _state is EmulationTapeState.Playing or EmulationTapeState.Recording);
     public EmulationTapeCommand? TapeOperation => _operation;
-    public IReadOnlySet<EmulationTapeCommand> TapeCommands => _signal is null ? C.EmptyCommands
-        : _writable && !_settings.WriteProtected ? C.RecordingCommands : C.Commands;
+    public IReadOnlySet<EmulationTapeCommand> TapeCommands => _signal is null ? AnalogTapeConstants.EmptyCommands
+        : _writable && !_settings.WriteProtected ? AnalogTapeConstants.RecordingCommands : AnalogTapeConstants.Commands;
 
     internal void Insert(EmulationTapeSignal signal, bool writable)
     {
@@ -129,13 +129,13 @@ internal sealed class AnalogTape(int clock, TapeSignalMode signalMode = TapeSign
                 _seekTarget = null;
                 _state = _position < Length ? EmulationTapeState.Playing : EmulationTapeState.EndOfTape;
                 _operation = _state == EmulationTapeState.Playing ? command : null;
-                _latency = (long)clock * _settings.ReadLatencyMilliseconds / C.MillisecondsPerSecond;
+                _latency = (long)clock * _settings.ReadLatencyMilliseconds / AnalogTapeConstants.MillisecondsPerSecond;
                 break;
             case EmulationTapeCommand.Record:
                 _seekTarget = null;
                 _state = EmulationTapeState.Recording;
                 _operation = command;
-                _latency = (long)clock * _settings.WriteLatencyMilliseconds / C.MillisecondsPerSecond;
+                _latency = (long)clock * _settings.WriteLatencyMilliseconds / AnalogTapeConstants.MillisecondsPerSecond;
                 break;
             case EmulationTapeCommand.Stop:
                 Stop();
@@ -190,14 +190,14 @@ internal sealed class AnalogTape(int clock, TapeSignalMode signalMode = TapeSign
         var level = sample > 0;
         if (_hasLevel && sample != 0 && level != _inputLevel)
         {
-            InputBit = _edgeTicks < (long)clock * C.HalfWaveThresholdNumerator / C.HalfWaveThresholdDenominator;
+            InputBit = _edgeTicks < (long)clock * AnalogTapeConstants.HalfWaveThresholdNumerator / AnalogTapeConstants.HalfWaveThresholdDenominator;
             _edgeTicks = 0;
         }
         if (!_hasLevel && sample != 0) _edgeTicks = 0;
         _hasLevel = sample != 0;
         _inputLevel = level;
         PublishInputSignal(level);
-        if (_edgeTicks > clock / C.SilenceTimeoutFrequency) InputBit = true;
+        if (_edgeTicks > clock / AnalogTapeConstants.SilenceTimeoutFrequency) InputBit = true;
         AdvancePhase(1);
         while (_samplePhase >= clock) { _samplePhase -= clock; _position++; }
     }
@@ -205,13 +205,13 @@ internal sealed class AnalogTape(int clock, TapeSignalMode signalMode = TapeSign
     private int Length => _recorded?.Count ?? _signal?.Samples.Length ?? 0;
 
     private void AdvancePhase(int multiplier) => _samplePhase +=
-        (long)(_signal?.SampleRate ?? C.RecordingSampleRate) * _settings.SpeedPercent * multiplier / C.Percent;
+        (long)(_signal?.SampleRate ?? AnalogTapeConstants.RecordingSampleRate) * _settings.SpeedPercent * multiplier / AnalogTapeConstants.Percent;
 
     private void Record()
     {
         if (signalMode == TapeSignalMode.FrequencyShiftKeying)
         {
-            _outputPhase += C.HalfWavesPerCycle * (_outputBit ? C.MarkFrequency : C.SpaceFrequency);
+            _outputPhase += AnalogTapeConstants.HalfWavesPerCycle * (_outputBit ? AnalogTapeConstants.MarkFrequency : AnalogTapeConstants.SpaceFrequency);
             if (_outputPhase >= clock) { _outputPhase -= clock; _outputLevel = !_outputLevel; }
         }
         AdvancePhase(1);
@@ -219,7 +219,7 @@ internal sealed class AnalogTape(int clock, TapeSignalMode signalMode = TapeSign
         {
             _samplePhase -= clock;
             _recorded ??= _signal!.Samples.ToArray().ToList();
-            var sample = _outputLevel ? C.RecordingAmplitude : (short)-C.RecordingAmplitude;
+            var sample = _outputLevel ? AnalogTapeConstants.RecordingAmplitude : (short)-AnalogTapeConstants.RecordingAmplitude;
             if (_position < _recorded.Count) _recorded[_position] = sample;
             else _recorded.Add(sample);
             _position++;

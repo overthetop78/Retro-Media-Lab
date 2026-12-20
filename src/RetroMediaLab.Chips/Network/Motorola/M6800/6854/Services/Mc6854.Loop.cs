@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
+using Mc6854Constants = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
 
 namespace RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Services;
 
@@ -20,12 +20,12 @@ public sealed partial class Mc6854
 
     private void ReceiveLoopBit(bool bit)
     {
-        if ((_control3 & C.Loop) == 0)
+        if ((_control3 & Mc6854Constants.Loop) == 0)
             return;
-        _loopOnes = bit ? Math.Min(_loopOnes + 1, C.BitsPerOctet) : 0;
+        _loopOnes = bit ? Math.Min(_loopOnes + 1, Mc6854Constants.BitsPerOctet) : 0;
         if (!_loopOnline)
         {
-            if ((_control3 & C.LoopOnline) != 0 && _loopOnes == C.AbortOnes)
+            if ((_control3 & Mc6854Constants.LoopOnline) != 0 && _loopOnes == Mc6854Constants.AbortOnes)
             {
                 _statusDirty = true;
                 _loopOnline = true;
@@ -34,13 +34,13 @@ public sealed partial class Mc6854
         }
         if (_loopActive)
             return;
-        if ((_control3 & C.LoopOnline) == 0 && _loopOnes == C.BitsPerOctet)
+        if ((_control3 & Mc6854Constants.LoopOnline) == 0 && _loopOnes == Mc6854Constants.BitsPerOctet)
         {
             _statusDirty = true;
             _loopOnline = false;
             return;
         }
-        if ((_control3 & C.Test) != 0 && _loopOnes == C.AbortOnes)
+        if ((_control3 & Mc6854Constants.Test) != 0 && _loopOnes == Mc6854Constants.AbortOnes)
         {
             // Le septième 1 du Go Ahead devient 0 : les bits déjà répétés forment un flag.
             _statusDirty = true;
@@ -53,9 +53,9 @@ public sealed partial class Mc6854
 
     private void TransmitLoopBit()
     {
-        if ((_control3 & C.Loop) == 0 || _loopActive)
+        if ((_control3 & Mc6854Constants.Loop) == 0 || _loopActive)
             return;
-        var nrzi = (_control4 & C.Nrzi) != 0;
+        var nrzi = (_control4 & Mc6854Constants.Nrzi) != 0;
         if (_loopOnline)
             _txData = nrzi ? _loopDelay : _rxData;
         else

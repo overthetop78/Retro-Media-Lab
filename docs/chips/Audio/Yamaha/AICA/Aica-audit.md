@@ -50,7 +50,7 @@ Référence : cf139a79a. Source utilisateur reproduite intégralement ci-dessous
     - [x] Vérifier SetCondition (premier octet on, deuxième période) et reset (0,0), puis corriger seulement Update(period,on). Ajouter au fichier de tests machine existant le contrôle activation/fréquence/état et indépendance du volume maître ; comparer avant/après.
   - [x] Déplacer tampon/index/lecture CDDA vers GD-ROM, fournir les deux entrées externes par callback sans allocation, conserver EXTS/EFSDL/EFPAN/DSP et compatibilité de sérialisation ; valider la continuité entre secteurs avec les tests existants.
     - [x] Créer Controllers/Sega/GdRom/GdRomInterface.Audio.cs : déplacer sans changement le tampon, le curseur, la lecture et leur codec ; adapter les invalidations GD-ROM existantes et exposer leurs façades dans GdRomMedia.cs.
-    - [x] Modifier AicaMachine.cs et AicaSoundGenerator.Mixer.cs/State.cs/.cs : recevoir deux entrées par delegate sans allocation, retirer le stockage CDDA et conserver EXTS/volume/pan/DSP ; raccorder et détacher le lecteur dans Dreamcast.Emulator.cs, garder reset dur et position binaire dans Dreamcast.State.Serializer.cs.
+    - [x] Modifier Aica.Machine.cs et AicaSoundGenerator.Mixer.cs/State.cs/.cs : recevoir deux entrées par delegate sans allocation, retirer le stockage CDDA et conserver EXTS/volume/pan/DSP ; raccorder et détacher le lecteur dans Dreamcast.Emulator.cs, garder reset dur et position binaire dans Dreamcast.State.Serializer.cs.
     - [x] Modifier les seuls tests CDDA existants Dreamcast.Memory.Tests.cs et AicaStateTests.cs pour le nouveau propriétaire ; conserver le rejet des index invalides et exécuter les cinq transitions machine existantes avant/après, puis consigner les résultats ici.
   - [x] Déplacer les responsabilités décrites au §3 dans leurs propriétaires existants, adapter raccordements et sérialisation sans perdre leur état ; valider uniquement IRQ, G2, continuité CDDA et VMU concernés.
 - [x] 8. Optimisations du générateur.
@@ -417,7 +417,7 @@ Ne modifier ni les durées des transferts ni les interruptions de fin de DMA pen
 - `AicaSoundGenerator.VmuBeeper.cs`
 - `AicaSoundGenerator.Mixer.cs`
 - `AicaSoundGenerator.cs`
-- `AicaMachine.cs`
+- `Aica.Machine.cs`
 - `AicaConfiguration.cs`
 
 Le VMU possède son propre générateur sonore. Dans le code actuel, son signal est ajouté avant le traitement du volume maître et du mode mono de l'AICA.

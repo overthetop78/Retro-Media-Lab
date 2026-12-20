@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 

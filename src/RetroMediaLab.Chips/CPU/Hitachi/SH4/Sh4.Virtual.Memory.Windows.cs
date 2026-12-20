@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-public static unsafe partial class Sh4VirtualMemory
+internal static unsafe partial class Sh4VirtualMemory
 {
     private const uint WindowsPageNoAccess = 0x01;
     private const uint WindowsPageReadOnly = 0x02;
@@ -146,13 +146,13 @@ public static unsafe partial class Sh4VirtualMemory
         WindowsUnmappedRegions.Clear();
     }
 
-    private static void CreateMappingsWindows(ReadOnlySpan<Mapping> mappings)
+    private static void CreateMappingsWindows(ReadOnlySpan<Sh4Machine.MemoryMapping> mappings)
     {
         ReleaseWindowsMappings();
 
         for (int i = 0; i < mappings.Length; i++)
         {
-            ref readonly Mapping mapping = ref mappings[i];
+            ref readonly Sh4Machine.MemoryMapping mapping = ref mappings[i];
             nuint addressRangeSize = (nuint)(mapping.EndAddress - mapping.StartAddress);
             uint protection = mapping.AllowWrites ? WindowsFileMapRead | WindowsFileMapWrite : WindowsFileMapRead;
 

@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Command = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Command;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 
@@ -11,11 +11,11 @@ public sealed partial class Hd63463
         switch (_command)
         {
             case Command.Test:
-                if (length != 0) { Finish(C.InvalidParameter); break; }
-                if (_initialized) { Finish(C.TestAfterSpecify); break; }
+                if (length != 0) { Finish(Hd63463Constants.InvalidParameter); break; }
+                if (_initialized) { Finish(Hd63463Constants.TestAfterSpecify); break; }
                 _phase = Phase.EnteringTest;
-                _status |= C.Busy;
-                _delay = ControllerCycles(C.TestCycles);
+                _status |= Hd63463Constants.Busy;
+                _delay = ControllerCycles(Hd63463Constants.TestCycles);
                 break;
             case Command.Specify:
                 Specify(length);
@@ -59,7 +59,7 @@ public sealed partial class Hd63463
             default:
                 // Les autres commandes seront raccordées après confrontation au manuel complet.
                 // Le contrôleur n'est pas encore enregistré dans les modèles utilisables.
-                Finish(C.InvalidCommand);
+                Finish(Hd63463Constants.InvalidCommand);
                 break;
         }
     }

@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Command = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Command;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 
@@ -9,7 +9,7 @@ public sealed partial class Hd63463
     public void WriteCommand(byte value)
     {
         if (_testMode || _phase == Phase.Resetting) return;
-        if ((value & C.AbortMask) == (byte)Command.Abort)
+        if ((value & Hd63463Constants.AbortMask) == (byte)Command.Abort)
         {
             BeginAbort();
             return;
@@ -22,13 +22,13 @@ public sealed partial class Hd63463
         if (Busy) return;
         if (value == (byte)Command.Recall)
         {
-            BeginControl(Phase.Recalling, C.RecallCycles);
+            BeginControl(Phase.Recalling, Hd63463Constants.RecallCycles);
             return;
         }
         var length = _parameterWrite;
         _parameterRead = _parameterWrite = 0;
         _command = (Command)value;
-        _status = C.ParameterReject;
+        _status = Hd63463Constants.ParameterReject;
         _phase = Phase.Executing;
         SetDrq(false);
         UpdateInterrupt();

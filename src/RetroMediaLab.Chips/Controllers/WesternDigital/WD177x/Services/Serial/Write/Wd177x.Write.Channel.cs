@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
+using Wd177xConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
 
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
 
@@ -14,7 +14,7 @@ internal sealed partial class Wd177xWriteChannel
     private ulong _nextCell;
     private ulong _risingEdge;
     private ulong _fallingEdge;
-    private ushort _crc = C.CrcInitial;
+    private ushort _crc = Wd177xConstants.CrcInitial;
 
     internal bool DoubleDensity { get; set; } = true;
     internal bool PrecompensationEnabled { get; set; }
@@ -26,7 +26,7 @@ internal sealed partial class Wd177xWriteChannel
     internal ulong HalfClocks => _halfClocks;
     internal event Action<ulong, bool>? WriteDataChanged;
 
-    private int CellHalfClocks => (DoubleDensity ? C.MfmCellClocks : C.FmCellClocks) * C.HalfClocksPerClock;
+    private int CellHalfClocks => (DoubleDensity ? Wd177xConstants.MfmCellClocks : Wd177xConstants.FmCellClocks) * Wd177xConstants.HalfClocksPerClock;
 
     internal void Reset()
     {
@@ -34,7 +34,7 @@ internal sealed partial class Wd177xWriteChannel
         _previousData = false;
         _dataHistory = 0;
         _nextDataBit = false;
-        _crc = C.CrcInitial;
+        _crc = Wd177xConstants.CrcInitial;
         _word = 0;
     }
 

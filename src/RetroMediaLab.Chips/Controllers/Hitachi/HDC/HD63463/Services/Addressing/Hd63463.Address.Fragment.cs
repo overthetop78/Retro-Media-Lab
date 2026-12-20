@@ -1,6 +1,6 @@
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 using System.IO;
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using RetroMediaLab.Chips.Controllers.Common.Interfaces;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
@@ -10,7 +10,7 @@ public sealed partial class Hd63463
     private long FragmentAddress(IDiskSectors image)
     {
         var cylinder = _tracks[_unit];
-        var head = _parameters[C.PhysicalHeadParameter];
+        var head = _parameters[Hd63463Constants.PhysicalHeadParameter];
 
         if (image.SectorSize == RecordBytes &&
             _phase != Phase.Formatting)

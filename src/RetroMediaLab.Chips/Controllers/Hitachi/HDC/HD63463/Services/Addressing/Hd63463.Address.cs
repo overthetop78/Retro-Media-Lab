@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
@@ -10,17 +10,17 @@ public sealed partial class Hd63463
 
     private bool CheckAddress(bool requireIdentifier = true)
     {
-        var physicalHead = _parameters[C.PhysicalHeadParameter];
-        if (physicalHead >= _heads[_unit]) { Finish(C.InvalidHead); return false; }
+        var physicalHead = _parameters[Hd63463Constants.PhysicalHeadParameter];
+        if (physicalHead >= _heads[_unit]) { Finish(Hd63463Constants.InvalidHead); return false; }
         var image = Image;
-        if (image is null) { Finish(C.NotReady); return false; }
+        if (image is null) { Finish(Hd63463Constants.NotReady); return false; }
         var trackBytes = (long)image.SectorsPerTrack * image.SectorSize;
-        if (image.SectorSize < C.SectorBytes || image.SectorSize % C.SectorBytes != 0
+        if (image.SectorSize < Hd63463Constants.SectorBytes || image.SectorSize % Hd63463Constants.SectorBytes != 0
             || image.Cylinders <= 0 || image.Heads <= 0 || image.SectorsPerTrack <= 0
             || trackBytes % RecordBytes != 0)
-        { Finish(C.InvalidParameter); return false; }
+        { Finish(Hd63463Constants.InvalidParameter); return false; }
         if (requireIdentifier && !IdentifierPresent)
-        { Finish(C.Timeout); return false; }
+        { Finish(Hd63463Constants.Timeout); return false; }
         return true;
     }
 }

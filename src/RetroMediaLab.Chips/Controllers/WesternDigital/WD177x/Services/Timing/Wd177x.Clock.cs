@@ -1,23 +1,24 @@
 using Phase = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xPhase;
-using C = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
+using Wd177xConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
 
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
 
 public sealed partial class Wd177x
 {
     public int ClockFrequency => _clock;
+    public int HalfClocksPerClock => Wd177xConstants.HalfClocksPerClock;
 
     public ulong HalfClocks => _writer.HalfClocks;
 
     public ulong ClockCount =>
-        _writer.HalfClocks / C.HalfClocksPerClock;
+        _writer.HalfClocks / Wd177xConstants.HalfClocksPerClock;
 
-    private int ByteClocks => CellClocks * C.CellsPerWord;
+    private int ByteClocks => CellClocks * Wd177xConstants.CellsPerWord;
 
     private int CellClocks =>
         DoubleDensity
-            ? C.MfmCellClocks
-            : C.FmCellClocks;
+            ? Wd177xConstants.MfmCellClocks
+            : Wd177xConstants.FmCellClocks;
 
     private static bool IsReadPhase(Phase phase)
     {
@@ -39,7 +40,7 @@ public sealed partial class Wd177x
         if (_phase == Phase.WriteTrack
             && _formatCrc
             && !_formatCrcRequested
-            && _writer.RemainingCells <= C.CellsPerWord)
+            && _writer.RemainingCells <= Wd177xConstants.CellsPerWord)
         {
             _formatCrcRequested = true;
             RequestWriteData();
@@ -96,8 +97,8 @@ public sealed partial class Wd177x
     private int Milliseconds(int value)
     {
         return checked((int)(
-            (long)C.SiliconClock * value
-            / C.MillisecondsPerSecond));
+            (long)Wd177xConstants.SiliconClock * value
+            / Wd177xConstants.MillisecondsPerSecond));
     }
 
     /// <summary>

@@ -1,6 +1,6 @@
 using System.IO;
 using System.Security.Cryptography;
-using C = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250Constants;
+using Arm250Constants = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
@@ -42,10 +42,10 @@ public sealed partial class Arm250
             if (reader.ReadUInt32() != 0xa2500001u
                 || !reader.ReadBytes(SHA256.HashSizeInBytes).AsSpan().SequenceEqual(SHA256.HashData(_rom.Span))) return null;
             byte control = reader.ReadByte(); long phase = reader.ReadInt64(); int clock = reader.ReadInt32();
-            if (phase < 0 || phase >= C.ReferenceClockHz
-                || clock is not (C.ReferenceClockHz or C.VgaClockHz or C.HighVideoClockHz)) return null;
+            if (phase < 0 || phase >= Arm250Constants.ReferenceClockHz
+                || clock is not (Arm250Constants.ReferenceClockHz or Arm250Constants.VgaClockHz or Arm250Constants.HighVideoClockHz)) return null;
             int selected = (control >> 2) & 3;
-            if (selected < 3 && clock != (selected == 0 ? C.ReferenceClockHz : selected == 1 ? C.VgaClockHz : C.HighVideoClockHz)) return null;
+            if (selected < 3 && clock != (selected == 0 ? Arm250Constants.ReferenceClockHz : selected == 1 ? Arm250Constants.VgaClockHz : Arm250Constants.HighVideoClockHz)) return null;
             byte[] cpu = ReadContextPart(reader), memory = ReadContextPart(reader), ioc = ReadContextPart(reader), video = ReadContextPart(reader);
             if (stream.Position != stream.Length || !_cpu.CanLoadContext(cpu) || !_memory.CanLoadContext(memory)
                 || !_ioc.CanLoadContext(ioc) || !_video.CanLoadContext(video)) return null;

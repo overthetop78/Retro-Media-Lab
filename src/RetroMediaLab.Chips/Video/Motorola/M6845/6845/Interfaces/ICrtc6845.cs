@@ -1,5 +1,4 @@
 using RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Contracts;
-using RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Enums;
 
 namespace RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Interfaces;
 /// <summary>Contrat matériel du composant Crtc6845 ; aucune ressource hôte n'est possédée par ce contrat.</summary>

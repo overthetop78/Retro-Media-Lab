@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 using System.Buffers.Binary;
 
@@ -9,7 +9,7 @@ public sealed partial class Hd63463
     public void WriteDma(ushort value, bool done = false)
     {
         if (!_drq || _phase is not (Phase.Writing or Phase.Comparing or Phase.ReceivingFormatIdentifiers or Phase.WriteBuffer)) return;
-        var cycleSteal = (_specification[C.ModeParameter] & C.DmaBurst) == 0;
+        var cycleSteal = (_specification[Hd63463Constants.ModeParameter] & Hd63463Constants.DmaBurst) == 0;
         if (cycleSteal) SetDrq(false);
         try
         {
@@ -25,8 +25,8 @@ public sealed partial class Hd63463
                 return;
             }
             BinaryPrimitives.WriteUInt16LittleEndian(_buffers[_buffer].AsSpan(_bufferOffset), value);
-            _bufferOffset += C.ParameterWordBytes;
-            if (_bufferOffset == C.SectorBytes || done) QueueWriteBuffer(done);
+            _bufferOffset += Hd63463Constants.ParameterWordBytes;
+            if (_bufferOffset == Hd63463Constants.SectorBytes || done) QueueWriteBuffer(done);
         }
         finally
         {

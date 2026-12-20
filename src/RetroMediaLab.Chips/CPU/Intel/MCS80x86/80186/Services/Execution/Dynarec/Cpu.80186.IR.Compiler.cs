@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
-using C = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Constants;
-using N = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186JitConstants;
-using P = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Peripheral80186Constants;
-using T = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Timings;
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Cpu80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Constants;
+using Cpu80186JitConstants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186JitConstants;
+using Peripheral80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Peripheral80186Constants;
+using Cpu80186Timings = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Timings;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Jit;
 
 namespace RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
 
@@ -11,16 +11,16 @@ public sealed partial class Cpu80186
 {
     private sealed unsafe partial class PortableFrontend
     {
-        private static J.IrBlock CompileContinuation(J.Key key) => new InstructionEmitter(key).Compile();
+        private static Dynarec.IrBlock CompileContinuation(Dynarec.Key key) => new InstructionEmitter(key).Compile();
 
         private sealed partial class InstructionEmitter
         {
-            private byte Opcode => (byte)(_key.Mode >> N.OpcodeKeyShift);
-            private byte ModRm => (byte)(_key.Mode >> N.ModRmKeyShift);
-            private int AcquiredCount => (byte)(_key.Mode >> N.CountKeyShift);
+            private byte Opcode => (byte)(_key.Mode >> Cpu80186JitConstants.OpcodeKeyShift);
+            private byte ModRm => (byte)(_key.Mode >> Cpu80186JitConstants.ModRmKeyShift);
+            private int AcquiredCount => (byte)(_key.Mode >> Cpu80186JitConstants.CountKeyShift);
 
             private static bool NeedsModRm(byte opcode)
-                => opcode < 0x40 && (opcode & C.RegisterMask) < 4
+                => opcode < 0x40 && (opcode & Cpu80186Constants.RegisterMask) < 4
                     || opcode is 0x62 or 0x69 or 0x6b
                     || opcode is >= 0x80 and <= 0x8f
                     || opcode is >= 0xc0 and <= 0xc1 or >= 0xc4 and <= 0xc7
@@ -29,54 +29,54 @@ public sealed partial class Cpu80186
 
             private void AcquireOpcode()
             {
-                J.Value opcode = Fetch();
-                J.Value segment = Or(Or(Equal(opcode, Const(0x26)), Equal(opcode, Const(0x2e))),
+                Dynarec.Value opcode = Fetch();
+                Dynarec.Value segment = Or(Or(Equal(opcode, Const(0x26)), Equal(opcode, Const(0x2e))),
                     Or(Equal(opcode, Const(0x36)), Equal(opcode, Const(0x3e))));
-                J.Value repeat = Or(Equal(opcode, Const(0xf2)), Equal(opcode, Const(0xf3)));
-                J.Value locked = Equal(opcode, Const(0xf0));
-                J.Value prefix = Or(Or(segment, repeat), locked);
-                Store(N.Word.SegmentOverride, _b.Choose(segment,
-                    And(ShiftRight(opcode, C.ModRmOperationShift), N.SegmentCount - 1), Load(N.Word.SegmentOverride)));
-                Store(N.Word.Repeat, _b.Choose(repeat, opcode, Load(N.Word.Repeat)));
-                Store(N.Word.LockPrefix, _b.Choose(locked, Const(1), Load(N.Word.LockPrefix)));
-                Store(N.Word.PrefixCycles, Add(Load(N.Word.PrefixCycles), _b.Choose(prefix, Const(T.Prefix), Const(0))));
-                Store(N.Word.Opcode, opcode);
-                Store(N.Word.Continuation, _b.Choose(prefix, Const((uint)N.Stage.Prefix), Const((uint)N.Stage.Execute)));
+                Dynarec.Value repeat = Or(Equal(opcode, Const(0xf2)), Equal(opcode, Const(0xf3)));
+                Dynarec.Value locked = Equal(opcode, Const(0xf0));
+                Dynarec.Value prefix = Or(Or(segment, repeat), locked);
+                Store(Cpu80186JitConstants.Word.SegmentOverride, _b.Choose(segment,
+                    And(ShiftRight(opcode, Cpu80186Constants.ModRmOperationShift), Cpu80186JitConstants.SegmentCount - 1), Load(Cpu80186JitConstants.Word.SegmentOverride)));
+                Store(Cpu80186JitConstants.Word.Repeat, _b.Choose(repeat, opcode, Load(Cpu80186JitConstants.Word.Repeat)));
+                Store(Cpu80186JitConstants.Word.LockPrefix, _b.Choose(locked, Const(1), Load(Cpu80186JitConstants.Word.LockPrefix)));
+                Store(Cpu80186JitConstants.Word.PrefixCycles, Add(Load(Cpu80186JitConstants.Word.PrefixCycles), _b.Choose(prefix, Const(Cpu80186Timings.Prefix), Const(0))));
+                Store(Cpu80186JitConstants.Word.Opcode, opcode);
+                Store(Cpu80186JitConstants.Word.Continuation, _b.Choose(prefix, Const((uint)Cpu80186JitConstants.Stage.Prefix), Const((uint)Cpu80186JitConstants.Stage.Execute)));
             }
 
             private void ContinuePrefix()
             {
-                Call(N.PrefixHelper, [Const(T.Prefix)]);
-                J.Value count = Add(Load(N.Word.PrefixCount), Const(1));
-                Store(N.Word.PrefixCount, count);
-                Store(N.Word.Continuation, _b.Choose(Equal(count, Const(C.PrefixWorkLimit)),
-                    Const((uint)N.Stage.PrefixLimit), Const((uint)N.Stage.FetchOpcode)));
+                Call(Cpu80186JitConstants.PrefixHelper, [Const(Cpu80186Timings.Prefix)]);
+                Dynarec.Value count = Add(Load(Cpu80186JitConstants.Word.PrefixCount), Const(1));
+                Store(Cpu80186JitConstants.Word.PrefixCount, count);
+                Store(Cpu80186JitConstants.Word.Continuation, _b.Choose(Equal(count, Const(Cpu80186Constants.PrefixWorkLimit)),
+                    Const((uint)Cpu80186JitConstants.Stage.PrefixLimit), Const((uint)Cpu80186JitConstants.Stage.FetchOpcode)));
             }
 
             private void ExecuteOpcode()
             {
                 byte opcode = Opcode;
-                Call(N.StartExecutionHelper, [Const(IsStringInstruction(opcode) ? 1u : 0u)]);
+                Call(Cpu80186JitConstants.StartExecutionHelper, [Const(IsStringInstruction(opcode) ? 1u : 0u)]);
                 if (opcode is >= 0xd8 and <= 0xdf)
-                    RaiseIf(NonZero(And(Load(N.Word.PeripheralRelocation), P.EscapeTrap)), P.EscapeVector, true, 0);
+                    RaiseIf(NonZero(And(Load(Cpu80186JitConstants.Word.PeripheralRelocation), Peripheral80186Constants.EscapeTrap)), Peripheral80186Constants.EscapeVector, true, 0);
                 if (NeedsModRm(opcode))
                 {
-                    Store(N.Word.ModRm, Fetch());
-                    Next(N.Stage.ModRm);
+                    Store(Cpu80186JitConstants.Word.ModRm, Fetch());
+                    Next(Cpu80186JitConstants.Stage.ModRm);
                     return;
                 }
                 if (IsStringInstruction(opcode)) { Finish(StringInstruction(opcode)); return; }
                 if (opcode == 0xc8)
                 {
-                    Store(N.Word.Allocation, FetchWord());
-                    Store(N.Word.AcquiredCount, And(Fetch(), C.ShiftCountMask));
-                    Next(N.Stage.Enter);
+                    Store(Cpu80186JitConstants.Word.Allocation, FetchWord());
+                    Store(Cpu80186JitConstants.Word.AcquiredCount, And(Fetch(), Cpu80186Constants.ShiftCountMask));
+                    Next(Cpu80186JitConstants.Stage.Enter);
                     return;
                 }
                 if (opcode == 0xd4)
                 {
-                    Store(N.Word.AcquiredCount, Fetch());
-                    Next(N.Stage.Radix);
+                    Store(Cpu80186JitConstants.Word.AcquiredCount, Fetch());
+                    Next(Cpu80186JitConstants.Stage.Radix);
                     return;
                 }
                 Finish(SimpleInstruction(opcode));
@@ -90,10 +90,10 @@ public sealed partial class Cpu80186
                 SaveOperand(operand);
                 if (opcode is 0xc0 or 0xc1 or >= 0xd0 and <= 0xd3)
                 {
-                    J.Value count = opcode < 0xd0 ? Fetch()
-                        : opcode < 0xd2 ? Const(1) : ByteRegister(C.Cx);
-                    Store(N.Word.AcquiredCount, And(count, C.ShiftCountMask));
-                    Next(N.Stage.Shift);
+                    Dynarec.Value count = opcode < 0xd0 ? Fetch()
+                        : opcode < 0xd2 ? Const(1) : ByteRegister(Cpu80186Constants.Cx);
+                    Store(Cpu80186JitConstants.Word.AcquiredCount, And(count, Cpu80186Constants.ShiftCountMask));
+                    Next(Cpu80186JitConstants.Stage.Shift);
                     return;
                 }
                 if (opcode < 0x40) Finish(ArithmeticInstruction(opcode, modrm, operand));
@@ -107,60 +107,60 @@ public sealed partial class Cpu80186
             {
                 bool word = (Opcode & 1) != 0;
                 OperandRef operand = SavedOperand(ModRm);
-                J.Value value = ReadOperand(operand, word);
+                Dynarec.Value value = ReadOperand(operand, word);
                 int count = AcquiredCount;
                 if (count != 0)
                 {
-                    int operation = ModRm >> C.ModRmOperationShift & C.RegisterMask;
-                    J.Value shifted = Apply(Cpu80186Ir.Shift(_b, operation, value, Load(N.Word.Flags), count, word));
+                    int operation = ModRm >> Cpu80186Constants.ModRmOperationShift & Cpu80186Constants.RegisterMask;
+                    Dynarec.Value shifted = Apply(Cpu80186Ir.Shift(_b, operation, value, Load(Cpu80186JitConstants.Word.Flags), count, word));
                     WriteOperand(operand, shifted, word);
                 }
                 int cycles = Opcode is 0xd0 or 0xd1
-                    ? operand.IsRegister ? T.RegisterShiftOne : T.MemoryShiftOne
-                    : (operand.IsRegister ? T.RegisterShiftBase : T.MemoryShiftBase) + count;
+                    ? operand.IsRegister ? Cpu80186Timings.RegisterShiftOne : Cpu80186Timings.MemoryShiftOne
+                    : (operand.IsRegister ? Cpu80186Timings.RegisterShiftBase : Cpu80186Timings.MemoryShiftBase) + count;
                 Finish(cycles);
             }
 
-            internal J.IrBlock Compile()
+            internal Dynarec.IrBlock Compile()
             {
                 _b.Checkpoint(_key.Pc, 0);
-                switch ((N.Stage)(byte)_key.Mode)
+                switch ((Cpu80186JitConstants.Stage)(byte)_key.Mode)
                 {
-                    case N.Stage.Boundary:
+                    case Cpu80186JitConstants.Stage.Boundary:
                     {
-                        J.Value status = CallValue(N.BeforeHelper, []);
-                        _b.Guard(Equal(status, Const(N.BoundaryConsumed)), Destination(), J.Exit.Stopped, 0);
+                        Dynarec.Value status = CallValue(Cpu80186JitConstants.BeforeHelper, []);
+                        _b.Guard(Equal(status, Const(Cpu80186JitConstants.BoundaryConsumed)), Destination(), Dynarec.Exit.Stopped, 0);
                         break;
                     }
-                    case N.Stage.FetchOpcode: AcquireOpcode(); break;
-                    case N.Stage.Prefix: ContinuePrefix(); break;
-                    case N.Stage.PrefixLimit:
-                        Call(N.FinishPrefixesHelper, []);
-                        _exit = J.Exit.Stopped;
+                    case Cpu80186JitConstants.Stage.FetchOpcode: AcquireOpcode(); break;
+                    case Cpu80186JitConstants.Stage.Prefix: ContinuePrefix(); break;
+                    case Cpu80186JitConstants.Stage.PrefixLimit:
+                        Call(Cpu80186JitConstants.FinishPrefixesHelper, []);
+                        _exit = Dynarec.Exit.Stopped;
                         break;
-                    case N.Stage.Execute: ExecuteOpcode(); break;
-                    case N.Stage.ModRm: ExecuteModRm(); break;
-                    case N.Stage.Shift: ExecuteShift(); break;
-                    case N.Stage.Enter: Finish(Enter(AcquiredCount)); break;
-                    case N.Stage.Radix: Finish(AsciiMultiplyAdjust(AcquiredCount)); break;
-                    case N.Stage.Exception:
-                        Call(N.InterruptHelper,
-                            [Load(N.Word.ExceptionVector), Load(N.Word.ExceptionFault), Const(1), Load(N.Word.InstructionCycles)]);
-                        Finish(Load(N.Word.InstructionCycles));
+                    case Cpu80186JitConstants.Stage.Execute: ExecuteOpcode(); break;
+                    case Cpu80186JitConstants.Stage.ModRm: ExecuteModRm(); break;
+                    case Cpu80186JitConstants.Stage.Shift: ExecuteShift(); break;
+                    case Cpu80186JitConstants.Stage.Enter: Finish(Enter(AcquiredCount)); break;
+                    case Cpu80186JitConstants.Stage.Radix: Finish(AsciiMultiplyAdjust(AcquiredCount)); break;
+                    case Cpu80186JitConstants.Stage.Exception:
+                        Call(Cpu80186JitConstants.InterruptHelper,
+                            [Load(Cpu80186JitConstants.Word.ExceptionVector), Load(Cpu80186JitConstants.Word.ExceptionFault), Const(1), Load(Cpu80186JitConstants.Word.InstructionCycles)]);
+                        Finish(Load(Cpu80186JitConstants.Word.InstructionCycles));
                         break;
-                    case N.Stage.Complete: Finish(Load(N.Word.InstructionCycles)); break;
-                    case N.Stage.Transfer:
-                        TransferControl(Load(N.Word.TransferIp));
-                        Finish(Load(N.Word.InstructionCycles));
+                    case Cpu80186JitConstants.Stage.Complete: Finish(Load(Cpu80186JitConstants.Word.InstructionCycles)); break;
+                    case Cpu80186JitConstants.Stage.Transfer:
+                        TransferControl(Load(Cpu80186JitConstants.Word.TransferIp));
+                        Finish(Load(Cpu80186JitConstants.Word.InstructionCycles));
                         break;
-                    default: throw new InvalidOperationException(N.StateError);
+                    default: throw new InvalidOperationException(Cpu80186JitConstants.StateError);
                 }
-                J.Destination destination = Destination();
+                Dynarec.Destination destination = Destination();
                 Span<byte> identity = stackalloc byte[3 * sizeof(ulong)];
                 BinaryPrimitives.WriteUInt64LittleEndian(identity, _key.Pc);
                 BinaryPrimitives.WriteUInt64LittleEndian(identity[sizeof(ulong)..], _key.Mode);
                 BinaryPrimitives.WriteUInt64LittleEndian(identity[(2 * sizeof(ulong))..], _key.Variant);
-                return _b.Finish(new J.Terminal(J.Value.None, destination, destination, 0, _exit), identity, []);
+                return _b.Finish(new Dynarec.Terminal(Dynarec.Value.None, destination, destination, 0, _exit), identity, []);
             }
         }
     }

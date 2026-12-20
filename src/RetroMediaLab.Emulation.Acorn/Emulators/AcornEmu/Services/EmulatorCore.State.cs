@@ -1,6 +1,6 @@
 using System.Text.Json;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Contracts;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.EmulatorConstants;
+using EmulatorConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.EmulatorConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -14,7 +14,7 @@ internal sealed partial class EmulatorCore
         var stateType = machine.StateType ?? throw new NotSupportedException();
         return JsonSerializer.SerializeToUtf8Bytes(new AcornEmuSavedState
         {
-            FormatVersion = C.StateFormatVersion,
+            FormatVersion = EmulatorConstants.StateFormatVersion,
             Model = _definition.Model,
             Machine = JsonSerializer.SerializeToElement(machine.CaptureState(), stateType),
             VideoSequence = _sequence,
@@ -34,7 +34,7 @@ internal sealed partial class EmulatorCore
         var machine = _machine ?? throw new InvalidOperationException();
         var stateType = machine.StateType ?? throw new NotSupportedException();
         var saved = JsonSerializer.Deserialize<AcornEmuSavedState>(state) ?? throw new ArgumentException(nameof(state));
-        if (saved.FormatVersion != C.StateFormatVersion || saved.Model != _definition.Model
+        if (saved.FormatVersion != EmulatorConstants.StateFormatVersion || saved.Model != _definition.Model
             || saved.PendingAudio is null || saved.PendingAudio.Any(chunk => chunk is null || !chunk.HasValidLength))
             throw new ArgumentException(nameof(state));
         var material = saved.Machine.Deserialize(stateType) ?? throw new ArgumentException(nameof(state));

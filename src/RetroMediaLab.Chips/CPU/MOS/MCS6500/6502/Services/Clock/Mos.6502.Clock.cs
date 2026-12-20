@@ -1,5 +1,5 @@
 using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
-using C = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
+using Cpu6502Constants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
 
 namespace RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 
@@ -18,10 +18,10 @@ public partial class Cpu6502
     protected Action<bool, bool>? AdvancedClockOutputsChanged { get; set; }
     protected Action<bool>? DirectClockOutputChanged { get; set; }
     protected bool ExternalClockInputHigh => _externalClockInputHigh;
-    protected bool AdvancedPhase2High => _inputClockPhase >= C.AdvancedPhase2Start && _inputClockPhase < C.AdvancedClockDivider;
-    protected bool AdvancedPhase4High => _inputClockPhase >= C.AdvancedPhase4Start && _inputClockPhase < C.AdvancedPhase4End;
+    protected bool AdvancedPhase2High => _inputClockPhase >= Cpu6502Constants.AdvancedPhase2Start && _inputClockPhase < Cpu6502Constants.AdvancedClockDivider;
+    protected bool AdvancedPhase4High => _inputClockPhase >= Cpu6502Constants.AdvancedPhase4Start && _inputClockPhase < Cpu6502Constants.AdvancedPhase4End;
     private bool HasClockReceiver => !cmos ? _nmosPhaseOutputsChanged is not null
-        : _clockDivider == C.AdvancedClockDivider ? AdvancedClockOutputsChanged is not null : DirectClockOutputChanged is not null;
+        : _clockDivider == Cpu6502Constants.AdvancedClockDivider ? AdvancedClockOutputsChanged is not null : DirectClockOutputChanged is not null;
     public bool PhaseOneHigh { get { RequireNmosClockPins(); return !_externalClockInputHigh; } }
     public bool PhaseTwoHigh { get { RequireNmosClockPins(); return _externalClockInputHigh; } }
     public Action<bool, bool>? PhaseOutputsChanged
@@ -87,12 +87,12 @@ public partial class Cpu6502
                 clocks -= _clockDivider;
                 continue;
             }
-            if (_clockDivider == C.DirectClockDivider)
+            if (_clockDivider == Cpu6502Constants.DirectClockDivider)
             {
                 PrepareAdvancedClockCycle();
                 if (_samplesOverflow) { SampleOverflow(); _clockOverflowSampled = true; }
                 PublishDirectClock(true);
-                _inputClockPhase = C.DirectClockDivider;
+                _inputClockPhase = Cpu6502Constants.DirectClockDivider;
                 CompletePreparedClockCycle();
                 PublishDirectClock(false);
                 clocks--;
@@ -101,7 +101,7 @@ public partial class Cpu6502
             if (_inputClockPhase == 0) PrepareAdvancedClockCycle();
             _inputClockPhase++;
             clocks--;
-            if (_inputClockPhase == C.AdvancedPhase2Start && _samplesOverflow)
+            if (_inputClockPhase == Cpu6502Constants.AdvancedPhase2Start && _samplesOverflow)
             {
                 SampleOverflow();
                 _clockOverflowSampled = true;
@@ -123,13 +123,13 @@ public partial class Cpu6502
         {
             RequireCycleBoundary();
             _externalClockDriven = true;
-            if (_clockDivider == C.DirectClockDivider) PrepareAdvancedClockCycle();
+            if (_clockDivider == Cpu6502Constants.DirectClockDivider) PrepareAdvancedClockCycle();
         }
         if (_externalClockInputHigh == high) return;
         _externalClockInputHigh = high;
-        if (_clockDivider == C.AdvancedClockDivider)
+        if (_clockDivider == Cpu6502Constants.AdvancedClockDivider)
         {
-            if (high) AdvanceInputClocksCore(C.DirectClockDivider);
+            if (high) AdvanceInputClocksCore(Cpu6502Constants.DirectClockDivider);
             return;
         }
         if (high)
@@ -139,7 +139,7 @@ public partial class Cpu6502
         }
         else
         {
-            _inputClockPhase = C.DirectClockDivider;
+            _inputClockPhase = Cpu6502Constants.DirectClockDivider;
             CompletePreparedClockCycle();
             PublishDirectClock(false);
             PrepareAdvancedClockCycle();
@@ -192,8 +192,8 @@ public partial class Cpu6502
         if (_cmosPhase == Phase.Opcode)
         {
             _cmosFlagsBefore = _p;
-            if (_nmiAccepted) BeginCmosInterrupt(C.NmiVector);
-            else if (_irqPending) BeginCmosInterrupt(C.IrqVector);
+            if (_nmiAccepted) BeginCmosInterrupt(Cpu6502Constants.NmiVector);
+            else if (_irqPending) BeginCmosInterrupt(Cpu6502Constants.IrqVector);
             else _instructionAddress = _pc;
         }
         _clockPhaseAdvanced = ExecuteCmosPhase();
@@ -206,8 +206,8 @@ public partial class Cpu6502
         if (_nmosPhase == Phase.Opcode)
         {
             _nmosFlagsBefore = _p;
-            if (_nmiAccepted) BeginNmosInterrupt(C.NmiVector);
-            else if (_irqPending) BeginNmosInterrupt(C.IrqVector);
+            if (_nmiAccepted) BeginNmosInterrupt(Cpu6502Constants.NmiVector);
+            else if (_irqPending) BeginNmosInterrupt(Cpu6502Constants.IrqVector);
             else _instructionAddress = _pc;
         }
         _clockPhaseAdvanced = ExecuteNmosPhase();

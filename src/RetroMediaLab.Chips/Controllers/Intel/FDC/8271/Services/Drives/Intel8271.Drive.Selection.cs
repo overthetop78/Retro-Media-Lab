@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 
@@ -18,8 +18,8 @@ public sealed partial class Intel8271
 
     private void SelectCommandDrive()
     {
-        var select = _drive == 0 ? C.Drive0Select : C.Drive1Select;
-        if ((_driveOutput & C.DriveSelectMask) != select)
-            PublishDriveControl((byte)((_driveOutput & C.OptionalOutput) | select));
+        var select = _drive == 0 ? Intel8271Constants.Drive0Select : Intel8271Constants.Drive1Select;
+        if ((_driveOutput & Intel8271Constants.DriveSelectMask) != select)
+            PublishDriveControl((byte)((_driveOutput & Intel8271Constants.OptionalOutput) | select));
     }
 }

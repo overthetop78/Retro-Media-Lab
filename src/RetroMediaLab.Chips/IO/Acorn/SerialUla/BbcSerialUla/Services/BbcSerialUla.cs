@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Interfaces;
-using C = RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Constants.BbcSerialUlaConstants;
+using BbcSerialUlaConstants = RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Constants.BbcSerialUlaConstants;
 
 namespace RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Services;
 
@@ -59,14 +59,14 @@ public sealed partial class BbcSerialUla : IBbcSerialUla
 
     public BbcSerialUla(int ticksPerSecond)
     {
-        if (ticksPerSecond < C.MasterClock / C.ExternalClockDivider)
+        if (ticksPerSecond < BbcSerialUlaConstants.MasterClock / BbcSerialUlaConstants.ExternalClockDivider)
             throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));
-        _clockDenominator = (long)ticksPerSecond * C.ExternalClockDivider;
-        _silenceTicks = ticksPerSecond / C.SilenceRate;
-        _minimumHalfWaveTicks = ticksPerSecond / C.MaximumHalfWaveRate;
-        _maximumHalfWaveTicks = ticksPerSecond / C.MinimumHalfWaveRate;
-        _halfWaveThresholdTicks = (int)((long)ticksPerSecond * C.HalfWaveThresholdNumerator / C.HalfWaveThresholdDenominator);
-        _carrierPulseTicks = (ticksPerSecond + C.CarrierPulseRate - 1) / C.CarrierPulseRate;
+        _clockDenominator = (long)ticksPerSecond * BbcSerialUlaConstants.ExternalClockDivider;
+        _silenceTicks = ticksPerSecond / BbcSerialUlaConstants.SilenceRate;
+        _minimumHalfWaveTicks = ticksPerSecond / BbcSerialUlaConstants.MaximumHalfWaveRate;
+        _maximumHalfWaveTicks = ticksPerSecond / BbcSerialUlaConstants.MinimumHalfWaveRate;
+        _halfWaveThresholdTicks = (int)((long)ticksPerSecond * BbcSerialUlaConstants.HalfWaveThresholdNumerator / BbcSerialUlaConstants.HalfWaveThresholdDenominator);
+        _carrierPulseTicks = (ticksPerSecond + BbcSerialUlaConstants.CarrierPulseRate - 1) / BbcSerialUlaConstants.CarrierPulseRate;
         PowerOn();
     }
 
@@ -91,32 +91,32 @@ public sealed partial class BbcSerialUla : IBbcSerialUla
         _clockCountdown = 0;
         var previousSelection = _rs423Selected;
         Control = value;
-        _motor = (value & C.MotorMask) != 0;
-        _rs423Selected = (value & C.Rs423Mask) != 0;
-        _transmitDivider = C.Dividers[value & C.RateMask];
-        _receiveDivider = C.Dividers[(value >> C.ReceiveRateShift) & C.RateMask];
+        _motor = (value & BbcSerialUlaConstants.MotorMask) != 0;
+        _rs423Selected = (value & BbcSerialUlaConstants.Rs423Mask) != 0;
+        _transmitDivider = BbcSerialUlaConstants.Dividers[value & BbcSerialUlaConstants.RateMask];
+        _receiveDivider = BbcSerialUlaConstants.Dividers[(value >> BbcSerialUlaConstants.ReceiveRateShift) & BbcSerialUlaConstants.RateMask];
         // Free-running divider phase is preserved across register writes.
         if (!_outputsKnown || previousSelection != _rs423Selected) PublishSerialPins();
     }
 
     public byte Read()
     {
-        Write(C.ReadControlValue);
-        return C.ReadBusValue;
+        Write(BbcSerialUlaConstants.ReadControlValue);
+        return BbcSerialUlaConstants.ReadBusValue;
     }
 
     private void ClockInputs(bool transmitData, bool requestToSendHigh)
     {
-        _sourcePhase += C.MasterClock;
+        _sourcePhase += BbcSerialUlaConstants.MasterClock;
         var sourceEdge = _sourcePhase >= _clockDenominator;
         if (sourceEdge)
         {
             _sourcePhase -= _clockDenominator;
-            _dividerCounter = (_dividerCounter + 1) & C.DividerCounterMask;
+            _dividerCounter = (_dividerCounter + 1) & BbcSerialUlaConstants.DividerCounterMask;
         }
         _transmitClockEdge = sourceEdge && (_dividerCounter & (_transmitDivider - 1)) == 0;
         var serialReceiveEdge = sourceEdge && (_dividerCounter & (_receiveDivider - 1)) == 0;
-        var tapeReceiveEdge = sourceEdge && (_dividerCounter & (C.TapeClockDivider - 1)) == 0;
+        var tapeReceiveEdge = sourceEdge && (_dividerCounter & (BbcSerialUlaConstants.TapeClockDivider - 1)) == 0;
         if (_separatorActive) TickSeparator();
         _receiveClockEdge = _rs423Selected ? serialReceiveEdge : tapeReceiveEdge;
         _rs423TransmitData = !_rs423Selected || transmitData;

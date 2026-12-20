@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
@@ -27,7 +27,7 @@ public sealed partial class Hd63463
             _selected = _polling = false;
             _activity = 0;
             _phase = Phase.Idle;
-            _status = C.ParameterReject;
+            _status = Hd63463Constants.ParameterReject;
             SetDrq(false);
             UpdateInterrupt();
             return;
@@ -60,7 +60,7 @@ public sealed partial class Hd63463
         }
         catch (Exception error) when (MediaFailure(error))
         {
-            Finish(Image?.IsReadOnly == true && Writing ? C.WriteProtected : C.DataError);
+            Finish(Image?.IsReadOnly == true && Writing ? Hd63463Constants.WriteProtected : Hd63463Constants.DataError);
         }
     }
 }

@@ -1,10 +1,10 @@
 using RetroMediaLab.Emulation.HardDisks;
 using RetroMediaLab.Emulation.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Functions;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
-using W = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants.WinchesterModelConstants;
-using P = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
+using StorageConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
+using WinchesterModelConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants.WinchesterModelConstants;
+using Acb4000ParameterConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
+using Acb4000FormatConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
 using RetroMediaLab.Emulation.Acorn.Common.Constants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Dictionaries;
@@ -15,30 +15,30 @@ internal static class HardDiskFormats
     internal static bool Supports(IEmulationDiskImage image)
     {
         if (image.FormatId == MediaConstants.WinchesterPhysicalFormatId)
-            return image.Cylinders is >= P.MinimumCylinders and <= P.MaximumCylinders
-                && image.Heads is >= P.MinimumHeads and <= P.MaximumHeads
-                && image.SectorSize is 0 or P.MinimumBlockSize or P.MediumBlockSize or P.MaximumBlockSize;
-        return image.FormatId == C.HardDiskFormat
-            && image.Cylinders is >= P.MinimumCylinders and <= P.MaximumCylinders
-            && image.Heads is >= P.MinimumHeads and <= P.MaximumHeads
-            && image.SectorSize == P.MinimumBlockSize
-            && image.SectorsPerTrack is F.SmallBlockSequentialSectors or F.SmallBlockInterleavedSectors
+            return image.Cylinders is >= Acb4000ParameterConstants.MinimumCylinders and <= Acb4000ParameterConstants.MaximumCylinders
+                && image.Heads is >= Acb4000ParameterConstants.MinimumHeads and <= Acb4000ParameterConstants.MaximumHeads
+                && image.SectorSize is 0 or Acb4000ParameterConstants.MinimumBlockSize or Acb4000ParameterConstants.MediumBlockSize or Acb4000ParameterConstants.MaximumBlockSize;
+        return image.FormatId == StorageConstants.HardDiskFormat
+            && image.Cylinders is >= Acb4000ParameterConstants.MinimumCylinders and <= Acb4000ParameterConstants.MaximumCylinders
+            && image.Heads is >= Acb4000ParameterConstants.MinimumHeads and <= Acb4000ParameterConstants.MaximumHeads
+            && image.SectorSize == Acb4000ParameterConstants.MinimumBlockSize
+            && image.SectorsPerTrack is Acb4000FormatConstants.SmallBlockSequentialSectors or Acb4000FormatConstants.SmallBlockInterleavedSectors
             && All.Any(format => HardDiskImageValidation.IsSupportedCapacity(image.SectorCount * image.SectorSize, format));
     }
 
     internal static IReadOnlyList<HardDiskImageFormat> All { get; } = Array.AsReadOnly<HardDiskImageFormat>(
     [
-        Create(W.Model110, W.Model110Name, new(W.Cylinders110, W.Heads110, F.SmallBlockInterleavedSectors, P.MinimumBlockSize)),
-        Create(W.Model130, W.Model130Name, new(W.Cylinders130, W.Heads130, F.SmallBlockInterleavedSectors, P.MinimumBlockSize)),
-        Create(W.Custom, W.CustomName, new(W.Cylinders110, W.Heads110, F.SmallBlockInterleavedSectors, P.MinimumBlockSize), custom: true),
-        Create(W.PhysicalModel110, W.Model110Name, new(W.Cylinders110, W.Heads110, F.SmallBlockInterleavedSectors, P.MinimumBlockSize), physical: true),
-        Create(W.PhysicalModel130, W.Model130Name, new(W.Cylinders130, W.Heads130, F.SmallBlockInterleavedSectors, P.MinimumBlockSize), physical: true),
-        Create(W.PhysicalCustom, W.CustomName, new(W.Cylinders110, W.Heads110, F.SmallBlockInterleavedSectors, P.MinimumBlockSize), custom: true, physical: true)
+        Create(WinchesterModelConstants.Model110, WinchesterModelConstants.Model110Name, new(WinchesterModelConstants.Cylinders110, WinchesterModelConstants.Heads110, Acb4000FormatConstants.SmallBlockInterleavedSectors, Acb4000ParameterConstants.MinimumBlockSize)),
+        Create(WinchesterModelConstants.Model130, WinchesterModelConstants.Model130Name, new(WinchesterModelConstants.Cylinders130, WinchesterModelConstants.Heads130, Acb4000FormatConstants.SmallBlockInterleavedSectors, Acb4000ParameterConstants.MinimumBlockSize)),
+        Create(WinchesterModelConstants.Custom, WinchesterModelConstants.CustomName, new(WinchesterModelConstants.Cylinders110, WinchesterModelConstants.Heads110, Acb4000FormatConstants.SmallBlockInterleavedSectors, Acb4000ParameterConstants.MinimumBlockSize), custom: true),
+        Create(WinchesterModelConstants.PhysicalModel110, WinchesterModelConstants.Model110Name, new(WinchesterModelConstants.Cylinders110, WinchesterModelConstants.Heads110, Acb4000FormatConstants.SmallBlockInterleavedSectors, Acb4000ParameterConstants.MinimumBlockSize), physical: true),
+        Create(WinchesterModelConstants.PhysicalModel130, WinchesterModelConstants.Model130Name, new(WinchesterModelConstants.Cylinders130, WinchesterModelConstants.Heads130, Acb4000FormatConstants.SmallBlockInterleavedSectors, Acb4000ParameterConstants.MinimumBlockSize), physical: true),
+        Create(WinchesterModelConstants.PhysicalCustom, WinchesterModelConstants.CustomName, new(WinchesterModelConstants.Cylinders110, WinchesterModelConstants.Heads110, Acb4000FormatConstants.SmallBlockInterleavedSectors, Acb4000ParameterConstants.MinimumBlockSize), custom: true, physical: true)
     ]);
 
     private static HardDiskImageFormat Create(string id, string name, DiskImageGeometry geometry, bool custom = false, bool physical = false) =>
         new(id, physical ? MediaConstants.WinchesterPhysicalImageExtension : MediaConstants.WinchesterImageExtension,
-            C.ScsiDisplay, custom ? W.MaximumBytes : geometry.Capacity, geometry.Capacity,
+            StorageConstants.ScsiDisplay, custom ? WinchesterModelConstants.MaximumBytes : geometry.Capacity, geometry.Capacity,
             [HardDiskPreparation.AcornAdfs, HardDiskPreparation.Blank])
         {
             MinimumBytes = custom ? geometry.SectorsPerTrack * geometry.SectorSize : geometry.Capacity,

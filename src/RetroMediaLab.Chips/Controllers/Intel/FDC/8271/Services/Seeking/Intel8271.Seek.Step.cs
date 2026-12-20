@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
@@ -10,7 +10,7 @@ public sealed partial class Intel8271
     {
         _physicalTracks[_drive] = Math.Clamp(_physicalTracks[_drive] + direction, 0, byte.MaxValue);
         _seekSteps[_drive]++;
-        if ((_mode & C.SingleActuator) != 0) _physicalTracks[1 - _drive] = _physicalTracks[_drive];
+        if ((_mode & Intel8271Constants.SingleActuator) != 0) _physicalTracks[1 - _drive] = _physicalTracks[_drive];
     }
 
     private void StepDrive()
@@ -22,7 +22,7 @@ public sealed partial class Intel8271
 
     private void RaiseStep()
     {
-        PublishDriveControl((byte)(_driveOutput | C.OutputStep));
+        PublishDriveControl((byte)(_driveOutput | Intel8271Constants.OutputStep));
         StepDrive();
         SetPhase(Phase.StepHigh);
         _delay = MechanicalDelay(_stepPulseTicks);

@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Buffers.Binary;
 using System.Diagnostics;
@@ -7,7 +9,6 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware
 using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using RetroMediaLab.Chips.Memory.Flash;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
@@ -26,7 +27,7 @@ internal static partial class DreamcastStateSerializer
         DreamcastFirmwareStorage.Serialize(writer);
         GdRomFirmware.Serialize(writer);
         MapleMachine.SerializeDevices(writer, DreamcastEmulator.Instance.Holly.CaptureMapleDma);
-        PvrMachineLink.Serialize(writer, serializer.Rollback, serializer.DryRun);
+        HollyChip.GraphicsSerialize(writer, serializer.Rollback, serializer.DryRun);
         Sh4Machine.SerializeRegisters(writer, serializer.Rollback);
         writer.Write(DreamcastOptions.EmulateBba.Value);
         if (DreamcastOptions.EmulateBba.Value)
@@ -69,7 +70,7 @@ internal static partial class DreamcastStateSerializer
         DreamcastFirmwareStorage.Deserialize(reader);
         GdRomFirmware.Deserialize(reader, version);
         MapleMachine.DeserializeDevices(reader, version, deserializer.Rollback, DreamcastEmulator.Instance.Holly.RestoreMapleDma);
-        PvrMachineLink.Deserialize(reader, version, deserializer.Rollback);
+        HollyChip.GraphicsDeserialize(reader, version, deserializer.Rollback);
         Sh4Machine.DeserializeRegisters(reader, version, deserializer.Rollback);
         DreamcastOptions.EmulateBba.Value = reader.ReadBoolean();
         DreamcastNetwork.ResetBroadbandAdapter(true);

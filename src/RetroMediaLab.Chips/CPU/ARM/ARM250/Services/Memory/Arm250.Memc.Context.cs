@@ -1,5 +1,5 @@
 using System.IO;
-using C = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250MemcConstants;
+using Arm250MemcConstants = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250MemcConstants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
@@ -8,7 +8,7 @@ public sealed partial class Arm250
 
     private sealed partial class MemoryController
     {
-        public int ContextSize => 12 + _ram.Length + C.LogicalPageCount * 4 + C.PhysicalPageCount * 5 + 55;
+        public int ContextSize => 12 + _ram.Length + Arm250MemcConstants.LogicalPageCount * 4 + Arm250MemcConstants.PhysicalPageCount * 5 + 55;
 
         public byte[] SaveContext()
         {
@@ -87,7 +87,7 @@ public sealed partial class Arm250
                     || reader.ReadInt32() != _rom.Length) return null;
                 var parsed = new MemoryController(_ram.Length, _rom);
                 reader.BaseStream.ReadExactly(parsed._ram);
-                int[] slots = new int[C.LogicalPageCount];
+                int[] slots = new int[Arm250MemcConstants.LogicalPageCount];
                 for (int i = 0; i < slots.Length; i++) slots[i] = reader.ReadInt32();
                 for (int i = 0; i < parsed._camWords.Length; i++) parsed._camWords[i] = reader.ReadUInt32();
                 for (int i = 0; i < parsed._camValid.Length; i++) parsed._camValid[i] = ReadContextFlag(reader);
@@ -110,23 +110,23 @@ public sealed partial class Arm250
                 parsed._soundEndWritten = ReadContextFlag(reader);
                 parsed._soundNextValid = ReadContextFlag(reader);
                 parsed._soundInterrupt = ReadContextFlag(reader);
-                if ((parsed.Control & ~C.ControlMask) != 0) return null;
-                if ((parsed._videoInit & ~(C.DmaAddressMask & ~15u)) != 0) return null;
-                if ((parsed._videoStart & ~(C.DmaAddressMask & ~15u)) != 0) return null;
-                if ((parsed._videoEnd & ~(C.DmaAddressMask & ~15u)) != 0) return null;
-                if ((parsed._videoPointer & ~(C.DmaAddressMask & ~15u)) != 0) return null;
-                if ((parsed._cursorInit & ~(C.DmaAddressMask & ~15u)) != 0) return null;
-                if ((parsed._cursorPointer & ~(C.DmaAddressMask & ~15u)) != 0) return null;
-                if ((parsed._soundStart & ~(C.DmaAddressMask & ~15u)) != 0) return null;
-                if ((parsed._soundEnd & ~(C.DmaAddressMask & ~15u)) != 0) return null;
-                if ((parsed._soundCurrentStart & ~(C.DmaAddressMask & ~15u)) != 0) return null;
-                if ((parsed._soundCurrentEnd & ~(C.DmaAddressMask & ~15u)) != 0) return null;
-                if ((parsed._soundPointer & ~(C.DmaAddressMask & ~15u)) != 0) return null;
+                if ((parsed.Control & ~Arm250MemcConstants.ControlMask) != 0) return null;
+                if ((parsed._videoInit & ~(Arm250MemcConstants.DmaAddressMask & ~15u)) != 0) return null;
+                if ((parsed._videoStart & ~(Arm250MemcConstants.DmaAddressMask & ~15u)) != 0) return null;
+                if ((parsed._videoEnd & ~(Arm250MemcConstants.DmaAddressMask & ~15u)) != 0) return null;
+                if ((parsed._videoPointer & ~(Arm250MemcConstants.DmaAddressMask & ~15u)) != 0) return null;
+                if ((parsed._cursorInit & ~(Arm250MemcConstants.DmaAddressMask & ~15u)) != 0) return null;
+                if ((parsed._cursorPointer & ~(Arm250MemcConstants.DmaAddressMask & ~15u)) != 0) return null;
+                if ((parsed._soundStart & ~(Arm250MemcConstants.DmaAddressMask & ~15u)) != 0) return null;
+                if ((parsed._soundEnd & ~(Arm250MemcConstants.DmaAddressMask & ~15u)) != 0) return null;
+                if ((parsed._soundCurrentStart & ~(Arm250MemcConstants.DmaAddressMask & ~15u)) != 0) return null;
+                if ((parsed._soundCurrentEnd & ~(Arm250MemcConstants.DmaAddressMask & ~15u)) != 0) return null;
+                if ((parsed._soundPointer & ~(Arm250MemcConstants.DmaAddressMask & ~15u)) != 0) return null;
                 parsed.RebuildCam();
                 for (int logical = 0; logical < slots.Length; logical++)
                 {
                     int slot = slots[logical];
-                    if (slot < C.Unmapped || slot >= C.PhysicalPageCount) return null;
+                    if (slot < Arm250MemcConstants.Unmapped || slot >= Arm250MemcConstants.PhysicalPageCount) return null;
                     if (slot >= 0 && (!parsed._camValid[slot] || parsed._camLogical[slot] != logical)) return null;
                     // Preserve the actual winner after writes to aliased CAM entries.
                     parsed._logicalSlots[logical] = slot;

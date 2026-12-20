@@ -1,6 +1,7 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using System.Numerics;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -9,19 +10,19 @@ public sealed partial class CpuArm26
     private void SingleTransfer(uint instruction)
     {
         var baseRegister = (int)(
-            (instruction >> C.BaseRegisterShift) &
-            C.RegisterMask);
+            (instruction >> Arm26Constants.BaseRegisterShift) &
+            Arm26Constants.RegisterMask);
 
         var destination = (int)(
-            (instruction >> C.DestinationRegisterShift) &
-            C.RegisterMask);
+            (instruction >> Arm26Constants.DestinationRegisterShift) &
+            Arm26Constants.RegisterMask);
 
         if (IsSimpleWordTransfer(
             instruction, baseRegister, destination))
         {
             var displacement = WordTransferDisplacement(instruction);
 
-            if ((instruction & C.Load) != 0)
+            if ((instruction & Arm26Constants.Load) != 0)
                 LoadWordImmediate(baseRegister, destination, displacement);
             else
                 StoreWordImmediate(baseRegister, destination, displacement);
@@ -39,21 +40,21 @@ public sealed partial class CpuArm26
         int destination)
     {
         const uint mask =
-            C.ImmediateOperand |
-            C.PreIndex |
-            C.WriteBack |
-            C.ByteTransfer;
+            Arm26Constants.ImmediateOperand |
+            Arm26Constants.PreIndex |
+            Arm26Constants.WriteBack |
+            Arm26Constants.ByteTransfer;
 
-        return (instruction & mask) == C.PreIndex &&
-               baseRegister != C.ProgramCounter &&
-               destination != C.ProgramCounter;
+        return (instruction & mask) == Arm26Constants.PreIndex &&
+               baseRegister != Arm26Constants.ProgramCounter &&
+               destination != Arm26Constants.ProgramCounter;
     }
 
     private static int WordTransferDisplacement(uint instruction)
     {
-        var offset = (int)(instruction & C.TransferOffsetMask);
+        var offset = (int)(instruction & Arm26Constants.TransferOffsetMask);
 
-        return (instruction & C.AddOffset) != 0
+        return (instruction & Arm26Constants.AddOffset) != 0
             ? offset
             : -offset;
     }
@@ -88,7 +89,7 @@ public sealed partial class CpuArm26
 
         value = BitOperations.RotateRight(
             value,
-            (int)(address & C.WordAlignmentMask) * C.ByteBits);
+            (int)(address & Arm26Constants.WordAlignmentMask) * Arm26Constants.ByteBits);
 
         MergeInternalCycle();
 
@@ -112,7 +113,7 @@ public sealed partial class CpuArm26
 
         _nextFetchSequential = false;
 
-        var value = Operand(source, pcOffset: C.StoredPcOffset);
+        var value = Operand(source, pcOffset: Arm26Constants.StoredPcOffset);
 
         if (!WriteWord(
             address,
@@ -126,21 +127,21 @@ public sealed partial class CpuArm26
 
     private void SingleTransferDecoded(uint instruction, int baseRegister, int destination)
     {
-        var preIndex = (instruction & C.PreIndex) != 0;
-        var writeBack = !preIndex || (instruction & C.WriteBack) != 0;
-        var user = Mode == Arm26Mode.User || (!preIndex && (instruction & C.WriteBack) != 0);
-        var byteTransfer = (instruction & C.ByteTransfer) != 0;
-        var load = (instruction & C.Load) != 0;
-        var offset = instruction & C.TransferOffsetMask;
-        if ((instruction & C.ImmediateOperand) != 0)
+        var preIndex = (instruction & Arm26Constants.PreIndex) != 0;
+        var writeBack = !preIndex || (instruction & Arm26Constants.WriteBack) != 0;
+        var user = Mode == Arm26Mode.User || (!preIndex && (instruction & Arm26Constants.WriteBack) != 0);
+        var byteTransfer = (instruction & Arm26Constants.ByteTransfer) != 0;
+        var load = (instruction & Arm26Constants.Load) != 0;
+        var offset = instruction & Arm26Constants.TransferOffsetMask;
+        if ((instruction & Arm26Constants.ImmediateOperand) != 0)
         {
-            var carry = (_status & C.Carry) != 0;
-            offset = Shift(Operand((int)(instruction & C.RegisterMask)),
-                (ArmShiftType)((instruction >> C.ShiftTypeShift) & C.ShiftTypeMask),
-                (int)((instruction >> C.ImmediateShiftShift) & C.ImmediateShiftMask), true, ref carry);
+            var carry = (_status & Arm26Constants.Carry) != 0;
+            offset = Shift(Operand((int)(instruction & Arm26Constants.RegisterMask)),
+                (ArmShiftType)((instruction >> Arm26Constants.ShiftTypeShift) & Arm26Constants.ShiftTypeMask),
+                (int)((instruction >> Arm26Constants.ImmediateShiftShift) & Arm26Constants.ImmediateShiftMask), true, ref carry);
         }
         var original = Operand(baseRegister, includeStatus: false);
-        var updated = (instruction & C.AddOffset) != 0 ? unchecked(original + offset) : unchecked(original - offset);
+        var updated = (instruction & Arm26Constants.AddOffset) != 0 ? unchecked(original + offset) : unchecked(original - offset);
         var address = preIndex ? updated : original;
         if (!ValidDataAddress(address)) { AddressException(); return; }
         _nextFetchSequential = false;
@@ -156,21 +157,21 @@ public sealed partial class CpuArm26
             else
             {
                 success = ReadWord(address, false, user, false, out value);
-                value = BitOperations.RotateRight(value, (int)(address & C.WordAlignmentMask) * C.ByteBits);
+                value = BitOperations.RotateRight(value, (int)(address & Arm26Constants.WordAlignmentMask) * Arm26Constants.ByteBits);
             }
         }
         else
         {
-            value = Operand(destination, pcOffset: C.StoredPcOffset);
+            value = Operand(destination, pcOffset: Arm26Constants.StoredPcOffset);
             success = byteTransfer ? WriteByte(address, (byte)value, user)
                 : WriteWord(address, value, false, user);
         }
         // Les ARM2/ARM3 abandonnent le transfert simple sans modifier les registres.
         if (!success) { DataAbort(); return; }
-        if (writeBack && baseRegister != C.ProgramCounter) _registers[baseRegister] = updated;
+        if (writeBack && baseRegister != Arm26Constants.ProgramCounter) _registers[baseRegister] = updated;
         if (!load) return;
         MergeInternalCycle();
-        if (destination == C.ProgramCounter) SetProgramCounter(value);
+        if (destination == Arm26Constants.ProgramCounter) SetProgramCounter(value);
         else _registers[destination] = value;
     }
 }

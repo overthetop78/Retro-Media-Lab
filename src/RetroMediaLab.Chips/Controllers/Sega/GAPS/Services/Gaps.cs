@@ -1,10 +1,8 @@
-using RetroMediaLab.Chips.Network.Realtek.RTL8139;
-
 namespace RetroMediaLab.Chips.Controllers.Sega.GAPS;
 
 public sealed partial class Gaps : IGaps
 {
-    private IRtl8139? _device;
+    private IGapsPciBus? _device;
     private readonly Action _resetDevice;
     private readonly Action<bool> _setInterrupt;
     private readonly byte[] Ram = new byte[GapsRamSize];
@@ -18,6 +16,6 @@ public sealed partial class Gaps : IGaps
         _setInterrupt = setInterrupt;
     }
 
-    public void Attach(IRtl8139? device) => _device = device;
+    public void Attach(IGapsPciBus? bus) => _device = bus;
 
 }

@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants;
 
-public static partial class Intel8271Constants
+internal static partial class Intel8271Constants
 {
     public const byte ScanData = 0x00;
     public const byte ScanIncludingDeleted = 0x04;

@@ -1,17 +1,17 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
-using C = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornAtom.Constants.AtomModelConstants;
+using AtomModelConstants = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornAtom.Constants.AtomModelConstants;
 using Tape = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.TapeConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
 
 internal static partial class AtomFunctions
 {
-    internal static readonly IReadOnlyList<string> TapeExtensions = Array.AsReadOnly(Tape.Extensions.Append(C.TapExtension).ToArray());
+    internal static readonly IReadOnlyList<string> TapeExtensions = Array.AsReadOnly(Tape.Extensions.Append(AtomModelConstants.TapExtension).ToArray());
     private static bool TapeConnected(MachineConfiguration configuration) => bool.Parse(configuration.Options.GetValueOrDefault(Tape.ConnectedOption, bool.TrueString));
     private static IReadOnlyList<EmulationMediaDevice> TapeDevices(MachineConfiguration configuration) =>
         [new(EmulationMediaSlot.Tape0, EmulationMediaType.Tape, TapeExtensions,
             ConfigurationKind: EmulationStorageConfigurationKind.TapeDrive,
-            ConfigurationBlocks: EmulationTapeSettings.DescribeBlocks(configuration.Options, [C.TapeBaud]))];
+            ConfigurationBlocks: EmulationTapeSettings.DescribeBlocks(configuration.Options, [AtomModelConstants.TapeBaud]))];
 
     internal static IReadOnlyList<EmulationMediaDevice> Devices(MachineConfiguration configuration, bool available = false) =>
         (HasDiscPack(configuration) ? StorageFunctions.Devices(configuration).Where(device => available || StorageFunctions.Connected(configuration, device.Slot.Index)) : [])

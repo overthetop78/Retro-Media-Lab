@@ -4,7 +4,13 @@ using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Services;
-using C = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornSystem.Constants.SystemModelConstants;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.System1;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.System2;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.System3;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.System3.M6809;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.System4;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.System5;
+using SystemModelConstants = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornSystem.Constants.SystemModelConstants;
 using Bus = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Constants.SystemConstants;
 using Tape = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.TapeConstants;
 
@@ -16,7 +22,7 @@ internal static partial class SystemFunctions
     internal static HardwareCpu Cpu(MachineConfiguration configuration)
     {
         var model = HardwareModelCatalog.Get(configuration.Model);
-        var requested = configuration.Options.GetValueOrDefault(C.CpuOption, model.DefaultCpu.ToString());
+        var requested = configuration.Options.GetValueOrDefault(SystemModelConstants.CpuOption, model.DefaultCpu.ToString());
         return Enum.TryParse<HardwareCpu>(requested, out var cpu) && model.Cpus.Contains(cpu)
             ? cpu : throw new ArgumentException(ErrorMessages.OptionValueInvalidFormat, nameof(configuration));
     }
@@ -29,7 +35,7 @@ internal static partial class SystemFunctions
     {
         var options = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            [C.CpuOption] = HardwareModelCatalog.Get(configuration.Model).DefaultCpu.ToString(),
+            [SystemModelConstants.CpuOption] = HardwareModelCatalog.Get(configuration.Model).DefaultCpu.ToString(),
             [Tape.ConnectedOption] = HasTape(configuration).ToString(),
             [StorageConstants.ControllerOption] = StorageConstants.Intel8271
         };
@@ -73,7 +79,19 @@ internal static partial class SystemFunctions
             ? Enumerable.Range(0, StorageConstants.DriveCount).Select(drive => StorageConstants.Models
                 .Single(model => model.Value == StorageFunctions.Settings(configuration, drive).Model).Sides).ToArray()
             : null;
-        return new AcornSystemMachine(card, monitor, characters, RamCards(configuration), HasDisk(configuration), basic, floppyHeads);
+        var ramCards = RamCards(configuration);
+        bool disk = HasDisk(configuration);
+        return configuration.Model switch
+        {
+            MachineModel.AcornSystem1 => new AcornSystem1Board(monitor, characters, ramCards, disk, basic),
+            MachineModel.AcornSystem2 => new AcornSystem2Board(monitor, characters, ramCards, disk, basic),
+            MachineModel.AcornSystem3 when card == SystemCpuCard.Motorola6809
+                => new AcornSystem3M6809Board(monitor, characters, ramCards, disk, basic),
+            MachineModel.AcornSystem3 => new AcornSystem3Board(monitor, characters, ramCards, disk, basic),
+            MachineModel.AcornSystem4 => new AcornSystem4Board(monitor, characters, ramCards, disk, basic),
+            MachineModel.AcornSystem5 => new AcornSystem5Board(monitor, characters, ramCards, disk, basic, floppyHeads),
+            _ => throw new ArgumentOutOfRangeException(nameof(configuration))
+        };
     }
 
     internal static IReadOnlyList<EmulationSettingsBlock> Describe(MachineConfiguration configuration)
@@ -81,30 +99,30 @@ internal static partial class SystemFunctions
         var hardware = HardwareModelCatalog.Get(configuration.Model);
         return
         [
-            new(C.CpuGroup, EmulationMachineTab.Cpu, C.CpuLabel,
-                [new(C.CpuOption, EmulationMachineTab.Cpu, C.CpuGroup, C.CpuLabel, EmulationSettingsEditor.Selection,
-                    Cpu(configuration).ToString(), hardware.Cpus.Select(cpu => new EmulationSettingsChoice(cpu.ToString(), C.CpuResourcePrefix + cpu)).ToArray(),
+            new(SystemModelConstants.CpuGroup, EmulationMachineTab.Cpu, SystemModelConstants.CpuLabel,
+                [new(SystemModelConstants.CpuOption, EmulationMachineTab.Cpu, SystemModelConstants.CpuGroup, SystemModelConstants.CpuLabel, EmulationSettingsEditor.Selection,
+                    Cpu(configuration).ToString(), hardware.Cpus.Select(cpu => new EmulationSettingsChoice(cpu.ToString(), SystemModelConstants.CpuResourcePrefix + cpu)).ToArray(),
                     IsEnabled: hardware.Cpus.Count > 1, RequiresRestart: true, RefreshSettingsOnChange: true)]),
-            new(C.RamGroup, EmulationMachineTab.Ram, C.MemoryLabel,
-                [new(SettingsConstants.MainMemory, EmulationMachineTab.Ram, C.RamGroup, C.MemoryLabel, EmulationSettingsEditor.Selection,
+            new(SystemModelConstants.RamGroup, EmulationMachineTab.Ram, SystemModelConstants.MemoryLabel,
+                [new(SettingsConstants.MainMemory, EmulationMachineTab.Ram, SystemModelConstants.RamGroup, SystemModelConstants.MemoryLabel, EmulationSettingsEditor.Selection,
                     MemoryKib(configuration).ToString(CultureInfo.InvariantCulture),
                     [new(MemoryKib(configuration).ToString(CultureInfo.InvariantCulture), string.Empty,
-                        MemoryKib(configuration).ToString(CultureInfo.InvariantCulture) + C.MemorySuffix)], IsEnabled: false)]),
-            new(C.RomGroup, EmulationMachineTab.Rom, EmulatorConstants.SystemFirmwareLabel,
-                Slots(configuration).Select(slot => new EmulationSettingsField(slot.FieldId, EmulationMachineTab.Rom, C.RomGroup,
+                        MemoryKib(configuration).ToString(CultureInfo.InvariantCulture) + SystemModelConstants.MemorySuffix)], IsEnabled: false)]),
+            new(SystemModelConstants.RomGroup, EmulationMachineTab.Rom, EmulatorConstants.SystemFirmwareLabel,
+                Slots(configuration).Select(slot => new EmulationSettingsField(slot.FieldId, EmulationMachineTab.Rom, SystemModelConstants.RomGroup,
                     slot.LabelResourceKey, EmulationSettingsEditor.Path, configuration.Options.GetValueOrDefault(slot.FieldId),
                     DefaultFolderCategory: EmulationDefaultFolderCategory.Firmware, RequiresRestart: true)).ToArray())
         ];
     }
 
     internal static IReadOnlyList<InputBindingDefinition> KeyboardDefinitions() =>
-        [new(nameof(EmulationKey.Break), C.BreakLabel, nameof(EmulationKey.Break))];
+        [new(nameof(EmulationKey.Break), SystemModelConstants.BreakLabel, nameof(EmulationKey.Break))];
 
     internal static EmulationConfigurationSummary Summary(MachineConfiguration configuration) => new(
         HardwareModelCatalog.Get(configuration.Model).DisplayNameResourceKey,
-        [string.Format(CultureInfo.InvariantCulture, C.CpuSummaryFormat, Cpu(configuration)),
-         string.Format(CultureInfo.InvariantCulture, C.MemorySummaryFormat, MemoryKib(configuration)),
-         string.Format(CultureInfo.InvariantCulture, C.CoreSummaryFormat, configuration.Core)]);
+        [string.Format(CultureInfo.InvariantCulture, SystemModelConstants.CpuSummaryFormat, Cpu(configuration)),
+         string.Format(CultureInfo.InvariantCulture, SystemModelConstants.MemorySummaryFormat, MemoryKib(configuration)),
+         string.Format(CultureInfo.InvariantCulture, SystemModelConstants.CoreSummaryFormat, configuration.Core)]);
 
     internal static EmulationInputSnapshot MapInput(EmulationInputSnapshot snapshot, MachineConfiguration configuration)
     {
@@ -122,6 +140,6 @@ internal static partial class SystemFunctions
             throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(configuration));
         if (StorageFunctions.UsesWd1770(configuration)) throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(configuration));
         StorageFunctions.Validate(configuration);
-        if (EmulationTapeSettings.Read(configuration.Options).BaudRate is not (0 or C.TapeBaud)) throw new ArgumentException(ErrorMessages.OptionValueInvalidFormat, nameof(configuration));
+        if (EmulationTapeSettings.Read(configuration.Options).BaudRate is not (0 or SystemModelConstants.TapeBaud)) throw new ArgumentException(ErrorMessages.OptionValueInvalidFormat, nameof(configuration));
     }
 }

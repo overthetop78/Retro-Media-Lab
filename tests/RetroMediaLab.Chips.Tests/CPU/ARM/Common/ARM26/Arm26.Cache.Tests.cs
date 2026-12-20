@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using System.Buffers.Binary;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;

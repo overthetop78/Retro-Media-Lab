@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants.Aic300RegisterConstants;
+using Aic300RegisterConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants.Aic300RegisterConstants;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Services;

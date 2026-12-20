@@ -1,10 +1,10 @@
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants;
 
 internal static class Arm26JitConstants
 {
-    internal const int StatusWord = C.RegisterCount;
+    internal const int StatusWord = Arm26Constants.RegisterCount;
     internal const int AddressWord = StatusWord + 1;
     internal const int InstructionAddressWord = AddressWord + 1;
     internal const int VariantLowWord = InstructionAddressWord + 1;
@@ -23,7 +23,7 @@ internal static class Arm26JitConstants
     internal const uint AddressFault = 1;
     internal const uint DataFault = 2;
     internal const uint UndefinedFault = 3;
-    internal const int ModelKeyShift = C.ByteBits;
+    internal const int ModelKeyShift = Arm26Constants.ByteBits;
     internal const int SoftwareDependencyPageShift = 12;
     internal const int BeginHelper = 0;
     internal const int MergeCycleHelper = 1;

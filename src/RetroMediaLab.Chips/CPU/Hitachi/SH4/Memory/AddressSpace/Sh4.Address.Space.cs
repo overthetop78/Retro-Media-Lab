@@ -1,8 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Audio.Yamaha.AICA;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 

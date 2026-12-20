@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -7,7 +9,6 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Memory.Flash;
 using RetroMediaLab.Chips.Controllers.NEC.Holly;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
@@ -267,7 +268,7 @@ internal static unsafe partial class DreamcastReios
                 DreamcastEmulator.Instance.Holly.SetGdRomDmaStartAddress(0xc010000 + _bootSectors * 2048);
                 DreamcastEmulator.Instance.Holly.SetLevel2NormalInterruptMask(0);
                 r[0] = 0xc0bebc;
-                PvrMachineLink.SetBorderColor(r[0]);
+                HollyChip.GraphicsSetBorderColor(r[0]);
                 break;
             case 1:
                 Debug.WriteLine("SYS_MISC 1");

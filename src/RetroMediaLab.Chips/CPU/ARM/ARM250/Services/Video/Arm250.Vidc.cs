@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.CPU.ARM.ARM250.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250VidcConstants;
+using Arm250VidcConstants = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250VidcConstants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
@@ -10,12 +10,12 @@ public sealed partial class Arm250
     private sealed partial class VideoController
         : RetroMediaLab.Chips.CPU.ARM.ARM250.Interfaces.IArm250Video
     {
-        private readonly uint[] _registers = new uint[C.RegisterCount];
-        private readonly int[] _palette = new int[C.PaletteAndCursorEntries];
-        private readonly int[] _extendedPalette = new int[C.ExtendedPaletteEntries];
-        private readonly VideoFifo _videoFifo = new(C.VideoFifoWords);
-        private readonly VideoFifo _cursorFifo = new(C.CursorFifoWords);
-        private readonly VideoFifo _soundFifo = new(C.SoundFifoWords);
+        private readonly uint[] _registers = new uint[Arm250VidcConstants.RegisterCount];
+        private readonly int[] _palette = new int[Arm250VidcConstants.PaletteAndCursorEntries];
+        private readonly int[] _extendedPalette = new int[Arm250VidcConstants.ExtendedPaletteEntries];
+        private readonly VideoFifo _videoFifo = new(Arm250VidcConstants.VideoFifoWords);
+        private readonly VideoFifo _cursorFifo = new(Arm250VidcConstants.CursorFifoWords);
+        private readonly VideoFifo _soundFifo = new(Arm250VidcConstants.SoundFifoWords);
         private int _pixelClockPhase;
         private bool _horizontalProgrammed;
         private bool _verticalProgrammed;
@@ -38,13 +38,13 @@ public sealed partial class Arm250
         public int Raster => _line;
         public int HorizontalPixel => _x;
         public int? FrameMasterClocks => _horizontalProgrammed && _verticalProgrammed
-            ? (FieldLength * PixelDivisor * (Interlaced ? C.InterlaceFieldsPerFrame : 1)
-                + C.MasterHalfClocks - 1) / C.MasterHalfClocks : null;
+            ? (FieldLength * PixelDivisor * (Interlaced ? Arm250VidcConstants.InterlaceFieldsPerFrame : 1)
+                + Arm250VidcConstants.MasterHalfClocks - 1) / Arm250VidcConstants.MasterHalfClocks : null;
         public double? FramesPerSecond => FrameMasterClocks is { } clocks
-            ? (double)C.DefaultVideoClockHz / clocks : null;
+            ? (double)Arm250VidcConstants.DefaultVideoClockHz / clocks : null;
 
-        private uint Register(Arm250VidcRegister register) => _registers[(int)register >> C.RegisterIndexShift];
-        private int Timing(Arm250VidcRegister register) => (int)((Register(register) >> C.TimingShift) & C.TimingMask);
+        private uint Register(Arm250VidcRegister register) => _registers[(int)register >> Arm250VidcConstants.RegisterIndexShift];
+        private int Timing(Arm250VidcRegister register) => (int)((Register(register) >> Arm250VidcConstants.TimingShift) & Arm250VidcConstants.TimingMask);
         private int HorizontalPeriod { get; set; }
         private int VerticalPeriod { get; set; }
         private int HorizontalDisplayStart { get; set; }
@@ -72,29 +72,29 @@ public sealed partial class Arm250
         private void RefreshTimings()
         {
             Control = Register(Arm250VidcRegister.Control);
-            Depth = (int)((Control >> C.DepthShift) & C.DepthMask);
+            Depth = (int)((Control >> Arm250VidcConstants.DepthShift) & Arm250VidcConstants.DepthMask);
             BitsPerPixel = 1 << Depth;
             PixelMask = (1u << BitsPerPixel) - 1;
-            Interlaced = (Control & C.InterlaceEnable) != 0;
-            PixelDivisor = C.PixelHalfClocks[(int)(Control & C.PixelClockMask)];
-            DmaTrigger = (int)((Control >> C.DmaRequestShift) & C.DmaRequestMask);
-            HorizontalPeriod = (Timing(Arm250VidcRegister.HorizontalCycle) + 1) * C.HorizontalUnits;
+            Interlaced = (Control & Arm250VidcConstants.InterlaceEnable) != 0;
+            PixelDivisor = Arm250VidcConstants.PixelHalfClocks[(int)(Control & Arm250VidcConstants.PixelClockMask)];
+            DmaTrigger = (int)((Control >> Arm250VidcConstants.DmaRequestShift) & Arm250VidcConstants.DmaRequestMask);
+            HorizontalPeriod = (Timing(Arm250VidcRegister.HorizontalCycle) + 1) * Arm250VidcConstants.HorizontalUnits;
             VerticalPeriod = Timing(Arm250VidcRegister.VerticalCycle) + 1;
-            HorizontalSyncEnd = (Timing(Arm250VidcRegister.HorizontalSync) + 1) * C.HorizontalUnits;
-            HorizontalDisplayStart = Timing(Arm250VidcRegister.HorizontalDisplayStart) * C.HorizontalUnits + C.DisplayOffsets[Depth];
-            HorizontalDisplayEnd = Timing(Arm250VidcRegister.HorizontalDisplayEnd) * C.HorizontalUnits + C.DisplayOffsets[Depth];
-            HorizontalBorderStart = Timing(Arm250VidcRegister.HorizontalBorderStart) * C.HorizontalUnits + 1;
-            HorizontalBorderEnd = Timing(Arm250VidcRegister.HorizontalBorderEnd) * C.HorizontalUnits + 1;
+            HorizontalSyncEnd = (Timing(Arm250VidcRegister.HorizontalSync) + 1) * Arm250VidcConstants.HorizontalUnits;
+            HorizontalDisplayStart = Timing(Arm250VidcRegister.HorizontalDisplayStart) * Arm250VidcConstants.HorizontalUnits + Arm250VidcConstants.DisplayOffsets[Depth];
+            HorizontalDisplayEnd = Timing(Arm250VidcRegister.HorizontalDisplayEnd) * Arm250VidcConstants.HorizontalUnits + Arm250VidcConstants.DisplayOffsets[Depth];
+            HorizontalBorderStart = Timing(Arm250VidcRegister.HorizontalBorderStart) * Arm250VidcConstants.HorizontalUnits + 1;
+            HorizontalBorderEnd = Timing(Arm250VidcRegister.HorizontalBorderEnd) * Arm250VidcConstants.HorizontalUnits + 1;
             VerticalDisplayStart = Timing(Arm250VidcRegister.VerticalDisplayStart) + 1;
             VerticalDisplayEnd = Timing(Arm250VidcRegister.VerticalDisplayEnd) + 1;
             VerticalBorderStart = Timing(Arm250VidcRegister.VerticalBorderStart) + 1;
             VerticalBorderEnd = Timing(Arm250VidcRegister.VerticalBorderEnd) + 1;
             VerticalCursorStart = Timing(Arm250VidcRegister.VerticalCursorStart) + 1;
             VerticalCursorEnd = Timing(Arm250VidcRegister.VerticalCursorEnd) + 1;
-            CursorStart = (int)((Register(Arm250VidcRegister.HorizontalCursor) >> C.CursorShift) & C.CursorMask) + C.CursorOffset;
+            CursorStart = (int)((Register(Arm250VidcRegister.HorizontalCursor) >> Arm250VidcConstants.CursorShift) & Arm250VidcConstants.CursorMask) + Arm250VidcConstants.CursorOffset;
             FieldLength = HorizontalPeriod * VerticalPeriod;
-            if (Interlaced) FieldLength += Timing(Arm250VidcRegister.HorizontalInterlace) * C.HorizontalUnits;
-            VideoWordsPerRaster = (Math.Max(0, HorizontalDisplayEnd - HorizontalDisplayStart) * BitsPerPixel + C.WordBits - 1) / C.WordBits;
+            if (Interlaced) FieldLength += Timing(Arm250VidcRegister.HorizontalInterlace) * Arm250VidcConstants.HorizontalUnits;
+            VideoWordsPerRaster = (Math.Max(0, HorizontalDisplayEnd - HorizontalDisplayStart) * BitsPerPixel + Arm250VidcConstants.WordBits - 1) / Arm250VidcConstants.WordBits;
         }
 
         public void Reset()
@@ -114,9 +114,9 @@ public sealed partial class Arm250
             Flyback = true;
             VideoDmaRequest = CursorDmaRequest = false;
             SoundDmaRequest = true;
-            _drawingWidth = _completedWidth = C.DefaultWidth;
-            _drawingHeight = _completedHeight = C.DefaultHeight;
-            _drawing = new byte[_drawingWidth * _drawingHeight * C.PixelBytes];
+            _drawingWidth = _completedWidth = Arm250VidcConstants.DefaultWidth;
+            _drawingHeight = _completedHeight = Arm250VidcConstants.DefaultHeight;
+            _drawing = new byte[_drawingWidth * _drawingHeight * Arm250VidcConstants.PixelBytes];
             _completed = new byte[_drawing.Length];
             RefreshTimings();
             ResetSound();
@@ -124,18 +124,18 @@ public sealed partial class Arm250
 
         public void Write(uint value)
         {
-            var register = (Arm250VidcRegister)((value >> C.RegisterAddressShift) & C.RegisterAddressMask);
-            _registers[(int)register >> C.RegisterIndexShift] = value;
+            var register = (Arm250VidcRegister)((value >> Arm250VidcConstants.RegisterAddressShift) & Arm250VidcConstants.RegisterAddressMask);
+            _registers[(int)register >> Arm250VidcConstants.RegisterIndexShift] = value;
             if (register <= Arm250VidcRegister.CursorLast)
             {
-                var index = (int)register >> C.RegisterIndexShift;
+                var index = (int)register >> Arm250VidcConstants.RegisterIndexShift;
                 _palette[index] = Rgb(value);
-                if (index < C.PaletteEntries) RefreshExtendedPalette(index);
+                if (index < Arm250VidcConstants.PaletteEntries) RefreshExtendedPalette(index);
             }
             else if (register is >= Arm250VidcRegister.StereoFirst and <= Arm250VidcRegister.StereoLast)
             {
-                var channel = (((int)register >> C.RegisterIndexShift) - 1) & C.StereoPositionMask;
-                _stereo[channel] = (byte)(value & C.StereoPositionMask);
+                var channel = (((int)register >> Arm250VidcConstants.RegisterIndexShift) - 1) & Arm250VidcConstants.StereoPositionMask;
+                _stereo[channel] = (byte)(value & Arm250VidcConstants.StereoPositionMask);
             }
             else if (register == Arm250VidcRegister.HorizontalCycle) _horizontalProgrammed = true;
             else if (register == Arm250VidcRegister.VerticalCycle) _verticalProgrammed = true;
@@ -145,20 +145,20 @@ public sealed partial class Arm250
         }
 
         private static int Rgb(uint value) =>
-            ((int)(value & C.PaletteComponentMask) * C.PaletteScale << C.BlueOutputShift) |
-            ((int)((value >> C.PaletteGreenShift) & C.PaletteComponentMask) * C.PaletteScale << C.GreenOutputShift) |
-            (int)((value >> C.PaletteBlueShift) & C.PaletteComponentMask) * C.PaletteScale;
+            ((int)(value & Arm250VidcConstants.PaletteComponentMask) * Arm250VidcConstants.PaletteScale << Arm250VidcConstants.BlueOutputShift) |
+            ((int)((value >> Arm250VidcConstants.PaletteGreenShift) & Arm250VidcConstants.PaletteComponentMask) * Arm250VidcConstants.PaletteScale << Arm250VidcConstants.GreenOutputShift) |
+            (int)((value >> Arm250VidcConstants.PaletteBlueShift) & Arm250VidcConstants.PaletteComponentMask) * Arm250VidcConstants.PaletteScale;
 
         private void RefreshExtendedPalette(int index)
         {
             var value = _registers[index];
-            for (var pen = index; pen < C.ExtendedPaletteEntries; pen += C.PaletteEntries)
+            for (var pen = index; pen < Arm250VidcConstants.ExtendedPaletteEntries; pen += Arm250VidcConstants.PaletteEntries)
             {
-                var red = (int)(value & C.ExtendedRedMask) | ((pen >> C.ExtendedRedSourceShift) & C.ExtendedHighComponent);
-                var green = (int)((value >> C.PaletteGreenShift) & C.ExtendedGreenMask) | ((pen >> C.ExtendedGreenSourceShift) & C.ExtendedGreenHighMask);
-                var blue = (int)((value >> C.PaletteBlueShift) & C.ExtendedBlueMask) | ((pen >> C.ExtendedBlueSourceShift) & C.ExtendedHighComponent);
-                _extendedPalette[pen] = (red * C.PaletteScale << C.BlueOutputShift) |
-                    (green * C.PaletteScale << C.GreenOutputShift) | blue * C.PaletteScale;
+                var red = (int)(value & Arm250VidcConstants.ExtendedRedMask) | ((pen >> Arm250VidcConstants.ExtendedRedSourceShift) & Arm250VidcConstants.ExtendedHighComponent);
+                var green = (int)((value >> Arm250VidcConstants.PaletteGreenShift) & Arm250VidcConstants.ExtendedGreenMask) | ((pen >> Arm250VidcConstants.ExtendedGreenSourceShift) & Arm250VidcConstants.ExtendedGreenHighMask);
+                var blue = (int)((value >> Arm250VidcConstants.PaletteBlueShift) & Arm250VidcConstants.ExtendedBlueMask) | ((pen >> Arm250VidcConstants.ExtendedBlueSourceShift) & Arm250VidcConstants.ExtendedHighComponent);
+                _extendedPalette[pen] = (red * Arm250VidcConstants.PaletteScale << Arm250VidcConstants.BlueOutputShift) |
+                    (green * Arm250VidcConstants.PaletteScale << Arm250VidcConstants.GreenOutputShift) | blue * Arm250VidcConstants.PaletteScale;
             }
         }
 
@@ -166,7 +166,7 @@ public sealed partial class Arm250
         {
             ValidateBurst(words);
             _videoFifo.Supply(words);
-            _videoWordsFetched += C.DmaWords;
+            _videoWordsFetched += Arm250VidcConstants.DmaWords;
             VideoDmaRequest = false;
             RequestVideoData();
         }
@@ -187,7 +187,7 @@ public sealed partial class Arm250
 
         private static void ValidateBurst(ReadOnlySpan<uint> words)
         {
-            if (words.Length != C.DmaWords) throw new ArgumentException(nameof(words));
+            if (words.Length != Arm250VidcConstants.DmaWords) throw new ArgumentException(nameof(words));
         }
 
         public void AdvanceMasterClocks(int clocks)
@@ -195,7 +195,7 @@ public sealed partial class Arm250
             if (clocks <= 0) return;
             AdvanceSound(clocks);
             if (!_horizontalProgrammed || !_verticalProgrammed) return;
-            _pixelClockPhase += clocks * C.MasterHalfClocks;
+            _pixelClockPhase += clocks * Arm250VidcConstants.MasterHalfClocks;
             var divisor = PixelDivisor;
             while (_pixelClockPhase >= divisor)
             {

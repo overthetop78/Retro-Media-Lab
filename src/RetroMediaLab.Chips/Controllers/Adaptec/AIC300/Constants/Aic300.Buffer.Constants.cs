@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants;
 
-public static class Aic300BufferConstants
+internal static class Aic300BufferConstants
 {
     public const int HighByteShift = 8;
     public const int PointerLowMask = 0xff;

@@ -1,6 +1,6 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants.WinchesterDriveConstants;
+using WinchesterDriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants.WinchesterDriveConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Services;
 
@@ -10,7 +10,7 @@ internal sealed partial class WinchesterTrackSignals
     private readonly IAcb4000 chip;
     private readonly Func<int, WinchesterStorage?> storage;
     private readonly uint ownerClock;
-    private readonly uint[] rotation = new uint[C.DriveCount];
+    private readonly uint[] rotation = new uint[WinchesterDriveConstants.DriveCount];
     private readonly TrackCursor[] cache = [new(), new()];
     private readonly List<uint> writtenPulses = [];
     private ulong ownerFraction;
@@ -38,7 +38,7 @@ internal sealed partial class WinchesterTrackSignals
     {
         if (!CanAdvanceIdleClock) throw new InvalidOperationException();
         chip.AdvanceIdleTicks(ticks);
-        ownerFraction += (ulong)ticks * C.ReadClock;
+        ownerFraction += (ulong)ticks * WinchesterDriveConstants.ReadClock;
         AdvanceIdleCells();
     }
 
@@ -46,13 +46,13 @@ internal sealed partial class WinchesterTrackSignals
     {
         var cells = ownerFraction / ownerClock;
         ownerFraction %= ownerClock;
-        for (var unit = 0; unit < C.DriveCount; unit++)
-            rotation[unit] = (uint)(((ulong)rotation[unit] + cells * C.RevolutionsPerSecond) % C.ReadClock);
-        time += cells * C.CellNanoseconds;
+        for (var unit = 0; unit < WinchesterDriveConstants.DriveCount; unit++)
+            rotation[unit] = (uint)(((ulong)rotation[unit] + cells * WinchesterDriveConstants.RevolutionsPerSecond) % WinchesterDriveConstants.ReadClock);
+        time += cells * WinchesterDriveConstants.CellNanoseconds;
         reading = false;
     }
 
-    internal WinchesterTrackSignals(IAcb4000 chip, Func<int, WinchesterStorage?> storage, int ticksPerSecond = C.OwnerClock)
+    internal WinchesterTrackSignals(IAcb4000 chip, Func<int, WinchesterStorage?> storage, int ticksPerSecond = WinchesterDriveConstants.OwnerClock)
     {
         ArgumentNullException.ThrowIfNull(chip);
         ArgumentNullException.ThrowIfNull(storage);
@@ -72,7 +72,7 @@ internal sealed partial class WinchesterTrackSignals
         AdvanceMechanics();
         chip.Tick();
         ApplyDriveSteps();
-        ownerFraction += C.ReadClock;
+        ownerFraction += WinchesterDriveConstants.ReadClock;
         if (!chip.Bus.Busy && writingImage is null)
         {
             // No sequencer can consume or emit cells while the bus is free. Preserve the
@@ -89,18 +89,18 @@ internal sealed partial class WinchesterTrackSignals
         UpdateActivity();
     }
 
-    private uint Phase(int unit) => (uint)((ulong)rotation[unit] * C.NanosecondsPerSecond
-        / ((ulong)C.ReadClock * C.RevolutionsPerSecond));
+    private uint Phase(int unit) => (uint)((ulong)rotation[unit] * WinchesterDriveConstants.NanosecondsPerSecond
+        / ((ulong)WinchesterDriveConstants.ReadClock * WinchesterDriveConstants.RevolutionsPerSecond));
 
     private void ClockCell()
     {
         var unit = selectedUnit;
-        var selected = unit < C.DriveCount ? drives[unit].Storage : null;
+        var selected = unit < WinchesterDriveConstants.DriveCount ? drives[unit].Storage : null;
         var phase = selected is null ? 0 : Phase(unit);
         var cylinder = selectedCylinder;
         var head = selectedWriteHead;
-        chip.SetIndex(selected is not null && phase < C.IndexPulseNanoseconds);
-        var pulse = chip.ClockWriteCell(selected is not null && phase < C.IndexPulseNanoseconds);
+        chip.SetIndex(selected is not null && phase < WinchesterDriveConstants.IndexPulseNanoseconds);
+        var pulse = chip.ClockWriteCell(selected is not null && phase < WinchesterDriveConstants.IndexPulseNanoseconds);
         if (writeGate && selected is not null)
         {
             if (writingImage is not null && (writingUnit != unit || writingCylinder != cylinder
@@ -129,12 +129,12 @@ internal sealed partial class WinchesterTrackSignals
             readUnit = unit;
         }
         else reading = false;
-        for (var drive = 0; drive < C.DriveCount; drive++)
+        for (var drive = 0; drive < WinchesterDriveConstants.DriveCount; drive++)
         {
-            rotation[drive] += C.RevolutionsPerSecond;
-            if (rotation[drive] >= C.ReadClock) rotation[drive] -= C.ReadClock;
+            rotation[drive] += WinchesterDriveConstants.RevolutionsPerSecond;
+            if (rotation[drive] >= WinchesterDriveConstants.ReadClock) rotation[drive] -= WinchesterDriveConstants.ReadClock;
         }
-        time += C.CellNanoseconds;
+        time += WinchesterDriveConstants.CellNanoseconds;
     }
 
     /// <summary>Publie aussi une écriture interrompue ; ne détruit aucun média ou cœur emprunté.</summary>
@@ -156,8 +156,8 @@ internal sealed partial class WinchesterTrackSignals
         if (writingImage is not { } image) return;
         var duration = checked((uint)(time - writeStart));
         if (duration != 0)
-            image.WriteTrackWindow(writingCylinder, writingHead, C.TrackEncoding,
-                C.CellNanoseconds, C.RevolutionNanoseconds, writingPhase,
+            image.WriteTrackWindow(writingCylinder, writingHead, WinchesterDriveConstants.TrackEncoding,
+                WinchesterDriveConstants.CellNanoseconds, WinchesterDriveConstants.RevolutionNanoseconds, writingPhase,
                 duration, writtenPulses, includeEndingInstant: false);
         // On failure, keep the pending pulses for the owner; never report a lost write as published.
         cache[writingUnit].Clear();
@@ -177,9 +177,9 @@ internal sealed partial class WinchesterTrackSignals
         internal void Select(IEmulationDiskImage source, int track, int side)
         {
             if (ReferenceEquals(source, image) && track == cylinder && side == head) return;
-            var revolution = source.ReadTrack(track, side, C.TrackEncoding,
-                C.CellNanoseconds, C.RevolutionNanoseconds).Revolutions[0];
-            if (revolution.IndexTimeNanoseconds != C.RevolutionNanoseconds) throw new ArgumentException(nameof(source));
+            var revolution = source.ReadTrack(track, side, WinchesterDriveConstants.TrackEncoding,
+                WinchesterDriveConstants.CellNanoseconds, WinchesterDriveConstants.RevolutionNanoseconds).Revolutions[0];
+            if (revolution.IndexTimeNanoseconds != WinchesterDriveConstants.RevolutionNanoseconds) throw new ArgumentException(nameof(source));
             var positions = new uint[revolution.FluxIntervalsNanoseconds.Count];
             uint position = 0;
             for (var index = 0; index < positions.Length; index++)
@@ -199,14 +199,14 @@ internal sealed partial class WinchesterTrackSignals
         {
             if (phase < previousPhase) next = 0;
             previousPhase = phase;
-            var lower = (long)phase - C.HalfCellNanoseconds;
-            var upper = (long)phase + C.HalfCellNanoseconds;
+            var lower = (long)phase - WinchesterDriveConstants.HalfCellNanoseconds;
+            var upper = (long)phase + WinchesterDriveConstants.HalfCellNanoseconds;
             while (next < pulses.Length && pulses[next] <= lower) next++;
             var value = false;
             while (next < pulses.Length && pulses[next] <= upper) { value = true; next++; }
             // The sampling window crosses INDEX; intervals encode a transition at index as the period's end.
-            if (pulses.Length != 0 && lower < 0 && pulses[^1] > C.RevolutionNanoseconds + lower) value = true;
-            if (pulses.Length != 0 && upper > C.RevolutionNanoseconds && pulses[0] <= upper - C.RevolutionNanoseconds) value = true;
+            if (pulses.Length != 0 && lower < 0 && pulses[^1] > WinchesterDriveConstants.RevolutionNanoseconds + lower) value = true;
+            if (pulses.Length != 0 && upper > WinchesterDriveConstants.RevolutionNanoseconds && pulses[0] <= upper - WinchesterDriveConstants.RevolutionNanoseconds) value = true;
             return value;
         }
 

@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Enums;
+using RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Contracts;
 
 namespace RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Contracts;
 

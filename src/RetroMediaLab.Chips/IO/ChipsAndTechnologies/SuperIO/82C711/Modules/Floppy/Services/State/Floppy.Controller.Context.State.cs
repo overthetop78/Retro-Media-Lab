@@ -1,0 +1,94 @@
+using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Modules.Floppy.Enums;
+using FloppyConstants = RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Modules.Floppy.Constants.FloppyControllerConstants;
+
+namespace RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Modules.Floppy.Services;
+
+internal sealed partial class FloppyController
+{
+    internal ref struct ContextState
+    {
+        internal bool _busDataRegister;
+        internal bool _busDma;
+        internal FloppyControllerBusAccess _busReadAccess;
+        internal bool _busReading;
+        internal int _busReadOffset;
+        internal byte _busReadValue;
+        internal byte _busWriteValue;
+        internal bool _busWriting;
+        internal int _clock;
+        internal bool _closeAfterWord;
+        internal FloppyControllerCommand _command;
+        internal bool _controlMark;
+        internal int _crcOffset;
+        internal byte _cylinder;
+        internal bool _dataError;
+        internal byte _dataLatch;
+        internal long _delay;
+        internal bool _dmaAcknowledged;
+        internal bool _dmaSuppressed;
+        internal bool _drivePreparationWaiting;
+        internal int _expected;
+        internal bool _faultReset;
+        internal bool _fieldClocksValid;
+        internal FloppyControllerContextValues<byte> _formatId;
+        internal int _head;
+        internal byte _hostData;
+        internal bool _hostDataReady;
+        internal int _hostLength;
+        internal int _hostOffset;
+        internal FloppyControllerContextValues<byte> _id;
+        internal int _idOffset;
+        internal int _indexCount;
+        internal bool _indexPin;
+        internal long _indexSkipClocks;
+        internal bool _irq;
+        internal int _length;
+        internal FloppyControllerContextValues<bool> _loaded;
+        internal byte _logicalHead;
+        internal bool _mfmOutput;
+        internal FloppyControllerModel _model;
+        internal int _offset;
+        internal int _parameterCount;
+        internal FloppyControllerContextValues<byte> _parameters;
+        internal FloppyControllerPhase _phase;
+        internal long _powerDelay;
+        internal FloppyControllerPowerState _powerState;
+        internal FloppyControllerDataRate _rate;
+        internal FloppyControllerContextValues<long> _readBytes;
+        internal ushort _readCrc;
+        internal byte _record;
+        internal long _registerTicks;
+        internal bool _request;
+        internal bool _resetAsserted;
+        internal int _resultCount;
+        internal bool _resultInterrupt;
+        internal int _resultOffset;
+        internal FloppyControllerContextValues<byte> _results;
+        internal bool _sawId;
+        internal bool _scanEqual;
+        internal bool _scanSatisfied;
+        internal FloppyControllerSerialPhase _serialPhase;
+        internal byte _size;
+        internal bool _skipField;
+        internal bool _stickyDrq;
+        internal int _syncGapCells;
+        internal bool _tcPin;
+        internal bool _terminalCount;
+        internal int _trackFields;
+        internal byte _trackStatus1;
+        internal byte _trackStatus2;
+        internal int _unit;
+        internal FloppyControllerContextValues<long> _unload;
+        internal bool _writeClockPin;
+        internal int _writeCount;
+        internal ushort _writeCrc;
+        internal int _writeGapCells;
+        internal FloppyControllerWritePhase _writePhase;
+        internal FloppyControllerContextValues<long> _writtenBytes;
+        internal bool _writtenDataWord;
+        internal byte _wrongCylinder;
+        internal FloppyControllerReadChannel.ContextState Reader;
+        internal FloppyControllerWriteChannel.ContextState Writer;
+        internal FloppyControllerDriveControl.ContextState Drives;
+    }
+}

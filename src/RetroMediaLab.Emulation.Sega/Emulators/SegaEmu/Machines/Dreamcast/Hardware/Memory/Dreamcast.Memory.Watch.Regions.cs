@@ -1,6 +1,7 @@
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Memory;
 
@@ -15,18 +16,18 @@ internal sealed unsafe partial class DreamcastMemoryMap
         protected override partial void ProtectMemory(uint address, uint size)
         {
             size = Math.Min(Sh4Machine.Platform.AramSize - address, size) & ~PageMask;
-            Sh4VirtualMemory.LockRegion((nuint)(AicaInterface.Ram + address), size);
+            Sh4Machine.LockMemoryRegion((nuint)(AicaInterface.Ram + address), size);
         }
 
         protected override partial void UnprotectMemory(uint address, uint size)
         {
             size = Math.Min(Sh4Machine.Platform.AramSize - address, size) & ~PageMask;
-            Sh4VirtualMemory.UnlockRegion((nuint)(AicaInterface.Ram + address), size);
+            Sh4Machine.UnlockMemoryRegion((nuint)(AicaInterface.Ram + address), size);
         }
 
         protected override partial uint GetMemoryOffset(nuint pointer)
         {
-            nuint offset = Sh4VirtualMemory.Untag(pointer) - Sh4VirtualMemory.Untag((nuint)AicaInterface.Ram);
+            nuint offset = Sh4Machine.UntagMemoryPointer(pointer) - Sh4Machine.UntagMemoryPointer((nuint)AicaInterface.Ram);
             if (offset >= Sh4Machine.Platform.AramSize)
                 return uint.MaxValue;
             return (uint)offset;
@@ -37,26 +38,26 @@ internal sealed unsafe partial class DreamcastMemoryMap
     {
         protected override partial void ProtectMemory(uint address, uint size)
         {
-            if (PvrMemory.ElanRamSize != 0)
+            if (HollyChip.GraphicsElanRamSize != 0)
             {
-                size = Math.Min(PvrMemory.ElanRamSize - address, size) & ~PageMask;
-                Sh4VirtualMemory.LockRegion((nuint)(PvrMemory.ElanRam + address), size);
+                size = Math.Min(HollyChip.GraphicsElanRamSize - address, size) & ~PageMask;
+                Sh4Machine.LockMemoryRegion((nuint)(HollyChip.GraphicsElanRam + address), size);
             }
         }
 
         protected override partial void UnprotectMemory(uint address, uint size)
         {
-            if (PvrMemory.ElanRamSize != 0)
+            if (HollyChip.GraphicsElanRamSize != 0)
             {
-                size = Math.Min(PvrMemory.ElanRamSize - address, size) & ~PageMask;
-                Sh4VirtualMemory.UnlockRegion((nuint)(PvrMemory.ElanRam + address), size);
+                size = Math.Min(HollyChip.GraphicsElanRamSize - address, size) & ~PageMask;
+                Sh4Machine.UnlockMemoryRegion((nuint)(HollyChip.GraphicsElanRam + address), size);
             }
         }
 
         protected override partial uint GetMemoryOffset(nuint pointer)
         {
-            nuint offset = Sh4VirtualMemory.Untag(pointer) - Sh4VirtualMemory.Untag((nuint)PvrMemory.ElanRam);
-            if (offset >= PvrMemory.ElanRamSize)
+            nuint offset = Sh4Machine.UntagMemoryPointer(pointer) - Sh4Machine.UntagMemoryPointer((nuint)HollyChip.GraphicsElanRam);
+            if (offset >= HollyChip.GraphicsElanRamSize)
                 return uint.MaxValue;
             return (uint)offset;
         }

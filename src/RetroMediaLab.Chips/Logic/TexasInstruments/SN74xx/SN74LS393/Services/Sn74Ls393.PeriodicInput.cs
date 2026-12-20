@@ -1,5 +1,5 @@
 using System.Numerics;
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS393.Constants.Sn74Ls393Constants;
+using Sn74Ls393Constants = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS393.Constants.Sn74Ls393Constants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS393.Services;
 
@@ -15,7 +15,7 @@ public sealed partial class Sn74Ls393
         var state = Get(channel);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(nextFallingNanoseconds, _timeNanoseconds);
         ArgumentOutOfRangeException.ThrowIfLessThan(periodNanoseconds,
-            (C.NanosecondsPerSecond + C.MaximumClockFrequency - 1) / C.MaximumClockFrequency);
+            (Sn74Ls393Constants.NanosecondsPerSecond + Sn74Ls393Constants.MaximumClockFrequency - 1) / Sn74Ls393Constants.MaximumClockFrequency);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(highNanoseconds);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(highNanoseconds, periodNanoseconds);
         if (nextFallingNanoseconds - _timeNanoseconds > periodNanoseconds)
@@ -82,7 +82,7 @@ public sealed partial class Sn74Ls393
                 // Both external falling inputs are presented before any of
                 // their delayed outputs can resolve. Binding changes received
                 // from an earlier response take effect before this input.
-                for (var channel = 0; channel < C.Channels; channel++)
+                for (var channel = 0; channel < Sn74Ls393Constants.Channels; channel++)
                 {
                     var state = _channels[channel];
                     if (state.Period == 0 || state.NextFall != next) continue;
@@ -127,7 +127,7 @@ public sealed partial class Sn74Ls393
         {
             state.QaRises = checked(state.QaRises + periods / 2
                 + (((periods & 1) != 0 && (state.Outputs & 1) == 0) ? 1 : 0));
-            state.Outputs = (byte)((state.Outputs + (periods & C.OutputMask)) & C.OutputMask);
+            state.Outputs = (byte)((state.Outputs + (periods & Sn74Ls393Constants.OutputMask)) & Sn74Ls393Constants.OutputMask);
         }
         state.LastFall = last;
         state.NextFall = Future(last, state.Period);
@@ -139,7 +139,7 @@ public sealed partial class Sn74Ls393
     {
         if (_nextEvent != 0 || _nextEventChanged is not null || target < _maximumRippleNanoseconds) return false;
         var end = target;
-        for (var channel = 0; channel < C.Channels; channel++)
+        for (var channel = 0; channel < Sn74Ls393Constants.Channels; channel++)
         {
             var state = _channels[channel];
             if (state.Period < _maximumRippleNanoseconds || state.NextFall == 0) return false;
@@ -187,7 +187,7 @@ public sealed partial class Sn74Ls393
         if (!state.ClearHigh)
         {
             state.QaRises += periods / 2 + (((periods & 1) != 0 && (state.Outputs & 1) == 0) ? 1 : 0);
-            state.Outputs = (byte)((state.Outputs + (periods & C.OutputMask)) & C.OutputMask);
+            state.Outputs = (byte)((state.Outputs + (periods & Sn74Ls393Constants.OutputMask)) & Sn74Ls393Constants.OutputMask);
         }
         state.LastFall = state.NextFall + (periods - 1) * state.Period;
         state.NextFall = Future(state.LastFall, state.Period);
@@ -201,7 +201,7 @@ public sealed partial class Sn74Ls393
         var pending = first.Pending | second.Pending;
         if ((first.Pending != 0 && second.Pending != 0) || (pending & (pending - 1)) != 0)
             return Earlier(next, _nextEvent);
-        for (var channel = 0; channel < C.Channels; channel++)
+        for (var channel = 0; channel < Sn74Ls393Constants.Channels; channel++)
         {
             var state = _channels[channel];
             if (state.Period == 0 || state.NextFall == 0 || state.ClearHigh) continue;
@@ -215,7 +215,7 @@ public sealed partial class Sn74Ls393
                 else
                 {
                     if (state.Pending == 1 && (word & 1) == 0) qaRises++;
-                    word = (byte)((word + state.Pending) & C.OutputMask);
+                    word = (byte)((word + state.Pending) & Sn74Ls393Constants.OutputMask);
                 }
             }
             var observed = state.EffectiveObserved;
@@ -224,8 +224,8 @@ public sealed partial class Sn74Ls393
                 var bit = BitOperations.TrailingZeroCount((uint)observed);
                 var step = 1 << bit;
                 var clocks = step - (word & (step - 1));
-                var delay = bit == 0 ? _toggleDelays[(word & 1) * C.Stages]
-                    : _toggleDelays[C.Stages] + _toggleDelays[C.RippleOffsetBase + bit];
+                var delay = bit == 0 ? _toggleDelays[(word & 1) * Sn74Ls393Constants.Stages]
+                    : _toggleDelays[Sn74Ls393Constants.Stages] + _toggleDelays[Sn74Ls393Constants.RippleOffsetBase + bit];
                 next = Earlier(next, FutureOutputTime(state, clocks, delay));
             }
             var requested = state.RequestedQaClock - qaRises;

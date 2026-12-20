@@ -1,11 +1,11 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Constants.A3020BoardConstants;
+using A3020BoardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Constants.A3020BoardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Services;
 
 internal partial class A3020Board
 {
     private readonly List<short> _audio = [];
-    private readonly double _speakerFilter = 1 - Math.Exp(-2 * Math.PI * C.SpeakerFilterHz / C.AudioSampleRate);
+    private readonly double _speakerFilter = 1 - Math.Exp(-2 * Math.PI * A3020BoardConstants.SpeakerFilterHz / A3020BoardConstants.AudioSampleRate);
     private int _audioPhase;
     private double _speakerLeft;
     private double _speakerRight;
@@ -20,9 +20,9 @@ internal partial class A3020Board
 
     private void AdvanceAudio(int masterTicks)
     {
-        _audioPhase += masterTicks * C.AudioSampleRate;
-        if (_audioPhase < C.MasterClockHz) return;
-        _audioPhase -= C.MasterClockHz;
+        _audioPhase += masterTicks * A3020BoardConstants.AudioSampleRate;
+        if (_audioPhase < A3020BoardConstants.MasterClockHz) return;
+        _audioPhase -= A3020BoardConstants.MasterClockHz;
         var (left, right) = _vidc.TakeAudioSample();
         _speakerLeft += _speakerFilter * (left - _speakerLeft);
         _speakerRight += _speakerFilter * (right - _speakerRight);

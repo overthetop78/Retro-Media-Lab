@@ -1,12 +1,12 @@
 using RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Enums;
-using C = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
+using Mc6854Constants = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
 
 namespace RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Services;
 
 public sealed partial class Mc6854
 {
     private readonly record struct TransmitByte(byte Value, bool Last);
-    private readonly TransmitByte[] _transmit = new TransmitByte[C.FifoSize];
+    private readonly TransmitByte[] _transmit = new TransmitByte[Mc6854Constants.FifoSize];
     private readonly List<byte> _outgoing = new();
     private int _transmitHead;
     private int _transmitCount;
@@ -26,7 +26,7 @@ public sealed partial class Mc6854
     private uint _transmitShift;
     private int _transmitBits;
     private int _transmitOnes;
-    private ushort _transmitCrc = C.CrcInitial;
+    private ushort _transmitCrc = Mc6854Constants.CrcInitial;
     private bool _lastFlagAvailable;
     private bool _markIdlePrefix;
 
@@ -48,7 +48,7 @@ public sealed partial class Mc6854
         _stableIdle = false;
         var wasTransmitting = _transmitting;
         var bit = true;
-        if (!_resetAsserted && (_control1 & C.TransmitReset) == 0)
+        if (!_resetAsserted && (_control1 & Mc6854Constants.TransmitReset) == 0)
         {
             if (TransmitIsMarkIdle)
             {
@@ -58,7 +58,7 @@ public sealed partial class Mc6854
             else
                 bit = TransmitBit();
         }
-        if ((_control4 & C.Nrzi) != 0)
+        if ((_control4 & Mc6854Constants.Nrzi) != 0)
         {
             // Le codage NRZI ajoute le retard d’un bit décrit par Motorola.
             _txData = _nrziLevel;
@@ -68,9 +68,9 @@ public sealed partial class Mc6854
         else
             _txData = bit;
         TransmitLoopBit();
-        if ((_control2 & C.Rts) == 0 && !_transmitting && !wasTransmitting && _transmitCount == 0)
+        if ((_control2 & Mc6854Constants.Rts) == 0 && !_transmitting && !wasTransmitting && _transmitCount == 0)
         {
-            if (_rtsAsserted && ++_rtsReleaseBits >= C.RtsReleaseBits)
+            if (_rtsAsserted && ++_rtsReleaseBits >= Mc6854Constants.RtsReleaseBits)
             {
                 _rtsAsserted = false;
                 _transmitOutputsDirty = true;
@@ -91,7 +91,7 @@ public sealed partial class Mc6854
         _transmitting = _underrun = _finishPending = _transmitComplete = _abortRequested = false;
         _transmitShift = 0;
         _transmitBits = _transmitOnes = 0;
-        _transmitCrc = C.CrcInitial;
+        _transmitCrc = Mc6854Constants.CrcInitial;
         _lastFlagAvailable = _markIdlePrefix = false;
         _txData = _nrziLevel = true;
         _transmitOutputsDirty = true;
@@ -99,11 +99,11 @@ public sealed partial class Mc6854
 
     private void WriteTransmit(byte value, bool last)
     {
-        if ((_control1 & C.TransmitReset) != 0 || _resetAsserted || _transmitCount == C.FifoSize)
+        if ((_control1 & Mc6854Constants.TransmitReset) != 0 || _resetAsserted || _transmitCount == Mc6854Constants.FifoSize)
             return;
         var tail = _transmitHead + _transmitCount;
-        if (tail >= C.FifoSize)
-            tail -= C.FifoSize;
+        if (tail >= Mc6854Constants.FifoSize)
+            tail -= Mc6854Constants.FifoSize;
         _transmit[tail] = new(value, last);
         _transmitCount++;
         _transmitOutputsDirty = true;
@@ -114,8 +114,8 @@ public sealed partial class Mc6854
         if (_transmitCount != 0)
         {
             var tail = _transmitHead + _transmitCount - 1;
-            if (tail >= C.FifoSize)
-                tail -= C.FifoSize;
+            if (tail >= Mc6854Constants.FifoSize)
+                tail -= Mc6854Constants.FifoSize;
             _transmit[tail] = _transmit[tail] with { Last = true };
         }
         else if (_prefetchedValid)
@@ -139,7 +139,7 @@ public sealed partial class Mc6854
     // continuent d’être traités, sans recréer un registre de décalage d’un bit constant.
     private bool TransmitIsMarkIdle => _transmitBits == 0 && _transmitPhase == AdlcTransmitPhase.Idle &&
         _transmitCount == 0 && !_transmitting && !_abortRequested && !_loopPrefixZero &&
-        !_markIdlePrefix && (_control2 & C.FlagIdle) == 0 && (_control3 & C.Loop) == 0;
+        !_markIdlePrefix && (_control2 & Mc6854Constants.FlagIdle) == 0 && (_control3 & Mc6854Constants.Loop) == 0;
 
     private bool TransmitBit()
     {
@@ -151,7 +151,7 @@ public sealed partial class Mc6854
         if (_abortRequested)
         {
             _abortRequested = false;
-            QueueRaw(uint.MaxValue, (_control4 & C.ExtendedAbort) != 0 ? C.LongAbortBits : C.ShortAbortBits,
+            QueueRaw(uint.MaxValue, (_control4 & Mc6854Constants.ExtendedAbort) != 0 ? Mc6854Constants.LongAbortBits : Mc6854Constants.ShortAbortBits,
                 AdlcTransmitPhase.Abort);
             _transmitPhase = AdlcTransmitPhase.Idle;
             _transmitting = true;
@@ -172,15 +172,15 @@ public sealed partial class Mc6854
         switch (_transmitPhase)
         {
             case AdlcTransmitPhase.Idle:
-                if (_loopActive && _loopWaitingForData && _transmitCount == 0 && (_control2 & C.FlagIdle) == 0)
+                if (_loopActive && _loopWaitingForData && _transmitCount == 0 && (_control2 & Mc6854Constants.FlagIdle) == 0)
                 {
                     BeginUnderrunAbort();
                     return;
                 }
-                if (_transmitCount == 0 || ((_control3 & C.Loop) != 0 && !_loopActive))
+                if (_transmitCount == 0 || ((_control3 & Mc6854Constants.Loop) != 0 && !_loopActive))
                 {
-                    if ((_control2 & C.FlagIdle) != 0)
-                        QueueRaw(C.Flag, C.BitsPerOctet, AdlcTransmitPhase.OpeningFlag);
+                    if ((_control2 & Mc6854Constants.FlagIdle) != 0)
+                        QueueRaw(Mc6854Constants.Flag, Mc6854Constants.BitsPerOctet, AdlcTransmitPhase.OpeningFlag);
                     else
                     {
                         QueueRaw(_markIdlePrefix ? 0U : 1U, 1, AdlcTransmitPhase.Idle);
@@ -191,13 +191,13 @@ public sealed partial class Mc6854
                 _transmitting = true;
                 _transmitOutputsDirty = true;
                 _transmitField = AdlcFrameField.Address;
-                _transmitCrc = C.CrcInitial;
+                _transmitCrc = Mc6854Constants.CrcInitial;
                 _transmitOnes = 0;
                 _outgoing.Clear();
                 _transmitPhase = AdlcTransmitPhase.Data;
-                if (!_lastFlagAvailable || (_control4 & C.DoubleFlag) != 0)
+                if (!_lastFlagAvailable || (_control4 & Mc6854Constants.DoubleFlag) != 0)
                 {
-                    QueueRaw(C.Flag, C.BitsPerOctet, AdlcTransmitPhase.OpeningFlag);
+                    QueueRaw(Mc6854Constants.Flag, Mc6854Constants.BitsPerOctet, AdlcTransmitPhase.OpeningFlag);
                     return;
                 }
                 LoadTransmitWord();
@@ -206,11 +206,11 @@ public sealed partial class Mc6854
                 LoadTransmitWord();
                 return;
             case AdlcTransmitPhase.FrameCheck:
-                QueueStuffed((ushort)~_transmitCrc, C.FcsBits, AdlcTransmitPhase.FrameCheck);
+                QueueStuffed((ushort)~_transmitCrc, Mc6854Constants.FcsBits, AdlcTransmitPhase.FrameCheck);
                 _transmitPhase = AdlcTransmitPhase.ClosingFlag;
                 return;
             case AdlcTransmitPhase.ClosingFlag:
-                QueueRaw(C.Flag, C.BitsPerOctet, AdlcTransmitPhase.ClosingFlag);
+                QueueRaw(Mc6854Constants.Flag, Mc6854Constants.BitsPerOctet, AdlcTransmitPhase.ClosingFlag);
                 _transmitPhase = AdlcTransmitPhase.Idle;
                 return;
             default:
@@ -237,7 +237,7 @@ public sealed partial class Mc6854
         var next = _prefetchedValid ? _prefetched : PopTransmit();
         _prefetchedValid = false;
         _loopWaitingForData = false;
-        var width = FieldLength(_transmitField, C.TransmitWordLengthShift);
+        var width = FieldLength(_transmitField, Mc6854Constants.TransmitWordLengthShift);
         var value = (byte)(next.Value & ((1 << width) - 1));
         _transmitField = NextField(_transmitField, next.Value);
         _outgoing.Add(value);
@@ -259,7 +259,7 @@ public sealed partial class Mc6854
 
     private void PrefetchTransmitWord()
     {
-        if (_resetAsserted || (_control1 & C.TransmitReset) != 0 || _abortRequested ||
+        if (_resetAsserted || (_control1 & Mc6854Constants.TransmitReset) != 0 || _abortRequested ||
             _queuedPhase != AdlcTransmitPhase.Data || _transmitBits != 1 ||
             _transmitPhase != AdlcTransmitPhase.Data || _finishPending || _prefetchedValid)
             return;
@@ -274,7 +274,7 @@ public sealed partial class Mc6854
         else
         {
             _underrun = true;
-            _acknowledgedTransmit &= unchecked((byte)~C.TransmitUnderrun);
+            _acknowledgedTransmit &= unchecked((byte)~Mc6854Constants.TransmitUnderrun);
             RequestAbort();
         }
     }
@@ -283,10 +283,10 @@ public sealed partial class Mc6854
     {
         _statusDirty = true;
         _underrun = true;
-        _acknowledgedTransmit &= unchecked((byte)~C.TransmitUnderrun);
+        _acknowledgedTransmit &= unchecked((byte)~Mc6854Constants.TransmitUnderrun);
         RequestAbort();
         _abortRequested = false;
-        QueueRaw(uint.MaxValue, (_control4 & C.ExtendedAbort) != 0 ? C.LongAbortBits : C.ShortAbortBits,
+        QueueRaw(uint.MaxValue, (_control4 & Mc6854Constants.ExtendedAbort) != 0 ? Mc6854Constants.LongAbortBits : Mc6854Constants.ShortAbortBits,
             AdlcTransmitPhase.Abort);
         _transmitPhase = AdlcTransmitPhase.Idle;
         _transmitting = true;
@@ -313,7 +313,7 @@ public sealed partial class Mc6854
                 _transmitShift |= 1U << _transmitBits;
             _transmitBits++;
             _transmitOnes = bit ? _transmitOnes + 1 : 0;
-            if (_transmitOnes == C.StuffingOnes)
+            if (_transmitOnes == Mc6854Constants.StuffingOnes)
             {
                 _transmitBits++;
                 _transmitOnes = 0;
@@ -326,7 +326,7 @@ public sealed partial class Mc6854
         if (_queuedPhase == AdlcTransmitPhase.OpeningFlag)
         {
             _lastFlagAvailable = true;
-            if (_loopActive && (_control3 & C.Test) == 0)
+            if (_loopActive && (_control3 & Mc6854Constants.Test) == 0)
             {
                 _statusDirty = true;
                 _loopActive = false;
@@ -346,21 +346,21 @@ public sealed partial class Mc6854
             return;
         _statusDirty = true;
         _transmitComplete = true;
-        _acknowledgedTransmit &= unchecked((byte)~C.TransmitAvailable);
+        _acknowledgedTransmit &= unchecked((byte)~Mc6854Constants.TransmitAvailable);
         _transmitting = false;
         _transmitOutputsDirty = true;
         _finishPending = false;
         _lastFlagAvailable = _queuedPhase == AdlcTransmitPhase.ClosingFlag;
-        _markIdlePrefix = (_control3 & C.ZeroIdle) != 0;
-        if (_queuedPhase == AdlcTransmitPhase.Abort && (_control3 & C.Loop) != 0)
-            _control3 &= unchecked((byte)~C.Test);
-        if (_loopActive && (_control3 & C.Test) == 0)
+        _markIdlePrefix = (_control3 & Mc6854Constants.ZeroIdle) != 0;
+        if (_queuedPhase == AdlcTransmitPhase.Abort && (_control3 & Mc6854Constants.Loop) != 0)
+            _control3 &= unchecked((byte)~Mc6854Constants.Test);
+        if (_loopActive && (_control3 & Mc6854Constants.Test) == 0)
             _loopActive = false;
         if (_queuedPhase == AdlcTransmitPhase.ClosingFlag)
         {
             var frame = _outgoing.ToArray();
             _outgoing.Clear();
-            if ((_control3 & (C.Loop | C.Test)) != C.Test)
+            if ((_control3 & (Mc6854Constants.Loop | Mc6854Constants.Test)) != Mc6854Constants.Test)
                 FrameTransmitted?.Invoke(frame);
         }
     }

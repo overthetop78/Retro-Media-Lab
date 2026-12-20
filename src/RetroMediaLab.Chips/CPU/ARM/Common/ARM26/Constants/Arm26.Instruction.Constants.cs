@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants;
 
-public static partial class Arm26Constants
+internal static partial class Arm26Constants
 {
     public const int ConditionShift = 28;
     public const uint ConditionMask = 0xf0000000;

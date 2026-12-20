@@ -1,5 +1,4 @@
-using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using RetroMediaLab.Chips.CPU.ARM.ARM250.Modules.VLSI.MEMC.Common.Enums;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Interfaces;
 using RetroMediaLab.Emulation.HardDisks;
 using ArchimedesFunctions = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Functions.ArchimedesMachineFunctions;

@@ -75,6 +75,46 @@
 - Respecter la séparation entre lecture physique ou logique du support, exploration de son contenu et analyse de ses données.
 - Ne pas déplacer arbitrairement ces responsabilités dans les projets d'émulation.
 
+### 3.5. Machines, puces et modules intégrés
+
+- Principe d’encapsulation : rien de l’implémentation d’une puce n’est visible ni accessible de l’extérieur, sauf son API publique explicitement définie. Les modules, constantes, états internes, helpers et types d’implémentation restent internes à la puce ; ne pas les rendre publics pour faciliter un raccordement.
+- Chaque dossier `Machines/<Machine>/` possède la carte et les raccordements de sa machine : cartographie mémoire, routes entre composants, interruptions, DMA et ordonnancement.
+- Chaque board est propre à une seule machine. Une variante utilisant des puces différentes possède sa propre board, même si une partie de son code ressemble à celui d’une autre variante. Ne pas utiliser une board générale pour sélectionner plusieurs assemblages matériels par des branches ou des paramètres de modèle.
+- Cette règle s’applique à tous les émulateurs, notamment AcornEmu et SegaEmu ; les chemins Sega ci-dessous sont seulement des exemples.
+- Ranger la board dans le dossier de la machine ou de sa famille, avec le nom de la variante et la nomenclature à points : `SegaEmu/Machines/Dreamcast/Dreamcast.Board.cs`, `SegaEmu/Machines/MasterSystem/MasterSystem.Board.cs`, `SegaEmu/Machines/MasterSystem/MasterSystemII.Board.cs`, `SegaEmu/Machines/MegaDrive/MegaDrive.Board.cs`, `SegaEmu/Machines/MegaDrive/MegaDriveII.Board.cs`, `SegaEmu/Machines/MegaCd/MegaCd.Board.cs`, `SegaEmu/Machines/MegaCd/MegaCdII.Board.cs`.
+- La board possède et raccorde uniquement les composants du montage qu’elle représente. Ne pas placer cet assemblage dans un dossier `Common` partagé entre plusieurs machines ou dans une puce.
+- Deux puces physiquement distinctes ne doivent jamais s’appeler directement, posséder l’instance de l’autre ou accéder à ses modules. La machine réalise leurs routes au moyen des contrats matériels, bus, signaux ou callbacks des puces.
+- Un module intégré physiquement à une puce appartient à cette puce : son code, son état, sa durée de vie et ses raccordements internes restent dans le dossier et sous la responsabilité de la puce propriétaire.
+- Une puce peut appeler ses propres modules internes et assurer leurs échanges. Les modules ne doivent pas communiquer directement avec l’extérieur de leur puce.
+- Tout consommateur extérieur, y compris la carte mère, passe par l’API de la puce propriétaire pour atteindre une fonction de ses modules. Il ne doit ni importer leurs namespaces internes, ni les instancier, ni les appeler directement. Par exemple, la machine appelle Holly, qui donne accès aux fonctions de son PowerVR2.
+- Les consommateurs extérieurs ne doivent pas importer les classes de constantes internes d’une puce. Ils utilisent son API publique et ses contrats matériels. Si une valeur est nécessaire aux échanges, l’exposer explicitement dans ces contrats, sans rendre accessible toute la classe de constantes interne.
+- Un alias `using` ne change pas cette règle : c’est la dépendance vers l’intérieur de la puce qui compte, même lorsque son nom est masqué par un alias explicite.
+- Une référence de fabricant ou de modèle peut identifier un module interne, mais ne le transforme pas en puce externe autonome.
+- Lorsqu’une fonction existe à la fois comme module intégré et comme véritable puce externe, conserver deux implémentations distinctes, chacune à sa place et avec son identité. Par exemple, les MEMC, IOC et VIDC intégrés à l’ARM250 restent internes ; les versions externes des anciens Archimedes et de l’A3000 sont des puces séparées raccordées par leur carte.
+- Ne pas faire hériter une puce externe de l’implémentation d’un module ARM250, ni lui imposer les contrats d’accès de l’ARM250. Ne pas déplacer les vrais composants externes dans une puce qui ne les contient pas physiquement.
+- Un déplacement de fichiers doit également corriger les namespaces, la propriété des instances et les appels des consommateurs. Changer seulement l’emplacement ne corrige pas un accès direct interdit.
+- Le choix, la répartition, les budgets, les échéances et le calibrage du multithreading appartiennent à la machine, selon l’option utilisateur et les possibilités de son montage. Les puces restent autonomes ; elles ne choisissent ni ne créent implicitement leurs threads.
+
+### 3.6. Dynarec et multithreading des puces et machines
+
+- Appliquer aussi l’encapsulation à `Common/Dynarec` et `Common/Multithreading` : seuls leurs points d’entrée et contrats explicitement prévus pour les consommateurs constituent leur API. Les caches, tables, buffers, états et mécanismes de synchronisation d’implémentation restent internes. Toute différence nécessaire doit être justifiée par leur rôle de services génériques partagés, et non par un accès de commodité à leurs détails internes.
+- Organiser le raccordement par machine : inventorier ses puces et leurs modules programmables, puis traiter chaque puce. Réutiliser ensuite cette puce dans les autres machines, avec leurs propres raccordements.
+- Le dynarec concerne les CPU, DSP et autres unités exécutant un jeu d’instructions programmable. Ne pas l’appliquer automatiquement aux DMA, FIFO, timers, contrôleurs à logique fixe ou listes de commandes vidéo.
+- La puce possède la connaissance de son jeu d’instructions, son décodage, sa traduction, son état invité et ses effets matériels. Pour un DSP ou CPU intégré, ce raccordement appartient à la puce propriétaire du module.
+- `Chips/Common/Dynarec/` fournit les mécanismes génériques de compilation et d’exécution native. Il ne contient ni particularité de machine, ni politique propre à une puce. Les capacités et paramètres spécifiques sont fournis par leur propriétaire ; ne pas imposer une valeur arbitraire commune à toutes les puces.
+- Adapter les puces aux API du dynarec commun. Ne modifier ce dernier que pour un défaut réel ou une évolution générique explicitement demandée, jamais pour y introduire les choix particuliers d’une puce.
+- La machine choisit les modes d’exécution autorisés et applique les options utilisateur. Activer le dynarec doit réellement raccorder l’unité concernée au moteur natif ; ne pas présenter une simple boucle d’interprétation comme une traduction native.
+- Le choix interpréteur/dynarec est indépendant du choix mono/multithreading : les deux modes peuvent être exécutés sur un worker si le montage le permet.
+- `Chips/Common/Multithreading/` fournit la coordination générique, les workers, les commandes sur le propriétaire, la pause, l’arrêt et l’exclusivité. Il ne choisit pas les puces à paralléliser et ne calibre pas leur temps émulé.
+- La machine décide des unités exécutées sur ses workers, selon les dépendances matérielles et l’option utilisateur. Elle fournit les budgets et échéances et synchronise les bus, DMA, interruptions et mémoires partagées aux moments nécessaires.
+- Une machine qui n’envoie aucun travail sur un autre thread reste mono, même si l’option multithreading est activée. Ne pas créer un thread ni une synchronisation sans travail parallèle prévu par cette machine.
+- Une puce conserve son état et ses points d’entrée autonomes ; la machine peut les appeler directement en mono ou depuis le worker propriétaire en multi. La puce doit permettre la sortie coopérative nécessaire à la pause, à l’arrêt et à l’exclusivité, sans choisir elle-même sa politique de threading.
+- Chaque instance possède son état invité et sa durée de vie. Ne jamais exécuter simultanément la même instance sur plusieurs threads. Le partage éventuel d’un cache de code ne permet pas de partager sans protection les états, mappings ou tables appartenant à des propriétaires distincts.
+- Les commandes de mapping, de restauration et de réinitialisation sont demandées par la machine et exécutées par le thread propriétaire. Une demande d’invalidation n’est pas une commande de mapping.
+- Une exécution active rend sa session avant d’attendre une exclusivité ; elle ne doit jamais attendre son propre arrêt. Une pause ou un arrêt doit également pouvoir annuler une attente d’entrée dans le groupe.
+- La machine déclenche la fermeture et rejoint effectivement ses workers. Les puces et ressources appartenant à un worker sont libérées sur leur thread propriétaire, dans son bloc `finally`, avant sa terminaison. La machine libère ensuite les ressources dont son thread principal est propriétaire, dans son propre bloc `finally`. Ne pas détruire une ressource empruntée à un autre propriétaire.
+- Conserver les raccordements dynarec et multithreading distincts des déplacements et corrections d’appartenance matérielle. Respecter les étapes et limites de commit demandées par l’utilisateur.
+
 ## 4. Organisation et nommage du code
 
 - Respecter l'organisation existante des projets.
@@ -90,6 +130,7 @@
 - Appliquer cette convention à l'ensemble des fichiers concernés par une réorganisation.
 - Renommer également les types et actualiser les références lorsque leur nom ne correspond plus à leur responsabilité.
 - Ne pas confondre le nom d'un fichier avec le nom d'un type C#.
+- Ne jamais utiliser un alias `using` composé d’une seule lettre, comme `using C = ...`, `using D = ...` ou `using N = ...`. Employer un nom explicite qui indique le type, le composant ou le rôle réel, par exemple `Dynarec`, `Arm250Constants` ou `HollyChip`, pour permettre une lecture immédiate du code et éviter les conflits d’alias.
 - Respecter les références officielles des composants.
 - Éviter les préfixes propres à une machine pour les composants matériels génériques.
 - Ne pas conserver d'anciens fichiers, alias ou implémentations devenus inutiles après un déplacement.

@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -18,11 +18,11 @@ public abstract partial class Upd765
         {
             case Upd765AuxiliaryCommand.SetStandby when _powerState == Upd765PowerState.Active:
                 _powerState = Upd765PowerState.EnteringStandby;
-                _powerDelay = C.StandbyHoldClocks;
+                _powerDelay = Upd765Constants.StandbyHoldClocks;
                 break;
             case Upd765AuxiliaryCommand.ResetStandby when _powerState is Upd765PowerState.Standby or Upd765PowerState.EnteringStandby:
                 _powerState = Upd765PowerState.Waking;
-                _powerDelay = C.StandbyRecoveryClocks;
+                _powerDelay = Upd765Constants.StandbyRecoveryClocks;
                 break;
             case Upd765AuxiliaryCommand.SoftwareReset:
                 Reset();

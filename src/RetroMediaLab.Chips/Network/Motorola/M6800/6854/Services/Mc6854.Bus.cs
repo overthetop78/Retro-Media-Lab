@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
+using Mc6854Constants = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
 
 namespace RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Services;
 
@@ -22,14 +22,14 @@ public sealed partial class Mc6854
             if (selected && read)
             {
                 _busData = Read(register);
-                _receiveDmaSuppressed = (register & C.RegisterMask) > C.AddressControl;
+                _receiveDmaSuppressed = (register & Mc6854Constants.RegisterMask) > Mc6854Constants.AddressControl;
             }
         }
         if (!enable && _busEnable && selected && _busSelected && !read && !_busRead)
         {
             Write(register, data);
-            _transmitDmaSuppressed = (register & C.RegisterMask) > C.AddressControl &&
-                !((register & C.RegisterMask) == C.RegisterMask && (_control1 & C.AddressControl) != 0);
+            _transmitDmaSuppressed = (register & Mc6854Constants.RegisterMask) > Mc6854Constants.AddressControl &&
+                !((register & Mc6854Constants.RegisterMask) == Mc6854Constants.RegisterMask && (_control1 & Mc6854Constants.AddressControl) != 0);
         }
         if (!enable)
             _receiveDmaSuppressed = false;

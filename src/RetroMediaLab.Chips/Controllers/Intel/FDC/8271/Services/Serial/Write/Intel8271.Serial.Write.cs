@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using WritePhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271WritePhase;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
@@ -30,7 +30,7 @@ public sealed partial class Intel8271
     {
         _writePhase = WritePhase.Inactive;
         _writeLatchFull = false;
-        _writeHalfBit = C.FmBitsPerWord;
+        _writeHalfBit = Intel8271Constants.FmBitsPerWord;
         _writeHalfDelay = _writeGapBits = _writeRun = _writeFieldOffset = 0;
         _writeFraction = 0;
         _writePulseAge = -1;

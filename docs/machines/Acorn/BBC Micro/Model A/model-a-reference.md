@@ -381,7 +381,7 @@ Le fichier existant `Common/Machines/Common/Enums/CoreEnums.cs` ajoute `AcornEmu
 
 ### Vérifications effectuées
 
-`tests/RetroMediaLab.LocalEmulationTests/Emulation/AcornEmuTests.cs` contient sept tests autonomes, sans ROM, fichier ni application externe : intégration Common et options de firmware, addition/retenue, JMP indirect NMOS, arithmétique décimale, acquittement timer VIA, alias RAM/protection ROM et rendu mode 4.
+`tests/RetroMediaLab.LocalEmulationTests/Emulation/AcornEmu.Tests.cs` contient sept tests autonomes, sans ROM, fichier ni application externe : intégration Common et options de firmware, addition/retenue, JMP indirect NMOS, arithmétique décimale, acquittement timer VIA, alias RAM/protection ROM et rendu mode 4.
 
 Deux tests temporaires supplémentaires ont lu les ROM et le programme CPU en mémoire, sans enregistrer leurs octets sur disque : validation fonctionnelle 6502 et démarrage/saisie BASIC. Ils ont passé avant suppression de leur source temporaire. Les neuf cas ciblés ont passé ensemble. Ils n'ont créé aucune fenêtre, aucun processus d'émulation séparé ni dossier de session.
 

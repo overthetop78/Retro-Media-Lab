@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 

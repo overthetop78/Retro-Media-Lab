@@ -1,10 +1,10 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.VideoConstants;
+using VideoConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.VideoConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 
 internal sealed partial class Video
 {
-    private byte _teletextLatchedData = C.TeletextSpace;
+    private byte _teletextLatchedData = VideoConstants.TeletextSpace;
     private bool _teletextWindow;
     private int _teletextRasterParity = -1;
 
@@ -22,7 +22,7 @@ internal sealed partial class Video
 
     private void ResetTeletextWiring()
     {
-        _teletextLatchedData = C.TeletextSpace;
+        _teletextLatchedData = VideoConstants.TeletextSpace;
         _teletextWindow = false;
         _teletextRasterParity = -1;
         ConfigureTeletextPins();
@@ -36,7 +36,7 @@ internal sealed partial class Video
             _teletextWindow = window;
             _teletext.SetDataEntryWindow(window);
         }
-        var parity = _crtcRaster & C.CpuPhaseMask;
+        var parity = _crtcRaster & VideoConstants.CpuPhaseMask;
         if (_teletextRasterParity != parity)
         {
             _teletextRasterParity = parity;
@@ -51,7 +51,7 @@ internal sealed partial class Video
             // VIDPROC voient cette même donnée ; F1 a capturé le latch précédent.
             var data = ReadVideoMemory(_crtcMemoryAddress, _crtcRaster);
             // IC15 n'est chargé comme caractère télétexte que lorsque MA13 sélectionne cette voie.
-            _teletextLatchedData = (_crtcMemoryAddress & C.MemoryTeletextSelect) != 0
+            _teletextLatchedData = (_crtcMemoryAddress & VideoConstants.MemoryTeletextSelect) != 0
                 ? data : (byte)0;
             return data;
         }

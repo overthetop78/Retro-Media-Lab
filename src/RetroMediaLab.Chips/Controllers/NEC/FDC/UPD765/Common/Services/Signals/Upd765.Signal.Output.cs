@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -29,7 +29,7 @@ public abstract partial class Upd765 : IUpd765
         && !(_serialPhase == Upd765SerialPhase.SearchId && _indexSkipClocks > 0)
         && _syncGapCells == 0 && _serialPhase is Upd765SerialPhase.SearchId or Upd765SerialPhase.Id
             or Upd765SerialPhase.SearchData or Upd765SerialPhase.Data or Upd765SerialPhase.Crc;
-    public bool LowCurrent => Active && _cylinder >= C.LowCurrentCylinder;
+    public bool LowCurrent => Active && _cylinder >= Upd765Constants.LowCurrentCylinder;
     public bool HeadLoaded => _loaded[_unit];
     public bool WriteEnable => _writer.WriteEnable;
     public bool WriteData => _writer.WriteData;

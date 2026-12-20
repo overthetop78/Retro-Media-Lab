@@ -1,6 +1,6 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Contracts;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
-using C = RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Constants.ElectronVideoConstants;
+using RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Dictionaries;
 
@@ -8,7 +8,7 @@ internal static class AcornEmuElectronModelCatalog
 {
     internal static IReadOnlyList<AcornEmuModelDefinition> All { get; } =
     [
-        new(MachineModel.AcornElectron, C.FramesPerSecond, C.Width, C.Height, C.PixelBytes,
-            EmulationPixelFormat.Xrgb8888, C.AspectRatio, EmulationVideoStandard.Pal, ElectronFunctions.Create)
+        new(MachineModel.AcornElectron, ElectronUla.VideoFrameRate, ElectronUla.VideoWidth, ElectronUla.VideoHeight, ElectronUla.VideoPixelBytes,
+            EmulationPixelFormat.Xrgb8888, ElectronUla.VideoAspectRatio, EmulationVideoStandard.Pal, ElectronFunctions.Create)
     ];
 }

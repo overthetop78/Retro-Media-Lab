@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A4000.Board.Constants.A4000BoardConstants;
+using A4000BoardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A4000.Board.Constants.A4000BoardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A4000.Board.Services;
 
@@ -10,12 +10,12 @@ internal partial class A4000Board
     public int? VideoHeight => Height;
     public double? VideoFramesPerSecond => _integrated is null
         ? _vidc.FramesPerSecond
-        : _vidc.FramesPerSecond * _integrated.VideoClockHz / C.MasterClockHz;
+        : _vidc.FramesPerSecond * _integrated.VideoClockHz / A4000BoardConstants.MasterClockHz;
     public double? VideoFrameDurationSeconds => _lastFrameSeconds > 0 ? _lastFrameSeconds : null;
     public int FloppyDriveCount => _floppyDriveCount;
-    public int HardDiskDriveCount => _arm250Board?.HardDiskDriveCount ?? (_hardDisk is null ? 0 : C.HardDiskDrives);
+    public int HardDiskDriveCount => _arm250Board?.HardDiskDriveCount ?? (_hardDisk is null ? 0 : A4000BoardConstants.HardDiskDrives);
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Stereo;
-    public string? NonvolatileMemoryFile => C.CmosFile;
+    public string? NonvolatileMemoryFile => A4000BoardConstants.CmosFile;
     public IEmulatorTapeTransport? TapeTransport => null;
     public bool TapeHasChanges => false;
     public EmulationTapeSignal RecordedTape => throw new NotSupportedException();

@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Contracts;
-using C = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Constants.Via6522Constants;
+using Via6522Constants = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Constants.Via6522Constants;
 
 namespace RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services;
 
@@ -8,7 +8,7 @@ public sealed partial class Via6522
     /// <summary>Copie les mémoires et les événements différés, y compris entre les deux fronts PHI2.</summary>
     public Via6522State CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = Via6522Constants.StateFormatVersion,
         Registers = _registers.ToArray(),
         Phi2High = _phi2High,
         Timer1 = _timer1,
@@ -71,7 +71,7 @@ public sealed partial class Via6522
     public void RestoreState(Via6522State state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.FormatVersion != C.StateFormatVersion || state.Registers is not { Length: C.RegisterCount }
+        if (state.FormatVersion != Via6522Constants.StateFormatVersion || state.Registers is not { Length: Via6522Constants.RegisterCount }
             || !Enum.IsDefined(state.ShiftMode) || !Enum.IsDefined(state.ControlModeA) || !Enum.IsDefined(state.ControlModeB))
             throw new ArgumentException(nameof(state));
         state.Registers.CopyTo(_registers, 0);

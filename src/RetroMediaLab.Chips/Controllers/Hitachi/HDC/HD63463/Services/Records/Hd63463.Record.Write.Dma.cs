@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
@@ -9,7 +9,7 @@ public sealed partial class Hd63463
         SetDrq(false);
         _readyBuffers[_buffer] = true;
         _hostChunksRemaining--;
-        _buffer = (_buffer + 1) % C.BufferCount;
+        _buffer = (_buffer + 1) % Hd63463Constants.BufferCount;
         _bufferOffset = 0;
         if (done)
         {

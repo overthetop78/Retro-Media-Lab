@@ -1,43 +1,43 @@
-using S = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.ChipSelect80186Constants;
-using R = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Timer80186Constants;
-using I = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Interrupt80186Constants;
-using P = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Peripheral80186Constants;
-using T = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Timings;
+using ChipSelect80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.ChipSelect80186Constants;
+using Timer80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Timer80186Constants;
+using Interrupt80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Interrupt80186Constants;
+using Peripheral80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Peripheral80186Constants;
+using Cpu80186Timings = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Timings;
 using static RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Constants;
 
 namespace RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
 
 public sealed partial class Cpu80186
 {
-    private ushort _peripheralRelocation = P.ResetRelocation;
+    private ushort _peripheralRelocation = Peripheral80186Constants.ResetRelocation;
 
     private bool IsPeripheralAddress(int address, bool memory) =>
-        ((_peripheralRelocation & P.MemoryMapped) != 0) == memory &&
-        (address >> P.PageShift) == (_peripheralRelocation & (memory ? P.MemoryPageMask : P.IoPageMask));
+        ((_peripheralRelocation & Peripheral80186Constants.MemoryMapped) != 0) == memory &&
+        (address >> Peripheral80186Constants.PageShift) == (_peripheralRelocation & (memory ? Peripheral80186Constants.MemoryPageMask : Peripheral80186Constants.IoPageMask));
 
     private ushort ReadPeripheral(int address)
     {
-        var offset = address & P.RegisterMask;
-        if (offset == P.RelocationRegister) return _peripheralRelocation;
-        if (offset is >= S.UpperRegister and <= S.MiddleSizeRegister) return ReadChipSelectRegister(offset);
-        if (offset is >= I.Vector and <= I.LastControl) return ReadInterruptRegister(offset);
-        if (offset is >= R.RegisterBase and <= R.LastRegister) return ReadTimerRegister(offset);
+        var offset = address & Peripheral80186Constants.RegisterMask;
+        if (offset == Peripheral80186Constants.RelocationRegister) return _peripheralRelocation;
+        if (offset is >= ChipSelect80186Constants.UpperRegister and <= ChipSelect80186Constants.MiddleSizeRegister) return ReadChipSelectRegister(offset);
+        if (offset is >= Interrupt80186Constants.Vector and <= Interrupt80186Constants.LastControl) return ReadInterruptRegister(offset);
+        if (offset is >= Timer80186Constants.RegisterBase and <= Timer80186Constants.LastRegister) return ReadTimerRegister(offset);
         if (DecodeDmaRegister(offset, out var channel, out var register)) return ReadDmaRegister(channel, register);
         return 0;
     }
 
     private void WritePeripheral(int address, ushort value)
     {
-        var offset = address & P.RegisterMask;
-        if (offset == P.RelocationRegister) _peripheralRelocation = value;
-        else if (offset is >= S.UpperRegister and <= S.MiddleSizeRegister) WriteChipSelectRegister(offset, value);
-        else if (offset is >= I.Vector and <= I.LastControl) WriteInterruptRegister(offset, value);
-        else if (offset is >= R.RegisterBase and <= R.LastRegister) WriteTimerRegister(offset, value);
+        var offset = address & Peripheral80186Constants.RegisterMask;
+        if (offset == Peripheral80186Constants.RelocationRegister) _peripheralRelocation = value;
+        else if (offset is >= ChipSelect80186Constants.UpperRegister and <= ChipSelect80186Constants.MiddleSizeRegister) WriteChipSelectRegister(offset, value);
+        else if (offset is >= Interrupt80186Constants.Vector and <= Interrupt80186Constants.LastControl) WriteInterruptRegister(offset, value);
+        else if (offset is >= Timer80186Constants.RegisterBase and <= Timer80186Constants.LastRegister) WriteTimerRegister(offset, value);
         else if (DecodeDmaRegister(offset, out var channel, out var register)) WriteDmaRegister(channel, register, value);
     }
 
-    private static ushort SwapPeripheralWord(ushort value) => (ushort)(value << P.ByteShift | value >> P.ByteShift);
-    private static int PeripheralByteShift(int address) => (address & 1) * P.ByteShift;
+    private static ushort SwapPeripheralWord(ushort value) => (ushort)(value << Peripheral80186Constants.ByteShift | value >> Peripheral80186Constants.ByteShift);
+    private static int PeripheralByteShift(int address) => (address & 1) * Peripheral80186Constants.ByteShift;
     private ushort ReadPeripheralWord(int address)
     {
         var value = ReadPeripheral(address);
@@ -82,8 +82,8 @@ public sealed partial class Cpu80186
         try
         {
             BeginExternalBus(address, memory);
-            return memory ? (ushort)(read(address) | read((address + 1) & AddressMask) << P.ByteShift)
-                : (ushort)(input((ushort)address) | input((ushort)(address + 1)) << P.ByteShift);
+            return memory ? (ushort)(read(address) | read((address + 1) & AddressMask) << Peripheral80186Constants.ByteShift)
+                : (ushort)(input((ushort)address) | input((ushort)(address + 1)) << Peripheral80186Constants.ByteShift);
         }
         finally { EndExternalBus(); }
     }
@@ -106,12 +106,12 @@ public sealed partial class Cpu80186
             if (memory)
             {
                 write(address, (byte)value);
-                write((address + 1) & AddressMask, (byte)(value >> P.ByteShift));
+                write((address + 1) & AddressMask, (byte)(value >> Peripheral80186Constants.ByteShift));
             }
             else
             {
                 output((ushort)address, (byte)value);
-                output((ushort)(address + 1), (byte)(value >> P.ByteShift));
+                output((ushort)(address + 1), (byte)(value >> Peripheral80186Constants.ByteShift));
             }
         }
         finally { EndExternalBus(); }
@@ -124,8 +124,8 @@ public sealed partial class Cpu80186
     {
         if (IsPeripheralAddress(address, true)) return ReadInternalBus(address, true, true);
         if ((address & 1) == 0) return ReadExternalWord(address, true);
-        _busPenalty += T.UnalignedWord;
-        return (ushort)(ReadMemoryByte(address) | ReadMemoryByte((address + 1) & AddressMask) << P.ByteShift);
+        _busPenalty += Cpu80186Timings.UnalignedWord;
+        return (ushort)(ReadMemoryByte(address) | ReadMemoryByte((address + 1) & AddressMask) << Peripheral80186Constants.ByteShift);
     }
 
     private void WriteMemoryByte(int address, byte value)
@@ -138,9 +138,9 @@ public sealed partial class Cpu80186
     {
         if (IsPeripheralAddress(address, true)) { WriteInternalBus(address, true, true, value); return; }
         if ((address & 1) == 0) { WriteExternalWord(address, true, value); return; }
-        _busPenalty += T.UnalignedWord;
+        _busPenalty += Cpu80186Timings.UnalignedWord;
         WriteMemoryByte(address, (byte)value);
-        WriteMemoryByte((address + 1) & AddressMask, (byte)(value >> P.ByteShift));
+        WriteMemoryByte((address + 1) & AddressMask, (byte)(value >> Peripheral80186Constants.ByteShift));
     }
 
     public byte ReadIoByte(ushort port) => IsPeripheralAddress(port, false)
@@ -150,8 +150,8 @@ public sealed partial class Cpu80186
     {
         if (IsPeripheralAddress(port, false)) return ReadInternalBus(port, false, true);
         if ((port & 1) == 0) return ReadExternalWord(port, false);
-        _busPenalty += T.UnalignedWord;
-        return (ushort)(ReadIoByte(port) | ReadIoByte((ushort)(port + 1)) << P.ByteShift);
+        _busPenalty += Cpu80186Timings.UnalignedWord;
+        return (ushort)(ReadIoByte(port) | ReadIoByte((ushort)(port + 1)) << Peripheral80186Constants.ByteShift);
     }
 
     public void WriteIoByte(ushort port, byte value)
@@ -171,20 +171,20 @@ public sealed partial class Cpu80186
     {
         if (IsPeripheralAddress(port, false)) { WriteInternalBus(port, false, true, value); return; }
         if ((port & 1) == 0) { WriteExternalWord(port, false, value); return; }
-        _busPenalty += T.UnalignedWord;
+        _busPenalty += Cpu80186Timings.UnalignedWord;
         WriteIoByte(port, (byte)value);
-        WriteIoByte((ushort)(port + 1), (byte)(value >> P.ByteShift));
+        WriteIoByte((ushort)(port + 1), (byte)(value >> Peripheral80186Constants.ByteShift));
     }
 
     private int EscapeInstruction()
     {
-        if ((_peripheralRelocation & P.EscapeTrap) != 0)
+        if ((_peripheralRelocation & Peripheral80186Constants.EscapeTrap) != 0)
         {
-            Interrupt(P.EscapeVector, fault: true);
+            Interrupt(Peripheral80186Constants.EscapeVector, fault: true);
             return 0;
         }
         var operand = Decode(Fetch());
         if (!operand.Register) ReadWord(operand.Segment, operand.Offset);
-        return T.Escape;
+        return Cpu80186Timings.Escape;
     }
 }

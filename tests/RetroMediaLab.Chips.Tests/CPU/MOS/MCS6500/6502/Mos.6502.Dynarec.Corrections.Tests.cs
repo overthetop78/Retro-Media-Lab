@@ -2,7 +2,7 @@ using System.Reflection;
 using RetroMediaLab.Chips.CPU.Common.Interfaces;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip65C12.Services;
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using DynarecApi = RetroMediaLab.Chips.Common.Dynarec.Jit;
 using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
 
 namespace RetroMediaLab.Chips.Tests.CPU.MOS.MCS6500.Chip6502;
@@ -60,12 +60,12 @@ public sealed class DynarecCorrectionsTests
         cpu.Reset();
         cpu.UseDynarec = true;
         cpu.RunWhile(() => false);
-        var frontend = (J.IFrontend)Field<object>(cpu, "_portableFrontend");
+        var frontend = (DynarecApi.IFrontend)Field<object>(cpu, "_portableFrontend");
         var capture = frontend.Capture(frontend.GetKey());
         Assert.NotNull(capture.Block);
         Assert.False(capture.Block!.Terminal.Condition.IsNone);
-        Assert.Equal(J.Exit.Dispatch, capture.Block.Terminal.Reason);
-        Assert.DoesNotContain(capture.Block.Instructions, node => node.Op == J.IrOp.ReadMemory);
+        Assert.Equal(DynarecApi.Exit.Dispatch, capture.Block.Terminal.Reason);
+        Assert.DoesNotContain(capture.Block.Instructions, node => node.Op == DynarecApi.IrOp.ReadMemory);
     }
 
     public static IEnumerable<object[]> OpcodeCases =>
@@ -124,19 +124,19 @@ public sealed class DynarecCorrectionsTests
         compiled.RestoreState(registers);
         compiled.UseDynarec = true;
         compiled.RunInstructionsWhile(() => false);
-        var frontend = (J.IFrontend)Field<object>(compiled, "_portableFrontend");
-        var engine = Field<J.ExecutionEngine>(frontend, "_engine");
+        var frontend = (DynarecApi.IFrontend)Field<object>(compiled, "_portableFrontend");
+        var engine = Field<DynarecApi.ExecutionEngine>(frontend, "_engine");
         typeof(Cpu6502).GetField("_portableAtomicInstructions", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(compiled, true);
         var capture = frontend.Capture(frontend.GetKey());
         Assert.NotNull(capture.Block);
         Assert.Contains(capture.Block!.Accesses, access => access.Space == 2);
-        Assert.All(capture.Block.Calls.Where(call => call.Helper == 13), call => Assert.Equal(J.HelperStateEffects.None, call.StateEffects));
+        Assert.All(capture.Block.Calls.Where(call => call.Helper == 13), call => Assert.Equal(DynarecApi.HelperStateEffects.None, call.StateEffects));
         Assert.DoesNotContain(capture.Block.Calls, call => call.Helper is 1 or 2);
-        var memory = Field<J.NativeMemoryKernel>(engine, "_memory");
-        var identity = new J.CodeIdentity(frontend.Contract, Native.Platform.Current,
-            Field<J.CodeOptions>(engine, "_options"), memory.Layouts, capture.Block);
-        var cache = Field<Native.SharedCodeCache<J.CodeIdentity>>(engine, "_code");
-        Assert.True(Field<J.BindingRegistry>(engine, "_bindings").Install(1, identity, cache.Acquire(identity), out var binding));
+        var memory = Field<DynarecApi.NativeMemoryKernel>(engine, "_memory");
+        var identity = new DynarecApi.CodeIdentity(frontend.Contract, Native.Platform.Current,
+            Field<DynarecApi.CodeOptions>(engine, "_options"), memory.Layouts, capture.Block);
+        var cache = Field<Native.SharedCodeCache<DynarecApi.CodeIdentity>>(engine, "_code");
+        Assert.True(Field<DynarecApi.BindingRegistry>(engine, "_bindings").Install(1, identity, cache.Acquire(identity), out var binding));
         if (change) first.Memory[0x200] = second.Memory[0x200] = 0xa2;
         long end = compiled.Cycles + budget;
         long entries = engine.GetDiagnostics().Entries;
@@ -158,8 +158,8 @@ public sealed class DynarecCorrectionsTests
         private readonly bool _unmapped;
         private int _ticks;
         public int CompletedReadCycles { get; private set; }
-        public RetroMediaLab.Chips.CPU.Common.Enums.CpuBusControlSignals ControlSignals
-            => RetroMediaLab.Chips.CPU.Common.Enums.CpuBusControlSignals.None;
+        public RetroMediaLab.Chips.CPU.Common.Contracts.CpuBusControlSignals ControlSignals
+            => RetroMediaLab.Chips.CPU.Common.Contracts.CpuBusControlSignals.None;
         public bool SupportsDeferredReadCycles => true;
         public bool Irq => _signal == 1 && _ticks >= 10;
         public bool Nmi => _signal == 2 && _ticks >= 10;
@@ -213,20 +213,20 @@ public sealed class DynarecCorrectionsTests
         }
         compiled.UseDynarec = true;
         compiled.RunWhile(() => false);
-        var frontend = (J.IFrontend)Field<object>(compiled, "_portableFrontend");
-        var engine = Field<J.ExecutionEngine>(frontend, "_engine");
+        var frontend = (DynarecApi.IFrontend)Field<object>(compiled, "_portableFrontend");
+        var engine = Field<DynarecApi.ExecutionEngine>(frontend, "_engine");
         int transfers = second.Transfers.Count;
         var capture = frontend.Capture(frontend.GetKey());
         Assert.Equal(transfers, second.Transfers.Count);
         Assert.NotNull(capture.Block);
-        Assert.DoesNotContain(capture.Block!.Instructions, node => node.Op == J.IrOp.ReadMemory);
-        Assert.True(capture.Block.Instructions.Count(node => node.Op == J.IrOp.Checkpoint) >=
+        Assert.DoesNotContain(capture.Block!.Instructions, node => node.Op == DynarecApi.IrOp.ReadMemory);
+        Assert.True(capture.Block.Instructions.Count(node => node.Op == DynarecApi.IrOp.Checkpoint) >=
             (firstOpcode.HasValue ? 1 : 2));
-        var memory = Field<J.NativeMemoryKernel>(engine, "_memory");
-        var identity = new J.CodeIdentity(frontend.Contract, Native.Platform.Current,
-            Field<J.CodeOptions>(engine, "_options"), memory.Layouts, capture.Block);
-        var cache = Field<Native.SharedCodeCache<J.CodeIdentity>>(engine, "_code");
-        var registry = Field<J.BindingRegistry>(engine, "_bindings");
+        var memory = Field<DynarecApi.NativeMemoryKernel>(engine, "_memory");
+        var identity = new DynarecApi.CodeIdentity(frontend.Contract, Native.Platform.Current,
+            Field<DynarecApi.CodeOptions>(engine, "_options"), memory.Layouts, capture.Block);
+        var cache = Field<Native.SharedCodeCache<DynarecApi.CodeIdentity>>(engine, "_code");
+        var registry = Field<DynarecApi.BindingRegistry>(engine, "_bindings");
         Assert.True(registry.Install(1, identity, cache.Acquire(identity), out var binding));
         if (changeOpcode)
         {
@@ -255,16 +255,16 @@ public sealed class DynarecCorrectionsTests
         interpreted.Clock(); compiled.Clock(); // opcode fetched normally on both CPUs
         compiled.UseDynarec = true;
         compiled.RunWhile(() => false);
-        var frontend = (J.IFrontend)Field<object>(compiled, "_portableFrontend");
-        var engine = Field<J.ExecutionEngine>(frontend, "_engine");
+        var frontend = (DynarecApi.IFrontend)Field<object>(compiled, "_portableFrontend");
+        var engine = Field<DynarecApi.ExecutionEngine>(frontend, "_engine");
         var key = frontend.GetKey();
         var capture = frontend.Capture(key);
         Assert.NotNull(capture.Block);
-        var memory = Field<J.NativeMemoryKernel>(engine, "_memory");
-        var identity = new J.CodeIdentity(frontend.Contract, Native.Platform.Current,
-            Field<J.CodeOptions>(engine, "_options"), memory.Layouts, capture.Block!);
-        var cache = Field<Native.SharedCodeCache<J.CodeIdentity>>(engine, "_code");
-        Assert.True(Field<J.BindingRegistry>(engine, "_bindings").Install(1, identity, cache.Acquire(identity), out _));
+        var memory = Field<DynarecApi.NativeMemoryKernel>(engine, "_memory");
+        var identity = new DynarecApi.CodeIdentity(frontend.Contract, Native.Platform.Current,
+            Field<DynarecApi.CodeOptions>(engine, "_options"), memory.Layouts, capture.Block!);
+        var cache = Field<Native.SharedCodeCache<DynarecApi.CodeIdentity>>(engine, "_code");
+        Assert.True(Field<DynarecApi.BindingRegistry>(engine, "_bindings").Install(1, identity, cache.Acquire(identity), out _));
         long stop = compiled.Cycles + cycles;
         long entries = engine.GetDiagnostics().Entries;
         compiled.RunWhile(() => compiled.Cycles < stop);
@@ -292,9 +292,9 @@ public sealed class DynarecCorrectionsTests
         public byte[] Memory { get; } = new byte[65536];
         public List<(bool Write, ushort Address, byte Value)> Transfers { get; } = [];
         public bool SignalsAttached { get; set; } = true;
-        public RetroMediaLab.Chips.CPU.Common.Enums.CpuBusControlSignals ControlSignals => SignalsAttached
-            ? RetroMediaLab.Chips.CPU.Common.Enums.CpuBusControlSignals.All
-            : RetroMediaLab.Chips.CPU.Common.Enums.CpuBusControlSignals.None;
+        public RetroMediaLab.Chips.CPU.Common.Contracts.CpuBusControlSignals ControlSignals => SignalsAttached
+            ? RetroMediaLab.Chips.CPU.Common.Contracts.CpuBusControlSignals.All
+            : RetroMediaLab.Chips.CPU.Common.Contracts.CpuBusControlSignals.None;
         public Action<int>? OnTick { get; set; }
         private int _ticks;
         private readonly int _signal;

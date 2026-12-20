@@ -1,4 +1,4 @@
-using N = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502JitConstants;
+using Cpu6502JitConstants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502JitConstants;
 using Mode = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502AddressMode;
 using Op = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502Operation;
 using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
@@ -23,20 +23,20 @@ public partial class Cpu6502
 
         private static CompilationOpcode[] CreateCompilation(uint[] metadata)
         {
-            var table = new CompilationOpcode[N.OpcodeCount];
+            var table = new CompilationOpcode[Cpu6502JitConstants.OpcodeCount];
             for (int opcode = 0; opcode < table.Length; opcode++)
             {
                 uint descriptor = metadata[opcode];
-                var operation = (Op)(descriptor & N.ByteMask);
-                var mode = (Mode)((descriptor >> N.MetadataModeShift) & N.ByteMask);
+                var operation = (Op)(descriptor & Cpu6502JitConstants.ByteMask);
+                var mode = (Mode)((descriptor >> Cpu6502JitConstants.MetadataModeShift) & Cpu6502JitConstants.ByteMask);
                 byte length = mode switch
                 {
-                    Mode.Implied or Mode.Accumulator or Mode.NopOneCycle => N.SingleByteInstructionLength,
+                    Mode.Implied or Mode.Accumulator or Mode.NopOneCycle => Cpu6502JitConstants.SingleByteInstructionLength,
                     Mode.Absolute or Mode.AbsoluteX or Mode.AbsoluteY or Mode.Indirect or
-                    Mode.AbsoluteIndexedIndirect or Mode.NopAbsolute => N.ThreeByteInstructionLength,
-                    Mode.NopRepeatedOperand when (byte)(descriptor >> N.MetadataRepeatedShift)
-                        == N.CmosLongNopRepeatedCycles => N.ThreeByteInstructionLength,
-                    _ => N.TwoByteInstructionLength
+                    Mode.AbsoluteIndexedIndirect or Mode.NopAbsolute => Cpu6502JitConstants.ThreeByteInstructionLength,
+                    Mode.NopRepeatedOperand when (byte)(descriptor >> Cpu6502JitConstants.MetadataRepeatedShift)
+                        == Cpu6502JitConstants.CmosLongNopRepeatedCycles => Cpu6502JitConstants.ThreeByteInstructionLength,
+                    _ => Cpu6502JitConstants.TwoByteInstructionLength
                 };
                 bool stop = mode == Mode.Relative || operation is Op.Brk or Op.Jam or Op.Jsr
                     or Op.Jmp or Op.Rts or Op.Rti or Op.Plp or Op.Cld or Op.Sed;
@@ -61,7 +61,7 @@ public partial class Cpu6502
 
         private static uint[] Create(bool cmos)
         {
-            var table = GC.AllocateArray<uint>(N.OpcodeCount, pinned: true);
+            var table = GC.AllocateArray<uint>(Cpu6502JitConstants.OpcodeCount, pinned: true);
             for (int opcode = 0; opcode < table.Length; opcode++)
             {
                 Op operation;
@@ -85,9 +85,9 @@ public partial class Cpu6502
                     first = definition.FirstPhase;
                 }
                 table[opcode] = (byte)operation
-                    | ((uint)(byte)mode << N.MetadataModeShift)
-                    | ((uint)repeated << N.MetadataRepeatedShift)
-                    | ((uint)(byte)first << N.MetadataPhaseShift);
+                    | ((uint)(byte)mode << Cpu6502JitConstants.MetadataModeShift)
+                    | ((uint)repeated << Cpu6502JitConstants.MetadataRepeatedShift)
+                    | ((uint)(byte)first << Cpu6502JitConstants.MetadataPhaseShift);
             }
             return table;
         }

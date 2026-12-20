@@ -1,14 +1,14 @@
 using System.Numerics;
-using C = RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Constants.Ns16450Constants;
+using Ns16450Constants = RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Constants.Ns16450Constants;
 
 namespace RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Services;
 
 public sealed partial class Ns16450
 {
     private bool ReceiveInput => Loopback
-        ? _transmitLine && (_lineControl & C.Break) == 0 : _rxd;
+        ? _transmitLine && (_lineControl & Ns16450Constants.Break) == 0 : _rxd;
 
-    private bool ReceiverCanSkip => _receiveStage == C.IdleReceive && _receiveTicks == 0
+    private bool ReceiverCanSkip => _receiveStage == Ns16450Constants.IdleReceive && _receiveTicks == 0
         && _lowTicks == 0 && !_receiveBreak && _receiveInterruptTicks == 0 && ReceiveInput;
 
     private bool CanSkipClocks => _transmitIdle && (_externalReceiveClock || ReceiverCanSkip);
@@ -23,7 +23,7 @@ public sealed partial class Ns16450
         var budget = (long)ticks * _sourceClock;
         if (BaudOutChanged is not null || _baudHalfPhase)
         {
-            AdvanceObservedBaud((UInt128)(ulong)budget * C.HalfClocksPerSourceClock);
+            AdvanceObservedBaud((UInt128)(ulong)budget * Ns16450Constants.HalfClocksPerSourceClock);
             return;
         }
         if (_reset || CanSkipClocks)
@@ -35,7 +35,7 @@ public sealed partial class Ns16450
         {
             if (BaudOutChanged is not null)
             {
-                AdvanceObservedBaud((UInt128)(ulong)budget * C.HalfClocksPerSourceClock);
+                AdvanceObservedBaud((UInt128)(ulong)budget * Ns16450Constants.HalfClocksPerSourceClock);
                 return;
             }
             var distance = _clockPeriod - _clockPhase;
@@ -61,7 +61,7 @@ public sealed partial class Ns16450
         if (budget > 0 && _reset && _clockPeriod != 0)
         {
             if (BaudOutChanged is not null)
-                AdvanceObservedBaud((UInt128)(ulong)budget * C.HalfClocksPerSourceClock);
+                AdvanceObservedBaud((UInt128)(ulong)budget * Ns16450Constants.HalfClocksPerSourceClock);
             else AdvanceIdlePhase(budget);
         }
     }
@@ -126,7 +126,7 @@ public sealed partial class Ns16450
         _transmitFrame = 0;
         _transmitRemaining = _transmitTicks = _transmitStopTicks = 0;
         _transmitStartTicks = _transmitEmptyTicks = _transmitInterruptTicks = 0;
-        _receiveStage = C.IdleReceive;
+        _receiveStage = Ns16450Constants.IdleReceive;
         _receiveTicks = _receiveValue = _lowTicks = _lowFrameTicks = _markTicks = 0;
         _receiveControl = 0;
         _receiveParityError = _receiveBreak = false;
@@ -134,15 +134,15 @@ public sealed partial class Ns16450
         _receiveInterruptStatus = _pendingReceiveInterruptStatus = 0;
     }
 
-    private static int DataBits(byte control) => C.MinimumDataBits + (control & C.WordLengthMask);
+    private static int DataBits(byte control) => Ns16450Constants.MinimumDataBits + (control & Ns16450Constants.WordLengthMask);
 
-    private static int StopTicks(byte control) => (control & C.ExtraStop) == 0 ? C.Oversampling
-        : DataBits(control) == C.MinimumDataBits ? C.Oversampling + C.HalfBit : C.Oversampling * 2;
+    private static int StopTicks(byte control) => (control & Ns16450Constants.ExtraStop) == 0 ? Ns16450Constants.Oversampling
+        : DataBits(control) == Ns16450Constants.MinimumDataBits ? Ns16450Constants.Oversampling + Ns16450Constants.HalfBit : Ns16450Constants.Oversampling * 2;
 
     private static bool ParityBit(int data, byte control)
     {
-        var even = (control & C.EvenParity) != 0;
-        if ((control & C.StickParity) != 0) return !even;
+        var even = (control & Ns16450Constants.EvenParity) != 0;
+        if ((control & Ns16450Constants.StickParity) != 0) return !even;
         var odd = (BitOperations.PopCount((uint)data) & 1) != 0;
         return even ? odd : !odd;
     }

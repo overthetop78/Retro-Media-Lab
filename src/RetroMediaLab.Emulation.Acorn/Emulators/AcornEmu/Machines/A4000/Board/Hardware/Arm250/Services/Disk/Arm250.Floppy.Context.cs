@@ -1,8 +1,8 @@
 using System.IO;
 using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Services;
 using RetroMediaLab.Emulation.Interfaces;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A4000.Board.Hardware.Arm250.Constants.Arm250BoardConstants;
-using W = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
+using Arm250BoardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A4000.Board.Hardware.Arm250.Constants.Arm250BoardConstants;
+using Wd1770DriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A4000.Board.Hardware.Arm250.Services;
 
@@ -72,13 +72,13 @@ internal sealed partial class Arm250FloppyDrive
             for (int cylinder = 0; cylinder < image.Cylinders; cylinder++)
                 for (int head = 0; head < image.Heads; head++)
                 {
-                    var track = image.ReadTrack(cylinder, head, W.MfmEncoding, 1000, C.RevolutionNanoseconds, MfmAttributes);
+                    var track = image.ReadTrack(cylinder, head, Wd1770DriveConstants.MfmEncoding, 1000, Arm250BoardConstants.RevolutionNanoseconds, MfmAttributes);
                     // A raw flux container need not declare an encoding. These parameters are only
                     // used for its write API; sector containers supply their actual descriptor.
-                    writer.Write(track.EncodingId ?? W.MfmEncoding);
+                    writer.Write(track.EncodingId ?? Wd1770DriveConstants.MfmEncoding);
                     writer.Write(track.BitCellNanoseconds == 0 ? 1000u : track.BitCellNanoseconds);
                     var revolution = track.Revolutions.Single();
-                    if (revolution.IndexTimeNanoseconds != C.RevolutionNanoseconds)
+                    if (revolution.IndexTimeNanoseconds != Arm250BoardConstants.RevolutionNanoseconds)
                         throw new NotSupportedException("The ARM250 drive context requires its 300 RPM revolution.");
                     writer.Write(revolution.FluxIntervalsNanoseconds.Count);
                     foreach (uint interval in revolution.FluxIntervalsNanoseconds) writer.Write(interval);
@@ -114,7 +114,7 @@ internal sealed partial class Arm250FloppyDrive
         {
             state.Cylinders[unit] = reader.ReadInt32(); state.Rotation[unit] = reader.ReadInt32();
             state.Changed[unit] = ReadFlag(reader); state.Seeks[unit] = reader.ReadInt64();
-            if ((uint)state.Cylinders[unit] >= C.Cylinders || (uint)state.Rotation[unit] >= C.RevolutionTicks || state.Seeks[unit] < 0)
+            if ((uint)state.Cylinders[unit] >= Arm250BoardConstants.Cylinders || (uint)state.Rotation[unit] >= Arm250BoardConstants.RevolutionTicks || state.Seeks[unit] < 0)
                 throw new InvalidDataException("Invalid drive position.");
         }
         state.Window = ReadFlag(reader); state.Index = ReadFlag(reader);
@@ -128,16 +128,16 @@ internal sealed partial class Arm250FloppyDrive
         for (int i = 0; i < state.Pulses.Length; i++)
         {
             uint pulse = reader.ReadUInt32();
-            if (pulse < previous || pulse > C.RevolutionNanoseconds) throw new InvalidDataException("Invalid pending pulse.");
+            if (pulse < previous || pulse > Arm250BoardConstants.RevolutionNanoseconds) throw new InvalidDataException("Invalid pending pulse.");
             state.Pulses[i] = previous = pulse;
         }
-        if (state.Divider is not (3 or 5 or 6) || state.RotationNs >= C.RevolutionNanoseconds ||
-            (uint)state.Unit >= 4 || (uint)state.Cylinder >= C.Cylinders || (uint)state.Head >= 2 ||
-            state.WritePhase >= C.RevolutionNanoseconds || !state.Writing && state.Pulses.Length != 0)
+        if (state.Divider is not (3 or 5 or 6) || state.RotationNs >= Arm250BoardConstants.RevolutionNanoseconds ||
+            (uint)state.Unit >= 4 || (uint)state.Cylinder >= Arm250BoardConstants.Cylinders || (uint)state.Head >= 2 ||
+            state.WritePhase >= Arm250BoardConstants.RevolutionNanoseconds || !state.Writing && state.Pulses.Length != 0)
             throw new InvalidDataException("Invalid floppy timing state.");
         ulong now = HalfTicksToNanoseconds(checked(controller.CrystalTicks * 2));
-        if (state.CoreBase > controller.Floppy.WriteSignalHalfClocks || state.CrystalBase > controller.CrystalTicks ||
-            state.StartNs > now || state.Writing && (state.WriteStarted > now || !controller.Floppy.WriteEnable ||
+        if (state.CoreBase > controller.FloppyWriteSignalHalfClocks || state.CrystalBase > controller.CrystalTicks ||
+            state.StartNs > now || state.Writing && (state.WriteStarted > now || !controller.FloppyWriteEnable ||
                 !controller.MotorEnabled(state.Unit)))
             throw new InvalidDataException("Invalid event chronology.");
         if (state.Writing && state.Pulses.Any(pulse => pulse > now - state.WriteStarted + (ulong)controller.WritePrecompensationNanoseconds))
@@ -152,20 +152,20 @@ internal sealed partial class Arm250FloppyDrive
             bool readOnly = ReadFlag(reader);
             int cylinders = reader.ReadInt32(), heads = reader.ReadInt32();
             if (path != (image!.SourcePath ?? "") || format != image.FormatId || readOnly != image.IsReadOnly ||
-                cylinders != image.Cylinders || heads != image.Heads || cylinders is < 1 or > C.Cylinders || heads is < 1 or > 2)
+                cylinders != image.Cylinders || heads != image.Heads || cylinders is < 1 or > Arm250BoardConstants.Cylinders || heads is < 1 or > 2)
                 throw new InvalidDataException("Incompatible mounted medium.");
             var media = state.Media[unit] = new MediaState { Image = image, Cylinders = cylinders, Heads = heads, Tracks = new TrackState[cylinders * heads] };
             for (int i = 0; i < media.Tracks.Length; i++)
             {
                 var track = media.Tracks[i] = new TrackState { Encoding = reader.ReadString(), Cell = reader.ReadUInt32() };
-                if (track.Encoding != W.MfmEncoding && track.Encoding != W.FmEncoding || track.Cell is < 500 or > 8000)
+                if (track.Encoding != Wd1770DriveConstants.MfmEncoding && track.Encoding != Wd1770DriveConstants.FmEncoding || track.Cell is < 500 or > 8000)
                     throw new InvalidDataException("Invalid track descriptor.");
                 track.Flux = new uint[ReadCount(reader, 4)];
                 ulong sum = 0;
                 foreach (ref uint interval in track.Flux.AsSpan())
                 {
                     interval = reader.ReadUInt32(); sum += interval;
-                    if (interval == 0 || sum > C.RevolutionNanoseconds) throw new InvalidDataException("Invalid physical track.");
+                    if (interval == 0 || sum > Arm250BoardConstants.RevolutionNanoseconds) throw new InvalidDataException("Invalid physical track.");
                 }
                 if (readOnly && !CurrentTrack(media, i, track).AsSpan().SequenceEqual(track.Flux))
                     throw new InvalidDataException("Read-only medium changed.");
@@ -180,7 +180,7 @@ internal sealed partial class Arm250FloppyDrive
 
     private static uint[] CurrentTrack(MediaState media, int index, TrackState track)
         => media.Image.ReadTrack(index / media.Heads, index % media.Heads, track.Encoding, track.Cell,
-            C.RevolutionNanoseconds, track.Encoding == W.MfmEncoding ? MfmAttributes : FmAttributes)
+            Arm250BoardConstants.RevolutionNanoseconds, track.Encoding == Wd1770DriveConstants.MfmEncoding ? MfmAttributes : FmAttributes)
             .Revolutions.Single().FluxIntervalsNanoseconds.ToArray();
 
     private static bool ReadFlag(BinaryReader reader)
@@ -212,8 +212,8 @@ internal sealed partial class Arm250FloppyDrive
                 var transitions = new uint[track.Flux.Length];
                 for (int j = 0; j < transitions.Length; j++) transitions[j] = position = checked(position + track.Flux[j]);
                 media.Image.WriteTrackWindow(i / media.Heads, i % media.Heads, track.Encoding, track.Cell,
-                    C.RevolutionNanoseconds, 0, C.RevolutionNanoseconds, transitions,
-                    track.Encoding == W.MfmEncoding ? MfmAttributes : FmAttributes, includeEndingInstant: true);
+                    Arm250BoardConstants.RevolutionNanoseconds, 0, Arm250BoardConstants.RevolutionNanoseconds, transitions,
+                    track.Encoding == Wd1770DriveConstants.MfmEncoding ? MfmAttributes : FmAttributes, includeEndingInstant: true);
             }
         }
         _superIo.LoadContext(state.Controller);

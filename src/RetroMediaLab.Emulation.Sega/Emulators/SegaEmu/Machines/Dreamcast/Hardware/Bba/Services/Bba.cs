@@ -6,12 +6,19 @@ using RetroMediaLab.Chips.Network.Realtek.RTL8139;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Bba;
 
-internal sealed partial class Bba : IRtl8139Bus
+internal sealed partial class Bba : IRtl8139Bus, IGapsPciBus
 {
     private readonly IBbaHost _host;
     private readonly Gaps _gaps;
     private Rtl8139? _device;
     private byte[]? _macAddress;
+
+    ReadOnlySpan<byte> IGapsPciBus.PciConfiguration => _device!.PciConfiguration;
+    void IGapsPciBus.WritePciConfiguration(uint address, uint value, uint size) =>
+        _device!.WritePciConfiguration(address, value, size);
+    ulong IGapsPciBus.ReadPort(ulong address, uint size) => _device!.ReadPort(address, size);
+    void IGapsPciBus.WritePort(ulong address, ulong value, uint size) =>
+        _device!.WritePort(address, value, size);
 
     public Bba(IBbaHost host)
     {

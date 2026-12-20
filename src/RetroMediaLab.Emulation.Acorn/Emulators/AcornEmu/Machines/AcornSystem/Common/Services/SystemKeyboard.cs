@@ -1,6 +1,6 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemKeyboard.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Dictionaries;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Constants.SystemKeyboardConstants;
+using SystemKeyboardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Constants.SystemKeyboardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Services;
 
@@ -14,7 +14,7 @@ internal sealed class SystemKeyboard
     private readonly bool _asciiKeyboard;
     private readonly SystemKeyboardOutput? _outputCircuit;
     private int _selection;
-    private readonly byte[] _matrix = Enumerable.Repeat((byte)C.MatrixMask, C.MatrixRows).ToArray();
+    private readonly byte[] _matrix = Enumerable.Repeat((byte)SystemKeyboardConstants.MatrixMask, SystemKeyboardConstants.MatrixRows).ToArray();
 
     internal SystemKeyboard(int clock, bool asciiKeyboard = true)
     {
@@ -34,9 +34,9 @@ internal sealed class SystemKeyboard
     internal Action<long?>? NextClockEventChanged { get; set; }
     internal long InputClockCount => _outputCircuit?.ClockCount ?? 0;
     internal long? NextClockEvent => _outputCircuit?.NextClockEvent;
-    internal bool TapeOutput => (_selection & C.TapeOutputBit) != 0;
-    internal byte Data => _outputCircuit?.Data ?? C.DataMask;
-    internal byte DataWithStrobe => (byte)(Data | (Strobe ? 0 : C.StrobeMask));
+    internal bool TapeOutput => (_selection & SystemKeyboardConstants.TapeOutputBit) != 0;
+    internal byte Data => _outputCircuit?.Data ?? SystemKeyboardConstants.DataMask;
+    internal byte DataWithStrobe => (byte)(Data | (Strobe ? 0 : SystemKeyboardConstants.StrobeMask));
 
     internal void SetInput(EmulationInputSnapshot input)
     {
@@ -76,14 +76,14 @@ internal sealed class SystemKeyboard
 
     private void UpdateMatrix()
     {
-        for (var row = 0; row < C.MatrixRows; row++)
+        for (var row = 0; row < SystemKeyboardConstants.MatrixRows; row++)
         {
-            var value = C.MatrixMask;
-            for (var column = 0; column < C.MatrixColumns; column++)
+            var value = SystemKeyboardConstants.MatrixMask;
+            for (var column = 0; column < SystemKeyboardConstants.MatrixColumns; column++)
             {
                 var key = SystemKeyboardMap.HexRows[row][column];
                 if (_keys.Contains(key) || SystemKeyboardMap.HexAliases.TryGetValue(key, out var alias) && _keys.Contains(alias))
-                    value &= ~(1 << (column + C.MatrixFirstBit));
+                    value &= ~(1 << (column + SystemKeyboardConstants.MatrixFirstBit));
             }
             _matrix[row] = (byte)value;
         }
@@ -94,7 +94,7 @@ internal sealed class SystemKeyboard
     {
         var pair = SystemKeyboardMap.Characters[key];
         char code;
-        if (pair.Normal >= ' ' && pair.Normal != C.Delete && input.HostCharacters?.TryGetValue(key, out code) == true)
+        if (pair.Normal >= ' ' && pair.Normal != SystemKeyboardConstants.Delete && input.HostCharacters?.TryGetValue(key, out code) == true)
         {
             if (code is < ' ' or > '~') { data = 0; return false; }
         }
@@ -103,7 +103,7 @@ internal sealed class SystemKeyboard
             var shifted = _shiftLock || _keys.Contains(EmulationKey.LeftShift) || _keys.Contains(EmulationKey.RightShift);
             code = shifted || _capsLock && char.IsAsciiLetter(pair.Normal) ? pair.Shift : pair.Normal;
         }
-        data = (byte)(_keys.Contains(EmulationKey.LeftControl) ? code & C.ControlMask : code);
+        data = (byte)(_keys.Contains(EmulationKey.LeftControl) ? code & SystemKeyboardConstants.ControlMask : code);
         return true;
     }
 
@@ -111,11 +111,11 @@ internal sealed class SystemKeyboard
 
     internal void AdvanceTo(long clockCount) => _outputCircuit?.AdvanceTo(clockCount);
 
-    internal void Select(byte pins) => _selection = pins & C.OutputMask;
+    internal void Select(byte pins) => _selection = pins & SystemKeyboardConstants.OutputMask;
 
     internal byte ReadMatrix(bool tapeInput)
     {
-        return (byte)(_matrix[_selection & C.DigitMask] | _selection | (tapeInput ? C.TapeInputBit : 0));
+        return (byte)(_matrix[_selection & SystemKeyboardConstants.DigitMask] | _selection | (tapeInput ? SystemKeyboardConstants.TapeInputBit : 0));
     }
 
     internal void Reset()
@@ -124,7 +124,7 @@ internal sealed class SystemKeyboard
         _keys = new HashSet<EmulationKey>();
         _outputCircuit?.Reset();
         _selection = 0;
-        Array.Fill(_matrix, (byte)C.MatrixMask);
+        Array.Fill(_matrix, (byte)SystemKeyboardConstants.MatrixMask);
     }
 
 }

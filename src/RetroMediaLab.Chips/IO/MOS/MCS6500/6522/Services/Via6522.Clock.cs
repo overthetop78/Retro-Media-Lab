@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Constants.Via6522Constants;
+using Via6522Constants = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Constants.Via6522Constants;
 
 namespace RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services;
 
@@ -47,7 +47,7 @@ public sealed partial class Via6522
         var interrupts = _timerInterruptsPending;
         _timerInterruptsPending = 0;
         InterruptFlags |= interrupts;
-        if ((interrupts & C.Timer1Interrupt) != 0)
+        if ((interrupts & Via6522Constants.Timer1Interrupt) != 0)
         {
             _timerPb7 = !_timerPb7;
             PortBPinsChanged?.Invoke(PortBPins);

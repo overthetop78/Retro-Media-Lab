@@ -1,87 +1,87 @@
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
-using N = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2JitConstants;
-using K = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2InstructionKind;
+using DynarecApi = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Sh2JitConstants = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2JitConstants;
+using InstructionKind = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2InstructionKind;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
 internal sealed partial class Sh2NativeInstructionEmitter
 {
-    private J.Value SignedWord(J.Value value)
-        => Binary(J.IrOp.ShiftArithmetic, Shl(value, 16), U(16));
+    private DynarecApi.Value SignedWord(DynarecApi.Value value)
+        => Binary(DynarecApi.IrOp.ShiftArithmetic, Shl(value, 16), U(16));
     private bool TryEmitArithmetic()
     {
         switch (_kind)
         {
-            case K.Add:
+            case InstructionKind.Add:
                 Register(Rn, Add(Register(Rn), Register(Rm)));
                 break;
-            case K.Addi:
+            case InstructionKind.Addi:
                 Register(Rn, Add(Register(Rn), U(unchecked((uint)(sbyte)_opcode))));
                 break;
-            case K.Sub:
+            case InstructionKind.Sub:
                 Register(Rn, Sub(Register(Rn), Register(Rm)));
                 break;
-            case K.Neg:
+            case InstructionKind.Neg:
                 Register(Rn, Sub(U(0), Register(Rm)));
                 break;
-            case K.Dt:
+            case InstructionKind.Dt:
             {
-                J.Value result = Sub(Register(Rn), U(1));
+                DynarecApi.Value result = Sub(Register(Rn), U(1));
                 Register(Rn, result);
                 SetT(Equal(result, 0));
                 break;
             }
-            case K.Addc:
+            case InstructionKind.Addc:
             {
-                J.Value destination = Register(Rn);
-                J.Value first = Add(Register(Rm), destination);
-                J.Value result = Add(first, T);
+                DynarecApi.Value destination = Register(Rn);
+                DynarecApi.Value first = Add(Register(Rm), destination);
+                DynarecApi.Value result = Add(first, T);
                 Register(Rn, result);
-                SetT(Or(Binary(J.IrOp.LessUnsigned, first, destination),
-                    Binary(J.IrOp.LessUnsigned, result, first)));
+                SetT(Or(Binary(DynarecApi.IrOp.LessUnsigned, first, destination),
+                    Binary(DynarecApi.IrOp.LessUnsigned, result, first)));
                 break;
             }
-            case K.Subc:
+            case InstructionKind.Subc:
             {
-                J.Value destination = Register(Rn);
-                J.Value first = Sub(destination, Register(Rm));
-                J.Value result = Sub(first, T);
+                DynarecApi.Value destination = Register(Rn);
+                DynarecApi.Value first = Sub(destination, Register(Rm));
+                DynarecApi.Value result = Sub(first, T);
                 Register(Rn, result);
-                SetT(Or(Binary(J.IrOp.LessUnsigned, destination, first),
-                    Binary(J.IrOp.LessUnsigned, first, result)));
+                SetT(Or(Binary(DynarecApi.IrOp.LessUnsigned, destination, first),
+                    Binary(DynarecApi.IrOp.LessUnsigned, first, result)));
                 break;
             }
-            case K.Negc:
+            case InstructionKind.Negc:
             {
-                J.Value first = Sub(U(0), Register(Rm));
-                J.Value result = Sub(first, T);
+                DynarecApi.Value first = Sub(U(0), Register(Rm));
+                DynarecApi.Value result = Sub(first, T);
                 Register(Rn, result);
-                SetT(Or(NonZero(first), Binary(J.IrOp.LessUnsigned, first, result)));
+                SetT(Or(NonZero(first), Binary(DynarecApi.IrOp.LessUnsigned, first, result)));
                 break;
             }
-            case K.Addv:
-            case K.Subv:
+            case InstructionKind.Addv:
+            case InstructionKind.Subv:
             {
-                J.Value destination = Register(Rn);
-                J.Value source = Register(Rm);
-                bool subtract = _kind == K.Subv;
-                J.Value result = subtract ? Sub(destination, source) : Add(destination, source);
-                J.Value operands = subtract ? Xor(destination, source) : Not(Xor(destination, source));
-                J.Value overflow = Binary(J.IrOp.And, operands, Xor(destination, result));
+                DynarecApi.Value destination = Register(Rn);
+                DynarecApi.Value source = Register(Rm);
+                bool subtract = _kind == InstructionKind.Subv;
+                DynarecApi.Value result = subtract ? Sub(destination, source) : Add(destination, source);
+                DynarecApi.Value operands = subtract ? Xor(destination, source) : Not(Xor(destination, source));
+                DynarecApi.Value overflow = Binary(DynarecApi.IrOp.And, operands, Xor(destination, result));
                 Register(Rn, result);
                 SetT(Shr(overflow, 31));
                 break;
             }
-            case K.Mull:
-                Store(N.Word.MultiplyLow, Binary(J.IrOp.Multiply, Register(Rn), Register(Rm)));
+            case InstructionKind.Mull:
+                Store(Sh2JitConstants.Word.MultiplyLow, Binary(DynarecApi.IrOp.Multiply, Register(Rn), Register(Rm)));
                 Sequential(2);
                 return true;
-            case K.Mulu:
-                Store(N.Word.MultiplyLow, Binary(J.IrOp.Multiply,
+            case InstructionKind.Mulu:
+                Store(Sh2JitConstants.Word.MultiplyLow, Binary(DynarecApi.IrOp.Multiply,
                     And(Register(Rn), ushort.MaxValue), And(Register(Rm), ushort.MaxValue)));
                 break;
-            case K.Muls:
-                Store(N.Word.MultiplyLow, Binary(J.IrOp.Multiply,
+            case InstructionKind.Muls:
+                Store(Sh2JitConstants.Word.MultiplyLow, Binary(DynarecApi.IrOp.Multiply,
                     SignedWord(Register(Rn)), SignedWord(Register(Rm))));
                 break;
             default:

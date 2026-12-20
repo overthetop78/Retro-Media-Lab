@@ -1,7 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI;
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
@@ -64,8 +63,9 @@ public static unsafe partial class AicaInterface
         if (!rollback)
         {
             RamRegion.Deserialize(reader);
-            if (Sh4DreamcastRuntime.Platform.IsAtomiswave && version < 825)
-                reader.BaseStream.ReadExactly(new byte[6 * 1024 * 1024]);
+            int padding = AicaConfiguration.Host.LegacyStatePadding(version);
+            if (padding != 0)
+                reader.BaseStream.ReadExactly(new byte[padding]);
         }
 
         _vreg = reader.ReadUInt32();

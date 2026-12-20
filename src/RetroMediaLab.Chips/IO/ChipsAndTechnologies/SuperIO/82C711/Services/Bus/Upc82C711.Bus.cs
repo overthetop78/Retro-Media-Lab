@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Enums;
+using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Contracts;
 
 namespace RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Services;
 
@@ -10,6 +10,8 @@ public sealed partial class Upc82C711
         byte configuration = Configuration.Read(address);
         if (!Configuration.TryDecode(address, out var peripheral, out int register)) return 0xff;
         if (peripheral == UpcPeripheral.Configuration) return configuration;
+        if (peripheral == UpcPeripheral.Serial1) return _serial.Read(register);
+        if (peripheral == UpcPeripheral.Parallel) return ReadParallel(register);
         if (peripheral != UpcPeripheral.Floppy) return ReadPeripheral?.Invoke(peripheral, register) ?? 0xff;
         return register switch
         {
@@ -26,6 +28,16 @@ public sealed partial class Upc82C711
     {
         if (Configuration.Write(address, value)) return;
         if (!Configuration.TryDecode(address, out var peripheral, out int register)) return;
+        if (peripheral == UpcPeripheral.Parallel)
+        {
+            WriteParallel(register, value);
+            return;
+        }
+        if (peripheral == UpcPeripheral.Serial1)
+        {
+            _serial.Write(register, value);
+            return;
+        }
         if (peripheral != UpcPeripheral.Floppy)
         {
             WritePeripheral?.Invoke(peripheral, register, value);

@@ -1,6 +1,6 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants.WinchesterDriveConstants;
-using H = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Constants.ScsiHostAdapterConstants;
+using WinchesterDriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants.WinchesterDriveConstants;
+using ScsiHostAdapterConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Constants.ScsiHostAdapterConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Services;
 
@@ -8,8 +8,8 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 internal sealed class Winchester(bool enabled, Func<long>? clock = null)
 {
     internal bool Enabled => enabled;
-    private readonly IEmulationDiskImage?[] _images = new IEmulationDiskImage?[C.DriveCount];
-    private readonly WinchesterStorage?[] _storage = new WinchesterStorage?[C.DriveCount];
+    private readonly IEmulationDiskImage?[] _images = new IEmulationDiskImage?[WinchesterDriveConstants.DriveCount];
+    private readonly WinchesterStorage?[] _storage = new WinchesterStorage?[WinchesterDriveConstants.DriveCount];
     private WinchesterController? _controller;
     private long? _nextClockEvent;
     private WinchesterController Controller => _controller ??= CreateController();
@@ -46,7 +46,7 @@ internal sealed class Winchester(bool enabled, Func<long>? clock = null)
     internal bool Irq => enabled && Controller.Irq;
     internal byte Read(ushort address)
     {
-        if (!enabled) return H.OpenBus;
+        if (!enabled) return ScsiHostAdapterConstants.OpenBus;
         SynchronizeClock();
         var value = Controller.Read(address);
         PublishClockEvent();
@@ -104,5 +104,5 @@ internal sealed class Winchester(bool enabled, Func<long>? clock = null)
         }
     }
 
-    private static bool IsPort(int unit) => unit is >= 0 and < C.DriveCount;
+    private static bool IsPort(int unit) => unit is >= 0 and < WinchesterDriveConstants.DriveCount;
 }

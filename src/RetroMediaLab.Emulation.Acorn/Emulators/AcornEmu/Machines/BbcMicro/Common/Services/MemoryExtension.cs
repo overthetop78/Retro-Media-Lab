@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Contracts;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.MemoryExtensionConstants;
+using MemoryExtensionConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.MemoryExtensionConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 
@@ -8,7 +8,7 @@ internal sealed partial class MemoryExtension
 {
     private readonly MemoryExtensionSettings _settings;
     private readonly byte[] _ram;
-    private int _selection = C.MainSelection;
+    private int _selection = MemoryExtensionConstants.MainSelection;
 
     /// <summary>Alloue uniquement la capacité de la carte choisie.</summary>
     internal MemoryExtension(MemoryExtensionSettings settings)
@@ -20,14 +20,14 @@ internal sealed partial class MemoryExtension
     /// <summary>Lit la RAM sélectionnée par les écritures de commande ; aucun accès ROM n'est redirigé.</summary>
     internal byte Read(ushort address, byte[] main)
     {
-        if (_settings.Enabled && _selection == C.UnmappedSelection) return C.UnmappedValue;
+        if (_settings.Enabled && _selection == MemoryExtensionConstants.UnmappedSelection) return MemoryExtensionConstants.UnmappedValue;
         return UsesBoard(address) ? _ram[Offset(address)] : main[address & (main.Length - 1)];
     }
 
     /// <summary>Écrit dans la RAM sélectionnée, sans modifier la RAM vidéo lorsque la carte est sélectionnée.</summary>
     internal void Write(ushort address, byte value, byte[] main)
     {
-        if (_settings.Enabled && _selection == C.UnmappedSelection) return;
+        if (_settings.Enabled && _selection == MemoryExtensionConstants.UnmappedSelection) return;
         if (UsesBoard(address)) _ram[Offset(address)] = value;
         else main[address & (main.Length - 1)] = value;
     }
@@ -35,8 +35,8 @@ internal sealed partial class MemoryExtension
     /// <summary>Décode les écritures FFFE/FFFF, et FFFC/FFFD pour Watford ; la donnée écrite n'intervient pas.</summary>
     internal bool Control(ushort address)
     {
-        if (!_settings.Enabled || address < (_settings.Card == C.Watford32 ? C.FullRamSelect : C.MainRamSelect)) return false;
-        _selection = address - C.FullRamSelect;
+        if (!_settings.Enabled || address < (_settings.Card == MemoryExtensionConstants.Watford32 ? MemoryExtensionConstants.FullRamSelect : MemoryExtensionConstants.MainRamSelect)) return false;
+        _selection = address - MemoryExtensionConstants.FullRamSelect;
         return true;
     }
 
@@ -45,11 +45,11 @@ internal sealed partial class MemoryExtension
     {
         if (!cold) return;
         Array.Clear(_ram);
-        _selection = C.MainSelection;
+        _selection = MemoryExtensionConstants.MainSelection;
     }
 
     private bool UsesBoard(ushort address) => _settings.Enabled
-        && (_selection == C.FullSelection || _selection == C.ShadowSelection && address >= C.ShadowStart);
+        && (_selection == MemoryExtensionConstants.FullSelection || _selection == MemoryExtensionConstants.ShadowSelection && address >= MemoryExtensionConstants.ShadowStart);
 
-    private int Offset(ushort address) => _settings.Card == C.AriesB20 ? address - C.ShadowStart : address;
+    private int Offset(ushort address) => _settings.Card == MemoryExtensionConstants.AriesB20 ? address - MemoryExtensionConstants.ShadowStart : address;
 }

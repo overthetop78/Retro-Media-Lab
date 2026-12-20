@@ -1,6 +1,6 @@
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
-using N = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2GenericJitConstants;
-using K = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2InstructionKind;
+using DynarecApi = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Sh2GenericJitConstants = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2GenericJitConstants;
+using InstructionKind = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2InstructionKind;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
@@ -9,95 +9,95 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
     private sealed partial class PortableInstructionEmitter
     {
 
-        private J.Value SignedWord(J.Value value)
-            => Binary(J.IrOp.ShiftArithmetic, Shl(value, 16), U(16));
+        private DynarecApi.Value SignedWord(DynarecApi.Value value)
+            => Binary(DynarecApi.IrOp.ShiftArithmetic, Shl(value, 16), U(16));
         private bool TryEmitArithmetic()
         {
             switch (_kind)
             {
-                case K.Add:
+                case InstructionKind.Add:
                     Register(Rn, Add(Register(Rn), Register(Rm)));
                     break;
-                case K.Addi:
+                case InstructionKind.Addi:
                     Register(Rn, Add(Register(Rn), U(unchecked((uint)(sbyte)_opcode))));
                     break;
-                case K.Sub:
+                case InstructionKind.Sub:
                     Register(Rn, Sub(Register(Rn), Register(Rm)));
                     break;
-                case K.Neg:
+                case InstructionKind.Neg:
                     Register(Rn, Sub(U(0), Register(Rm)));
                     break;
-                case K.Dt:
+                case InstructionKind.Dt:
                 {
-                    Store(N.Word.PollingEpoch, Add(Load(N.Word.PollingEpoch), U(1)));
-                    J.Value result = Sub(Register(Rn), U(1));
+                    Store(Sh2GenericJitConstants.Word.PollingEpoch, Add(Load(Sh2GenericJitConstants.Word.PollingEpoch), U(1)));
+                    DynarecApi.Value result = Sub(Register(Rn), U(1));
                     Register(Rn, result);
                     SetT(Equal(result, 0));
-                    if ((_key.Variant & N.IdleAccelerationProfile) != 0)
+                    if ((_key.Variant & Sh2GenericJitConstants.IdleAccelerationProfile) != 0)
                     {
-                        J.Value window = _b.Call((int)N.Helper.DtIdleWindow, J.IrType.I64, [U((uint)Rn)]);
-                        J.Value loops = Low32(window);
+                        DynarecApi.Value window = _b.Call((int)Sh2GenericJitConstants.Helper.DtIdleWindow, DynarecApi.IrType.I64, [U((uint)Rn)]);
+                        DynarecApi.Value loops = Low32(window);
                         _b.BeginIf(NonZero(loops));
                         Register(Rn, Sub(Register(Rn), loops));
-                        Store(N.Word.PollingEpoch, Add(Load(N.Word.PollingEpoch), loops));
-                        Store(N.Word.PendingCounter, Pc);
-                        J.Value clocks = Low32(_b.Binary(J.IrOp.ShiftRight, window, U(N.RegisterBits), J.IrType.I64));
-                        Charge(Binary(J.IrOp.Multiply, loops, clocks));
+                        Store(Sh2GenericJitConstants.Word.PollingEpoch, Add(Load(Sh2GenericJitConstants.Word.PollingEpoch), loops));
+                        Store(Sh2GenericJitConstants.Word.PendingCounter, Pc);
+                        DynarecApi.Value clocks = Low32(_b.Binary(DynarecApi.IrOp.ShiftRight, window, U(Sh2GenericJitConstants.RegisterBits), DynarecApi.IrType.I64));
+                        Charge(Binary(DynarecApi.IrOp.Multiply, loops, clocks));
                         _b.EndIf();
                     }
                     break;
                 }
-                case K.Addc:
+                case InstructionKind.Addc:
                 {
-                    J.Value destination = Register(Rn);
-                    J.Value first = Add(Register(Rm), destination);
-                    J.Value result = Add(first, T);
+                    DynarecApi.Value destination = Register(Rn);
+                    DynarecApi.Value first = Add(Register(Rm), destination);
+                    DynarecApi.Value result = Add(first, T);
                     Register(Rn, result);
-                    SetT(Or(Binary(J.IrOp.LessUnsigned, first, destination),
-                        Binary(J.IrOp.LessUnsigned, result, first)));
+                    SetT(Or(Binary(DynarecApi.IrOp.LessUnsigned, first, destination),
+                        Binary(DynarecApi.IrOp.LessUnsigned, result, first)));
                     break;
                 }
-                case K.Subc:
+                case InstructionKind.Subc:
                 {
-                    J.Value destination = Register(Rn);
-                    J.Value first = Sub(destination, Register(Rm));
-                    J.Value result = Sub(first, T);
+                    DynarecApi.Value destination = Register(Rn);
+                    DynarecApi.Value first = Sub(destination, Register(Rm));
+                    DynarecApi.Value result = Sub(first, T);
                     Register(Rn, result);
-                    SetT(Or(Binary(J.IrOp.LessUnsigned, destination, first),
-                        Binary(J.IrOp.LessUnsigned, first, result)));
+                    SetT(Or(Binary(DynarecApi.IrOp.LessUnsigned, destination, first),
+                        Binary(DynarecApi.IrOp.LessUnsigned, first, result)));
                     break;
                 }
-                case K.Negc:
+                case InstructionKind.Negc:
                 {
-                    J.Value first = Sub(U(0), Register(Rm));
-                    J.Value result = Sub(first, T);
+                    DynarecApi.Value first = Sub(U(0), Register(Rm));
+                    DynarecApi.Value result = Sub(first, T);
                     Register(Rn, result);
-                    SetT(Or(NonZero(first), Binary(J.IrOp.LessUnsigned, first, result)));
+                    SetT(Or(NonZero(first), Binary(DynarecApi.IrOp.LessUnsigned, first, result)));
                     break;
                 }
-                case K.Addv:
-                case K.Subv:
+                case InstructionKind.Addv:
+                case InstructionKind.Subv:
                 {
-                    J.Value destination = Register(Rn);
-                    J.Value source = Register(Rm);
-                    bool subtract = _kind == K.Subv;
-                    J.Value result = subtract ? Sub(destination, source) : Add(destination, source);
-                    J.Value operands = subtract ? Xor(destination, source) : Not(Xor(destination, source));
-                    J.Value overflow = Binary(J.IrOp.And, operands, Xor(destination, result));
+                    DynarecApi.Value destination = Register(Rn);
+                    DynarecApi.Value source = Register(Rm);
+                    bool subtract = _kind == InstructionKind.Subv;
+                    DynarecApi.Value result = subtract ? Sub(destination, source) : Add(destination, source);
+                    DynarecApi.Value operands = subtract ? Xor(destination, source) : Not(Xor(destination, source));
+                    DynarecApi.Value overflow = Binary(DynarecApi.IrOp.And, operands, Xor(destination, result));
                     Register(Rn, result);
                     SetT(Shr(overflow, 31));
                     break;
                 }
-                case K.Mull:
-                    StoreLow( Binary(J.IrOp.Multiply, Register(Rn), Register(Rm)));
+                case InstructionKind.Mull:
+                    StoreLow( Binary(DynarecApi.IrOp.Multiply, Register(Rn), Register(Rm)));
                     Complete();
                     return true;
-                case K.Mulu:
-                    StoreLow( Binary(J.IrOp.Multiply,
+                case InstructionKind.Mulu:
+                    StoreLow( Binary(DynarecApi.IrOp.Multiply,
                         And(Register(Rn), ushort.MaxValue), And(Register(Rm), ushort.MaxValue)));
                     break;
-                case K.Muls:
-                    StoreLow( Binary(J.IrOp.Multiply,
+                case InstructionKind.Muls:
+                    StoreLow( Binary(DynarecApi.IrOp.Multiply,
                         SignedWord(Register(Rn)), SignedWord(Register(Rm))));
                     break;
                 default:
@@ -111,52 +111,52 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
         {
             switch (_kind)
             {
-                case K.And: Register(Rn, Binary(J.IrOp.And, Register(Rn), Register(Rm))); break;
-                case K.Or: Register(Rn, Or(Register(Rn), Register(Rm))); break;
-                case K.Xor: Register(Rn, Xor(Register(Rn), Register(Rm))); break;
-                case K.Not: Register(Rn, Not(Register(Rm))); break;
-                case K.Andi: Register(0, And(Register(0), (byte)_opcode)); break;
-                case K.Ori: Register(0, Or(Register(0), U((byte)_opcode))); break;
-                case K.Xori: Register(0, Xor(Register(0), U((byte)_opcode))); break;
-                case K.Tst: SetT(Equal(Binary(J.IrOp.And, Register(Rn), Register(Rm)), 0)); break;
-                case K.Tsti: SetT(Equal(And(Register(0), (byte)_opcode), 0)); break;
-                case K.Cmpeq: SetT(Binary(J.IrOp.Equal, Register(Rn), Register(Rm))); break;
-                case K.Cmpim: SetT(Equal(Register(0), unchecked((uint)(sbyte)_opcode))); break;
-                case K.Cmpgt: SetT(Binary(J.IrOp.LessSigned, Register(Rm), Register(Rn))); break;
-                case K.Cmphi: SetT(Binary(J.IrOp.LessUnsigned, Register(Rm), Register(Rn))); break;
-                case K.Cmpge: SetT(Equal(Binary(J.IrOp.LessSigned, Register(Rn), Register(Rm)), 0)); break;
-                case K.Cmphs: SetT(Equal(Binary(J.IrOp.LessUnsigned, Register(Rn), Register(Rm)), 0)); break;
-                case K.Cmppl: SetT(Binary(J.IrOp.LessSigned, U(0), Register(Rn))); break;
-                case K.Cmppz: SetT(Equal(Binary(J.IrOp.LessSigned, Register(Rn), U(0)), 0)); break;
-                case K.Cmpstr:
+                case InstructionKind.And: Register(Rn, Binary(DynarecApi.IrOp.And, Register(Rn), Register(Rm))); break;
+                case InstructionKind.Or: Register(Rn, Or(Register(Rn), Register(Rm))); break;
+                case InstructionKind.Xor: Register(Rn, Xor(Register(Rn), Register(Rm))); break;
+                case InstructionKind.Not: Register(Rn, Not(Register(Rm))); break;
+                case InstructionKind.Andi: Register(0, And(Register(0), (byte)_opcode)); break;
+                case InstructionKind.Ori: Register(0, Or(Register(0), U((byte)_opcode))); break;
+                case InstructionKind.Xori: Register(0, Xor(Register(0), U((byte)_opcode))); break;
+                case InstructionKind.Tst: SetT(Equal(Binary(DynarecApi.IrOp.And, Register(Rn), Register(Rm)), 0)); break;
+                case InstructionKind.Tsti: SetT(Equal(And(Register(0), (byte)_opcode), 0)); break;
+                case InstructionKind.Cmpeq: SetT(Binary(DynarecApi.IrOp.Equal, Register(Rn), Register(Rm))); break;
+                case InstructionKind.Cmpim: SetT(Equal(Register(0), unchecked((uint)(sbyte)_opcode))); break;
+                case InstructionKind.Cmpgt: SetT(Binary(DynarecApi.IrOp.LessSigned, Register(Rm), Register(Rn))); break;
+                case InstructionKind.Cmphi: SetT(Binary(DynarecApi.IrOp.LessUnsigned, Register(Rm), Register(Rn))); break;
+                case InstructionKind.Cmpge: SetT(Equal(Binary(DynarecApi.IrOp.LessSigned, Register(Rn), Register(Rm)), 0)); break;
+                case InstructionKind.Cmphs: SetT(Equal(Binary(DynarecApi.IrOp.LessUnsigned, Register(Rn), Register(Rm)), 0)); break;
+                case InstructionKind.Cmppl: SetT(Binary(DynarecApi.IrOp.LessSigned, U(0), Register(Rn))); break;
+                case InstructionKind.Cmppz: SetT(Equal(Binary(DynarecApi.IrOp.LessSigned, Register(Rn), U(0)), 0)); break;
+                case InstructionKind.Cmpstr:
                 {
-                    J.Value different = Xor(Register(Rn), Register(Rm));
-                    J.Value anyEqual = Equal(And(different, byte.MaxValue), 0);
+                    DynarecApi.Value different = Xor(Register(Rn), Register(Rm));
+                    DynarecApi.Value anyEqual = Equal(And(different, byte.MaxValue), 0);
                     for (uint shift = 8; shift < 32; shift += 8)
                         anyEqual = Or(anyEqual, Equal(And(Shr(different, shift), byte.MaxValue), 0));
                     SetT(anyEqual);
                     break;
                 }
-                case K.Extub: Register(Rn, And(Register(Rm), byte.MaxValue)); break;
-                case K.Extuw: Register(Rn, And(Register(Rm), ushort.MaxValue)); break;
-                case K.Extsb:
-                    Register(Rn, Binary(J.IrOp.ShiftArithmetic, Shl(Register(Rm), 24), U(24)));
+                case InstructionKind.Extub: Register(Rn, And(Register(Rm), byte.MaxValue)); break;
+                case InstructionKind.Extuw: Register(Rn, And(Register(Rm), ushort.MaxValue)); break;
+                case InstructionKind.Extsb:
+                    Register(Rn, Binary(DynarecApi.IrOp.ShiftArithmetic, Shl(Register(Rm), 24), U(24)));
                     break;
-                case K.Extsw: Register(Rn, SignedWord(Register(Rm))); break;
-                case K.Swapb:
+                case InstructionKind.Extsw: Register(Rn, SignedWord(Register(Rm))); break;
+                case InstructionKind.Swapb:
                 {
-                    J.Value source = Register(Rm);
+                    DynarecApi.Value source = Register(Rm);
                     Register(Rn, Or(And(source, ~((uint)ushort.MaxValue)),
                         Or(Shl(And(source, byte.MaxValue), 8), And(Shr(source, 8), byte.MaxValue))));
                     break;
                 }
-                case K.Swapw:
+                case InstructionKind.Swapw:
                 {
-                    J.Value source = Register(Rm);
+                    DynarecApi.Value source = Register(Rm);
                     Register(Rn, Or(Shl(source, 16), Shr(source, 16)));
                     break;
                 }
-                case K.Xtrct:
+                case InstructionKind.Xtrct:
                     Register(Rn, Or(Shl(Register(Rm), 16), Shr(Register(Rn), 16)));
                     break;
                 default:
@@ -170,40 +170,40 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
         {
             switch (_kind)
             {
-                case K.Shll:
-                case K.Shal:
+                case InstructionKind.Shll:
+                case InstructionKind.Shal:
                 {
-                    J.Value source = Register(Rn);
+                    DynarecApi.Value source = Register(Rn);
                     SetT(Shr(source, 31));
                     Register(Rn, Shl(source, 1));
                     break;
                 }
-                case K.Shlr:
-                case K.Shar:
+                case InstructionKind.Shlr:
+                case InstructionKind.Shar:
                 {
-                    J.Value source = Register(Rn);
+                    DynarecApi.Value source = Register(Rn);
                     SetT(And(source, 1));
-                    Register(Rn, _kind == K.Shar
-                        ? Binary(J.IrOp.ShiftArithmetic, source, U(1)) : Shr(source, 1));
+                    Register(Rn, _kind == InstructionKind.Shar
+                        ? Binary(DynarecApi.IrOp.ShiftArithmetic, source, U(1)) : Shr(source, 1));
                     break;
                 }
-                case K.Shll2: Register(Rn, Shl(Register(Rn), 2)); break;
-                case K.Shll8: Register(Rn, Shl(Register(Rn), 8)); break;
-                case K.Shll16: Register(Rn, Shl(Register(Rn), 16)); break;
-                case K.Shlr2: Register(Rn, Shr(Register(Rn), 2)); break;
-                case K.Shlr8: Register(Rn, Shr(Register(Rn), 8)); break;
-                case K.Shlr16: Register(Rn, Shr(Register(Rn), 16)); break;
-                case K.Rotl:
-                case K.Rotr:
-                case K.Rotcl:
-                case K.Rotcr:
+                case InstructionKind.Shll2: Register(Rn, Shl(Register(Rn), 2)); break;
+                case InstructionKind.Shll8: Register(Rn, Shl(Register(Rn), 8)); break;
+                case InstructionKind.Shll16: Register(Rn, Shl(Register(Rn), 16)); break;
+                case InstructionKind.Shlr2: Register(Rn, Shr(Register(Rn), 2)); break;
+                case InstructionKind.Shlr8: Register(Rn, Shr(Register(Rn), 8)); break;
+                case InstructionKind.Shlr16: Register(Rn, Shr(Register(Rn), 16)); break;
+                case InstructionKind.Rotl:
+                case InstructionKind.Rotr:
+                case InstructionKind.Rotcl:
+                case InstructionKind.Rotcr:
                 {
-                    bool left = _kind is K.Rotl or K.Rotcl;
-                    bool throughCarry = _kind is K.Rotcl or K.Rotcr;
-                    J.Value source = Register(Rn);
-                    J.Value shiftedOut = left ? Shr(source, 31) : And(source, 1);
-                    J.Value shiftedIn = throughCarry ? T : shiftedOut;
-                    J.Value result = left ? Or(Shl(source, 1), shiftedIn)
+                    bool left = _kind is InstructionKind.Rotl or InstructionKind.Rotcl;
+                    bool throughCarry = _kind is InstructionKind.Rotcl or InstructionKind.Rotcr;
+                    DynarecApi.Value source = Register(Rn);
+                    DynarecApi.Value shiftedOut = left ? Shr(source, 31) : And(source, 1);
+                    DynarecApi.Value shiftedIn = throughCarry ? T : shiftedOut;
+                    DynarecApi.Value result = left ? Or(Shl(source, 1), shiftedIn)
                         : Or(Shr(source, 1), Shl(shiftedIn, 31));
                     Register(Rn, result);
                     SetT(shiftedOut);
@@ -215,48 +215,48 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             return true;
         }
 
-        private void Charge(J.Value clocks) => Call(N.Helper.Charge, clocks);
-        private void StoreLow(J.Value result) => StoreAccumulatorParts(AccumulatorHigh, result);
+        private void Charge(DynarecApi.Value clocks) => Call(Sh2GenericJitConstants.Helper.Charge, clocks);
+        private void StoreLow(DynarecApi.Value result) => StoreAccumulatorParts(AccumulatorHigh, result);
         private bool TryEmitExtendedArithmetic()
         {
             switch (_kind)
             {
-                case K.Dmuls:
-                case K.Dmulu:
-                    StoreAccumulator(_b.Binary(J.IrOp.Multiply,
-                        Wide(Register(Rn), _kind == K.Dmuls), Wide(Register(Rm), _kind == K.Dmuls), J.IrType.I64));
+                case InstructionKind.Dmuls:
+                case InstructionKind.Dmulu:
+                    StoreAccumulator(_b.Binary(DynarecApi.IrOp.Multiply,
+                        Wide(Register(Rn), _kind == InstructionKind.Dmuls), Wide(Register(Rm), _kind == InstructionKind.Dmuls), DynarecApi.IrType.I64));
                     break;
-                case K.Div0u:
-                    StatusBit(N.DivisorSignBit, U(0));
-                    StatusBit(N.QuotientBit, U(0));
+                case InstructionKind.Div0u:
+                    StatusBit(Sh2GenericJitConstants.DivisorSignBit, U(0));
+                    StatusBit(Sh2GenericJitConstants.QuotientBit, U(0));
                     SetT(U(0));
                     break;
-                case K.Div0s:
+                case InstructionKind.Div0s:
                 {
-                    J.Value q = Shr(Register(Rn), 31);
-                    J.Value m = Shr(Register(Rm), 31);
-                    StatusBit(N.QuotientBit, q);
-                    StatusBit(N.DivisorSignBit, m);
+                    DynarecApi.Value q = Shr(Register(Rn), 31);
+                    DynarecApi.Value m = Shr(Register(Rm), 31);
+                    StatusBit(Sh2GenericJitConstants.QuotientBit, q);
+                    StatusBit(Sh2GenericJitConstants.DivisorSignBit, m);
                     SetT(Xor(q, m));
                     break;
                 }
-                case K.Div1:
+                case InstructionKind.Div1:
                 {
-                    J.Value oldQ = StatusBit(N.QuotientBit);
-                    J.Value sign = Shr(Register(Rn), 31);
-                    StatusBit(N.QuotientBit, sign);
-                    J.Value first = Wide(Or(Shl(Register(Rn), 1), T), false);
+                    DynarecApi.Value oldQ = StatusBit(Sh2GenericJitConstants.QuotientBit);
+                    DynarecApi.Value sign = Shr(Register(Rn), 31);
+                    StatusBit(Sh2GenericJitConstants.QuotientBit, sign);
+                    DynarecApi.Value first = Wide(Or(Shl(Register(Rn), 1), T), false);
                     // The generic source does not publish shifted Rn before Rm.
-                    J.Value source = Wide(Register(Rm), false);
-                    J.Value m = StatusBit(N.DivisorSignBit);
-                    J.Value subtract = Binary(J.IrOp.Equal, oldQ, m);
-                    J.Value result = _b.Choose(subtract,
-                        _b.Binary(J.IrOp.Subtract, first, source, J.IrType.I64),
-                        _b.Binary(J.IrOp.Add, first, source, J.IrType.I64));
+                    DynarecApi.Value source = Wide(Register(Rm), false);
+                    DynarecApi.Value m = StatusBit(Sh2GenericJitConstants.DivisorSignBit);
+                    DynarecApi.Value subtract = Binary(DynarecApi.IrOp.Equal, oldQ, m);
+                    DynarecApi.Value result = _b.Choose(subtract,
+                        _b.Binary(DynarecApi.IrOp.Subtract, first, source, DynarecApi.IrType.I64),
+                        _b.Binary(DynarecApi.IrOp.Add, first, source, DynarecApi.IrType.I64));
                     Register(Rn, Low32(result));
-                    J.Value high = Low32(_b.Binary(J.IrOp.ShiftRight, result, U(N.RegisterBits), J.IrType.I64));
-                    J.Value q = Xor(Xor(sign, m), And(high, 1));
-                    StatusBit(N.QuotientBit, q);
+                    DynarecApi.Value high = Low32(_b.Binary(DynarecApi.IrOp.ShiftRight, result, U(Sh2GenericJitConstants.RegisterBits), DynarecApi.IrType.I64));
+                    DynarecApi.Value q = Xor(Xor(sign, m), And(high, 1));
+                    StatusBit(Sh2GenericJitConstants.QuotientBit, q);
                     SetT(Sub(U(1), Xor(q, m)));
                     break;
                 }

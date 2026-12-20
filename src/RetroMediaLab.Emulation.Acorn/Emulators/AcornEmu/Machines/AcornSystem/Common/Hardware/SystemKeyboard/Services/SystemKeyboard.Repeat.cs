@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemKeyboard.Interfaces;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemKeyboard.Constants.SystemKeyboardRepeatConstants;
+using SystemKeyboardRepeatConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemKeyboard.Constants.SystemKeyboardRepeatConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemKeyboard.Services;
 
@@ -18,8 +18,8 @@ public sealed class SystemKeyboardRepeat : ISystemKeyboardRepeat
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clockFrequency);
         ClockFrequency = clockFrequency;
-        _delay = Math.Max(1, (long)clockFrequency * C.InitialDelayMilliseconds / C.MillisecondsPerSecond);
-        _halfPeriod = Math.Max(1, (long)clockFrequency * C.HalfPeriodMilliseconds / C.MillisecondsPerSecond);
+        _delay = Math.Max(1, (long)clockFrequency * SystemKeyboardRepeatConstants.InitialDelayMilliseconds / SystemKeyboardRepeatConstants.MillisecondsPerSecond);
+        _halfPeriod = Math.Max(1, (long)clockFrequency * SystemKeyboardRepeatConstants.HalfPeriodMilliseconds / SystemKeyboardRepeatConstants.MillisecondsPerSecond);
     }
 
     public int ClockFrequency { get; }

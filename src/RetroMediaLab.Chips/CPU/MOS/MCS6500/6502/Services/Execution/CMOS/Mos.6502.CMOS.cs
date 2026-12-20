@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
+using Cpu6502Constants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
 using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
 using Mode = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502AddressMode;
 using Op = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502Operation;
@@ -28,8 +28,8 @@ public partial class Cpu6502
         if (_cmosPhase == Phase.Opcode)
         {
             _cmosFlagsBefore = _p;
-            if (_nmiAccepted) BeginCmosInterrupt(C.NmiVector);
-            else if (_irqPending) BeginCmosInterrupt(C.IrqVector);
+            if (_nmiAccepted) BeginCmosInterrupt(Cpu6502Constants.NmiVector);
+            else if (_irqPending) BeginCmosInterrupt(Cpu6502Constants.IrqVector);
             else _instructionAddress = _pc;
         }
         try
@@ -49,7 +49,7 @@ public partial class Cpu6502
                 if (!ReadCmosCycle(_pc, out value, sync: true)) return false;
                 if (_cmosOpcodeHeld && (_nmiPrevious || _irqPrevious && (_p & InterruptDisable) == 0))
                 {
-                    BeginCmosInterrupt(_nmiPrevious ? C.NmiVector : C.IrqVector, opcodeRead: true);
+                    BeginCmosInterrupt(_nmiPrevious ? Cpu6502Constants.NmiVector : Cpu6502Constants.IrqVector, opcodeRead: true);
                     break;
                 }
                 _cmosOpcodeHeld = _cmosHardwareInterrupt = false;
@@ -90,7 +90,7 @@ public partial class Cpu6502
             case Phase.OperandHigh:
                 if (!ReadCmosCycle(_pc, out value)) return false;
                 _pc++;
-                _cmosBase = (ushort)(_cmosLow | value << C.HighByteShift);
+                _cmosBase = (ushort)(_cmosLow | value << Cpu6502Constants.HighByteShift);
                 if (_cmosInstruction.Mode == Mode.NopRepeatedOperand) CompleteCmosInstruction();
                 else if (_cmosInstruction.Operation == Op.Jsr || _cmosInstruction.Operation == Op.Jmp && _cmosInstruction.Mode == Mode.Absolute)
                 { _pc = _cmosBase; CompleteCmosInstruction(); }
@@ -109,9 +109,9 @@ public partial class Cpu6502
                 _cmosLow = value; _cmosPhase = Phase.PointerHigh; break;
             case Phase.PointerHigh:
                 if (!ReadCmosCycle((byte)(_cmosPointer + 1), out value)) return false;
-                _cmosBase = (ushort)(_cmosLow | value << C.HighByteShift); FinishCmosAddress(); break;
+                _cmosBase = (ushort)(_cmosLow | value << Cpu6502Constants.HighByteShift); FinishCmosAddress(); break;
             case Phase.IndexedRead:
-                var crossing = (_cmosBase & C.PageMask) != (_cmosAddress & C.PageMask);
+                var crossing = (_cmosBase & Cpu6502Constants.PageMask) != (_cmosAddress & Cpu6502Constants.PageMask);
                 var correctionAddress = crossing || _cmosInstruction.Mode == Mode.IndirectIndexed
                     ? (ushort)(_pc - 1) : _cmosAddress;
                 if (!ReadCmosCycle(correctionAddress, out value)) return false;
@@ -153,23 +153,23 @@ public partial class Cpu6502
                 if (!ReadCmosCycle(_pc, out value)) return false;
                 _cmosBase = _pc;
                 _pc = (ushort)(_pc + (sbyte)_cmosLow);
-                if ((_pc & C.PageMask) == (_cmosBase & C.PageMask)) CompleteCmosInstruction();
+                if ((_pc & Cpu6502Constants.PageMask) == (_cmosBase & Cpu6502Constants.PageMask)) CompleteCmosInstruction();
                 else _cmosPhase = Phase.BranchCross;
                 break;
             case Phase.BranchCross:
-                if (!ReadCmosCycle((ushort)((_cmosBase & C.PageMask) | (byte)_pc), out value)) return false;
+                if (!ReadCmosCycle((ushort)((_cmosBase & Cpu6502Constants.PageMask) | (byte)_pc), out value)) return false;
                 CompleteCmosInstruction(); break;
             case Phase.StackPush:
                 var pushed = _cmosInstruction.Operation switch { Op.Pha => _a, Op.Phx => _x, Op.Phy => _y, _ => (byte)(_p | Break | Unused) };
-                if (!WriteCmosCycle((ushort)(C.StackBase | _s), pushed)) return false;
+                if (!WriteCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), pushed)) return false;
                 _s--; CompleteCmosInstruction(); break;
             case Phase.StackDummy:
-                if (!ReadCmosCycle((ushort)(C.StackBase | _s), out value)) return false;
+                if (!ReadCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), out value)) return false;
                 _s++;
                 _cmosPhase = _cmosInstruction.Operation switch { Op.Rti => Phase.PullStatus, Op.Rts => Phase.PullLow, _ => Phase.StackPull };
                 break;
             case Phase.StackPull:
-                if (!ReadCmosCycle((ushort)(C.StackBase | _s), out value)) return false;
+                if (!ReadCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), out value)) return false;
                 switch (_cmosInstruction.Operation)
                 {
                     case Op.Pla: _a = Nz(value); break;
@@ -179,14 +179,14 @@ public partial class Cpu6502
                 }
                 CompleteCmosInstruction(); break;
             case Phase.PullStatus:
-                if (!ReadCmosCycle((ushort)(C.StackBase | _s), out value)) return false;
+                if (!ReadCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), out value)) return false;
                 _p = (byte)((value & ~Break) | Unused); _s++; _cmosPhase = Phase.PullLow; break;
             case Phase.PullLow:
-                if (!ReadCmosCycle((ushort)(C.StackBase | _s), out value)) return false;
+                if (!ReadCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), out value)) return false;
                 _cmosLow = value; _s++; _cmosPhase = Phase.PullHigh; break;
             case Phase.PullHigh:
-                if (!ReadCmosCycle((ushort)(C.StackBase | _s), out value)) return false;
-                _cmosAddress = (ushort)(_cmosLow | value << C.HighByteShift);
+                if (!ReadCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), out value)) return false;
+                _cmosAddress = (ushort)(_cmosLow | value << Cpu6502Constants.HighByteShift);
                 if (_cmosInstruction.Operation == Op.Rts) _cmosPhase = Phase.ReturnRead;
                 else { _pc = _cmosAddress; CompleteCmosInstruction(); }
                 break;
@@ -194,19 +194,19 @@ public partial class Cpu6502
                 if (!ReadCmosCycle(_cmosAddress, out value)) return false;
                 _pc = (ushort)(_cmosAddress + 1); CompleteCmosInstruction(); break;
             case Phase.JsrDummy:
-                if (!ReadCmosCycle((ushort)(C.StackBase | _s), out value)) return false;
+                if (!ReadCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), out value)) return false;
                 _cmosPhase = Phase.PushHigh; break;
             case Phase.PushHigh:
-                if (!WriteCmosCycle((ushort)(C.StackBase | _s), (byte)(_pc >> C.HighByteShift))) return false;
+                if (!WriteCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), (byte)(_pc >> Cpu6502Constants.HighByteShift))) return false;
                 _s--; _cmosPhase = Phase.PushLow; break;
             case Phase.PushLow:
-                if (!WriteCmosCycle((ushort)(C.StackBase | _s), (byte)_pc)) return false;
+                if (!WriteCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), (byte)_pc)) return false;
                 _s--;
                 _cmosPhase = !_cmosHardwareInterrupt && _cmosInstruction.Operation == Op.Jsr ? Phase.OperandHigh : Phase.PushStatus;
                 break;
             case Phase.BrkPadding:
                 if (!ReadCmosCycle(_pc, out value)) return false;
-                _pc++; _cmosVector = C.IrqVector; _cmosPhase = Phase.PushHigh; break;
+                _pc++; _cmosVector = Cpu6502Constants.IrqVector; _cmosPhase = Phase.PushHigh; break;
             case Phase.InterruptOpcode:
                 if (!ReadCmosCycle(_pc, out value, sync: true)) return false;
                 _cmosPhase = Phase.InterruptDummy; break;
@@ -214,10 +214,10 @@ public partial class Cpu6502
                 if (!ReadCmosCycle(_pc, out value)) return false;
                 _cmosPhase = Phase.PushHigh; break;
             case Phase.PushStatus:
-                if (!WriteCmosCycle((ushort)(C.StackBase | _s), (byte)(_cmosHardwareInterrupt ? (_p | Unused) & ~Break : _p | Unused | Break))) return false;
-                if (_cmosHardwareInterrupt && _cmosVector == C.IrqVector && _nmiPending)
+                if (!WriteCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), (byte)(_cmosHardwareInterrupt ? (_p | Unused) & ~Break : _p | Unused | Break))) return false;
+                if (_cmosHardwareInterrupt && _cmosVector == Cpu6502Constants.IrqVector && _nmiPending)
                 {
-                    _cmosVector = C.NmiVector;
+                    _cmosVector = Cpu6502Constants.NmiVector;
                     _nmiPending = _nmiAccepted = false;
                 }
                 _s--; _p = (byte)((_p | InterruptDisable) & ~Decimal); _cmosPhase = Phase.VectorLow; break;
@@ -226,7 +226,7 @@ public partial class Cpu6502
                 _cmosLow = value; _cmosPhase = Phase.VectorHigh; break;
             case Phase.VectorHigh:
                 if (!ReadCmosCycle((ushort)(_cmosVector + 1), out value)) return false;
-                _pc = (ushort)(_cmosLow | value << C.HighByteShift); CompleteCmosInstruction(); break;
+                _pc = (ushort)(_cmosLow | value << Cpu6502Constants.HighByteShift); CompleteCmosInstruction(); break;
             case Phase.JumpIndexed:
                 if (!ReadCmosCycle((ushort)(_pc - 2), out value)) return false;
                 _cmosBase = (ushort)(_cmosBase + _x); _cmosPhase = Phase.JumpIndirectLow; break;
@@ -236,29 +236,29 @@ public partial class Cpu6502
                 _cmosPhase = _cmosInstruction.Mode == Mode.Indirect ? Phase.JumpIndirectHigh : Phase.JumpIndirectCarry;
                 break;
             case Phase.JumpIndirectHigh:
-                if (!ReadCmosCycle((ushort)((_cmosBase & C.PageMask) | (byte)(_cmosBase + 1)), out value)) return false;
+                if (!ReadCmosCycle((ushort)((_cmosBase & Cpu6502Constants.PageMask) | (byte)(_cmosBase + 1)), out value)) return false;
                 _cmosPhase = Phase.JumpIndirectCarry; break;
             case Phase.JumpIndirectCarry:
                 if (!ReadCmosCycle((ushort)(_cmosBase + 1), out value)) return false;
-                _pc = (ushort)(_cmosLow | value << C.HighByteShift); CompleteCmosInstruction(); break;
+                _pc = (ushort)(_cmosLow | value << Cpu6502Constants.HighByteShift); CompleteCmosInstruction(); break;
             case Phase.ResetFirst:
                 if (!ReadCmosCycle(_pc, out value)) return false;
                 _cmosPhase = Phase.ResetStackFirst; break;
             case Phase.ResetStackFirst:
-                if (!WriteCmosCycle((ushort)(C.StackBase | _s), (byte)(_pc >> C.HighByteShift))) return false;
+                if (!WriteCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), (byte)(_pc >> Cpu6502Constants.HighByteShift))) return false;
                 _s--; _cmosPhase = Phase.ResetStackSecond; break;
             case Phase.ResetStackSecond:
-                if (!WriteCmosCycle((ushort)(C.StackBase | _s), (byte)_pc)) return false;
+                if (!WriteCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), (byte)_pc)) return false;
                 _s--; _cmosPhase = Phase.ResetStackThird; break;
             case Phase.ResetStackThird:
-                if (!WriteCmosCycle((ushort)(C.StackBase | _s), (byte)((_p | Unused) & ~Break))) return false;
+                if (!WriteCmosCycle((ushort)(Cpu6502Constants.StackBase | _s), (byte)((_p | Unused) & ~Break))) return false;
                 _s--; _p = (byte)((_p | InterruptDisable) & ~Decimal); _cmosPhase = Phase.ResetVectorLow; break;
             case Phase.ResetVectorLow:
-                if (!ReadCmosCycle(C.ResetVector, out value)) return false;
+                if (!ReadCmosCycle(Cpu6502Constants.ResetVector, out value)) return false;
                 _cmosLow = value; _cmosPhase = Phase.ResetVectorHigh; break;
             case Phase.ResetVectorHigh:
-                if (!ReadCmosCycle((ushort)(C.ResetVector + 1), out value)) return false;
-                _pc = (ushort)(_cmosLow | value << C.HighByteShift);
+                if (!ReadCmosCycle((ushort)(Cpu6502Constants.ResetVector + 1), out value)) return false;
+                _pc = (ushort)(_cmosLow | value << Cpu6502Constants.HighByteShift);
                 _irqPending = false; _nmiAccepted = _nmiPrevious; _cmosPhase = Phase.Opcode; break;
             default: throw new InvalidOperationException(nameof(_cmosPhase));
         }

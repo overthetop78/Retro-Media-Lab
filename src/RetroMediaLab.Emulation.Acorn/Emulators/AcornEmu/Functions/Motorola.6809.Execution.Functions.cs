@@ -1,6 +1,6 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Interfaces;
-using M = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Motorola6809ExecutionConstants;
+using Motorola6809ExecutionConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Motorola6809ExecutionConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
 
@@ -12,14 +12,14 @@ internal static class Motorola6809ExecutionFunctions
 
     private static string Read(MachineConfiguration configuration)
     {
-        string value = configuration.Options.GetValueOrDefault(M.Option, EmulatorConstants.Arm26Interpreter);
+        string value = configuration.Options.GetValueOrDefault(Motorola6809ExecutionConstants.Option, EmulatorConstants.Arm26Interpreter);
         _ = Mos6502ExecutionFunctions.ReadValue(value);
         return value;
     }
 
     internal static void Apply(IAcornMachine machine, MachineConfiguration configuration)
     {
-        if (Supports(configuration)) machine.SetOption(M.Option, Read(configuration));
+        if (Supports(configuration)) machine.SetOption(Motorola6809ExecutionConstants.Option, Read(configuration));
     }
 
     internal static IReadOnlyList<EmulationSettingsBlock> Append(
@@ -28,8 +28,8 @@ internal static class Motorola6809ExecutionFunctions
         if (!Supports(configuration)) return blocks;
         var result = blocks.ToArray();
         int cpuBlock = Array.FindIndex(result, block => block.Tab == EmulationMachineTab.Cpu);
-        string blockId = cpuBlock >= 0 ? result[cpuBlock].Id : M.Option;
-        var field = new EmulationSettingsField(M.Option, EmulationMachineTab.Cpu, blockId,
+        string blockId = cpuBlock >= 0 ? result[cpuBlock].Id : Motorola6809ExecutionConstants.Option;
+        var field = new EmulationSettingsField(Motorola6809ExecutionConstants.Option, EmulationMachineTab.Cpu, blockId,
             EmulatorConstants.Arm26ExecutionResource, EmulationSettingsEditor.Selection,
             Read(configuration),
             [new(EmulatorConstants.Arm26Interpreter, EmulatorConstants.Arm26InterpreterResource),

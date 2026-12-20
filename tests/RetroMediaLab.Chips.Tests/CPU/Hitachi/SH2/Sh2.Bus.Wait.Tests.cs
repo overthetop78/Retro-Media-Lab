@@ -1,4 +1,5 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 
 namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH2;
 
@@ -12,7 +13,10 @@ public sealed class Sh2BusWaitTests
         Sh2Core core = new(false, false);
         Sh2Bus bus = new(core, (_, _) => { });
         int calls = 0;
-        bus.Initialize(bus, (_, size) => { calls++; return size == 2; }, 0x0FF00000, region);
+        bus.Initialize(new Sh2ExternalBusConnections(
+            address => bus.ReadCacheRefill(address),
+            (address, data, read, size) => bus.DmaAccess(address, data, read, size),
+            0x0FF00000, region), (_, size) => { calls++; return size == 2; }, 0x0FF00000, region);
         Assert.True(bus.CheckWait(region, 2));
         Assert.True(bus.CheckWait(region | 0xA000FFFF, 2));
         Assert.Equal(2, calls);

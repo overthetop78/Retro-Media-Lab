@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
-using C = RetroMediaLab.Chips.Timers.Philips.PCF85xx.PCF8583.Constants.Pcf8583Constants;
+using Pcf8583 = RetroMediaLab.Chips.Timers.Philips.PCF85xx.PCF8583.Services.Pcf8583;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3000.Board.Constants;
 
@@ -71,43 +71,43 @@ internal static class A3000CmosConstants
         var ram = Reference(profile).ToArray();
         var year = (byte)(time.Year % YearsPerCentury);
         var century = (byte)(time.Year / YearsPerCentury);
-        var adjustment = year - ram[CurrentYear - C.RamStart] + century - ram[CurrentCentury - C.RamStart];
-        ram[CurrentYear - C.RamStart] = year;
-        ram[CurrentCentury - C.RamStart] = century;
-        var previousDrives = ram[AdfsDrives - C.RamStart];
+        var adjustment = year - ram[CurrentYear - Pcf8583.NonvolatileRamStart] + century - ram[CurrentCentury - Pcf8583.NonvolatileRamStart];
+        ram[CurrentYear - Pcf8583.NonvolatileRamStart] = year;
+        ram[CurrentCentury - Pcf8583.NonvolatileRamStart] = century;
+        var previousDrives = ram[AdfsDrives - Pcf8583.NonvolatileRamStart];
         var drives = (byte)((previousDrives & IdeDriveMask) | floppyDrives | st506Drives << St506CountShift);
-        ram[AdfsDrives - C.RamStart] = drives;
+        ram[AdfsDrives - Pcf8583.NonvolatileRamStart] = drives;
         adjustment += drives - previousDrives;
         if (profile == Arm26CmosProfile.RiscOs3)
-            ram[Checksum - C.RamStart] = unchecked((byte)(ram[Checksum - C.RamStart] + adjustment));
+            ram[Checksum - Pcf8583.NonvolatileRamStart] = unchecked((byte)(ram[Checksum - Pcf8583.NonvolatileRamStart] + adjustment));
         return ram;
     }
 
     private static byte[] Build(Arm26CmosProfile profile)
     {
-        var ram = new byte[C.RamSize];
-        CommonConfiguration.CopyTo(ram.AsSpan(ConfigurationStart - C.RamStart));
-        EarlyFilingConfiguration.CopyTo(ram.AsSpan(FilingConfigurationStart - C.RamStart));
-        ram[ConfiguredLanguage - C.RamStart] = EarlyDesktopLanguage;
-        ram[ConfiguredCountry - C.RamStart] = BritishCountry;
+        var ram = new byte[Pcf8583.NonvolatileRamLength];
+        CommonConfiguration.CopyTo(ram.AsSpan(ConfigurationStart - Pcf8583.NonvolatileRamStart));
+        EarlyFilingConfiguration.CopyTo(ram.AsSpan(FilingConfigurationStart - Pcf8583.NonvolatileRamStart));
+        ram[ConfiguredLanguage - Pcf8583.NonvolatileRamStart] = EarlyDesktopLanguage;
+        ram[ConfiguredCountry - Pcf8583.NonvolatileRamStart] = BritishCountry;
         if (profile == Arm26CmosProfile.Arthur) return ram;
-        ram[NetFilerOptions - C.RamStart] = NetFilerLibrary;
-        ram[CurrentCentury - C.RamStart] = ReferenceCentury;
+        ram[NetFilerOptions - Pcf8583.NonvolatileRamStart] = NetFilerLibrary;
+        ram[CurrentCentury - Pcf8583.NonvolatileRamStart] = ReferenceCentury;
         if (profile == Arm26CmosProfile.RiscOs2)
         {
-            ram[CurrentYear - C.RamStart] = RiscOs2ReferenceYear;
-            ram[FilingConfigurationStart - C.RamStart] = RiscOs3FilingConfiguration[0];
+            ram[CurrentYear - Pcf8583.NonvolatileRamStart] = RiscOs2ReferenceYear;
+            ram[FilingConfigurationStart - Pcf8583.NonvolatileRamStart] = RiscOs3FilingConfiguration[0];
             // Le deuxième octet des buffers est commun aux paramètres de RISC OS 2 et 3.
-            ram[AdfsBuffers - C.RamStart] = RiscOs3FilingConfiguration[AdfsBuffers - FilingConfigurationStart];
+            ram[AdfsBuffers - Pcf8583.NonvolatileRamStart] = RiscOs3FilingConfiguration[AdfsBuffers - FilingConfigurationStart];
             return ram;
         }
-        RiscOs3FilingConfiguration.CopyTo(ram.AsSpan(FilingConfigurationStart - C.RamStart));
-        RiscOs3Suffix.CopyTo(ram.AsSpan(SuffixStart - C.RamStart));
-        ram[CurrentYear - C.RamStart] = RiscOs3ReferenceYear;
-        ram[ShiftCapsMode - C.RamStart] = RiscOs3CapsMode;
-        ram[FileSwitchOptions - C.RamStart] = RiscOs3FileSwitch;
-        ram[ConfiguredLanguage - C.RamStart] = RiscOs3DesktopLanguage;
-        ram[Checksum - C.RamStart] = RiscOs3Checksum;
+        RiscOs3FilingConfiguration.CopyTo(ram.AsSpan(FilingConfigurationStart - Pcf8583.NonvolatileRamStart));
+        RiscOs3Suffix.CopyTo(ram.AsSpan(SuffixStart - Pcf8583.NonvolatileRamStart));
+        ram[CurrentYear - Pcf8583.NonvolatileRamStart] = RiscOs3ReferenceYear;
+        ram[ShiftCapsMode - Pcf8583.NonvolatileRamStart] = RiscOs3CapsMode;
+        ram[FileSwitchOptions - Pcf8583.NonvolatileRamStart] = RiscOs3FileSwitch;
+        ram[ConfiguredLanguage - Pcf8583.NonvolatileRamStart] = RiscOs3DesktopLanguage;
+        ram[Checksum - Pcf8583.NonvolatileRamStart] = RiscOs3Checksum;
         return ram;
     }
 }

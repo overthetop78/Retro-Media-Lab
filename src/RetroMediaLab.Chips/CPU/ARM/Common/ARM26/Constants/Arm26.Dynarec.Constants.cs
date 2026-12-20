@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants;
 
@@ -12,7 +12,7 @@ internal static class Arm26DynarecConstants
     internal const uint UnshiftedRegisterMask = 0xff0;
     // Classes 0 et 1 exclusivement ; les opérations modifiant le PSR restent interprétées.
     internal const uint CandidateRejectMask =
-        ((C.InstructionClassMask & ~C.InstructionClassImmediateData) << C.InstructionClassShift) | C.SetFlags;
+        ((Arm26Constants.InstructionClassMask & ~Arm26Constants.InstructionClassImmediateData) << Arm26Constants.InstructionClassShift) | Arm26Constants.SetFlags;
     internal const int BlockCacheBits = 12;
     internal const int BlockCacheSets = 1 << BlockCacheBits;
     internal const int BlockCacheWays = 4;

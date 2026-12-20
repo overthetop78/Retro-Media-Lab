@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN7438.Enums;
+using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN7438.Contracts;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN7438.Interfaces;
 

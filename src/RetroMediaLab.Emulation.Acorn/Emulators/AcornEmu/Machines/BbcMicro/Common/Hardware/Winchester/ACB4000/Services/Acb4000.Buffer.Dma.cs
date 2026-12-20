@@ -1,5 +1,4 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using B = RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants.Aic300RegisterConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -24,15 +23,15 @@ public sealed partial class Acb4000
         // Firmware 1083h/109Dh: reset pointers, stop at 03FFh, then arm host DMA.
         if (physicalRead)
         {
-            _sequencerBuffer.TryWrite(B.ReadPointerLow, 0);
-            _sequencerBuffer.TryWrite(B.ReadPointerHigh, 0);
+            _sequencerBuffer.TryWrite((byte)Aic300Register.ReadPointerLow, 0);
+            _sequencerBuffer.TryWrite((byte)Aic300Register.ReadPointerHigh, 0);
         }
-        else _sequencerBuffer.TryWrite(B.ResetControl, 0);
+        else _sequencerBuffer.TryWrite((byte)Aic300Register.ResetControl, 0);
         var stop = length - 1;
-        _sequencerBuffer.TryWrite(B.StopPointerLow, (byte)stop);
-        _sequencerBuffer.TryWrite(B.StopPointerHigh, (byte)(stop >> Aic300BufferConstants.HighByteShift));
-        if (outgoing) _sequencerBuffer.TryWrite(B.DmaControl, Acb4000FirmwareBufferConstants.HostReadPreparation);
-        _sequencerBuffer.TryWrite(B.DmaControl, outgoing ? Acb4000FirmwareBufferConstants.HostReadControl : Acb4000FirmwareBufferConstants.HostWriteControl);
+        _sequencerBuffer.TryWrite((byte)Aic300Register.StopPointerLow, (byte)stop);
+        _sequencerBuffer.TryWrite((byte)Aic300Register.StopPointerHigh, (byte)(stop >> Acb4000FirmwareBufferConstants.HighByteShift));
+        if (outgoing) _sequencerBuffer.TryWrite((byte)Aic300Register.DmaControl, Acb4000FirmwareBufferConstants.HostReadPreparation);
+        _sequencerBuffer.TryWrite((byte)Aic300Register.DmaControl, outgoing ? Acb4000FirmwareBufferConstants.HostReadControl : Acb4000FirmwareBufferConstants.HostWriteControl);
     }
 
     private void BeginHostBufferRead()
@@ -61,7 +60,7 @@ public sealed partial class Acb4000
     private void EndHostBufferDma()
     {
         if (!_hostBufferDma) return;
-        _sequencerBuffer.TryWrite(B.DmaControl, Acb4000FirmwareBufferConstants.HostTargetControl);
+        _sequencerBuffer.TryWrite((byte)Aic300Register.DmaControl, Acb4000FirmwareBufferConstants.HostTargetControl);
         _hostBufferDma = false;
         _hostInterfaceChanged = true;
         _hostBufferReadPending = false;

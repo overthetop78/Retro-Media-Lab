@@ -1,6 +1,7 @@
+using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Contracts;
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Enums;
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Interfaces;
-using C = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Constants.Mos6551Constants;
+using Mos6551Constants = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Constants.Mos6551Constants;
 
 namespace RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Services;
 
@@ -32,14 +33,14 @@ public sealed partial class Mos6551 : IMos6551
     private int _stopTicks;
 
     /// <param name="crystalClock">Quartz simulé ; zéro permet uniquement les fronts XTAL1 explicites.</param>
-    public Mos6551(int ticksPerSecond, int crystalClock = C.CrystalClockHz, Mos6551Variant variant = Mos6551Variant.Mos6551)
+    public Mos6551(int ticksPerSecond, int crystalClock = Mos6551Constants.CrystalClockHz, Mos6551Variant variant = Mos6551Variant.Mos6551)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerSecond);
         ArgumentOutOfRangeException.ThrowIfNegative(crystalClock);
         if (!Enum.IsDefined(variant)) throw new ArgumentOutOfRangeException(nameof(variant));
         _ticksPerSecond = ticksPerSecond;
         _crystalClock = crystalClock;
-        _resetCommand = variant == Mos6551Variant.Mos6551 ? C.MosResetCommand : (byte)0;
+        _resetCommand = variant == Mos6551Variant.Mos6551 ? Mos6551Constants.MosResetCommand : (byte)0;
         Reset();
     }
 
@@ -55,14 +56,14 @@ public sealed partial class Mos6551 : IMos6551
 
     public byte Read(int register)
     {
-        switch ((Mos6551Register)(register & C.RegisterMask))
+        switch ((Mos6551Register)(register & Mos6551Constants.RegisterMask))
         {
             case Mos6551Register.Data:
-                _status &= unchecked((byte)~C.ReceiveStatusMask);
+                _status &= unchecked((byte)~Mos6551Constants.ReceiveStatusMask);
                 return _receiveData;
             case Mos6551Register.Status:
-                var value = (byte)(_status | (Irq ? C.Interrupt : 0));
-                if (_cts) value &= unchecked((byte)~C.TransmitEmpty);
+                var value = (byte)(_status | (Irq ? Mos6551Constants.Interrupt : 0));
+                if (_cts) value &= unchecked((byte)~Mos6551Constants.TransmitEmpty);
                 SetInterrupts(0);
                 RefreshModem(); // Un second changement masqué devient une nouvelle cause après acquittement.
                 return value;
@@ -74,16 +75,16 @@ public sealed partial class Mos6551 : IMos6551
     public void Write(int register, byte value)
     {
         if (_resetHeld) return;
-        switch ((Mos6551Register)(register & C.RegisterMask))
+        switch ((Mos6551Register)(register & Mos6551Constants.RegisterMask))
         {
             case Mos6551Register.Data:
                 _transmitData = value;
-                _status &= unchecked((byte)~C.TransmitEmpty);
+                _status &= unchecked((byte)~Mos6551Constants.TransmitEmpty);
                 break;
             case Mos6551Register.Status:
-                _status &= unchecked((byte)~C.Overrun);
-                SetInterrupts((byte)(_interrupts & ~(C.CarrierAbsent | C.DataSetAbsent)));
-                WriteCommand((byte)((_command & C.ProgramResetPreserve) | _resetCommand));
+                _status &= unchecked((byte)~Mos6551Constants.Overrun);
+                SetInterrupts((byte)(_interrupts & ~(Mos6551Constants.CarrierAbsent | Mos6551Constants.DataSetAbsent)));
+                WriteCommand((byte)((_command & Mos6551Constants.ProgramResetPreserve) | _resetCommand));
                 break;
             case Mos6551Register.Command: WriteCommand(value); break;
             case Mos6551Register.Control:
@@ -95,13 +96,13 @@ public sealed partial class Mos6551 : IMos6551
 
     private void DecodeControl()
     {
-        _dataBits = C.MaximumDataBits - ((_control >> C.WordLengthShift) & C.WordLengthMask);
-        _stopTicks = (_control & C.ExtraStop) == 0 || _dataBits == C.MaximumDataBits && _parity != 0
-            ? C.Oversampling : _dataBits == C.MinimumDataBits && _parity == 0
-                ? C.OneAndHalfStopTicks : C.Oversampling * C.ClockEdgesPerPeriod;
-        _divider = C.BaudDivisors[_control & C.BaudMask];
+        _dataBits = Mos6551Constants.MaximumDataBits - ((_control >> Mos6551Constants.WordLengthShift) & Mos6551Constants.WordLengthMask);
+        _stopTicks = (_control & Mos6551Constants.ExtraStop) == 0 || _dataBits == Mos6551Constants.MaximumDataBits && _parity != 0
+            ? Mos6551Constants.Oversampling : _dataBits == Mos6551Constants.MinimumDataBits && _parity == 0
+                ? Mos6551Constants.OneAndHalfStopTicks : Mos6551Constants.Oversampling * Mos6551Constants.ClockEdgesPerPeriod;
+        _divider = Mos6551Constants.BaudDivisors[_control & Mos6551Constants.BaudMask];
         _clockPeriod = (long)_ticksPerSecond * _divider;
-        _internalReceiveClock = (_control & C.InternalReceiveClock) != 0;
+        _internalReceiveClock = (_control & Mos6551Constants.InternalReceiveClock) != 0;
         if (!_internalReceiveClock) SetReceiveClockOutput(true);
     }
 
@@ -110,26 +111,26 @@ public sealed partial class Mos6551 : IMos6551
         var wasEcho = _echo;
         var wasBreak = _break;
         _command = value;
-        _enabled = (_command & C.Enable) != 0;
-        _parity = (_command & C.ParityEnable) == 0 ? 0 : _command & C.ParityMask;
-        _echo = (_command & C.Echo) != 0;
+        _enabled = (_command & Mos6551Constants.Enable) != 0;
+        _parity = (_command & Mos6551Constants.ParityEnable) == 0 ? 0 : _command & Mos6551Constants.ParityMask;
+        _echo = (_command & Mos6551Constants.Echo) != 0;
         if (_echo && !wasEcho)
         {
-            _echoHistory = C.EchoInitialHistory;
+            _echoHistory = Mos6551Constants.EchoInitialHistory;
             _echoDelayedRxd = true;
         }
-        _break = (_command & C.TransmitControlMask) == C.TransmitBreak;
+        _break = (_command & Mos6551Constants.TransmitControlMask) == Mos6551Constants.TransmitBreak;
         _breakPending |= _enabled && _break && !wasBreak;
-        _receiveInterrupt = _enabled && (_command & C.DisableReceiveInterrupt) == 0;
-        _transmitInterrupt = _enabled && (_command & C.TransmitControlMask) == C.TransmitInterrupt;
-        Rts = (_command & (C.TransmitControlMask | C.Echo)) == 0;
+        _receiveInterrupt = _enabled && (_command & Mos6551Constants.DisableReceiveInterrupt) == 0;
+        _transmitInterrupt = _enabled && (_command & Mos6551Constants.TransmitControlMask) == Mos6551Constants.TransmitInterrupt;
+        Rts = (_command & (Mos6551Constants.TransmitControlMask | Mos6551Constants.Echo)) == 0;
         DecodeControl();
         if (!_enabled)
         {
             SetTransmit(true);
             _transmitOutput = Mos6551TransmitOutput.Mark;
             _breakPending = false;
-            SetInterrupts((byte)(_interrupts & ~(C.CarrierAbsent | C.DataSetAbsent)));
+            SetInterrupts((byte)(_interrupts & ~(Mos6551Constants.CarrierAbsent | Mos6551Constants.DataSetAbsent)));
         }
         if (wasEcho && !_echo) SetTransmit(true);
         RefreshModem();
@@ -146,8 +147,8 @@ public sealed partial class Mos6551 : IMos6551
 
     private void RefreshModem()
     {
-        Observe(C.CarrierAbsent, _dcd);
-        Observe(C.DataSetAbsent, _dsr);
+        Observe(Mos6551Constants.CarrierAbsent, _dcd);
+        Observe(Mos6551Constants.DataSetAbsent, _dsr);
         void Observe(byte mask, bool high)
         {
             if (_enabled && (_interrupts & mask) != 0) return;
@@ -171,7 +172,7 @@ public sealed partial class Mos6551 : IMos6551
     public void SetDcd(bool high)
     {
         _dcd = high;
-        if (high) { _receiveStep = C.IdleReceive; _receiveTicks = 0; }
+        if (high) { _receiveStep = Mos6551Constants.IdleReceive; _receiveTicks = 0; }
         RefreshModem();
     }
 
@@ -180,19 +181,19 @@ public sealed partial class Mos6551 : IMos6551
         _resetHeld = false;
         _command = _resetCommand;
         _control = _receiveData = _transmitData = 0;
-        _status = (byte)(C.TransmitEmpty | (_dcd ? C.CarrierAbsent : 0) | (_dsr ? C.DataSetAbsent : 0));
+        _status = (byte)(Mos6551Constants.TransmitEmpty | (_dcd ? Mos6551Constants.CarrierAbsent : 0) | (_dsr ? Mos6551Constants.DataSetAbsent : 0));
         _clockPhase = 0;
         _externalTransmitEdges = 0;
         _externalTransmitClock = _externalReceiveClock = _internalClockHigh = false;
         _transmitState = Mos6551TransmitState.Start;
         _transmitOutput = Mos6551TransmitOutput.Mark;
         _transmitTicks = _transmitStep = 0;
-        _receiveStep = C.IdleReceive;
+        _receiveStep = Mos6551Constants.IdleReceive;
         _receiveTicks = _receiveValue = 0;
         _receiveWaitMark = _echoAwaitStart = _breakPending = false;
         _pendingTransmitInterrupt = false;
         _echoDelayedRxd = true;
-        _echoHistory = C.EchoInitialHistory;
+        _echoHistory = Mos6551Constants.EchoInitialHistory;
         SetInterrupts(0);
         WriteCommand(_resetCommand);
         SetTransmit(true);

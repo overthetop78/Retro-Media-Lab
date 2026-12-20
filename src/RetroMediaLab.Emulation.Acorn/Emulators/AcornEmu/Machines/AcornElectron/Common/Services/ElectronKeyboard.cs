@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Dictionaries;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Constants.ElectronConstants;
+using ElectronConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Constants.ElectronConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Services;
 
@@ -21,10 +21,10 @@ internal sealed class ElectronKeyboard
     internal byte Read(int address)
     {
         byte result = 0;
-        for (var line = 0; line < C.KeyboardLines; line++)
+        for (var line = 0; line < ElectronConstants.KeyboardLines; line++)
         {
             if ((address & (1 << line)) != 0) continue;
-            for (var bit = 0; bit < C.KeyboardBits; bit++)
+            for (var bit = 0; bit < ElectronConstants.KeyboardBits; bit++)
             {
                 var key = ElectronKeyboardMap.Lines[line][bit];
                 if (key != EmulationKey.Unknown && _keys.Contains(key)) result |= (byte)(1 << bit);

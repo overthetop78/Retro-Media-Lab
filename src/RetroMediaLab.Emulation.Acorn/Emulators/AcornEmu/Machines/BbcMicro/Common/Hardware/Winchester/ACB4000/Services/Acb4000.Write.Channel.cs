@@ -1,6 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using S = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
-using W = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000WriteSequencerConstants;
+using Acb4000WriteSequencerConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000WriteSequencerConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -44,7 +43,7 @@ public sealed class Acb4000WriteChannel
     {
         Reset();
         phase = Acb4000WriteChannelPhase.Preamble;
-        aic.Sequencer.Start(W.StartState);
+        aic.SequencerStart(Acb4000WriteSequencerConstants.StartState);
     }
 
     /// <summary>La cellule retournee est valable si WriteGate reste actif apres cet appel.</summary>
@@ -53,12 +52,12 @@ public sealed class Acb4000WriteChannel
         if (Complete || phase == Acb4000WriteChannelPhase.Idle) return false;
         if (!output.BeginCell(out var data)) return data;
         var cell = output.ClockBit(out var started, out var gate);
-        var sequencer = aic.Sequencer;
+        var controller = aic;
         if (started && !gate)
         {
             output.EndOutput();
             phase = Acb4000WriteChannelPhase.Complete;
-            sequencer.Start(S.StopState);
+            controller.SequencerStart(Aic010MicroprogramLayout.StopState);
             return false;
         }
         return cell;

@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants;
 
-public static class Hd63463ErrorCodeConstants
+internal static class Hd63463ErrorCodeConstants
 {
     public const uint FirePolynomial = 0x00a00805;
     public const uint FireHighBit = 0x80000000;

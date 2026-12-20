@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Contracts;
 using System.Buffers.Binary;
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Constants;
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;

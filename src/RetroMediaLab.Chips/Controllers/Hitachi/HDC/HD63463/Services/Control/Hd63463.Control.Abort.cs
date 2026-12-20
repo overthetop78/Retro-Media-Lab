@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Command = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Command;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 
@@ -14,6 +14,6 @@ public sealed partial class Hd63463
         _completedSeeks = 0;
         ResetRecord();
         ResetErrorCode();
-        BeginControl(Phase.AbortingOutputs, C.AbortOutputsCycles);
+        BeginControl(Phase.AbortingOutputs, Hd63463Constants.AbortOutputsCycles);
     }
 }

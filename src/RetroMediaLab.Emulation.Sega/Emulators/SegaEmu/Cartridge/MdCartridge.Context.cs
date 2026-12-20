@@ -4,7 +4,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Cartridge;
 
 internal sealed partial class MdCartridge
 {
-    private const int SvpContextSize = 0x800 + 0x20000 + 1280;
+    private int SvpContextSize => _svp!.ContextSize;
     public int ContextSize => 68 + (_svp is not null ? SvpContextSize : 0)
         + ((cart.special & 0x10) != 0 ? _bus.MegaSdContextSize : 0)
         + (memory_map[0].read8 == mapper_flash_r8 ? FlashCfi.ContextSize : 0)
@@ -29,20 +29,12 @@ internal sealed partial class MdCartridge
     private int SaveSvp(ArrayPointer<byte> state)
     {
         Span<byte> data = state.Bytes(SvpContextSize);
-        _svp!.InstructionRamRom.Span[..0x800].CopyTo(data);
-        _svp.Dram.Span.CopyTo(data[0x800..]);
-        _svp.ProcessorState.Span.CopyTo(data[(0x800 + 0x20000)..]);
-        return SvpContextSize;
+        return _svp!.SaveContext(data);
     }
     private int LoadSvp(ArrayPointer<byte> state)
     {
         Span<byte> data = state.Bytes(SvpContextSize);
-        _svp!.NotifyProgramWrite();
-        data[..0x800].CopyTo(_svp!.InstructionRamRom.Span);
-        data.Slice(0x800, 0x20000).CopyTo(_svp.Dram.Span);
-        data.Slice(0x800 + 0x20000, 1280).CopyTo(_svp.ProcessorState.Span);
-        _svp.RestoreProcessorState();
-        return SvpContextSize;
+        return _svp!.LoadContext(data);
     }
     private int flash_cfi_context_save(ArrayPointer<byte> state) => _flash.SaveContext(state.Bytes(FlashCfi.ContextSize));
     private int flash_cfi_context_load(ArrayPointer<byte> state) => _flash.LoadContext(state.Bytes(FlashCfi.ContextSize));

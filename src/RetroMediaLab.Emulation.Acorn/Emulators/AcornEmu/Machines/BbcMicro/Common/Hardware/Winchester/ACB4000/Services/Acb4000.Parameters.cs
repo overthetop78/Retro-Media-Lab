@@ -1,8 +1,8 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
-using P = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
+using Acb4000Constants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
+using Acb4000FormatConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
+using Acb4000ParameterConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -41,7 +41,7 @@ public sealed partial class Acb4000
 
     public void SetIndex(bool asserted)
     {
-        _aic.Sequencer.SetIndex(asserted);
+        _aic.SequencerSetIndex(asserted);
         TranslationIndex(asserted);
         if (_stage == Acb4000Stage.Parameters)
         {
@@ -67,7 +67,7 @@ public sealed partial class Acb4000
         SelectedHead = 0;
         _parameterChannel.Begin(Acb4000DriveParameters.Default);
         SetStage(Acb4000Stage.Parameters);
-        _searchBudget.Begin(F.SmallBlockSequentialSectors);
+        _searchBudget.Begin(Acb4000FormatConstants.SmallBlockSequentialSectors);
         BeginIndexSearch();
     }
 
@@ -76,7 +76,7 @@ public sealed partial class Acb4000
         if (!_parameterChannel.Complete) return;
         _searchDeadline.Reset();
         if (!ReferenceEquals(Drive, _parameterStorage[Unit]) || !_driveReady[Unit])
-        { _parameterChannel.Reset(); Complete(C.NotReady); return; }
+        { _parameterChannel.Reset(); Complete(Acb4000Constants.NotReady); return; }
         _parametersLoaded[Unit] = true;
         _hasFormat[Unit] = _parameterChannel.FormatValid && !ReferenceEquals(Drive, _invalidFormatStorage[Unit]);
         if (_hasFormat[Unit])
@@ -93,17 +93,17 @@ public sealed partial class Acb4000
                 _modeParameters[Unit] = _activeParameters[Unit];
                 _modeSelected[Unit] = false;
             }
-            Complete(_hasFormat[Unit] ? C.NoSense : C.BlownFormat);
+            Complete(_hasFormat[Unit] ? Acb4000Constants.NoSense : Acb4000Constants.BlownFormat);
         }
         else ExecuteCommand();
     }
 
     private void BeginModeSelect()
     {
-        var length = _command[C.ShortCountOffset];
-        if (!ReservedShort(allocation: true) || length < P.ExtentParameterLength
-            || length is > P.ExtentParameterLength and < P.DriveParameterLength)
-        { Complete(C.BadArgument); return; }
+        var length = _command[Acb4000Constants.ShortCountOffset];
+        if (!ReservedShort(allocation: true) || length < Acb4000ParameterConstants.ExtentParameterLength
+            || length is > Acb4000ParameterConstants.ExtentParameterLength and < Acb4000ParameterConstants.DriveParameterLength)
+        { Complete(Acb4000Constants.BadArgument); return; }
         // This changes controller RAM only. Persisting the selected parameters belongs to FORMAT.
         Receive(length);
     }
@@ -111,7 +111,7 @@ public sealed partial class Acb4000
     private void EndModeSelect()
     {
         if (!Acb4000DriveParameters.TryDecode(_buffer.AsSpan(0, _length), _modeParameters[Unit], out var selected))
-        { Complete(C.BadArgument); return; }
+        { Complete(Acb4000Constants.BadArgument); return; }
         _modeParameters[Unit] = selected;
         _modeSelected[Unit] = true;
         Complete();
@@ -119,10 +119,10 @@ public sealed partial class Acb4000
 
     private void ModeSenseReply()
     {
-        var length = _command[C.ShortCountOffset];
-        if (!ReservedShort(allocation: true) || length < P.ExtentParameterLength)
-        { Complete(C.BadArgument); return; }
-        if (!_hasFormat[Unit]) { Complete(C.BlownFormat); return; }
+        var length = _command[Acb4000Constants.ShortCountOffset];
+        if (!ReservedShort(allocation: true) || length < Acb4000ParameterConstants.ExtentParameterLength)
+        { Complete(Acb4000Constants.BadArgument); return; }
+        if (!_hasFormat[Unit]) { Complete(Acb4000Constants.BlownFormat); return; }
         _buffer.AsSpan(0, length).Clear();
         // A buffer ending inside the optional list receives only that prefix of the complete record.
         _modeParameters[Unit].Write(_buffer, includeDriveParameters: true);

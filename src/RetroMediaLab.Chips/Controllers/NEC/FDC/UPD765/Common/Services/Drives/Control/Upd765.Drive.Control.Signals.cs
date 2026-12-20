@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -29,7 +29,7 @@ public sealed partial class Upd765DriveControl
 
     private long ToBoardTicks(long units) => units == long.MaxValue ? long.MaxValue
         : Math.Max(1, (units + _controllerClock - 1) / _controllerClock);
-    private long PreparationUnits => (long)C.SeekPreparationClocks * _boardClock;
+    private long PreparationUnits => (long)Upd765Constants.SeekPreparationClocks * _boardClock;
     private long NextEventUnits
     {
         get
@@ -42,7 +42,7 @@ public sealed partial class Upd765DriveControl
             }
             if (_seekingMask == 0) return next;
             long preparation = PreparationUnits;
-            for (int unit = 0; unit < C.DriveCount; unit++)
+            for (int unit = 0; unit < Upd765Constants.DriveCount; unit++)
             {
                 if (!_seeking[unit]) continue;
                 long delay = _delay[unit] - preparation;
@@ -77,8 +77,8 @@ public sealed partial class Upd765DriveControl
         if (_sensePending)
         {
             _sensePending = false;
-            _signalUnit = _senseUnitHead & C.UnitMask;
-            _signalHead = (_senseUnitHead & C.HeadMask) == 0 ? 0 : 1;
+            _signalUnit = _senseUnitHead & Upd765Constants.UnitMask;
+            _signalHead = (_senseUnitHead & Upd765Constants.HeadMask) == 0 ? 0 : 1;
             _senseStatus = _senseUnitHead;
             _seekMode = false;
             ScheduleSignal(Upd765DrivePhase.SenseRead, SenseSampleClocks);
@@ -87,7 +87,7 @@ public sealed partial class Upd765DriveControl
         }
         var selected = -1;
         var earliest = long.MaxValue;
-        for (var unit = 0; unit < C.DriveCount; unit++)
+        for (var unit = 0; unit < Upd765Constants.DriveCount; unit++)
             if (_seeking[unit] && _delay[unit] <= PreparationUnits && _delay[unit] < earliest)
             { selected = unit; earliest = _delay[unit]; }
         if (selected < 0)
@@ -96,8 +96,8 @@ public sealed partial class Upd765DriveControl
             return;
         }
         _signalUnit = selected;
-        _signalHead = (_heads[selected] & C.HeadMask) == 0 ? 0 : 1;
-        ScheduleSignal(Upd765DrivePhase.Select, C.UnitSelectSetupClocks);
+        _signalHead = (_heads[selected] & Upd765Constants.HeadMask) == 0 ? 0 : 1;
+        ScheduleSignal(Upd765DrivePhase.Select, Upd765Constants.UnitSelectSetupClocks);
         OutputsChanged?.Invoke();
     }
 
@@ -114,36 +114,36 @@ public sealed partial class Upd765DriveControl
                 break;
             case Upd765DrivePhase.Select:
                 _seekMode = true;
-                ScheduleSignal(Upd765DrivePhase.Seek, C.SeekDirectionSetupClocks);
+                ScheduleSignal(Upd765DrivePhase.Seek, Upd765Constants.SeekDirectionSetupClocks);
                 OutputsChanged?.Invoke();
                 break;
             case Upd765DrivePhase.Seek:
                 _direction = !_recalibrating[_signalUnit] && _targets[_signalUnit] > _cylinders[_signalUnit];
-                ScheduleSignal(Upd765DrivePhase.Direction, C.DirectionStepSetupClocks);
+                ScheduleSignal(Upd765DrivePhase.Direction, Upd765Constants.DirectionStepSetupClocks);
                 OutputsChanged?.Invoke();
                 break;
             case Upd765DrivePhase.Direction:
                 _stepHigh = true;
-                ScheduleSignal(Upd765DrivePhase.Step, C.StepPulseClocks);
+                ScheduleSignal(Upd765DrivePhase.Step, Upd765Constants.StepPulseClocks);
                 OutputsChanged?.Invoke();
                 if (generation == _resetGeneration) StepDrive(_signalUnit);
                 break;
             case Upd765DrivePhase.Step:
                 _stepHigh = false;
-                ScheduleSignal(Upd765DrivePhase.Hold, C.DirectionHoldClocks);
+                ScheduleSignal(Upd765DrivePhase.Hold, Upd765Constants.DirectionHoldClocks);
                 OutputsChanged?.Invoke();
                 break;
             case Upd765DrivePhase.Hold:
                 _seekMode = false;
                 _direction = false;
-                ScheduleSignal(Upd765DrivePhase.Release, C.UnitSelectHoldClocks);
+                ScheduleSignal(Upd765DrivePhase.Release, Upd765Constants.UnitSelectHoldClocks);
                 OutputsChanged?.Invoke();
                 break;
             case Upd765DrivePhase.SenseRead:
             {
                 byte pins = _statusPins(_signalUnit);
                 if (generation != _resetGeneration) return;
-                _senseStatus |= (byte)(pins & (C.FaultPin | C.WriteProtectedPin | C.ReadyPin));
+                _senseStatus |= (byte)(pins & (Upd765Constants.FaultPin | Upd765Constants.WriteProtectedPin | Upd765Constants.ReadyPin));
                 _seekMode = true;
                 ScheduleSignal(Upd765DrivePhase.SenseTrackZero, SenseSampleClocks);
                 OutputsChanged?.Invoke();
@@ -153,7 +153,7 @@ public sealed partial class Upd765DriveControl
             {
                 byte pins = _statusPins(_signalUnit);
                 if (generation != _resetGeneration) return;
-                _senseStatus |= (byte)(pins & C.TrackZeroPin);
+                _senseStatus |= (byte)(pins & Upd765Constants.TrackZeroPin);
                 ScheduleSignal(Upd765DrivePhase.SenseTwoSided, SenseSampleClocks);
                 break;
             }
@@ -161,7 +161,7 @@ public sealed partial class Upd765DriveControl
             {
                 byte pins = _statusPins(_signalUnit);
                 if (generation != _resetGeneration) return;
-                _senseStatus |= (byte)(pins & C.TwoSidedPin);
+                _senseStatus |= (byte)(pins & Upd765Constants.TwoSidedPin);
                 _seekMode = false;
                 _signalPhase = Upd765DrivePhase.Idle;
                 _signalDelay = 0;

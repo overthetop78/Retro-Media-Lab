@@ -1,7 +1,7 @@
 using System.Numerics;
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS93.Interfaces;
-using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS93.Models;
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS93.Constants.Sn74Ls93Constants;
+using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS93.Contracts;
+using Sn74Ls93Constants = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS93.Constants.Sn74Ls93Constants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS93.Services;
 
@@ -11,7 +11,7 @@ public sealed partial class Sn74Ls93 : ISn74Ls93
 {
     private readonly long[] _frequency, _counts = new long[2], _due = new long[4], _rise, _fall;
     private byte _clocks, _resets, _outputs, _targets, _pending, _clearing;
-    private byte _observed = C.OutputMask;
+    private byte _observed = Sn74Ls93Constants.OutputMask;
     private long _time, _next, _publishedNext;
     private bool _resolving;
     private Action<byte, byte>? _outputsChanged;
@@ -21,9 +21,9 @@ public sealed partial class Sn74Ls93 : ISn74Ls93
     {
         ArgumentOutOfRangeException.ThrowIfNegative(clockA);
         ArgumentOutOfRangeException.ThrowIfNegative(clockB);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(clockA, C.MaximumClockA);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(clockB, C.MaximumClockB);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(initial, C.OutputMask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(clockA, Sn74Ls93Constants.MaximumClockA);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(clockB, Sn74Ls93Constants.MaximumClockB);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(initial, Sn74Ls93Constants.OutputMask);
         ArgumentNullException.ThrowIfNull(timing);
         Timing = timing;
         _frequency = [clockA, clockB];
@@ -44,7 +44,7 @@ public sealed partial class Sn74Ls93 : ISn74Ls93
     public bool GetReset(int input) { ValidateIndex(input); return (_resets & (1 << input)) != 0; }
     public void SetObservedOutputs(byte mask)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(mask, C.OutputMask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(mask, Sn74Ls93Constants.OutputMask);
         _observed = mask;
         PublishDeadline();
     }
@@ -208,9 +208,9 @@ public sealed partial class Sn74Ls93 : ISn74Ls93
         if (_periodicInputs != 0) throw new InvalidOperationException("Disconnect the external periodic inputs before advancing explicit periods.");
         if (_resolving) throw new InvalidOperationException("Cannot advance clock periods from an output callback.");
         var frequency = _frequency[clock];
-        if (frequency == 0 || C.NanosecondsPerSecond % frequency != 0)
+        if (frequency == 0 || Sn74Ls93Constants.NanosecondsPerSecond % frequency != 0)
             throw new InvalidOperationException("Supply explicit clock levels for an absent or fractional-nanosecond period.");
-        var period = C.NanosecondsPerSecond / frequency;
+        var period = Sn74Ls93Constants.NanosecondsPerSecond / frequency;
         var half = period / 2;
         _ = checked(_time + checked(periods * period));
         _ = checked(_counts[clock] + periods);

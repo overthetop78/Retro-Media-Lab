@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Video.Acorn.BbcMicro.VideoULA.Contracts;
-using C = RetroMediaLab.Chips.Video.Acorn.BbcMicro.VideoULA.Constants.BbcVideoUlaConstants;
+using BbcVideoUlaConstants = RetroMediaLab.Chips.Video.Acorn.BbcMicro.VideoULA.Constants.BbcVideoUlaConstants;
 
 namespace RetroMediaLab.Chips.Video.Acorn.BbcMicro.VideoULA.Services;
 
@@ -8,7 +8,7 @@ public sealed partial class BbcVideoUla
     /// <summary>Copie sans front maître ni modification des entrées.</summary>
     public BbcVideoUlaState CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = BbcVideoUlaConstants.StateFormatVersion,
         Palette = (byte[])_palette.Clone(),
         Colours = (byte[])_colours.Clone(),
         PackedColours = (ulong[])_packedColours.Clone(),
@@ -39,8 +39,8 @@ public sealed partial class BbcVideoUla
     public void RestoreState(BbcVideoUlaState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.FormatVersion != C.StateFormatVersion || state.Palette?.Length != C.PaletteEntries
-            || state.Colours?.Length != C.PaletteEntries || state.PackedColours?.Length != C.PackedPatternCount)
+        if (state.FormatVersion != BbcVideoUlaConstants.StateFormatVersion || state.Palette?.Length != BbcVideoUlaConstants.PaletteEntries
+            || state.Colours?.Length != BbcVideoUlaConstants.PaletteEntries || state.PackedColours?.Length != BbcVideoUlaConstants.PackedPatternCount)
             throw new ArgumentException(nameof(state));
         state.Palette.CopyTo(_palette, 0);
         state.Colours.CopyTo(_colours, 0);

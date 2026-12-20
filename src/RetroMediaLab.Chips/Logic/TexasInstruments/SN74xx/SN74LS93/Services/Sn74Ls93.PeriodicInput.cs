@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS93.Constants.Sn74Ls93Constants;
+using Sn74Ls93Constants = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS93.Constants.Sn74Ls93Constants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS93.Services;
 
@@ -15,8 +15,8 @@ public sealed partial class Sn74Ls93
     {
         ValidateIndex(clock);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(nextFallingNanoseconds, _time);
-        var maximum = clock == 0 ? C.MaximumClockA : C.MaximumClockB;
-        ArgumentOutOfRangeException.ThrowIfLessThan(periodNanoseconds, (C.NanosecondsPerSecond + maximum - 1) / maximum);
+        var maximum = clock == 0 ? Sn74Ls93Constants.MaximumClockA : Sn74Ls93Constants.MaximumClockB;
+        ArgumentOutOfRangeException.ThrowIfLessThan(periodNanoseconds, (Sn74Ls93Constants.NanosecondsPerSecond + maximum - 1) / maximum);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(highNanoseconds);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(highNanoseconds, periodNanoseconds);
         var remaining = nextFallingNanoseconds - _time;

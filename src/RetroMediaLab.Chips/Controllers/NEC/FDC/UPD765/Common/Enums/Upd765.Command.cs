@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 
-public enum Upd765Command : byte
+internal enum Upd765Command : byte
 
 {
 

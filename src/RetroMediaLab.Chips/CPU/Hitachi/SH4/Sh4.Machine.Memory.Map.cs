@@ -8,12 +8,18 @@ public static unsafe partial class Sh4Machine
     public static void BindMemoryMap(ISh4MemoryMap map) => Memory.ExternalMemoryMap = map;
 
     public static int RegisterMemoryHandler(
-        Func<uint, byte> read8, Func<uint, ushort> read16, Func<uint, uint> read32,
-        Action<uint, byte> write8, Action<uint, ushort> write16, Action<uint, uint> write32) =>
+        Func<uint, byte>? read8, Func<uint, ushort>? read16, Func<uint, uint>? read32,
+        Action<uint, byte>? write8, Action<uint, ushort>? write16, Action<uint, uint>? write32) =>
         Memory.RegisterHandler(read8, read16, read32, write8, write16, write32);
 
     public static void MapMemoryHandler(int handler, uint start, uint end) =>
         Memory.MapHandler(handler, start, end);
+    public static void MapMemoryBlock(nuint address, uint start, uint end, uint mask) =>
+        Memory.MapBlock(address, start, end, mask);
+    public static void MapMemoryBlockMirror(nuint address, uint start, uint end, uint length) =>
+        Memory.MapBlockMirror(address, start, end, length);
+    public static void MirrorMemoryMapping(uint destination, uint source, uint count) =>
+        Memory.MirrorMapping(destination, source, count);
 
     public static bool IsMappedMemoryHandler(uint address, int handler) =>
         Sh4AddressSpace.IsMappedHandler(address, handler);

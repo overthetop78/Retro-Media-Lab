@@ -8,6 +8,7 @@ public interface IWd177x
     Wd177xState CaptureState();
     void RestoreState(Wd177xState state);
     int ClockFrequency { get; }
+    int HalfClocksPerClock { get; }
     ulong ClockCount { get; }
     void AdvanceTo(ulong clockCount);
     ulong HalfClocks { get; }

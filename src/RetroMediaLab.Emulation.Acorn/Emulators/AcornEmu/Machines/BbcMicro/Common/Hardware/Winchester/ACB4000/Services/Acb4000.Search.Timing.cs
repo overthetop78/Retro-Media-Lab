@@ -1,12 +1,12 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using T = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000SearchTimingConstants;
+using Acb4000SearchTimingConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000SearchTimingConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
 public sealed partial class Acb4000
 {
-    private void BeginIndexSearch() => _searchDeadline.BeginIndexWait(T.IndexSetupTStates);
-    private void BeginFirstFieldSearch() => _searchDeadline.BeginFirstFieldWait(T.FirstFieldSetupTStates);
+    private void BeginIndexSearch() => _searchDeadline.BeginIndexWait(Acb4000SearchTimingConstants.IndexSetupTStates);
+    private void BeginFirstFieldSearch() => _searchDeadline.BeginFirstFieldWait(Acb4000SearchTimingConstants.FirstFieldSetupTStates);
 
     private bool TickSearchTiming()
     {
@@ -21,7 +21,7 @@ public sealed partial class Acb4000
             if (expired == Acb4000SearchWait.Index)
             {
                 if (_stage == Acb4000Stage.Parameters) ExpireParameterSearch();
-                else Complete(T.NoIndex);
+                else Complete(Acb4000SearchTimingConstants.NoIndex);
                 return true;
             }
             // A missing field cannot leave the preceding ID associated with later DATA.

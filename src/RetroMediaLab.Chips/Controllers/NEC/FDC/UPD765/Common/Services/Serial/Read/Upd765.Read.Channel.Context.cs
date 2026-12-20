@@ -1,6 +1,6 @@
 using System.IO;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -50,9 +50,9 @@ internal sealed partial class Upd765ReadChannel
         state._readData = reader.ReadBoolean();
         state._window = reader.ReadBoolean();
         state._windowKnown = reader.ReadBoolean();
-        if ((uint)state._cells >= C.EncodedCellsPerByte
-            || (uint)state._a1Run > C.MfmSyncWords
-            || (uint)state._c2Run > C.MfmSyncWords)
+        if ((uint)state._cells >= Upd765Constants.EncodedCellsPerByte
+            || (uint)state._a1Run > Upd765Constants.MfmSyncWords
+            || (uint)state._c2Run > Upd765Constants.MfmSyncWords)
             throw new InvalidDataException("Invalid Upd765ReadChannel context.");
         return state;
     }

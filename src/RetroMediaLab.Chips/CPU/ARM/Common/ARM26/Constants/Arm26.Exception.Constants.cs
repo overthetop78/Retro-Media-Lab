@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants;
 
-public static partial class Arm26Constants
+internal static partial class Arm26Constants
 {
     public const uint ResetVector = 0x00;
     public const uint UndefinedVector = 0x04;

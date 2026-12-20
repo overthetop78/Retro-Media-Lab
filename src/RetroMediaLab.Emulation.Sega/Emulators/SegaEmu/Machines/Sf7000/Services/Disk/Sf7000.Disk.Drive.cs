@@ -1,10 +1,9 @@
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Contracts;
 using RetroMediaLab.Emulation.Interfaces;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Constants.Sf7000DiskConstants;
 using System.IO;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.UPD765A.Services;
 using TrackEncodingAttributeKeys = RetroMediaLab.Emulation.Constants.EmulationDiskEncoding;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Disk;
 
@@ -40,7 +39,7 @@ internal sealed partial class Sf7000DiskDrive : IDisposable
 
     internal Sf7000DiskDrive()
     {
-        Controller = new Upd765A(DriveStatus, Step) { DataRate = Upd765DataRate.Kbps250 };
+        Controller = new Upd765A(DriveStatus, Step, ControllerClockHz) { DataRate = Upd765DataRate.Kbps250 };
         Controller.WriteEnableChanged = CaptureWriteEnable;
         Controller.WriteDataChanged = CaptureWriteData;
     }

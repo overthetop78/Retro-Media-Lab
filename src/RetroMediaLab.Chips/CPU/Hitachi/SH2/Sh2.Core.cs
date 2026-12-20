@@ -1,5 +1,5 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
-using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
 using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
@@ -13,6 +13,7 @@ public sealed partial class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEn
     internal Sh2CacheState Cache { get; } = new();
     internal bool CacheEmulationEnabled => cacheEmulationEnabled;
     internal byte CacheControl => _onchip.CCR;
+    public int DivisionInterruptPriority => (_onchip.IPRA >> 12) & 0xF;
 
     private Sh2State.OnchipRegisters _onchip = new()
     {
@@ -593,7 +594,7 @@ public sealed partial class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEn
                     _onchip.DVDNTUH = _onchip.DVDNTH;
                     _onchip.DVCR |= 1;
                     if ((_onchip.DVCR & 2) != 0)
-                        sendInterrupt((int)(_onchip.VCRDIV & 0x7F), (memory.MasterCore._onchip.IPRA >> 12) & 0xF);
+                        sendInterrupt((int)(_onchip.VCRDIV & 0x7F), memory.ReadDivisionInterruptPriority());
                 }
                 else
                 {
@@ -644,7 +645,7 @@ public sealed partial class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEn
                     _onchip.DVDNTUH = _onchip.DVDNTH;
                     _onchip.DVCR |= 1;
                     if ((_onchip.DVCR & 2) != 0)
-                        sendInterrupt((int)(_onchip.VCRDIV & 0x7F), (memory.MasterCore._onchip.IPRA >> 12) & 0xF);
+                        sendInterrupt((int)(_onchip.VCRDIV & 0x7F), memory.ReadDivisionInterruptPriority());
                 }
                 else if (divisor == -1 && dividend == long.MinValue)
                 {
@@ -656,7 +657,7 @@ public sealed partial class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEn
                     _onchip.DVDNTUH = _onchip.DVDNTH;
                     _onchip.DVDNTUL = _onchip.DVDNTL;
                     if ((_onchip.DVCR & 2) != 0)
-                        sendInterrupt((int)(_onchip.VCRDIV & 0x7F), (memory.MasterCore._onchip.IPRA >> 12) & 0xF);
+                        sendInterrupt((int)(_onchip.VCRDIV & 0x7F), memory.ReadDivisionInterruptPriority());
                 }
                 else
                 {
@@ -668,7 +669,7 @@ public sealed partial class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEn
                         _onchip.DVDNTL = 0x7FFFFFFF;
                         _onchip.DVDNTH = 0xFFFFFFFE;
                         if ((_onchip.DVCR & 2) != 0)
-                            sendInterrupt((int)(_onchip.VCRDIV & 0x7F), (memory.MasterCore._onchip.IPRA >> 12) & 0xF);
+                            sendInterrupt((int)(_onchip.VCRDIV & 0x7F), memory.ReadDivisionInterruptPriority());
                     }
                     else if ((int)(quotient >> 32) < -1)
                     {
@@ -676,7 +677,7 @@ public sealed partial class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEn
                         _onchip.DVDNTL = 0x80000000;
                         _onchip.DVDNTH = 0xFFFFFFFE;
                         if ((_onchip.DVCR & 2) != 0)
-                            sendInterrupt((int)(_onchip.VCRDIV & 0x7F), (memory.MasterCore._onchip.IPRA >> 12) & 0xF);
+                            sendInterrupt((int)(_onchip.VCRDIV & 0x7F), memory.ReadDivisionInterruptPriority());
                     }
                     else
                     {
@@ -987,7 +988,7 @@ public sealed partial class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEn
     }
 
     private void DmaTick(
-        Sh2Bus master, ref uint control, ref uint source, ref uint destination,
+        Sh2ExternalBusConnections master, ref uint control, ref uint source, ref uint destination,
         ref uint count, uint vector, ref bool active, Func<uint, int, bool> checkABusWait,
         Action<int, int> sendInterrupt, Action<uint, uint> writeNotify)
     {
@@ -1056,19 +1057,19 @@ public sealed partial class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEn
     }
 
     private void TickDma0(
-        Sh2Bus master, Func<uint, int, bool> checkABusWait,
+        Sh2ExternalBusConnections master, Func<uint, int, bool> checkABusWait,
         Action<int, int> sendInterrupt, Action<uint, uint> writeNotify) =>
         DmaTick(master, ref _onchip.CHCR0, ref _onchip.SAR0, ref _onchip.DAR0, ref _onchip.TCR0, _onchip.VCRDMA0,
             ref _onchip.Dma0Active, checkABusWait, sendInterrupt, writeNotify);
 
     private void TickDma1(
-        Sh2Bus master, Func<uint, int, bool> checkABusWait,
+        Sh2ExternalBusConnections master, Func<uint, int, bool> checkABusWait,
         Action<int, int> sendInterrupt, Action<uint, uint> writeNotify) =>
         DmaTick(master, ref _onchip.CHCR1, ref _onchip.SAR1, ref _onchip.DAR1, ref _onchip.TCR1, _onchip.VCRDMA1,
             ref _onchip.Dma1Active, checkABusWait, sendInterrupt, writeNotify);
 
     internal void Sh2DmaExec(
-        uint cycles, Sh2Bus master, Func<uint, int, bool> checkABusWait,
+        uint cycles, Sh2ExternalBusConnections master, Func<uint, int, bool> checkABusWait,
         Action<int, int> sendInterrupt, Action<uint, uint> writeNotify)
     {
         if (!dmaTimingEnabled || (!_onchip.Dma0Active && !_onchip.Dma1Active))

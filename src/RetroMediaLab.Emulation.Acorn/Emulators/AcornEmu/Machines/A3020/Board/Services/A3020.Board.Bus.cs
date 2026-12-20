@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Constants.A3020BoardConstants;
+using A3020BoardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Constants.A3020BoardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Services;
 
@@ -8,12 +8,12 @@ internal partial class A3020Board
     {
         _memc.ObserveCpuAddress(address);
         AccessCycle(address, sequential, instructionFetch);
-        if (address < C.LogicalLimit) return _memc.TryReadLogicalWord(address, userMode, out value);
-        value = C.OpenBusWord;
-        if (userMode && address < C.LowRomBase) return false;
-        if (address < C.PhysicalLimit) value = _memc.ReadPhysicalWord(address);
-        else if (address < C.IoLimit) value = ReadIo(address);
-        else if (address >= C.HighRomBase) value = _memc.ReadRomWord(address);
+        if (address < A3020BoardConstants.LogicalLimit) return _memc.TryReadLogicalWord(address, userMode, out value);
+        value = A3020BoardConstants.OpenBusWord;
+        if (userMode && address < A3020BoardConstants.LowRomBase) return false;
+        if (address < A3020BoardConstants.PhysicalLimit) value = _memc.ReadPhysicalWord(address);
+        else if (address < A3020BoardConstants.IoLimit) value = ReadIo(address);
+        else if (address >= A3020BoardConstants.HighRomBase) value = _memc.ReadRomWord(address);
         return true;
     }
 
@@ -21,12 +21,12 @@ internal partial class A3020Board
     {
         _memc.ObserveCpuAddress(address);
         AccessCycle(address, false);
-        if (address < C.LogicalLimit) return _memc.TryReadLogicalByte(address, userMode, out value);
-        value = C.OpenBusByte;
-        if (userMode && address < C.LowRomBase) return false;
-        if (address < C.PhysicalLimit) value = _memc.ReadPhysicalByte(address);
-        else if (address < C.IoLimit) value = (byte)ReadIo(address);
-        else if (address >= C.HighRomBase) value = _memc.ReadRomByte(address);
+        if (address < A3020BoardConstants.LogicalLimit) return _memc.TryReadLogicalByte(address, userMode, out value);
+        value = A3020BoardConstants.OpenBusByte;
+        if (userMode && address < A3020BoardConstants.LowRomBase) return false;
+        if (address < A3020BoardConstants.PhysicalLimit) value = _memc.ReadPhysicalByte(address);
+        else if (address < A3020BoardConstants.IoLimit) value = (byte)ReadIo(address);
+        else if (address >= A3020BoardConstants.HighRomBase) value = _memc.ReadRomByte(address);
         return true;
     }
 
@@ -34,12 +34,12 @@ internal partial class A3020Board
     {
         _memc.ObserveCpuAddress(address);
         AccessCycle(address, sequential);
-        if (address < C.LogicalLimit) return _memc.TryWriteLogicalWord(address, value, userMode);
+        if (address < A3020BoardConstants.LogicalLimit) return _memc.TryWriteLogicalWord(address, value, userMode);
         if (userMode) return false;
-        if (address < C.PhysicalLimit) _memc.WritePhysicalWord(address, value);
-        else if (address < C.IoLimit) WriteIo(address, value);
-        else if (address < C.MemcWriteBase) _vidc.Write(value);
-        else if (address < C.CamWriteBase) _memc.WriteRegister(address);
+        if (address < A3020BoardConstants.PhysicalLimit) _memc.WritePhysicalWord(address, value);
+        else if (address < A3020BoardConstants.IoLimit) WriteIo(address, value);
+        else if (address < A3020BoardConstants.MemcWriteBase) _vidc.Write(value);
+        else if (address < A3020BoardConstants.CamWriteBase) _memc.WriteRegister(address);
         else _memc.WriteCam(address);
         return true;
     }
@@ -47,9 +47,9 @@ internal partial class A3020Board
     public bool TryWriteByte(uint address, byte value, bool userMode)
     {
         _memc.ObserveCpuAddress(address);
-        if (address >= C.PhysicalLimit) return TryWriteWord(address, value * C.ByteReplicator, false, userMode);
+        if (address >= A3020BoardConstants.PhysicalLimit) return TryWriteWord(address, value * A3020BoardConstants.ByteReplicator, false, userMode);
         AccessCycle(address, false);
-        if (address < C.LogicalLimit) return _memc.TryWriteLogicalByte(address, value, userMode);
+        if (address < A3020BoardConstants.LogicalLimit) return _memc.TryWriteLogicalByte(address, value, userMode);
         if (userMode) return false;
         _memc.WritePhysicalByte(address, value);
         return true;
@@ -58,59 +58,59 @@ internal partial class A3020Board
     private uint ReadIo(uint address)
     {
         if(_arm250Board is {} modern){RefreshControlInputs();return modern.ReadIo(address);}
-        if ((address & C.IocSelect) == 0) return C.OpenBusWord;
-        switch ((address >> C.IoBankShift) & C.IoBankMask)
+        if ((address & A3020BoardConstants.IocSelect) == 0) return A3020BoardConstants.OpenBusWord;
+        switch ((address >> A3020BoardConstants.IoBankShift) & A3020BoardConstants.IoBankMask)
         {
-            case C.IocBank:
+            case A3020BoardConstants.IocBank:
                 RefreshControlInputs();
                 return _ioc.Read(address);
-            case C.FloppyBank:
-                var value = _floppy.Read((int)(address / C.WordBytes) & C.FloppyRegisterMask);
+            case A3020BoardConstants.FloppyBank:
+                var value = _floppy.Read((int)(address / A3020BoardConstants.WordBytes) & A3020BoardConstants.FloppyRegisterMask);
                 RefreshControlInputs();
                 return value;
-            case C.SerialBank:
-                return _serial?.Read((int)(address / C.WordBytes) & C.SerialRegisterMask) ?? C.OpenBusByte;
-            case C.PeripheralBank:
-                return (address & C.PeripheralRegisterMask) switch
+            case A3020BoardConstants.SerialBank:
+                return _serial?.Read((int)(address / A3020BoardConstants.WordBytes) & A3020BoardConstants.SerialRegisterMask) ?? A3020BoardConstants.OpenBusByte;
+            case A3020BoardConstants.PeripheralBank:
+                return (address & A3020BoardConstants.PeripheralRegisterMask) switch
                 {
-                    C.HardDiskStatusRegister => _hardDisk is { } controller
-                        ? (uint)controller.Status << C.HardDiskStatusShift : C.OpenBusWord,
-                    C.HardDiskParameterReadRegister => _hardDisk?.ReadParameter() ?? C.OpenBusWord,
-                    C.HardDiskDmaReadRegister or C.HardDiskDmaReadMirror => _hardDisk?.ReadDma() ?? C.OpenBusWord,
-                    C.FloppyLatchARegister or C.FloppyLatchBRegister or C.IoebRegister => 0,
-                    C.MonitorIdRegister => C.AbsentMonitorId,
-                    _ => C.OpenBusWord
+                    A3020BoardConstants.HardDiskStatusRegister => _hardDisk is { } controller
+                        ? (uint)controller.Status << A3020BoardConstants.HardDiskStatusShift : A3020BoardConstants.OpenBusWord,
+                    A3020BoardConstants.HardDiskParameterReadRegister => _hardDisk?.ReadParameter() ?? A3020BoardConstants.OpenBusWord,
+                    A3020BoardConstants.HardDiskDmaReadRegister or A3020BoardConstants.HardDiskDmaReadMirror => _hardDisk?.ReadDma() ?? A3020BoardConstants.OpenBusWord,
+                    A3020BoardConstants.FloppyLatchARegister or A3020BoardConstants.FloppyLatchBRegister or A3020BoardConstants.IoebRegister => 0,
+                    A3020BoardConstants.MonitorIdRegister => A3020BoardConstants.AbsentMonitorId,
+                    _ => A3020BoardConstants.OpenBusWord
                 };
-            default: return C.OpenBusWord;
+            default: return A3020BoardConstants.OpenBusWord;
         }
     }
 
     private void WriteIo(uint address, uint value)
     {
         if(_arm250Board is {} modern){modern.WriteIo(address,value);RefreshControlInputs();return;}
-        if ((address & C.IocSelect) == 0) return;
-        switch ((address >> C.IoBankShift) & C.IoBankMask)
+        if ((address & A3020BoardConstants.IocSelect) == 0) return;
+        switch ((address >> A3020BoardConstants.IoBankShift) & A3020BoardConstants.IoBankMask)
         {
-            case C.IocBank:
-                _ioc.Write(address, (byte)(value >> C.PeripheralDataShift));
+            case A3020BoardConstants.IocBank:
+                _ioc.Write(address, (byte)(value >> A3020BoardConstants.PeripheralDataShift));
                 break;
-            case C.FloppyBank:
-                var register = (int)(address / C.WordBytes) & C.FloppyRegisterMask;
-                if (register != 0 || (_floppyLatchB & C.FloppyReset) != 0) _floppy.Write(register, (byte)value);
+            case A3020BoardConstants.FloppyBank:
+                var register = (int)(address / A3020BoardConstants.WordBytes) & A3020BoardConstants.FloppyRegisterMask;
+                if (register != 0 || (_floppyLatchB & A3020BoardConstants.FloppyReset) != 0) _floppy.Write(register, (byte)value);
                 RefreshControlInputs();
                 break;
-            case C.SerialBank:
-                _serial?.Write((int)(address / C.WordBytes) & C.SerialRegisterMask, (byte)value);
+            case A3020BoardConstants.SerialBank:
+                _serial?.Write((int)(address / A3020BoardConstants.WordBytes) & A3020BoardConstants.SerialRegisterMask, (byte)value);
                 break;
-            case C.PeripheralBank:
-                switch (address & C.PeripheralRegisterMask)
+            case A3020BoardConstants.PeripheralBank:
+                switch (address & A3020BoardConstants.PeripheralRegisterMask)
                 {
-                    case C.HardDiskCommandRegister: _hardDisk?.WriteCommand((byte)value); break;
-                    case C.HardDiskParameterWriteRegister: _hardDisk?.WriteParameter((ushort)value); break;
-                    case C.HardDiskDmaWriteRegister:
-                    case C.HardDiskDmaWriteMirror: _hardDisk?.WriteDma((ushort)value); break;
-                    case C.FloppyLatchARegister: WriteFloppyLatchA((byte)value); break;
-                    case C.FloppyLatchBRegister: WriteFloppyLatchB((byte)value); break;
+                    case A3020BoardConstants.HardDiskCommandRegister: _hardDisk?.WriteCommand((byte)value); break;
+                    case A3020BoardConstants.HardDiskParameterWriteRegister: _hardDisk?.WriteParameter((ushort)value); break;
+                    case A3020BoardConstants.HardDiskDmaWriteRegister:
+                    case A3020BoardConstants.HardDiskDmaWriteMirror: _hardDisk?.WriteDma((ushort)value); break;
+                    case A3020BoardConstants.FloppyLatchARegister: WriteFloppyLatchA((byte)value); break;
+                    case A3020BoardConstants.FloppyLatchBRegister: WriteFloppyLatchB((byte)value); break;
                 }
                 break;
         }
@@ -126,7 +126,7 @@ internal partial class A3020Board
             AdvanceMasterTicks(_lastBusMasterTicks);
             return;
         }
-        _cpuPhase += C.MasterClockHz;
+        _cpuPhase += A3020BoardConstants.MasterClockHz;
         var ticks = (int)(_cpuPhase / _cpuClockHz);
         _cpuPhase %= _cpuClockHz;
         AdvanceMasterTicks(ticks);
@@ -160,31 +160,31 @@ internal partial class A3020Board
     private void AccessCycle(uint address, bool sequential, bool instructionFetch = false)
     {
         var merge = _mergeInternalCyclePending && instructionFetch
-            && (!_stretchInternalCycles || (address & C.SequentialBoundaryMask) != C.SequentialBoundaryMask);
+            && (!_stretchInternalCycles || (address & A3020BoardConstants.SequentialBoundaryMask) != A3020BoardConstants.SequentialBoundaryMask);
         if (_mergeInternalCyclePending && instructionFetch) sequential = false;
         _mergeInternalCyclePending = false;
         // MEMC limite les séquences à quatre mots : après A2=A3=1, le cycle suivant
         // est un N-cycle, même si l'ARM garde SEQ haut. Le DMA peut alors prendre le bus.
-        sequential &= (address & C.SequentialBoundaryMask) != 0;
+        sequential &= (address & A3020BoardConstants.SequentialBoundaryMask) != 0;
         var alignment = (int)(_masterTicks % _memoryMasterTicks);
         if (alignment != 0) AdvanceMasterTicks(_memoryMasterTicks - alignment);
         while (_dmaTicks != 0 || !sequential && !_busLocked && StartDma()) AdvanceMasterTicks(_memoryMasterTicks);
-        var cycles = address < C.PhysicalLimit ? sequential ? C.MemorySequentialCycles : C.MemoryNonSequentialCycles
-            : address >= C.HighRomBase || address < C.LogicalLimit && _memc.BootRomMapped
-                ? _memc.RomCycles(address, sequential) : C.InternalIoCycles;
-        if (address < C.LogicalLimit && _memc.BootRomMapped) cycles = _memc.RomCycles(address, sequential);
+        var cycles = address < A3020BoardConstants.PhysicalLimit ? sequential ? A3020BoardConstants.MemorySequentialCycles : A3020BoardConstants.MemoryNonSequentialCycles
+            : address >= A3020BoardConstants.HighRomBase || address < A3020BoardConstants.LogicalLimit && _memc.BootRomMapped
+                ? _memc.RomCycles(address, sequential) : A3020BoardConstants.InternalIoCycles;
+        if (address < A3020BoardConstants.LogicalLimit && _memc.BootRomMapped) cycles = _memc.RomCycles(address, sequential);
         if(_arm250Board is not null && RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Hardware.Arm250.Services.Arm250Board.IsSuperIoAccess(address))
             cycles=RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Hardware.Arm250.Constants.Arm250BoardConstants.SuperIoAccessTicks/_memoryMasterTicks;
         _lastBusMasterTicks = cycles * _memoryMasterTicks;
         if (merge && _stretchInternalCycles)
         {
-            var sequentialCycles = address < C.PhysicalLimit ? C.MemorySequentialCycles
-                : address >= C.HighRomBase ? _memc.RomCycles(address, true) : C.InternalIoCycles;
-            if (address < C.LogicalLimit && _memc.BootRomMapped) sequentialCycles = _memc.RomCycles(address, true);
+            var sequentialCycles = address < A3020BoardConstants.PhysicalLimit ? A3020BoardConstants.MemorySequentialCycles
+                : address >= A3020BoardConstants.HighRomBase ? _memc.RomCycles(address, true) : A3020BoardConstants.InternalIoCycles;
+            if (address < A3020BoardConstants.LogicalLimit && _memc.BootRomMapped) sequentialCycles = _memc.RomCycles(address, true);
             _lastBusMasterTicks = sequentialCycles * _memoryMasterTicks;
         }
         _cpuBusBusy = true;
-        try { AdvanceMasterTicks((merge ? cycles - C.MemorySequentialCycles : cycles) * _memoryMasterTicks); }
+        try { AdvanceMasterTicks((merge ? cycles - A3020BoardConstants.MemorySequentialCycles : cycles) * _memoryMasterTicks); }
         finally { _cpuBusBusy = false; }
     }
 
@@ -200,8 +200,8 @@ internal partial class A3020Board
 
             elapsed = Math.Min(
                 elapsed,
-                (C.MasterClockHz - _audioPhase +
-                 C.AudioSampleRate - 1) / C.AudioSampleRate);
+                (A3020BoardConstants.MasterClockHz - _audioPhase +
+                 A3020BoardConstants.AudioSampleRate - 1) / A3020BoardConstants.AudioSampleRate);
 
             if (!_cpuBusBusy && !_busLocked)
             {
@@ -273,7 +273,7 @@ internal partial class A3020Board
     private bool StartDma()
     {
         if (_dmaTicks != 0) return true;
-        Span<uint> words = stackalloc uint[C.DmaBurstWords];
+        Span<uint> words = stackalloc uint[A3020BoardConstants.DmaBurstWords];
         if (_memc.VideoDmaEnabled && _vidc.CursorDmaRequest && _memc.CursorEnabled)
         {
             _memc.ReadCursorBurst(words);
@@ -292,13 +292,13 @@ internal partial class A3020Board
         else
         {
             if (_refreshTicks > 0) return false;
-            _refreshTicks = C.RefreshPeriodMemoryCycles * _memoryMasterTicks;
-            var refresh = (_memc.Control >> C.RefreshControlShift) & C.RefreshControlMask;
-            if (refresh != C.RefreshAlways && !(refresh == C.RefreshFlyback && _vidc.Flyback)) return false;
-            _dmaTicks = C.RefreshMemoryCycles * _memoryMasterTicks;
+            _refreshTicks = A3020BoardConstants.RefreshPeriodMemoryCycles * _memoryMasterTicks;
+            var refresh = (_memc.Control >> A3020BoardConstants.RefreshControlShift) & A3020BoardConstants.RefreshControlMask;
+            if (refresh != A3020BoardConstants.RefreshAlways && !(refresh == A3020BoardConstants.RefreshFlyback && _vidc.Flyback)) return false;
+            _dmaTicks = A3020BoardConstants.RefreshMemoryCycles * _memoryMasterTicks;
             return true;
         }
-        _dmaTicks = C.DmaBurstMemoryCycles * _memoryMasterTicks;
+        _dmaTicks = A3020BoardConstants.DmaBurstMemoryCycles * _memoryMasterTicks;
         return true;
     }
 }

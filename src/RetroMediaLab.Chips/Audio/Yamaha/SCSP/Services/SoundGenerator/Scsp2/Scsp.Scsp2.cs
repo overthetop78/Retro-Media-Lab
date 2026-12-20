@@ -33,8 +33,6 @@ public sealed partial class Scsp
         {
             uint sliceCycles = Math.Min(cyclesLeft, 256u - _scspSampleTimer);
 
-            ExecuteSoundCpu((int)sliceCycles);
-
             _scspSampleTimer += sliceCycles;
             uint samples = _scspSampleTimer >> 8;
             _scspSampleTimer &= 0xFF;

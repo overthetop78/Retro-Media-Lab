@@ -1,9 +1,10 @@
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Memory;
 
@@ -30,10 +31,10 @@ internal sealed unsafe partial class DreamcastMemoryMap
             FreePages(Sh4Machine.NativeControlBlock);
             Sh4Machine.NativeControlBlock = 0;
             Sh4Machine.MainRamRegion.Free();
-            PvrMemory.Vram.Free();
+            HollyChip.VideoRam.Free();
             AicaInterface.RamRegion.Free();
-            FreePages((nuint)PvrMemory.ElanRam);
-            PvrMemory.ElanRam = null;
+            FreePages((nuint)HollyChip.GraphicsElanRam);
+            HollyChip.GraphicsElanRam = null;
             Sh4Machine.ClearMemoryMappings();
             Sh4Machine.BindProtectedMemory(default);
         }
@@ -47,16 +48,16 @@ internal sealed unsafe partial class DreamcastMemoryMap
         uint ramSize = platform.RamSize;
         uint vramSize = platform.VramSize;
         uint aramSize = platform.AramSize;
-        uint eramSize = PvrMemory.ElanRamSize;
+        uint eramSize = HollyChip.GraphicsElanRamSize;
         if (Sh4Machine.NativeMemoryBase == 0)
         {
             Trace.TraceWarning("Warning! nvmem is DISABLED (due to failure or not being built-in)");
             Sh4Machine.AllocateNativeControlBlock();
 
             Sh4Machine.MainRamRegion.Allocate(ramSize);
-            PvrMemory.Vram.Allocate(vramSize);
+            HollyChip.VideoRam.Allocate(vramSize);
             AicaInterface.RamRegion.Allocate(aramSize);
-            PvrMemory.ElanRam = eramSize == 0 ? null : (byte*)AllocatePages(eramSize);
+            HollyChip.GraphicsElanRam = eramSize == 0 ? null : (byte*)AllocatePages(eramSize);
         }
         else
         {
@@ -65,7 +66,7 @@ internal sealed unsafe partial class DreamcastMemoryMap
             uint vramStartOffset = RamStartOffset + ramSize;
             uint aramStartOffset = vramStartOffset + vramSize;
             uint eramStartOffset = aramStartOffset + aramSize;
-            var mappings = new Sh4VirtualMemory.Mapping[]
+            var mappings = new Sh4Machine.MemoryMapping[]
             {
                 new() { StartAddress = 0x00000000, EndAddress = 0x00800000 },
                 new() { StartAddress = 0x00800000, EndAddress = 0x01000000, MemoryOffset = aramStartOffset, MemorySize = aramSize },
@@ -80,25 +81,25 @@ internal sealed unsafe partial class DreamcastMemoryMap
                 new() { StartAddress = 0x10000000, EndAddress = 0x20000000 },
                 new() { StartAddress = 0x20000000, EndAddress = 0x20800000, MemoryOffset = aramStartOffset, MemorySize = aramSize, AllowWrites = true }
             };
-            Sh4VirtualMemory.CreateMappings(mappings);
+            Sh4Machine.CreateMemoryMappings(mappings);
             AicaInterface.RamRegion.SetRegion((byte*)(Sh4Machine.NativeMemoryBase + 0x20000000), aramSize);
-            PvrMemory.Vram.SetRegion((byte*)(Sh4Machine.NativeMemoryBase + 0x04000000), vramSize);
+            HollyChip.VideoRam.SetRegion((byte*)(Sh4Machine.NativeMemoryBase + 0x04000000), vramSize);
             Sh4Machine.MainRamRegion.SetRegion((byte*)(Sh4Machine.NativeMemoryBase + 0x0C000000), ramSize);
-            PvrMemory.ElanRam = eramSize == 0 ? null : (byte*)(Sh4Machine.NativeMemoryBase + 0x0A000000);
+            HollyChip.GraphicsElanRam = eramSize == 0 ? null : (byte*)(Sh4Machine.NativeMemoryBase + 0x0A000000);
         }
 
         Sh4Machine.BindProtectedMemory(new Sh4MemoryWriteRegion(
-            (nuint)PvrMemory.VramPointer, PvrMemory.VramSize, PvrMemory.VramMask,
-            0x20000000, 4, PvrMemory.ManagedWriteLock,
-            PvrMemory.PrepareManagedWrite, PvrMemory.PrepareManagedWriteLocked));
-        PvrMemory.BindHostMemory(ProtectVram, UnprotectVram, Sh4Machine.GetProtectedMemoryOffset);
+            (nuint)HollyChip.VideoRamPointer, HollyChip.VideoRamSize, HollyChip.VideoRamMask,
+            0x20000000, 4, HollyChip.GraphicsMemoryWriteLock,
+            HollyChip.PrepareGraphicsMemoryWrite, HollyChip.PrepareGraphicsMemoryWriteLocked));
+        HollyChip.BindGraphicsHostMemory(ProtectVram, UnprotectVram, Sh4Machine.GetProtectedMemoryOffset);
         Sh4Machine.BindNativeContext();
         AicaInterface.RamRegion.Zero();
-        PvrMemory.Vram.Zero();
+        HollyChip.VideoRam.Zero();
         Sh4Machine.MainRamRegion.Zero();
         Trace.TraceInformation(
             $"BASE 0x{Sh4Machine.NativeMemoryBase:x} RAM({ramSize / Megabyte} MB) 0x{(nuint)Unsafe.AsPointer(ref Sh4Machine.MainRamRegion[0]):x} "
-            + $"VRAM64({vramSize / Megabyte} MB) 0x{(nuint)PvrMemory.VramPointer:x} "
+            + $"VRAM64({vramSize / Megabyte} MB) 0x{(nuint)HollyChip.VideoRamPointer:x} "
             + $"ARAM({aramSize / Megabyte} MB) 0x{(nuint)Unsafe.AsPointer(ref AicaInterface.RamRegion[0]):x}");
     }
 
@@ -111,29 +112,29 @@ internal sealed unsafe partial class DreamcastMemoryMap
             {
                 try
                 {
-                    Sh4VirtualMemory.Destroy();
+                    Sh4Machine.ReleaseMemoryMappings();
                 }
                 finally
                 {
                     Sh4Machine.NativeMemoryBase = 0;
                     Sh4Machine.NativeControlBlock = 0;
                     Sh4Machine.MainRamRegion.Free();
-                    PvrMemory.Vram.Free();
+                    HollyChip.VideoRam.Free();
                     AicaInterface.RamRegion.Free();
-                    PvrMemory.ElanRam = null;
+                    HollyChip.GraphicsElanRam = null;
                     Sh4Machine.ClearMemoryMappings();
                     Sh4Machine.BindProtectedMemory(default);
                 }
             }
             else
             {
-                UnprotectVram(0, PvrMemory.VramSize);
+                UnprotectVram(0, HollyChip.VideoRamSize);
                 TerminateMappings();
             }
         }
         finally
         {
-            PvrMemory.UnbindHostMemory();
+            HollyChip.UnbindGraphicsHostMemory();
         }
     }
 

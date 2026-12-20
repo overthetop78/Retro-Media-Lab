@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Constants.SystemKeyboardConstants;
+using SystemKeyboardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Constants.SystemKeyboardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Dictionaries;
 
@@ -52,13 +52,13 @@ internal static class SystemKeyboardMap
             [EmulationKey.NumpadPeriod] = ('.', '.'), [EmulationKey.NumpadSeparator] = (',', ','),
             [EmulationKey.NumpadDivide] = ('/', '/'), [EmulationKey.NumpadMultiply] = ('*', '*'),
             [EmulationKey.NumpadMinus] = ('-', '-'), [EmulationKey.NumpadPlus] = ('+', '+'),
-            [EmulationKey.NumpadEnter] = ((char)C.Return, (char)C.Return),
-            [EmulationKey.Return] = ((char)C.Return, (char)C.Return),
-            [EmulationKey.Backspace] = ((char)C.Backspace, (char)C.Backspace),
-            [EmulationKey.Delete] = ((char)C.Delete, (char)C.Delete),
-            [EmulationKey.Tab] = ((char)C.Tab, (char)C.Tab),
-            [EmulationKey.Insert] = ((char)C.LineFeed, (char)C.LineFeed),
-            [EmulationKey.Escape] = ((char)C.Escape, (char)C.Escape)
+            [EmulationKey.NumpadEnter] = ((char)SystemKeyboardConstants.Return, (char)SystemKeyboardConstants.Return),
+            [EmulationKey.Return] = ((char)SystemKeyboardConstants.Return, (char)SystemKeyboardConstants.Return),
+            [EmulationKey.Backspace] = ((char)SystemKeyboardConstants.Backspace, (char)SystemKeyboardConstants.Backspace),
+            [EmulationKey.Delete] = ((char)SystemKeyboardConstants.Delete, (char)SystemKeyboardConstants.Delete),
+            [EmulationKey.Tab] = ((char)SystemKeyboardConstants.Tab, (char)SystemKeyboardConstants.Tab),
+            [EmulationKey.Insert] = ((char)SystemKeyboardConstants.LineFeed, (char)SystemKeyboardConstants.LineFeed),
+            [EmulationKey.Escape] = ((char)SystemKeyboardConstants.Escape, (char)SystemKeyboardConstants.Escape)
         });
 
     internal static IReadOnlyList<EmulationKey[]> HexRows { get; } = Array.AsReadOnly<EmulationKey[]>(

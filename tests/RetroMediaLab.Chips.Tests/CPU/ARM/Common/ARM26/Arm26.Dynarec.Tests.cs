@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using System.Runtime.InteropServices;
 using System.Reflection;
 using System.Collections;

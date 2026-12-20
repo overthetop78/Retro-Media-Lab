@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Functions.ErrorCode;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -18,7 +18,7 @@ internal sealed partial class Upd765WriteChannel
         if (!high)
         {
             _fallPending = true;
-            _fallAt = _halfClocks + C.WriteSignalDelayHalfClocks;
+            _fallAt = _halfClocks + Upd765Constants.WriteSignalDelayHalfClocks;
             return;
         }
         if (_cells == 0)
@@ -33,10 +33,10 @@ internal sealed partial class Upd765WriteChannel
         }
 
         var position = --_cells;
-        var data = (_word >> position & C.LowBit) != 0;
-        if ((position & C.LowBit) == 0 && CrcEnabled) Crc = Upd765Crc.AddBit(Crc, data);
+        var data = (_word >> position & Upd765Constants.LowBit) != 0;
+        if ((position & Upd765Constants.LowBit) == 0 && CrcEnabled) Crc = Upd765Crc.AddBit(Crc, data);
         _wordComplete = _cells == 0;
-        _pulseDistance = Math.Min(_pulseDistance + 1, C.PrecompensationLookaheadCells + 1);
+        _pulseDistance = Math.Min(_pulseDistance + 1, Upd765Constants.PrecompensationLookaheadCells + 1);
         var preshift = SelectPrecompensation(data);
         if (generation != _generation) return;
         if (data) { _havePulse = true; _pulseDistance = 0; }
@@ -45,7 +45,7 @@ internal sealed partial class Upd765WriteChannel
         // Délai numérique nominal de 1/2 CLK : 62,5 ns à 8 MHz, dans
         // l'intervalle NEC tCD/tCWE 20..100 ns (valeurs doublées à 4 MHz).
         _outputBit = data;
-        _outputAt = _halfClocks + C.WriteSignalDelayHalfClocks;
+        _outputAt = _halfClocks + Upd765Constants.WriteSignalDelayHalfClocks;
         _outputPending = true;
     }
 }

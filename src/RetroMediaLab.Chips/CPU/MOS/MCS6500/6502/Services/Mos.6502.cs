@@ -1,9 +1,9 @@
 using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
 using RetroMediaLab.Chips.CPU.Common.Interfaces;
-using RetroMediaLab.Chips.CPU.Common.Enums;
+using RetroMediaLab.Chips.CPU.Common.Contracts;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Interfaces;
-using C = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
+using Cpu6502Constants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
 
 namespace RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 
@@ -35,13 +35,13 @@ public partial class Cpu6502 : ICpu6502
     {
         ArgumentNullException.ThrowIfNull(bus);
         if (!Enum.IsDefined(variant)) throw new ArgumentOutOfRangeException(nameof(variant));
-        if (clockFrequency < 0 || clockFrequency > long.MaxValue / C.AdvancedClockDivider)
+        if (clockFrequency < 0 || clockFrequency > long.MaxValue / Cpu6502Constants.AdvancedClockDivider)
             throw new ArgumentOutOfRangeException(nameof(clockFrequency));
         this.bus = bus;
         Variant = variant;
         cmos = variant != Cpu6502Variant.Nmos6502;
         ClockFrequency = clockFrequency;
-        _clockDivider = variant == Cpu6502Variant.Gte65Sc102 ? C.AdvancedClockDivider : C.DirectClockDivider;
+        _clockDivider = variant == Cpu6502Variant.Gte65Sc102 ? Cpu6502Constants.AdvancedClockDivider : Cpu6502Constants.DirectClockDivider;
         InputClockFrequency = clockFrequency * _clockDivider;
         _cyclePins = bus as ICpuBusCyclePins;
         var signals = bus.ControlSignals;
@@ -96,7 +96,7 @@ public partial class Cpu6502 : ICpu6502
         Read(_pc);
         PreparePull();
         var low = Pop();
-        var last = (ushort)(low | Pop() << C.HighByteShift);
+        var last = (ushort)(low | Pop() << Cpu6502Constants.HighByteShift);
         Read(last);
         _pc = (ushort)(last + 1);
         Pad(start, 6);
@@ -184,7 +184,7 @@ public partial class Cpu6502 : ICpu6502
         Tick();
         return bus.Read(address);
     }
-    private byte Pop() => Read((ushort)(C.StackBase | ++_s));
+    private byte Pop() => Read((ushort)(Cpu6502Constants.StackBase | ++_s));
     private void Pad(long start, int length) { while (_cycles - start < length) { if (cmos) Tick(); else Read(_pc); } }
     private void Flag(byte flag, bool set) => _p = set ? (byte)(_p | flag) : (byte)(_p & ~flag);
     private byte Nz(byte value)

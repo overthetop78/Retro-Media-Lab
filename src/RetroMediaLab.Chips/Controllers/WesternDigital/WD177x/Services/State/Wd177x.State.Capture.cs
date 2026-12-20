@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts;
-using C = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
+using Wd177xConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
 
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
 
@@ -7,7 +7,7 @@ public sealed partial class Wd177x
 {
     public Wd177xState CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = Wd177xConstants.StateFormatVersion,
         Model = _model,
         Clock = _clock,
         Reader = _reader.CaptureState(),

@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.Acorn.Tube.ULA.Contracts;
-using C = RetroMediaLab.Chips.IO.Acorn.Tube.ULA.Constants.TubeConstants;
+using TubeConstants = RetroMediaLab.Chips.IO.Acorn.Tube.ULA.Constants.TubeConstants;
 
 namespace RetroMediaLab.Chips.IO.Acorn.Tube.ULA.Services;
 
@@ -7,7 +7,7 @@ public sealed partial class TubeUla
 {
     public TubeUlaState CaptureState() => new()
     {
-        Version = C.StateVersion,
+        Version = TubeConstants.StateVersion,
         ToHost = _toHost.Select(queue => queue.ToArray()).ToArray(),
         ToParasite = _toParasite.Select(queue => queue.ToArray()).ToArray(),
         LastHost = (byte[])_lastHost.Clone(),
@@ -46,20 +46,20 @@ public sealed partial class TubeUla
     public void RestoreState(TubeUlaState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.Version != C.StateVersion || state.ToHost?.Length != C.Channels
-            || state.ToParasite?.Length != C.Channels || state.LastHost?.Length != C.Channels
-            || state.LastParasite?.Length != C.Channels
-            || (uint)state.HostRegister > C.RegisterMask
-            || (uint)state.ParasiteReadRegister > C.RegisterMask
-            || (uint)state.ParasiteWriteRegister > C.RegisterMask)
+        if (state.Version != TubeConstants.StateVersion || state.ToHost?.Length != TubeConstants.Channels
+            || state.ToParasite?.Length != TubeConstants.Channels || state.LastHost?.Length != TubeConstants.Channels
+            || state.LastParasite?.Length != TubeConstants.Channels
+            || (uint)state.HostRegister > TubeConstants.RegisterMask
+            || (uint)state.ParasiteReadRegister > TubeConstants.RegisterMask
+            || (uint)state.ParasiteWriteRegister > TubeConstants.RegisterMask)
             throw new ArgumentException(nameof(state));
-        for (int channel = 0; channel < C.Channels; channel++)
+        for (int channel = 0; channel < TubeConstants.Channels; channel++)
         {
             if (state.ToHost[channel] is not { } host || host.Length > Capacity(false, channel)
                 || state.ToParasite[channel] is not { } parasite || parasite.Length > Capacity(true, channel))
                 throw new ArgumentException(nameof(state));
         }
-        for (int channel = 0; channel < C.Channels; channel++)
+        for (int channel = 0; channel < TubeConstants.Channels; channel++)
         {
             _toHost[channel].Clear();
             foreach (byte value in state.ToHost[channel]) _toHost[channel].Enqueue(value);

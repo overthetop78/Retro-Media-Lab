@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts;
 using Phase = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xPhase;
-using C = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
+using Wd177xConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
 
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
 
@@ -10,7 +10,7 @@ public sealed partial class Wd177x
     {
         ArgumentNullException.ThrowIfNull(state);
 
-        if (state.FormatVersion != C.StateFormatVersion
+        if (state.FormatVersion != Wd177xConstants.StateFormatVersion
             || state.Model != _model
             || state.Clock != _clock
             || state.Reader is null
@@ -18,17 +18,17 @@ public sealed partial class Wd177x
             || state.Id?.Length != _id.Length
             || !Enum.IsDefined(state.Phase)
             || state.BusRegister < 0
-            || state.BusRegister > C.RegisterMask
+            || state.BusRegister > Wd177xConstants.RegisterMask
             || state.Timer < 0
             || state.IdOffset < 0
-            || state.IdOffset > C.IdBytes + C.CrcBytes
+            || state.IdOffset > Wd177xConstants.IdBytes + Wd177xConstants.CrcBytes
             || state.Remaining < -1
             || state.Remaining >
-                (C.SectorSizeBase << C.SectorSizeMask)
+                (Wd177xConstants.SectorSizeBase << Wd177xConstants.SectorSizeMask)
             || state.SearchBytes < 0
-            || state.SearchBytes > C.MfmDataSearchBytes
+            || state.SearchBytes > Wd177xConstants.MfmDataSearchBytes
             || state.WriteGapBytes < 0
-            || state.WriteGapBytes > C.MfmWriteGateByte)
+            || state.WriteGapBytes > Wd177xConstants.MfmWriteGateByte)
         {
             throw new ArgumentException(null, nameof(state));
         }
@@ -38,23 +38,23 @@ public sealed partial class Wd177x
 
         if (reader.DoubleDensity != writer.DoubleDensity
             || reader.WordBits < 0
-            || reader.WordBits >= C.CellsPerWord
+            || reader.WordBits >= Wd177xConstants.CellsPerWord
             || reader.SampleCountdown < 0
-            || reader.SampleCountdown > C.FmCellClocks
+            || reader.SampleCountdown > Wd177xConstants.FmCellClocks
             || (reader.Sampling && reader.SampleCountdown == 0)
             || reader.A1Run < 0
-            || reader.A1Run > C.MfmSyncWords
+            || reader.A1Run > Wd177xConstants.MfmSyncWords
             || reader.C2Run < 0
-            || reader.C2Run > C.MfmSyncWords
+            || reader.C2Run > Wd177xConstants.MfmSyncWords
             || reader.Shift != unchecked((ushort)reader.History))
         {
             throw new ArgumentException(null, nameof(state));
         }
 
         if (writer.RemainingCells < 0
-            || writer.RemainingCells > C.CellsPerWord * C.CrcBytes
+            || writer.RemainingCells > Wd177xConstants.CellsPerWord * Wd177xConstants.CrcBytes
             || writer.DataHistory < 0
-            || writer.DataHistory > C.PreviousDataMask
+            || writer.DataHistory > Wd177xConstants.PreviousDataMask
             || (!writer.Gate
                 && (writer.RemainingCells != 0
                     || writer.WriteData
@@ -77,7 +77,7 @@ public sealed partial class Wd177x
         }
 
         if (state.Phase == Phase.ReadId
-            && state.IdOffset >= C.IdBytes + C.CrcBytes)
+            && state.IdOffset >= Wd177xConstants.IdBytes + Wd177xConstants.CrcBytes)
         {
             throw new ArgumentException(null, nameof(state));
         }
@@ -90,7 +90,7 @@ public sealed partial class Wd177x
 
         if (state.Phase == Phase.ReadDataCrc
             && (state.Remaining <= 0
-                || state.Remaining > C.CrcBytes))
+                || state.Remaining > Wd177xConstants.CrcBytes))
         {
             throw new ArgumentException(null, nameof(state));
         }

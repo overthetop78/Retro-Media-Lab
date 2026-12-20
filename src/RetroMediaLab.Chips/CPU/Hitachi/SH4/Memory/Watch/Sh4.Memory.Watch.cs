@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-public static unsafe partial class Sh4MemoryWatch
+internal static unsafe partial class Sh4MemoryWatch
 {
     private static uint PageSize => (uint)Environment.SystemPageSize;
     private static uint PageMask => PageSize - 1;

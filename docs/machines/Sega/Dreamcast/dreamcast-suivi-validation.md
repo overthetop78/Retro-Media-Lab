@@ -817,7 +817,7 @@ Les deux scripts, sources/targets et binaires temporaires sont supprimés. Les D
 ## Point 6.3 — Transition du DSP vers le natif
 
 - [x] Invalider le programme à la transition prescrite.
-  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaMachine.cs/ConfigureDsp avec le remplacement 13.1 ; conserver le choix même désactivé et ne marquer Dirty qu'à l'entrée en natif.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Aica.Machine.cs/ConfigureDsp avec le remplacement 13.1 ; conserver le choix même désactivé et ne marquer Dirty qu'à l'entrée en natif.
   - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaDsp.cs/Step : conserver Dirty si Recompile échoue en ne le consommant qu'après succès.
   - [x] Ajouter à tests/RetroMediaLab.Chips.Tests/SegaEmu/Dreamcast.Memory.Tests.cs un contrôle autonome de transition et de stabilité, restaurant la configuration et l'état emprunté dans finally.
 - [x] Valider les programmes et la mémoire DSP.

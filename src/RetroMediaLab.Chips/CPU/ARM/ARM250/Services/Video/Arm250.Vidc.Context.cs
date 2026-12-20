@@ -1,5 +1,5 @@
 using System.IO;
-using C = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250VidcConstants;
+using Arm250VidcConstants = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250VidcConstants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
@@ -108,9 +108,9 @@ public sealed partial class Arm250
 
         private static VideoController? ParseContext(ReadOnlySpan<byte> state)
         {
-            const int maxWidth = ((int)C.TimingMask + 1) * C.HorizontalUnits * C.PixelBytes;
-            const int maxHeight = ((int)C.TimingMask + 1) * C.HorizontalUnits;
-            if (state.Length < 4 || state.Length > (long)maxWidth * maxHeight * C.PixelBytes * 2 + 4096) return null;
+            const int maxWidth = ((int)Arm250VidcConstants.TimingMask + 1) * Arm250VidcConstants.HorizontalUnits * Arm250VidcConstants.PixelBytes;
+            const int maxHeight = ((int)Arm250VidcConstants.TimingMask + 1) * Arm250VidcConstants.HorizontalUnits;
+            if (state.Length < 4 || state.Length > (long)maxWidth * maxHeight * Arm250VidcConstants.PixelBytes * 2 + 4096) return null;
             try
             {
                 using var stream = new MemoryStream(state.ToArray(), writable: false);
@@ -159,16 +159,16 @@ public sealed partial class Arm250
                 parsed._soundFifo.ReadContext(reader);
                 parsed.RefreshTimings();
                 if (parsed._pixelClockPhase < 0 || parsed._pixelClockPhase >= 6
-                    || parsed._x < 0 || parsed._x > ((int)C.TimingMask + 1) * C.HorizontalUnits
-                    || parsed._line < 0 || parsed._line > (int)C.TimingMask + 1
-                    || parsed._fieldPixels < 0 || parsed._fieldPixels > ((int)C.TimingMask + 1) * ((int)C.TimingMask + 1) * C.HorizontalUnits + (int)C.TimingMask * C.HorizontalUnits
+                    || parsed._x < 0 || parsed._x > ((int)Arm250VidcConstants.TimingMask + 1) * Arm250VidcConstants.HorizontalUnits
+                    || parsed._line < 0 || parsed._line > (int)Arm250VidcConstants.TimingMask + 1
+                    || parsed._fieldPixels < 0 || parsed._fieldPixels > ((int)Arm250VidcConstants.TimingMask + 1) * ((int)Arm250VidcConstants.TimingMask + 1) * Arm250VidcConstants.HorizontalUnits + (int)Arm250VidcConstants.TimingMask * Arm250VidcConstants.HorizontalUnits
                     || parsed._fieldParity is < 0 or > 1 || parsed.Frame < 0
                     || parsed._videoBits is < -7 or > 32 || parsed._cursorBits is < 0 or > 32
                     || parsed._videoWordsFetched < 0 || parsed._videoWordsTaken < 0
-                    || parsed._soundWordBytes is < 0 or > 4 || parsed._soundChannel is < 0 or >= C.StereoChannels
-                    || parsed._soundRemaining <= 0 || parsed._soundRemaining > ((int)C.SoundFrequencyMask + C.SoundPeriodOffset) * C.SoundClockDivider
+                    || parsed._soundWordBytes is < 0 or > 4 || parsed._soundChannel is < 0 or >= Arm250VidcConstants.StereoChannels
+                    || parsed._soundRemaining <= 0 || parsed._soundRemaining > ((int)Arm250VidcConstants.SoundFrequencyMask + Arm250VidcConstants.SoundPeriodOffset) * Arm250VidcConstants.SoundClockDivider
                     || parsed._audioClocks < 0) return null;
-                foreach (byte position in parsed._stereo) if (position > C.StereoPositionMask) return null;
+                foreach (byte position in parsed._stereo) if (position > Arm250VidcConstants.StereoPositionMask) return null;
                 parsed._drawing = ReadContextSurface(reader, parsed._drawingWidth, parsed._drawingHeight);
                 parsed._completed = ReadContextSurface(reader, parsed._completedWidth, parsed._completedHeight);
                 return stream.Position == stream.Length ? parsed : null;
@@ -178,9 +178,9 @@ public sealed partial class Arm250
 
         private static byte[] ReadContextSurface(BinaryReader reader, int width, int height)
         {
-            int maxWidth = ((int)C.TimingMask + 1) * C.HorizontalUnits * C.PixelBytes;
-            int maxHeight = ((int)C.TimingMask + 1) * C.HorizontalUnits;
-            long size = (long)width * height * C.PixelBytes;
+            int maxWidth = ((int)Arm250VidcConstants.TimingMask + 1) * Arm250VidcConstants.HorizontalUnits * Arm250VidcConstants.PixelBytes;
+            int maxHeight = ((int)Arm250VidcConstants.TimingMask + 1) * Arm250VidcConstants.HorizontalUnits;
+            long size = (long)width * height * Arm250VidcConstants.PixelBytes;
             if (width <= 0 || width > maxWidth || height <= 0 || height > maxHeight
                 || size > reader.BaseStream.Length - reader.BaseStream.Position)
                 throw new InvalidDataException("Invalid VIDC surface.");

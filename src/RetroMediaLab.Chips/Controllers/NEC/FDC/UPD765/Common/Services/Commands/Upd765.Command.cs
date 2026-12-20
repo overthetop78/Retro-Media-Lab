@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -9,13 +9,13 @@ public abstract partial class Upd765
 
     private static int CommandLength(Upd765Command command) => command switch
     {
-        Upd765Command.Specify or Upd765Command.Seek => C.SpecifyCommandBytes,
-        Upd765Command.SenseDriveStatus or Upd765Command.Recalibrate or Upd765Command.ReadId => C.DriveCommandBytes,
+        Upd765Command.Specify or Upd765Command.Seek => Upd765Constants.SpecifyCommandBytes,
+        Upd765Command.SenseDriveStatus or Upd765Command.Recalibrate or Upd765Command.ReadId => Upd765Constants.DriveCommandBytes,
         Upd765Command.ReadData or Upd765Command.WriteData or Upd765Command.ReadTrack
             or Upd765Command.ReadDeleted or Upd765Command.WriteDeleted or Upd765Command.ScanEqual
-            or Upd765Command.ScanLowEqual or Upd765Command.ScanHighEqual => C.CommandBytes,
-        Upd765Command.FormatTrack => C.FormatCommandBytes,
-        _ => C.SingleCommandBytes
+            or Upd765Command.ScanLowEqual or Upd765Command.ScanHighEqual => Upd765Constants.CommandBytes,
+        Upd765Command.FormatTrack => Upd765Constants.FormatCommandBytes,
+        _ => Upd765Constants.SingleCommandBytes
     };
 
     private void ExecuteCommand()
@@ -23,23 +23,23 @@ public abstract partial class Upd765
         var generation = _generation;
         if (_drives.BusyMask != 0 && _command is not (Upd765Command.Seek or Upd765Command.Recalibrate
             or Upd765Command.SenseInterrupt or Upd765Command.SenseDriveStatus))
-        { Result([C.InvalidCommand]); return; }
+        { Result([Upd765Constants.InvalidCommand]); return; }
         switch (_command)
         {
             case Upd765Command.Specify:
-                _drives.Specify(_parameters[C.SpecifyRatesParameter], _parameters[C.SpecifyLoadParameter]);
+                _drives.Specify(_parameters[Upd765Constants.SpecifyRatesParameter], _parameters[Upd765Constants.SpecifyLoadParameter]);
                 _phase = Upd765Phase.Idle;
                 break;
             case Upd765Command.SenseDriveStatus:
                 _phase = Upd765Phase.SenseDrive;
-                _drives.SenseDriveStatus(_parameters[C.UnitParameter]);
+                _drives.SenseDriveStatus(_parameters[Upd765Constants.UnitParameter]);
                 break;
             case Upd765Command.SenseInterrupt:
             {
                 bool pending = _drives.TrySenseInterrupt(out byte status, out byte cylinder);
                 if (generation != _generation || _resetAsserted) return;
                 if (pending) Result([status, cylinder]);
-                else Result([C.InvalidCommand]);
+                else Result([Upd765Constants.InvalidCommand]);
                 break;
             }
             case Upd765Command.Seek:
@@ -49,7 +49,7 @@ public abstract partial class Upd765
                 ExecuteSeek(recalibrate: true);
                 break;
             case Upd765Command.Version:
-                Result([_model == Upd765Model.Upd765A ? C.InvalidCommand : C.VersionB]);
+                Result([_model == Upd765Model.Upd765A ? Upd765Constants.InvalidCommand : Upd765Constants.VersionB]);
                 break;
             case Upd765Command.ReadId:
             case Upd765Command.ReadTrack:
@@ -64,7 +64,7 @@ public abstract partial class Upd765
                 BeginDataCommand();
                 break;
             default:
-                Result([C.InvalidCommand]);
+                Result([Upd765Constants.InvalidCommand]);
                 break;
         }
         if (_generation != generation || _resetAsserted) return;
@@ -75,10 +75,10 @@ public abstract partial class Upd765
     private void ExecuteSeek(bool recalibrate)
     {
         var generation = _generation;
-        var accepted = recalibrate ? _drives.Recalibrate(_parameters[C.UnitParameter])
-            : _drives.Seek(_parameters[C.UnitParameter], _parameters[C.SeekCylinderParameter]);
+        var accepted = recalibrate ? _drives.Recalibrate(_parameters[Upd765Constants.UnitParameter])
+            : _drives.Seek(_parameters[Upd765Constants.UnitParameter], _parameters[Upd765Constants.SeekCylinderParameter]);
         if (_generation != generation || _resetAsserted) return;
-        if (!accepted) { Result([C.InvalidCommand]); return; }
+        if (!accepted) { Result([Upd765Constants.InvalidCommand]); return; }
         // AN10 p. 7: HDL becomes inactive during Seek. A later data command
         // must reload the heads, even when the previous HUT has not expired.
         Array.Clear(_loaded);
@@ -89,13 +89,13 @@ public abstract partial class Upd765
 
     private void BeginDataCommand()
     {
-        _mfmOutput = (_parameters[0] & C.Mfm) != 0;
-        _unit = _parameters[C.UnitParameter] & C.UnitMask;
-        _head = (_parameters[C.UnitParameter] & C.HeadMask) == 0 ? 0 : 1;
-        _cylinder = _command == Upd765Command.ReadId || Formatting ? _drives.PresentCylinder(_unit) : _parameters[C.CylinderParameter];
-        _logicalHead = _command == Upd765Command.ReadId || Formatting ? (byte)_head : _parameters[C.HeadParameter];
-        _record = _command == Upd765Command.ReadId || Formatting ? (byte)0 : _parameters[C.RecordParameter];
-        _size = Formatting ? _parameters[C.FormatSizeParameter] : _command == Upd765Command.ReadId ? (byte)0 : _parameters[C.SizeParameter];
+        _mfmOutput = (_parameters[0] & Upd765Constants.Mfm) != 0;
+        _unit = _parameters[Upd765Constants.UnitParameter] & Upd765Constants.UnitMask;
+        _head = (_parameters[Upd765Constants.UnitParameter] & Upd765Constants.HeadMask) == 0 ? 0 : 1;
+        _cylinder = _command == Upd765Command.ReadId || Formatting ? _drives.PresentCylinder(_unit) : _parameters[Upd765Constants.CylinderParameter];
+        _logicalHead = _command == Upd765Command.ReadId || Formatting ? (byte)_head : _parameters[Upd765Constants.HeadParameter];
+        _record = _command == Upd765Command.ReadId || Formatting ? (byte)0 : _parameters[Upd765Constants.RecordParameter];
+        _size = Formatting ? _parameters[Upd765Constants.FormatSizeParameter] : _command == Upd765Command.ReadId ? (byte)0 : _parameters[Upd765Constants.SizeParameter];
         _terminalCount = false;
         _dataError = false;
         _controlMark = false;
@@ -106,13 +106,13 @@ public abstract partial class Upd765
         _hostDataReady = false;
         _stickyDrq = false;
         _drives.PollingEnabled = false;
-        if (_command != Upd765Command.ReadId && _size > C.MaximumSizeCode)
-        { FinishData(C.NoData); return; }
-        if (Formatting && _parameters[C.FormatCountParameter] == 0) { FinishData(C.NoData); return; }
+        if (_command != Upd765Command.ReadId && _size > Upd765Constants.MaximumSizeCode)
+        { FinishData(Upd765Constants.NoData); return; }
+        if (Formatting && _parameters[Upd765Constants.FormatCountParameter] == 0) { FinishData(Upd765Constants.NoData); return; }
         _unload[_unit] = 0;
         _phase = Upd765Phase.DrivePrepare;
         _drivePreparationWaiting = _drives.SignalsBusy;
-        _delay = _drivePreparationWaiting ? _drives.NextSignalTicks : C.FaultResetClocks;
+        _delay = _drivePreparationWaiting ? _drives.NextSignalTicks : Upd765Constants.FaultResetClocks;
         if (!_drivePreparationWaiting) StartFaultReset();
     }
 
@@ -125,16 +125,16 @@ public abstract partial class Upd765
         if (generation != _generation || _resetAsserted) return;
         if (!ready)
         {
-            FinishData(status: C.Abnormal | C.NotReady);
+            FinishData(status: Upd765Constants.Abnormal | Upd765Constants.NotReady);
             return;
         }
         if (WriteCommand)
         {
             byte pins = _statusPins(_unit);
             if (generation != _generation || _resetAsserted) return;
-            if ((pins & C.WriteProtectedPin) != 0)
+            if ((pins & Upd765Constants.WriteProtectedPin) != 0)
             {
-                FinishData(C.WriteProtected);
+                FinishData(Upd765Constants.WriteProtected);
                 return;
             }
         }
@@ -146,7 +146,7 @@ public abstract partial class Upd765
         if (_drivePreparationWaiting)
         {
             _drivePreparationWaiting = _drives.SignalsBusy;
-            _delay = _drivePreparationWaiting ? _drives.NextSignalTicks : C.FaultResetClocks;
+            _delay = _drivePreparationWaiting ? _drives.NextSignalTicks : Upd765Constants.FaultResetClocks;
             if (!_drivePreparationWaiting) StartFaultReset();
             return;
         }
@@ -155,8 +155,8 @@ public abstract partial class Upd765
         if (_generation != generation || _resetAsserted) return;
         byte pins = _statusPins(_unit);
         if (generation != _generation || _resetAsserted) return;
-        if ((pins & C.FaultPin) != 0)
-        { FinishData(status: C.Abnormal | C.EquipmentCheck); return; }
+        if ((pins & Upd765Constants.FaultPin) != 0)
+        { FinishData(status: Upd765Constants.Abnormal | Upd765Constants.EquipmentCheck); return; }
         if (_loaded[_unit]) SearchSector();
         else
         {
@@ -168,8 +168,8 @@ public abstract partial class Upd765
 
     private void FinishData(byte error = 0, byte detail = 0, byte status = 0)
     {
-        var code = (byte)(_unit | (_head == 0 ? 0 : C.HeadMask) | status
-            | (error != 0 || (detail & ~C.ScanEqualHit) != 0 ? C.Abnormal : 0));
+        var code = (byte)(_unit | (_head == 0 ? 0 : Upd765Constants.HeadMask) | status
+            | (error != 0 || (detail & ~Upd765Constants.ScanEqualHit) != 0 ? Upd765Constants.Abnormal : 0));
         var generation = _generation;
         SetFaultReset(false);
         if (generation != _generation || _resetAsserted) return;

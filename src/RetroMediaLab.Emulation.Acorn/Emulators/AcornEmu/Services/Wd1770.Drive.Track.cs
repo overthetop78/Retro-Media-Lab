@@ -1,5 +1,5 @@
 using System.IO;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
+using Wd1770DriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -38,7 +38,7 @@ internal sealed partial class Wd1770Drive
 
         var image = _images(_drive);
 
-        uint[] periods = [C.RevolutionNanoseconds];
+        uint[] periods = [Wd1770DriveConstants.RevolutionNanoseconds];
         uint[][] pulses = [[]];
 
         if (image is not null)
@@ -50,7 +50,7 @@ internal sealed partial class Wd1770Drive
                     _side,
                     EncodingId,
                     CellNanoseconds,
-                    C.RevolutionNanoseconds,
+                    Wd1770DriveConstants.RevolutionNanoseconds,
                     Attributes);
 
                 var revolutions = physicalTrack.Revolutions;
@@ -94,7 +94,7 @@ internal sealed partial class Wd1770Drive
                 when (error is ArgumentException
                     or NotSupportedException)
             {
-                periods = [C.RevolutionNanoseconds];
+                periods = [Wd1770DriveConstants.RevolutionNanoseconds];
                 pulses = [[]];
             }
         }

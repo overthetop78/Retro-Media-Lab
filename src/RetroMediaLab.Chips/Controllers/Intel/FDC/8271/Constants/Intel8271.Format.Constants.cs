@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants;
 
-public static partial class Intel8271Constants
+internal static partial class Intel8271Constants
 {
     public const byte FormatFill = 0xe5;
     public const int FmSyncBytes = 6;

@@ -1,5 +1,4 @@
-using RetroMediaLab.Chips.CPU.ARM.ARM250.Modules.VLSI.IOC.VL86C410.Services;
-using RetroMediaLab.Chips.CPU.ARM.ARM250.Modules.VLSI.IOC.Common.Services;
+using RetroMediaLab.Chips.IO.VLSI.VL86C410.Services;
 using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Board.Hardware.Arm250.Services;
 

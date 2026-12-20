@@ -1,5 +1,4 @@
 #if CLIP_WARN
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 #endif
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
@@ -116,12 +115,12 @@ internal static unsafe partial class AicaSoundGenerator
             int dsp = (int)FPMul((long)sample, TlLut[offsetAttenuation + ds], 15);
 
 #if CLIP_WARN
-            Sh4HostRuntime.Verify((short)left == left);
-            Sh4HostRuntime.Verify((short)right == right);
-            Sh4HostRuntime.Verify((dsp << 12) >> 12 == dsp);
-            Sh4HostRuntime.Verify((long)sample * left >= 0);
-            Sh4HostRuntime.Verify((long)sample * right >= 0);
-            Sh4HostRuntime.Verify((long)sample * dsp >= 0);
+            AicaDiagnostics.Verify((short)left == left);
+            AicaDiagnostics.Verify((short)right == right);
+            AicaDiagnostics.Verify((dsp << 12) >> 12 == dsp);
+            AicaDiagnostics.Verify((long)sample * left >= 0);
+            AicaDiagnostics.Verify((long)sample * right >= 0);
+            AicaDiagnostics.Verify((long)sample * dsp >= 0);
 #endif
 
             _stepAeg(this);

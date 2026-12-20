@@ -1,6 +1,7 @@
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Contracts;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -14,14 +15,14 @@ public abstract partial class Upd765 : IUpd765
     private readonly long _registerTicks;
     private readonly Upd765ReadChannel _reader = new();
     private readonly Upd765WriteChannel _writer = new();
-    private readonly byte[] _parameters = new byte[C.CommandBytes];
-    private readonly byte[] _results = new byte[C.ResultBytes];
-    private readonly byte[] _id = new byte[C.IdFieldBytes];
-    private readonly byte[] _formatId = new byte[C.IdentifierBytes];
-    private readonly long[] _unload = new long[C.DriveCount];
-    private readonly bool[] _loaded = new bool[C.DriveCount];
-    private readonly long[] _readBytes = new long[C.DriveCount];
-    private readonly long[] _writtenBytes = new long[C.DriveCount];
+    private readonly byte[] _parameters = new byte[Upd765Constants.CommandBytes];
+    private readonly byte[] _results = new byte[Upd765Constants.ResultBytes];
+    private readonly byte[] _id = new byte[Upd765Constants.IdFieldBytes];
+    private readonly byte[] _formatId = new byte[Upd765Constants.IdentifierBytes];
+    private readonly long[] _unload = new long[Upd765Constants.DriveCount];
+    private readonly bool[] _loaded = new bool[Upd765Constants.DriveCount];
+    private readonly long[] _readBytes = new long[Upd765Constants.DriveCount];
+    private readonly long[] _writtenBytes = new long[Upd765Constants.DriveCount];
     private Upd765Phase _phase;
     private Upd765SerialPhase _serialPhase;
     private Upd765Command _command;
@@ -72,10 +73,10 @@ public abstract partial class Upd765 : IUpd765
         _statusPins = statusPins;
         _clock = clockFrequency;
         _model = model;
-        _registerTicks = C.RegisterClocks;
+        _registerTicks = Upd765Constants.RegisterClocks;
         _drives = new(statusPins, step, clockFrequency, clockFrequency,
-            model == Upd765Model.Upd72065B ? C.CmosRecalibrationSteps : C.RecalibrationSteps,
-            model == Upd765Model.Upd72065B ? C.CmosUnitResponseClocks : C.UnitResponseClocks);
+            model == Upd765Model.Upd72065B ? Upd765Constants.CmosRecalibrationSteps : Upd765Constants.RecalibrationSteps,
+            model == Upd765Model.Upd72065B ? Upd765Constants.CmosUnitResponseClocks : Upd765Constants.UnitResponseClocks);
         _drives.DriveStatusCompleted = status => Result([status]);
         _drives.OutputsChanged = () => DriveSignalsChanged?.Invoke();
         _drives.InterruptChanged = _ => UpdateInterrupt();

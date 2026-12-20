@@ -1,9 +1,7 @@
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Constants.Sf7000DiskConstants;
 using System.IO;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.UPD765A.Services;
 using TrackEncodingAttributeKeys = RetroMediaLab.Emulation.Constants.EmulationDiskEncoding;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Disk;
 
@@ -12,7 +10,7 @@ internal sealed partial class Sf7000DiskDrive
     internal void Advance(ulong masterTick, uint masterClock)
     {
         if (masterTick <= _lastMasterTick) return;
-        ulong numerator = (masterTick - _lastMasterTick) * C.ReferenceClockHz + _clockRemainder;
+        ulong numerator = (masterTick - _lastMasterTick) * ControllerClockHz + _clockRemainder;
         int ticks = checked((int)(numerator / masterClock));
         _clockRemainder = numerator % masterClock;
         _lastMasterTick = masterTick;

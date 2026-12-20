@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
@@ -11,10 +11,10 @@ public sealed partial class Intel8271
     {
         _offset++;
 
-        if (key != C.ScanWildcard)
+        if (key != Intel8271Constants.ScanWildcard)
         {
             int type =
-                _parameters[3] >> C.ScanTypeShift;
+                _parameters[3] >> Intel8271Constants.ScanTypeShift;
 
             _scanMatches &= type switch
             {
@@ -46,8 +46,8 @@ public sealed partial class Intel8271
         if (matches)
         {
             _scanResult = equal
-                ? C.ScanEqual
-                : C.ScanNotEqual;
+                ? Intel8271Constants.ScanEqual
+                : Intel8271Constants.ScanNotEqual;
 
             SetPhase(Phase.ScanTail);
         }

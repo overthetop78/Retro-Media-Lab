@@ -1,4 +1,4 @@
-using N = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.M68000JitConstants;
+using M68000JitConstants = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.M68000JitConstants;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -11,14 +11,14 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
     private readonly ushort[] _instructionCycles;
     public Cpu68000Configuration Configuration { get; }
     private readonly bool _addressErrors;
-    private readonly uint[] _registers = GC.AllocateArray<uint>(N.StorageWords, pinned: true);
+    private readonly uint[] _registers = GC.AllocateArray<uint>(M68000JitConstants.StorageWords, pinned: true);
     private readonly uint[] _stackPointers = new uint[5];
     private readonly uint[] _previousData = new uint[8];
     private readonly uint[] _previousAddress = new uint[8];
     private readonly ushort[] _exceptionCycles = new ushort[256];
     private readonly uint[] _interruptCycles = new uint[10];
     private ref Cpu68000State _state
-        => ref Unsafe.As<uint, Cpu68000State>(ref _registers[N.RegisterCount]);
+        => ref Unsafe.As<uint, Cpu68000State>(ref _registers[M68000JitConstants.RegisterCount]);
     private bool _irqLatency;
     private int _cycleRatio = 1;
     private int _cycleShift;
@@ -28,11 +28,11 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
     private ReadOnlySpan<ushort> CYC_EXCEPTION => _exceptionCycles;
     private ReadOnlySpan<uint> m68ki_cycle_interrupts => _interruptCycles;
     private uint[] REG_SP_BASE => _stackPointers;
-    public ref Cpu68000State State => ref _state;
-    public Span<uint> Registers => _registers.AsSpan(0, N.RegisterCount);
-    public Span<uint> StackPointers => _stackPointers;
-    public Span<uint> PreviousData => _previousData;
-    public Span<uint> PreviousAddress => _previousAddress;
+    internal ref Cpu68000State State => ref _state;
+    internal Span<uint> Registers => _registers.AsSpan(0, M68000JitConstants.RegisterCount);
+    internal Span<uint> StackPointers => _stackPointers;
+    internal Span<uint> PreviousData => _previousData;
+    internal Span<uint> PreviousAddress => _previousAddress;
     public int InstructionCycles => CYC_INSTRUCTION[(int)REG_IR];
     public static int ContextSize => Unsafe.SizeOf<Cpu68000State>() + (16 + 5 + 8 + 8) * sizeof(uint) + 1;
 
@@ -41,7 +41,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         if (destination.Length < ContextSize) throw new ArgumentException("The CPU context buffer is too short.", nameof(destination));
         int offset = 0;
         CopyContext(MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref _state,1)), destination, ref offset);
-        CopyContext(MemoryMarshal.AsBytes(_registers.AsSpan(0, N.RegisterCount)), destination, ref offset);
+        CopyContext(MemoryMarshal.AsBytes(_registers.AsSpan(0, M68000JitConstants.RegisterCount)), destination, ref offset);
         CopyContext(MemoryMarshal.AsBytes(_stackPointers.AsSpan()), destination, ref offset);
         CopyContext(MemoryMarshal.AsBytes(_previousData.AsSpan()), destination, ref offset);
         CopyContext(MemoryMarshal.AsBytes(_previousAddress.AsSpan()), destination, ref offset);
@@ -54,7 +54,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         if (source.Length < ContextSize) throw new ArgumentException("The CPU context buffer is too short.", nameof(source));
         int offset = 0;
         RestoreContext(source, MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref _state,1)), ref offset);
-        RestoreContext(source, MemoryMarshal.AsBytes(_registers.AsSpan(0, N.RegisterCount)), ref offset);
+        RestoreContext(source, MemoryMarshal.AsBytes(_registers.AsSpan(0, M68000JitConstants.RegisterCount)), ref offset);
         RestoreContext(source, MemoryMarshal.AsBytes(_stackPointers.AsSpan()), ref offset);
         RestoreContext(source, MemoryMarshal.AsBytes(_previousData.AsSpan()), ref offset);
         RestoreContext(source, MemoryMarshal.AsBytes(_previousAddress.AsSpan()), ref offset);

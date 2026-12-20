@@ -1,6 +1,6 @@
 using System.Reflection;
 using RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
+
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 
@@ -15,13 +15,13 @@ public sealed class PicoIntegrationTests
     [InlineData(4, 0x00)]
     public void RegionRegisterUsesPicoWiring(byte region, uint expected)
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             var resources = MachineIntegrationTests.Resources() with { Configuration = new SystemConfiguration { region_detect = region } };
             board = BoardFactory.Create("Pico", resources);
             Assert.True(board.Load("synthetic.md", MachineIntegrationTests.Program(0x82)));
-            object cpu = typeof(SegaBoard).GetField("_mainCpuComponent", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
+            object cpu = global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetField("_mainCpuComponent", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
             var bus = (ICpu68000Bus)cpu.GetType().GetField("_bus", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(cpu)!;
             Assert.Equal(expected, bus.Read8(0x800001));
         }
@@ -35,7 +35,7 @@ public sealed class PicoIntegrationTests
     [InlineData("J", 0)]
     public void AutomaticRegionUsesPicoHeaderPriority(string header, byte expected)
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             byte[] rom = MachineIntegrationTests.Program(0x82);
@@ -50,13 +50,13 @@ public sealed class PicoIntegrationTests
     [Fact]
     public void HorizontalVideoInterruptIsWiredToLevelFive()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create("Pico", MachineIntegrationTests.Resources());
             Assert.True(board.Load("synthetic.md", MachineIntegrationTests.Program(0x82)));
             ((RetroMediaLab.Chips.Video.Sega.VDP.IVdpBus)board).SetMainIrq(4);
-            object cpu = typeof(SegaBoard).GetField("_mainCpuComponent", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
+            object cpu = global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetField("_mainCpuComponent", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
             var state = (Cpu68000State)cpu.GetType().GetProperty("State")!.GetValue(cpu)!;
             Assert.Equal(5u, state.int_level >> 8);
         }
@@ -67,7 +67,7 @@ public sealed class PicoIntegrationTests
     public void HostPointerReachesPadBookAndPageRegisters()
     {
         RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore? core = null;
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         bool transferred = false;
         try
         {
@@ -104,7 +104,7 @@ public sealed class PicoIntegrationTests
     [Fact]
     public void SavedPageResumesAndCorruptPageIsRejectedBeforeMutation()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create("Pico", MachineIntegrationTests.Resources());

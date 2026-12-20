@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Functions.ErrorCode;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -17,10 +17,10 @@ internal sealed partial class Upd765WriteChannel
             var crc = Crc;
             if (CrcEnabled)
                 for (var bit = _cells - 1; bit >= 0; bit--)
-                    if ((bit & C.LowBit) == 0) crc = Upd765Crc.AddBit(crc, (_word >> bit & C.LowBit) != 0);
+                    if ((bit & Upd765Constants.LowBit) == 0) crc = Upd765Crc.AddBit(crc, (_word >> bit & Upd765Constants.LowBit) != 0);
             return crc;
         }
     }
 
-    internal void ResetCrc(ushort seed = C.CrcInitial) => Crc = seed;
+    internal void ResetCrc(ushort seed = Upd765Constants.CrcInitial) => Crc = seed;
 }

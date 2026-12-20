@@ -1,5 +1,5 @@
-using C = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010ClockConstants;
-using R = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
+using Aic010ClockConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010ClockConstants;
+using Aic010RegisterConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 

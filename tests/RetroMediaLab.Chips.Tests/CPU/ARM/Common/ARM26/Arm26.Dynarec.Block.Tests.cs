@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;

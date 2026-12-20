@@ -209,7 +209,7 @@ public sealed partial class Scsp
                 data &= 0x030F;
                 _mem4b = (uint)((data >> 9) & 1);
                 _masterVolume = data & 0xF;
-                UpdateSoundCpuFetch();
+                NotifySoundMemoryMappingChanged();
                 break;
             case 0x02:
                 data &= 0x01FF;

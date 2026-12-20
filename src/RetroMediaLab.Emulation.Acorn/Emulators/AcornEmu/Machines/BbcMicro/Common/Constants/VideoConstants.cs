@@ -1,5 +1,5 @@
-using RetroMediaLab.Chips.Video.Philips.SAA50xx.SAA5050.Constants;
-using RetroMediaLab.Chips.Video.Acorn.BbcMicro.VideoULA.Constants;
+using RetroMediaLab.Chips.Video.Acorn.BbcMicro.VideoULA.Services;
+using RetroMediaLab.Chips.Video.Philips.SAA50xx.SAA5050.Services;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants;
 
@@ -8,8 +8,8 @@ internal static class VideoConstants
 {
     public const int StateFormatVersion = 1;
     public const int CpuMasterDots = 8;
-    public const int ColourBits = BbcVideoUlaConstants.ColourBits;
-    public const int ColourMask = BbcVideoUlaConstants.ColourMask;
+    public const int ColourBits = BbcVideoUla.OutputColourBits;
+    public const int ColourMask = BbcVideoUla.OutputColourMask;
     public const int CpuPhaseMask = 1;
     public const int TeletextClockNumerator = 3;
     public const int TeletextClockDenominator = 4;
@@ -55,7 +55,7 @@ internal static class VideoConstants
     public const int WideBitmapCellWidth = 16;
     public const int TeletextF1PhaseHalfDots = 6;
     public const int TeletextInputLatchHalfDots = 12;
-    public const int TeletextWindowDelayHalfDots = Saa5050Constants.GraphicsDelayHalfClocks;
+    public const int TeletextWindowDelayHalfDots = TeletextSaa5050.OutputDelayHalfClocks;
     public const int TeletextViewportHalfDots = TeletextF1PhaseHalfDots + TeletextInputLatchHalfDots + TeletextWindowDelayHalfDots;
     public const int TeletextPixelNumerator = 4;
     public const int TeletextPixelDenominator = 3;

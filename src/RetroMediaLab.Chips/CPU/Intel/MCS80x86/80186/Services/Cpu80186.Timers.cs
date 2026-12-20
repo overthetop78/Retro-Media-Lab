@@ -1,5 +1,5 @@
-using R = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Timer80186Constants;
-using D = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Dma80186Constants;
+using Timer80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Timer80186Constants;
+using Dma80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Dma80186Constants;
 
 namespace RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
 
@@ -30,11 +30,11 @@ public sealed partial class Cpu80186
     {
         _timerClockPhase = _timerActiveMask = 0;
         _timerDmaRequest = false;
-        for (var timer = 0; timer < R.Count; timer++)
+        for (var timer = 0; timer < Timer80186Constants.Count; timer++)
         {
             var channel = _timers[timer];
             channel.Count = channel.MaximumA = channel.MaximumB = 0;
-            channel.Control = timer < R.ExternalCount ? R.Alternate : (ushort)0;
+            channel.Control = timer < Timer80186Constants.ExternalCount ? Timer80186Constants.Alternate : (ushort)0;
             channel.Triggered = false;
             channel.OutputDelay = 0;
             SetTimerOutput(timer, true);
@@ -46,9 +46,9 @@ public sealed partial class Cpu80186
         var channel = _timers[timer];
         var rising = asserted && !channel.Input;
         channel.Input = asserted;
-        if (!rising || (channel.Control & R.Enabled) == 0) return;
-        if ((channel.Control & R.ExternalClock) != 0) IncrementTimer(timer);
-        else if ((channel.Control & R.Retrigger) != 0)
+        if (!rising || (channel.Control & Timer80186Constants.Enabled) == 0) return;
+        if ((channel.Control & Timer80186Constants.ExternalClock) != 0) IncrementTimer(timer);
+        else if ((channel.Control & Timer80186Constants.Retrigger) != 0)
         {
             channel.Count = 0;
             channel.Triggered = true;
@@ -57,44 +57,44 @@ public sealed partial class Cpu80186
 
     private ushort ReadTimerRegister(int offset)
     {
-        var timer = (offset - R.RegisterBase) / R.RegisterStride;
+        var timer = (offset - Timer80186Constants.RegisterBase) / Timer80186Constants.RegisterStride;
         var channel = _timers[timer];
-        return ((offset - R.RegisterBase) % R.RegisterStride) switch
+        return ((offset - Timer80186Constants.RegisterBase) % Timer80186Constants.RegisterStride) switch
         {
-            R.CounterRegister => channel.Count,
-            R.MaximumARegister => channel.MaximumA,
-            R.MaximumBRegister => timer < R.ExternalCount ? channel.MaximumB : (ushort)0,
-            R.ControlRegister => channel.Control,
+            Timer80186Constants.CounterRegister => channel.Count,
+            Timer80186Constants.MaximumARegister => channel.MaximumA,
+            Timer80186Constants.MaximumBRegister => timer < Timer80186Constants.ExternalCount ? channel.MaximumB : (ushort)0,
+            Timer80186Constants.ControlRegister => channel.Control,
             _ => 0
         };
     }
 
     private void WriteTimerRegister(int offset, ushort value)
     {
-        var timer = (offset - R.RegisterBase) / R.RegisterStride;
+        var timer = (offset - Timer80186Constants.RegisterBase) / Timer80186Constants.RegisterStride;
         var channel = _timers[timer];
-        switch ((offset - R.RegisterBase) % R.RegisterStride)
+        switch ((offset - Timer80186Constants.RegisterBase) % Timer80186Constants.RegisterStride)
         {
-            case R.CounterRegister: channel.Count = value; break;
-            case R.MaximumARegister: channel.MaximumA = value; break;
-            case R.MaximumBRegister:
-                if (timer < R.ExternalCount) channel.MaximumB = value;
+            case Timer80186Constants.CounterRegister: channel.Count = value; break;
+            case Timer80186Constants.MaximumARegister: channel.MaximumA = value; break;
+            case Timer80186Constants.MaximumBRegister:
+                if (timer < Timer80186Constants.ExternalCount) channel.MaximumB = value;
                 break;
-            case R.ControlRegister:
+            case Timer80186Constants.ControlRegister:
                 var previous = channel.Control;
-                var preserved = timer == R.PrescalerTimer ? R.Timer2PreservedBits : R.PreservedBits;
+                var preserved = timer == Timer80186Constants.PrescalerTimer ? Timer80186Constants.Timer2PreservedBits : Timer80186Constants.PreservedBits;
                 value = (ushort)((value & ~preserved) | (previous & preserved));
-                if ((value & R.ChangeEnable) == 0) value = (ushort)((value & ~R.Enabled) | (previous & R.Enabled));
-                value &= unchecked((ushort)~R.ChangeEnable);
-                if ((value & R.Alternate) == 0) value &= unchecked((ushort)~R.RegisterInUse);
+                if ((value & Timer80186Constants.ChangeEnable) == 0) value = (ushort)((value & ~Timer80186Constants.Enabled) | (previous & Timer80186Constants.Enabled));
+                value &= unchecked((ushort)~Timer80186Constants.ChangeEnable);
+                if ((value & Timer80186Constants.Alternate) == 0) value &= unchecked((ushort)~Timer80186Constants.RegisterInUse);
                 channel.Control = value;
-                if ((previous & R.Enabled) == 0 && (value & R.Enabled) != 0) channel.Triggered = false;
-                if ((value & R.Enabled) != 0) _timerActiveMask |= 1 << timer;
+                if ((previous & Timer80186Constants.Enabled) == 0 && (value & Timer80186Constants.Enabled) != 0) channel.Triggered = false;
+                if ((value & Timer80186Constants.Enabled) != 0) _timerActiveMask |= 1 << timer;
                 else _timerActiveMask &= ~(1 << timer);
-                if (timer < R.ExternalCount && (value & R.Alternate) != 0)
+                if (timer < Timer80186Constants.ExternalCount && (value & Timer80186Constants.Alternate) != 0)
                 {
                     channel.OutputDelay = 0;
-                    SetTimerOutput(timer, (value & R.RegisterInUse) == 0);
+                    SetTimerOutput(timer, (value & Timer80186Constants.RegisterInUse) == 0);
                 }
                 break;
         }
@@ -105,48 +105,48 @@ public sealed partial class Cpu80186
         var channel = _timers[timer];
         if (channel.Output == level) return;
         channel.Output = level;
-        if (timer < R.ExternalCount) TimerOutputChanged?.Invoke(timer, level);
+        if (timer < Timer80186Constants.ExternalCount) TimerOutputChanged?.Invoke(timer, level);
     }
 
     private bool TimerGateOpen(int timer)
     {
-        if (timer == R.PrescalerTimer) return true;
+        if (timer == Timer80186Constants.PrescalerTimer) return true;
         var channel = _timers[timer];
-        return (channel.Control & R.Retrigger) != 0 ? channel.Triggered : channel.Input;
+        return (channel.Control & Timer80186Constants.Retrigger) != 0 ? channel.Triggered : channel.Input;
     }
 
     private void IncrementTimer(int timer)
     {
         var channel = _timers[timer];
         channel.Count++;
-        var maximum = (channel.Control & R.RegisterInUse) != 0 ? channel.MaximumB : channel.MaximumA;
+        var maximum = (channel.Control & Timer80186Constants.RegisterInUse) != 0 ? channel.MaximumB : channel.MaximumA;
         if (channel.Count != maximum) return;
         channel.Count = 0;
-        channel.Control |= R.MaximumReached;
-        if ((channel.Control & R.InterruptEnabled) != 0) _interruptStatus |= (ushort)(1 << timer);
-        if (timer == R.PrescalerTimer)
+        channel.Control |= Timer80186Constants.MaximumReached;
+        if ((channel.Control & Timer80186Constants.InterruptEnabled) != 0) _interruptStatus |= (ushort)(1 << timer);
+        if (timer == Timer80186Constants.PrescalerTimer)
         {
-            if (((_dma[0].Control | _dma[1].Control) & D.TimerRequest) != 0) _timerDmaRequest = true;
-            for (var prescaled = 0; prescaled < R.ExternalCount; prescaled++)
+            if (((_dma[0].Control | _dma[1].Control) & Dma80186Constants.TimerRequest) != 0) _timerDmaRequest = true;
+            for (var prescaled = 0; prescaled < Timer80186Constants.ExternalCount; prescaled++)
             {
                 var control = _timers[prescaled].Control;
-                if ((control & (R.Enabled | R.ExternalClock | R.Prescaled)) == (R.Enabled | R.Prescaled) && TimerGateOpen(prescaled))
+                if ((control & (Timer80186Constants.Enabled | Timer80186Constants.ExternalClock | Timer80186Constants.Prescaled)) == (Timer80186Constants.Enabled | Timer80186Constants.Prescaled) && TimerGateOpen(prescaled))
                     IncrementTimer(prescaled);
             }
         }
         else
         {
-            channel.OutputDelay = R.PulseDelay;
-            channel.PendingOutput = (channel.Control & (R.Alternate | R.RegisterInUse)) == (R.Alternate | R.RegisterInUse);
-            channel.ReturnPulse = (channel.Control & R.Alternate) == 0;
+            channel.OutputDelay = Timer80186Constants.PulseDelay;
+            channel.PendingOutput = (channel.Control & (Timer80186Constants.Alternate | Timer80186Constants.RegisterInUse)) == (Timer80186Constants.Alternate | Timer80186Constants.RegisterInUse);
+            channel.ReturnPulse = (channel.Control & Timer80186Constants.Alternate) == 0;
         }
-        if ((channel.Control & R.Continuous) != 0 || (channel.Control & (R.Alternate | R.RegisterInUse)) == R.Alternate)
+        if ((channel.Control & Timer80186Constants.Continuous) != 0 || (channel.Control & (Timer80186Constants.Alternate | Timer80186Constants.RegisterInUse)) == Timer80186Constants.Alternate)
         {
-            if ((channel.Control & R.Alternate) != 0) channel.Control ^= R.RegisterInUse;
+            if ((channel.Control & Timer80186Constants.Alternate) != 0) channel.Control ^= Timer80186Constants.RegisterInUse;
         }
         else
         {
-            channel.Control &= unchecked((ushort)~(R.Enabled | R.RegisterInUse));
+            channel.Control &= unchecked((ushort)~(Timer80186Constants.Enabled | Timer80186Constants.RegisterInUse));
             _timerActiveMask &= ~(1 << timer);
             channel.Triggered = false;
         }
@@ -156,9 +156,9 @@ public sealed partial class Cpu80186
     {
         while (clocks > 0)
         {
-            var delay = R.ClockDivider - _timerClockPhase;
+            var delay = Timer80186Constants.ClockDivider - _timerClockPhase;
             var pendingOutput = false;
-            for (var timer = 0; timer < R.ExternalCount; timer++)
+            for (var timer = 0; timer < Timer80186Constants.ExternalCount; timer++)
             {
                 var outputDelay = _timers[timer].OutputDelay;
                 if (outputDelay == 0) continue;
@@ -167,13 +167,13 @@ public sealed partial class Cpu80186
             }
             if (_timerActiveMask == 0 && !pendingOutput)
             {
-                _timerClockPhase = (int)((_timerClockPhase + clocks) % R.ClockDivider);
+                _timerClockPhase = (int)((_timerClockPhase + clocks) % Timer80186Constants.ClockDivider);
                 return;
             }
             var elapsed = (int)Math.Min(clocks, delay);
             clocks -= elapsed;
             _timerClockPhase += elapsed;
-            for (var timer = 0; timer < R.ExternalCount; timer++)
+            for (var timer = 0; timer < Timer80186Constants.ExternalCount; timer++)
             {
                 var channel = _timers[timer];
                 if (channel.OutputDelay == 0) continue;
@@ -184,16 +184,16 @@ public sealed partial class Cpu80186
                 {
                     channel.ReturnPulse = false;
                     channel.PendingOutput = true;
-                    channel.OutputDelay = R.PulseDelay;
+                    channel.OutputDelay = Timer80186Constants.PulseDelay;
                 }
             }
-            if (_timerClockPhase != R.ClockDivider) continue;
+            if (_timerClockPhase != Timer80186Constants.ClockDivider) continue;
             _timerClockPhase = 0;
-            for (var timer = 0; timer < R.Count; timer++)
+            for (var timer = 0; timer < Timer80186Constants.Count; timer++)
             {
                 var control = _timers[timer].Control;
-                if ((control & R.Enabled) == 0 || (control & R.ExternalClock) != 0 ||
-                    timer < R.ExternalCount && (control & R.Prescaled) != 0 || !TimerGateOpen(timer)) continue;
+                if ((control & Timer80186Constants.Enabled) == 0 || (control & Timer80186Constants.ExternalClock) != 0 ||
+                    timer < Timer80186Constants.ExternalCount && (control & Timer80186Constants.Prescaled) != 0 || !TimerGateOpen(timer)) continue;
                 IncrementTimer(timer);
             }
         }

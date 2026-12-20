@@ -13,7 +13,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
 using SegaFirmware = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants.FirmwareConstants;
 using SegaMachine = RetroMediaLab.Emulation.Sega.Common.Services.Machine;
-using ReadbackStatus = RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrFrameReadbackStatus;
+using ReadbackStatus = RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrFrameReadbackStatus;
 
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 
@@ -201,12 +201,12 @@ public sealed partial class DreamcastBootTests
         {
             const System.Reflection.BindingFlags flags =
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
-            Type arm = typeof(Sh4Machine).Assembly.GetType("RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI.Arm7Di", throwOnError: true)!;
+            Type arm = typeof(Sh4Machine).Assembly.GetType("RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7Di", throwOnError: true)!;
             var run = arm.GetMethod("RunDynarec", flags)!.CreateDelegate<Action<uint>>();
             var storage = (ulong[])arm.GetField("RegisterStorage", flags)!.GetValue(null)!;
             var registers = System.Runtime.InteropServices.MemoryMarshal.Cast<ulong, uint>(storage.AsSpan());
             int cycles = Convert.ToInt32(Enum.Parse(typeof(Sh4Machine).Assembly.GetType(
-                "RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI.Arm7Register", throwOnError: true)!, "CYCL_CNT"));
+                "RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7Register", throwOnError: true)!, "CYCL_CNT"));
             uint budget = (uint)arm.GetProperty("ArmCyclesPerSample", flags)!.GetValue(null)!;
             var bus = Sh4FirmwareContext.Active;
             bus.WriteMemory8(0xA0702C00, 1);
@@ -216,7 +216,7 @@ public sealed partial class DreamcastBootTests
             var display = typeof(Sh4HostNotifications).GetProperty("Display", flags)!;
             object? previousDisplay = display.GetValue(null);
             var injectedFailure = new InvalidOperationException("ARM7 callback failure injection");
-            Type compiler = typeof(Sh4Machine).Assembly.GetType("RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI.Arm7DiRecompiler", true)!;
+            Type compiler = typeof(Sh4Machine).Assembly.GetType("RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7DiRecompiler", true)!;
             var spaceLeft = compiler.GetMethod("SpaceLeft", flags)!.CreateDelegate<Func<uint>>();
             var entries = (nuint[])compiler.GetField("EntryPoints", flags)!.GetValue(null)!;
             nuint compileEntry = (nuint)compiler.GetField("ArmCompileCode", flags)!.GetValue(null)!;
@@ -2315,7 +2315,7 @@ public sealed partial class DreamcastBootTests
             const System.Reflection.BindingFlags scanFlags = System.Reflection.BindingFlags.Static
                 | System.Reflection.BindingFlags.NonPublic;
             Type scanGenerator = typeof(Sh4FirmwareContext).Assembly.GetType(
-                "RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrScanGenerator", throwOnError: true)!;
+                "RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrScanGenerator", throwOnError: true)!;
             var measure = scanGenerator.GetMethod("ReadLightgunPosition", scanFlags)!
                 .CreateDelegate<Action<int, int>>();
             var pendingLine = scanGenerator.GetField("_lightgunLine", scanFlags)!;
@@ -2669,7 +2669,7 @@ public sealed partial class DreamcastBootTests
     [Fact]
     public void PowerVrInterlacedScanoutPublishesBothFields()
     {
-        RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrFrameOutput? closedOutput = null;
+        RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrFrameOutput? closedOutput = null;
         const uint framebuffer = 0xA5000000;
         const uint readControl = 0xA05F8044;
         WithSyntheticBoot([0xAFFE, 0x0009], false, core =>
@@ -2783,10 +2783,10 @@ public sealed partial class DreamcastBootTests
             const System.Reflection.BindingFlags readbackFlags = System.Reflection.BindingFlags.Instance
                 | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
             object outputOwner = typeof(ManagedCore).GetField("_dreamcastVideo", readbackFlags)!.GetValue(core)!;
-            closedOutput = (RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrFrameOutput)
+            closedOutput = (RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrFrameOutput)
                 outputOwner.GetType().GetField("_output", readbackFlags)!.GetValue(outputOwner)!;
-            object renderer = typeof(RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrFrameOutput).Assembly
-                .GetType("RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrRenderer")!
+            object renderer = typeof(RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrFrameOutput).Assembly
+                .GetType("RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrRenderer")!
                 .GetField("Backend", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.GetValue(null)!;
             var rendererType = renderer.GetType();
             var enqueue = rendererType.GetMethod("EnqueueFrameReadback", readbackFlags)!;

@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -21,7 +21,7 @@ public abstract partial class Upd765
         _indexPin = high;
         if (!rising || _resetAsserted || PowerClockStopped) return;
         _indexSkipClocks = _model == Upd765Model.Upd72065B
-            ? C.CmosIndexSkipClocks : C.IndexSkipClocks;
+            ? Upd765Constants.CmosIndexSkipClocks : Upd765Constants.IndexSkipClocks;
         if (!Active) return;
         if (_serialPhase == Upd765SerialPhase.AwaitIndex)
         {
@@ -37,9 +37,9 @@ public abstract partial class Upd765
         }
         else if (_serialPhase is Upd765SerialPhase.SearchId or Upd765SerialPhase.Id or Upd765SerialPhase.SearchData)
         {
-            if (++_indexCount < C.SearchRevolutions) return;
-            if (_serialPhase == Upd765SerialPhase.SearchData) FinishData(C.MissingAddressMark, C.MissingDataMark);
-            else FinishData((byte)(C.NoData | (_sawId ? 0 : C.MissingAddressMark)), _wrongCylinder);
+            if (++_indexCount < Upd765Constants.SearchRevolutions) return;
+            if (_serialPhase == Upd765SerialPhase.SearchData) FinishData(Upd765Constants.MissingAddressMark, Upd765Constants.MissingDataMark);
+            else FinishData((byte)(Upd765Constants.NoData | (_sawId ? 0 : Upd765Constants.MissingAddressMark)), _wrongCylinder);
         }
     }
     public void SetReadSignals(bool window, bool readData)

@@ -1,6 +1,6 @@
 using System.IO;
 using RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Enums;
-using C = RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Constants.Ns16450Constants;
+using Ns16450Constants = RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Constants.Ns16450Constants;
 
 namespace RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Services;
 
@@ -211,21 +211,21 @@ public sealed partial class Ns16450
             parsed._transmitInterruptTicks = reader.ReadInt32();
             if (parsed._clockPeriod != (long)_ticksPerSecond * _clockDivider * parsed._divisor
                 || parsed._clockPhase < 0 || (parsed._clockPeriod == 0 ? parsed._clockPhase != 0 || parsed._baudHalfPhase : parsed._clockPhase >= parsed._clockPeriod)
-                || (parsed._interruptEnable & ~C.InterruptEnableMask) != 0
-                || (parsed._modemControl & ~C.ModemControlMask) != 0
+                || (parsed._interruptEnable & ~Ns16450Constants.InterruptEnableMask) != 0
+                || (parsed._modemControl & ~Ns16450Constants.ModemControlMask) != 0
                 || (parsed._modemDelta & ~15) != 0 || (parsed._modemStatus & 15) != 0
-                || (uint)parsed._busRegister > C.RegisterMask || (uint)parsed._busWriteRegister > C.RegisterMask
-                || parsed._receiveStage < C.ResynchronizingReceive || parsed._receiveStage > C.MinimumDataBits + C.WordLengthMask + 1
-                || (uint)parsed._receiveTicks >= C.Oversampling || (uint)parsed._receiveValue > C.ByteMask
-                || (uint)parsed._receiveInterruptTicks > C.ReceiveInterruptDelay
-                || (uint)parsed._transmitStartTicks > C.TransmitStartDelay
-                || (uint)parsed._transmitEmptyTicks > C.TransmitEmptyDelay
-                || (uint)parsed._transmitInterruptTicks > C.QueuedTransmitInterruptDelay
-                || (uint)parsed._transmitTicks > C.Oversampling * 2 || (uint)parsed._transmitStopTicks > C.Oversampling * 2
-                || (uint)parsed._transmitRemaining > C.MinimumDataBits + C.WordLengthMask + 2
-                || parsed._transmitFrame >= (1u << (C.MinimumDataBits + C.WordLengthMask + 2))
-                || (uint)parsed._markTicks > C.HalfBit
-                || (uint)parsed._lowFrameTicks > C.Oversampling * (C.MinimumDataBits + C.WordLengthMask + 4)
+                || (uint)parsed._busRegister > Ns16450Constants.RegisterMask || (uint)parsed._busWriteRegister > Ns16450Constants.RegisterMask
+                || parsed._receiveStage < Ns16450Constants.ResynchronizingReceive || parsed._receiveStage > Ns16450Constants.MinimumDataBits + Ns16450Constants.WordLengthMask + 1
+                || (uint)parsed._receiveTicks >= Ns16450Constants.Oversampling || (uint)parsed._receiveValue > Ns16450Constants.ByteMask
+                || (uint)parsed._receiveInterruptTicks > Ns16450Constants.ReceiveInterruptDelay
+                || (uint)parsed._transmitStartTicks > Ns16450Constants.TransmitStartDelay
+                || (uint)parsed._transmitEmptyTicks > Ns16450Constants.TransmitEmptyDelay
+                || (uint)parsed._transmitInterruptTicks > Ns16450Constants.QueuedTransmitInterruptDelay
+                || (uint)parsed._transmitTicks > Ns16450Constants.Oversampling * 2 || (uint)parsed._transmitStopTicks > Ns16450Constants.Oversampling * 2
+                || (uint)parsed._transmitRemaining > Ns16450Constants.MinimumDataBits + Ns16450Constants.WordLengthMask + 2
+                || parsed._transmitFrame >= (1u << (Ns16450Constants.MinimumDataBits + Ns16450Constants.WordLengthMask + 2))
+                || (uint)parsed._markTicks > Ns16450Constants.HalfBit
+                || (uint)parsed._lowFrameTicks > Ns16450Constants.Oversampling * (Ns16450Constants.MinimumDataBits + Ns16450Constants.WordLengthMask + 4)
                 || parsed._lowTicks < 0 || parsed._lowTicks > parsed._lowFrameTicks + 1
                 || parsed._irq != (parsed.PendingInterrupt() != Ns16450Interrupt.None)) return null;
             return parsed;

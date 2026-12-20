@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Services;
 using RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Interfaces;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.TapeConstants;
+using TapeConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.TapeConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 
@@ -8,7 +8,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 internal sealed partial class Serial
 {
     private readonly IAcia6850 _acia;
-    private readonly BbcSerialUla _ula = new(C.CpuClock);
+    private readonly BbcSerialUla _ula = new(TapeConstants.CpuClock);
     internal BbcSerialUla Ula => _ula;
     private long _overridePhase;
     private int _baudRateOverride;
@@ -66,9 +66,9 @@ internal sealed partial class Serial
         if (_baudRateOverride > 0 && !_rs423Selected)
         {
             _overridePhase += _overrideClockStep;
-            if (_overridePhase >= C.CpuClock)
+            if (_overridePhase >= TapeConstants.CpuClock)
             {
-                _overridePhase -= C.CpuClock;
+                _overridePhase -= TapeConstants.CpuClock;
                 _acia.ClockTransmit();
                 _acia.ClockReceive(_receiveData);
             }

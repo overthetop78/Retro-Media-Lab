@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Constants.ElectronConstants;
+using ElectronConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Constants.ElectronConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Services;
 
@@ -24,22 +24,22 @@ internal sealed partial class ElectronMachine
     public byte Read(ushort address)
     {
         SynchronizeBus(address, false, 0);
-        if (address < C.RamBytes) return _ula.CpuRamData;
-        if (address >= C.UlaStart && address < C.IoEnd) return _ula.Read(address);
-        if (address >= C.IoStart && address < C.UlaStart) return C.UnconnectedBus;
-        if (address >= C.MosStart) return _mos[address - C.MosStart];
+        if (address < ElectronConstants.RamBytes) return _ula.CpuRamData;
+        if (address >= ElectronConstants.UlaStart && address < ElectronConstants.IoEnd) return _ula.Read(address);
+        if (address >= ElectronConstants.IoStart && address < ElectronConstants.UlaStart) return ElectronConstants.UnconnectedBus;
+        if (address >= ElectronConstants.MosStart) return _mos[address - ElectronConstants.MosStart];
         return _ula.RomPage switch
         {
-            C.KeyboardPage or C.KeyboardPageMirror => _keyboard.Read(address),
-            C.BasicPage or C.BasicPageMirror => _basic[address - C.PagedRomStart],
-            _ => C.UnconnectedBus
+            ElectronConstants.KeyboardPage or ElectronConstants.KeyboardPageMirror => _keyboard.Read(address),
+            ElectronConstants.BasicPage or ElectronConstants.BasicPageMirror => _basic[address - ElectronConstants.PagedRomStart],
+            _ => ElectronConstants.UnconnectedBus
         };
     }
 
     public void Write(ushort address, byte value)
     {
         SynchronizeBus(address, true, value);
-        if (address >= C.UlaStart && address < C.IoEnd) _ula.Write(address, value);
+        if (address >= ElectronConstants.UlaStart && address < ElectronConstants.IoEnd) _ula.Write(address, value);
     }
 
     private void SynchronizeBus(ushort address, bool write, byte data)

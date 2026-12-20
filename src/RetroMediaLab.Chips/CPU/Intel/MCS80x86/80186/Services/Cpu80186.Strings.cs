@@ -1,5 +1,5 @@
 using static RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Constants;
-using T = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Timings;
+using Cpu80186Timings = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Timings;
 
 namespace RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
 
@@ -11,9 +11,9 @@ public sealed partial class Cpu80186
         var operation = opcode & 0xfe;
         var setupCycles = operation switch
         {
-            0xa6 or 0xae => T.RepeatCompareStart,
-            0xaa or 0xac => T.RepeatLoadStoreStart,
-            _ => T.RepeatMoveStart
+            0xa6 or 0xae => Cpu80186Timings.RepeatCompareStart,
+            0xaa or 0xac => Cpu80186Timings.RepeatLoadStoreStart,
+            _ => Cpu80186Timings.RepeatMoveStart
         };
         if (_repeat != 0 && _registers[Cx] == 0) return setupCycles;
         var word = (opcode & 1) != 0; var width = word ? 2 : 1;
@@ -58,11 +58,11 @@ public sealed partial class Cpu80186
         }
         var iterationCycles = operation switch
         {
-            0xa6 => T.StringCompare,
-            0xae => T.StringScan,
-            0xac => _repeat == 0 ? T.StringLoad : T.RepeatLoadIteration,
-            0xaa => _repeat == 0 ? T.StringStore : T.RepeatStoreIteration,
-            _ => _repeat == 0 ? T.StringMove : T.RepeatMoveIteration
+            0xa6 => Cpu80186Timings.StringCompare,
+            0xae => Cpu80186Timings.StringScan,
+            0xac => _repeat == 0 ? Cpu80186Timings.StringLoad : Cpu80186Timings.RepeatLoadIteration,
+            0xaa => _repeat == 0 ? Cpu80186Timings.StringStore : Cpu80186Timings.RepeatStoreIteration,
+            _ => _repeat == 0 ? Cpu80186Timings.StringMove : Cpu80186Timings.RepeatMoveIteration
         };
         return iterationCycles + (_repeat != 0 && !_continuingRepeat ? setupCycles : 0);
     }

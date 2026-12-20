@@ -107,7 +107,7 @@ public sealed partial class SaturnMemory
         {
             // Slave SH-2 input capture
             if (!read && size == 1)
-                master.DmaSlaveCore.InputCaptureWriteWord();
+                master.CaptureDmaSlave();
             return 0;
         }
         else if (address is >= 0x1800000 and <= 0x1FFFFFF)

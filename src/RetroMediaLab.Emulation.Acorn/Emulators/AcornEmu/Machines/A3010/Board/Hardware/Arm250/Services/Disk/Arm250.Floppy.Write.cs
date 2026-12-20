@@ -1,7 +1,7 @@
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
+using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Contracts;
 using RetroMediaLab.Emulation.Interfaces;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Board.Hardware.Arm250.Constants.Arm250BoardConstants;
-using W = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
+using Arm250BoardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Board.Hardware.Arm250.Constants.Arm250BoardConstants;
+using Wd1770DriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Board.Hardware.Arm250.Services;
 
@@ -37,24 +37,24 @@ internal sealed partial class Arm250FloppyDrive
         _writingImage = image;
         _writingUnit = unit;
         _writingCylinder = _cylinders[unit];
-        _writingHead = _superIo.Floppy.Head;
+        _writingHead = _superIo.FloppyHead;
         _writeStarted = time;
 
         long phase = (
             (long)_eventRotationNs +
             (long)time -
-            (long)_eventStartNs) % C.RevolutionNanoseconds;
+            (long)_eventStartNs) % Arm250BoardConstants.RevolutionNanoseconds;
 
         _writePhase = (uint)(
             phase < 0
-                ? phase + C.RevolutionNanoseconds
+                ? phase + Arm250BoardConstants.RevolutionNanoseconds
                 : phase);
 
-        _writingMfm = _superIo.Floppy.Mfm;
+        _writingMfm = _superIo.FloppyMfm;
 
         _writeCellNs = (uint)(
             1_000_000_000ul /
-            ((uint)_superIo.Floppy.DataRate *
+            ((uint)_superIo.FloppyDataRate *
              (_writingMfm ? 2u : 1u)));
 
         _pulses.Clear();
@@ -65,10 +65,10 @@ internal sealed partial class Arm250FloppyDrive
         if (!high || _writingImage is null) return;
         long offset = checked((long)(EventNanoseconds(halfClock) - _writeStarted));
         int shift = _superIo.WritePrecompensationNanoseconds;
-        offset += _superIo.Floppy.Precompensation switch
+        offset += _superIo.FloppyPrecompensation switch
         {
-            Upd765Precompensation.Early => -shift,
-            Upd765Precompensation.Late => shift,
+            UpcFloppyPrecompensation.Early => -shift,
+            UpcFloppyPrecompensation.Late => shift,
             _ => 0
         };
         _pulses.Add(checked((uint)offset));
@@ -84,7 +84,7 @@ internal sealed partial class Arm250FloppyDrive
             if(duration!=0)
             {
                 IReadOnlyList<uint> pulses=keep&&ending?_pulses.Take(_pulses.Count-1).ToArray():_pulses;
-                image.WriteTrackWindow(_writingCylinder,_writingHead,_writingMfm?W.MfmEncoding:W.FmEncoding,_writeCellNs,C.RevolutionNanoseconds,_writePhase,duration,pulses,_writingMfm?MfmAttributes:FmAttributes,includeEndingInstant:!keep);
+                image.WriteTrackWindow(_writingCylinder,_writingHead,_writingMfm?Wd1770DriveConstants.MfmEncoding:Wd1770DriveConstants.FmEncoding,_writeCellNs,Arm250BoardConstants.RevolutionNanoseconds,_writePhase,duration,pulses,_writingMfm?MfmAttributes:FmAttributes,includeEndingInstant:!keep);
             }
             if(keep){_writingImage=image;_writeStarted=time;_writePhase=0;}
         }

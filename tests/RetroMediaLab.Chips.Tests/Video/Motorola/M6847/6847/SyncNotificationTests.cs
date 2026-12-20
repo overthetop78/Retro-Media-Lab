@@ -48,19 +48,4 @@ public sealed class SyncNotificationTests
         chip.Reset();
         Assert.Equal(new[] { false, true }, edges);
     }
-
-    [Fact]
-    public void ExistingVideoReceiverForwardsTheSameFieldSyncEdges()
-    {
-        var video = new AtomVideo(_ => 0, new byte[280]);
-        var levels = new List<bool>();
-        video.FrameSyncChanged = level =>
-        {
-            Assert.Equal(video.FrameSync, level);
-            levels.Add(level);
-        };
-        while (!video.Tick()) { }
-        Assert.Equal(new[] { false, true }, levels);
-        Assert.Equal(1, video.Frame);
-    }
 }

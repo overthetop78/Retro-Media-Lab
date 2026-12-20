@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -13,12 +13,12 @@ public sealed partial class Upd765DriveControl
 
     public void Specify(byte rates, byte load)
     {
-        _stepUnits = (long)(C.StepRateUnits - (rates >> C.StepRateShift)) * C.StepRateClocksPerUnit * _boardClock;
-        var unload = rates & C.HeadUnloadMask;
-        HeadUnloadTicks = ClockTicks((unload == 0 ? C.HeadUnloadUnits : unload) * C.HeadUnloadMillisecondsPerUnit);
-        var headLoad = load >> C.HeadLoadShift;
-        HeadLoadTicks = ClockTicks((headLoad == 0 ? C.HeadLoadUnits : headLoad) * C.HeadLoadMillisecondsPerUnit);
-        NonDma = (load & C.NonDma) != 0;
+        _stepUnits = (long)(Upd765Constants.StepRateUnits - (rates >> Upd765Constants.StepRateShift)) * Upd765Constants.StepRateClocksPerUnit * _boardClock;
+        var unload = rates & Upd765Constants.HeadUnloadMask;
+        HeadUnloadTicks = ClockTicks((unload == 0 ? Upd765Constants.HeadUnloadUnits : unload) * Upd765Constants.HeadUnloadMillisecondsPerUnit);
+        var headLoad = load >> Upd765Constants.HeadLoadShift;
+        HeadLoadTicks = ClockTicks((headLoad == 0 ? Upd765Constants.HeadLoadUnits : headLoad) * Upd765Constants.HeadLoadMillisecondsPerUnit);
+        NonDma = (load & Upd765Constants.NonDma) != 0;
         _specified = PollingEnabled = true;
     }
 }

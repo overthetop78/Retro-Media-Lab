@@ -2,7 +2,7 @@ using System.IO;
 using System.Security.Cryptography;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Dictionaries;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.VideoStandardConstants;
+using VideoStandardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.VideoStandardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
 
@@ -15,13 +15,13 @@ internal static class VideoStandardFunctions
 
     internal static EmulationVideoStandard Resolve(IReadOnlyDictionary<string, string> options, EmulationVideoStandard? mosStandard)
     {
-        var choice = options.GetValueOrDefault(C.Option, C.Automatic);
-        if (!C.Choices.Contains(choice, StringComparer.Ordinal)) throw new ArgumentOutOfRangeException(nameof(options));
+        var choice = options.GetValueOrDefault(VideoStandardConstants.Option, VideoStandardConstants.Automatic);
+        if (!VideoStandardConstants.Choices.Contains(choice, StringComparer.Ordinal)) throw new ArgumentOutOfRangeException(nameof(options));
         return choice switch
         {
-            C.Pal => EmulationVideoStandard.Pal,
-            C.Ntsc => EmulationVideoStandard.Ntsc,
-            _ => mosStandard ?? (options.GetValueOrDefault(C.PreviousStandard) == C.Ntsc ? EmulationVideoStandard.Ntsc : EmulationVideoStandard.Pal)
+            VideoStandardConstants.Pal => EmulationVideoStandard.Pal,
+            VideoStandardConstants.Ntsc => EmulationVideoStandard.Ntsc,
+            _ => mosStandard ?? (options.GetValueOrDefault(VideoStandardConstants.PreviousStandard) == VideoStandardConstants.Ntsc ? EmulationVideoStandard.Ntsc : EmulationVideoStandard.Pal)
         };
     }
 
@@ -38,6 +38,6 @@ internal static class VideoStandardFunctions
     internal static IReadOnlyDictionary<string, string> Normalize(MachineConfiguration configuration) =>
         new Dictionary<string, string>(configuration.Options, StringComparer.Ordinal)
         {
-            [C.PreviousStandard] = Resolve(configuration) == EmulationVideoStandard.Ntsc ? C.Ntsc : C.Pal
+            [VideoStandardConstants.PreviousStandard] = Resolve(configuration) == EmulationVideoStandard.Ntsc ? VideoStandardConstants.Ntsc : VideoStandardConstants.Pal
         };
 }

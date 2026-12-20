@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -16,7 +16,7 @@ public sealed partial class Upd765DriveControl
         _seeking[unit] = false;
         _seekingMask &= unchecked((byte)~(1 << unit));
         _delay[unit] = 0;
-        _interrupts.Enqueue(((byte)(unit | _heads[unit] | C.SeekEnd | errors), _cylinders[unit]));
+        _interrupts.Enqueue(((byte)(unit | _heads[unit] | Upd765Constants.SeekEnd | errors), _cylinders[unit]));
         UpdateInterrupt();
     }
 }

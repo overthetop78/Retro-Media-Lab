@@ -1,18 +1,18 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Dictionaries;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Constants.AtomConstants;
+using AtomConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Constants.AtomConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services;
 
 /// <summary>Contacts Atom issus des entrées hôtes ; niveaux conservés jusqu'au prochain changement.</summary>
 internal sealed class AtomKeyboard
 {
-    private readonly byte[] _pins = new byte[C.KeyboardColumnMask + 1];
+    private readonly byte[] _pins = new byte[AtomConstants.KeyboardColumnMask + 1];
     private int _column;
 
     internal AtomKeyboard() => Reset();
     internal bool Break { get; private set; }
     internal bool Repeat { get; private set; }
-    internal void Select(byte pins) => _column = pins & C.KeyboardColumnMask;
+    internal void Select(byte pins) => _column = pins & AtomConstants.KeyboardColumnMask;
     internal void SetInput(EmulationInputSnapshot input)
     {
         var contacts = new HashSet<EmulationKey>();
@@ -43,10 +43,10 @@ internal sealed class AtomKeyboard
                 : key == EmulationKey.Backspace ? EmulationKey.Delete : key);
         }
         var modifiers = byte.MaxValue;
-        if (contacts.Contains(EmulationKey.LeftControl)) modifiers &= unchecked((byte)~C.KeyboardControl);
+        if (contacts.Contains(EmulationKey.LeftControl)) modifiers &= unchecked((byte)~AtomConstants.KeyboardControl);
         var shift = characterShift ?? (contacts.Contains(EmulationKey.LeftShift) || contacts.Contains(EmulationKey.RightShift));
         if (shift || contacts.Contains(EmulationKey.Down) || contacts.Contains(EmulationKey.Left))
-            modifiers &= unchecked((byte)~C.KeyboardShift);
+            modifiers &= unchecked((byte)~AtomConstants.KeyboardShift);
         Array.Fill(_pins, modifiers);
         for (var column = 0; column < AtomKeyboardMap.Columns.Count; column++)
         {

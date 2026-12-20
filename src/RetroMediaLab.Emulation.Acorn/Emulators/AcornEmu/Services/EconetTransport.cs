@@ -3,7 +3,7 @@ using System.Net.Sockets;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Contracts;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Constants;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.NetworkConstants;
+using NetworkConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.NetworkConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -18,8 +18,8 @@ internal sealed class EconetTransport : IDisposable
     private readonly EmulationNetworkEndpoint? _identity;
     private readonly IEmulationNetworkRegistration? _registration;
     private IReadOnlyList<EconetPeer> _peers;
-    private long _registryVersion = C.UnobservedRegistryVersion;
-    private readonly byte[] _buffer = new byte[C.MaximumDatagramBytes];
+    private long _registryVersion = NetworkConstants.UnobservedRegistryVersion;
+    private readonly byte[] _buffer = new byte[NetworkConstants.MaximumDatagramBytes];
     private readonly EndPoint _receiveAddress = new IPEndPoint(IPAddress.Any, 0);
     private ValueTask<SocketReceiveFromResult> _receive;
     private bool _receivePending;
@@ -36,7 +36,7 @@ internal sealed class EconetTransport : IDisposable
         _identity = identity;
         _networks = networks;
         _peers = settings.Peers;
-        if (settings.Mode == C.Aun) _aun = new(settings.Station, Send, Enqueue);
+        if (settings.Mode == NetworkConstants.Aun) _aun = new(settings.Station, Send, Enqueue);
         Socket? socket = null;
         try
         {
@@ -88,7 +88,7 @@ internal sealed class EconetTransport : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this); _cycles += cycles; _aun?.Advance(Now);
         RefreshPeers();
-        for (var count = 0; count < C.MaximumDatagramsPerAdvance; count++)
+        for (var count = 0; count < NetworkConstants.MaximumDatagramsPerAdvance; count++)
         {
             SocketReceiveFromResult received;
             try

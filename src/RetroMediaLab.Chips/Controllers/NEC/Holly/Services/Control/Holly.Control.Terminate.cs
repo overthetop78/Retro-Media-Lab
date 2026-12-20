@@ -28,6 +28,7 @@ public sealed partial class Holly
         }
         finally
         {
+            _geometryMapPort = null;
             try { Host.BindSoundInterrupt(null); }
             finally
             {

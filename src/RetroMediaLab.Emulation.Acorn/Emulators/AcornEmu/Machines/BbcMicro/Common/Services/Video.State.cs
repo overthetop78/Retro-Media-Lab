@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Contracts;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.VideoConstants;
+using VideoConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.VideoConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 
@@ -7,7 +7,7 @@ internal sealed partial class Video
 {
     internal VideoState CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = VideoConstants.StateFormatVersion,
         Height = Height,
         TeletextHighBankOnly = _teletextHighBankOnly,
         ScreenWrap = ScreenWrap,
@@ -45,8 +45,8 @@ internal sealed partial class Video
     internal void RestoreState(VideoState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        var length = C.ScanoutWordsPerLine * Height;
-        if (state.FormatVersion != C.StateFormatVersion || state.Height != Height
+        var length = VideoConstants.ScanoutWordsPerLine * Height;
+        if (state.FormatVersion != VideoConstants.StateFormatVersion || state.Height != Height
             || state.TeletextHighBankOnly != _teletextHighBankOnly || state.Drawing?.Length != length
             || state.Completed?.Length != length || state.PreviousField?.Length != length)
             throw new ArgumentException(nameof(state));

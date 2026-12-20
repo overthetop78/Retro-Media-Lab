@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
+using Wd1770DriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -142,7 +142,7 @@ internal sealed partial class Wd1770Drive
     {
         _readUntil = _time
             + (DoubleDensity
-                ? C.MfmReadPulseNanoseconds
-                : C.FmReadPulseNanoseconds);
+                ? Wd1770DriveConstants.MfmReadPulseNanoseconds
+                : Wd1770DriveConstants.FmReadPulseNanoseconds);
     }
 }

@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Enums;
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Contracts;
 
 namespace RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Interfaces;

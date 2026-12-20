@@ -74,7 +74,7 @@ Référence : `757c535b0`. Proposition : `Tests.Machines.Surcouts.Corrections.md
   - [x] Modifier `Machines/{A3010,A3020,A4000}/Board/Hardware/Arm250/Services/Arm250.Board*.cs`, leurs constantes et leurs constructeurs : supprimer le sélecteur multimodèle, conserver l'identifiant binaire de contexte de chaque carte et ses périphériques actuels ; supprimer leurs fichiers `Arm250.Board.Model.cs`.
   - [x] Modifier les cartes et constructeurs `Machines/{Archimedes,A3000,A3010,A3020,A4000}` pour ne construire que leur propre assemblage matériel ; retirer les fichiers d'assemblage ARM250 inutilisés d'Archimedes et A3000.
   - [x] Modifier les références des tests et bancs concernés pour les signatures des cartes propres à chaque machine, sans exécuter de campagne de tests.
-- [x] Modifier `Functions/StorageFunctions.cs`, `Services/EmulatorCore.Disks.cs` et `tests/RetroMediaLab.LocalEmulationTests/Emulation/AcornEmuDiskControllerTests.cs` : transmettre explicitement le modèle à la validation du média, au lieu de la variable `configuration` inexistante introduite pendant la séparation.
+- [x] Modifier `Functions/StorageFunctions.cs`, `Services/EmulatorCore.Disks.cs` et `tests/RetroMediaLab.LocalEmulationTests/Emulation/AcornEmu.Disk.Controller.Tests.cs` : transmettre explicitement le modèle à la validation du média, au lieu de la variable `configuration` inexistante introduite pendant la séparation.
 
 - [x] Finaliser le rangement et sa documentation
   - [x] Supprimer le dossier vide `src/RetroMediaLab.Chips/Memory/VLSI` après contrôle de son contenu.
@@ -129,7 +129,7 @@ Référence : `757c535b0`. Proposition : `Tests.Machines.Surcouts.Corrections.md
 - [x] A4 — Télétexte System 3/4
   - [x] Créer `artifacts/Tests_Emulation/Acorn/SystemVideo/Temporary/System.Video.Before.{Debug,Release}.dll` depuis AcornEmu recompilé avant le changement A4, sans modifier les références de machines existantes.
   - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/Common/Services/SystemVideo.Teletext.cs` : appliquer le remplacement `ClockTeletext` fourni, en conservant la progression du pipeline hors cadre.
-  - [x] Modifier `tests/RetroMediaLab.LocalEmulationTests/Emulation/AcornEmuSystemTests.cs` : comparer le framebuffer, le compteur de demi-points et tout l’état SAA5050 à l’ancienne boucle pour le clipping et les deux cellules de curseur.
+  - [x] Modifier `tests/RetroMediaLab.LocalEmulationTests/Emulation/AcornEmu.System.Tests.cs` : comparer le framebuffer, le compteur de demi-points et tout l’état SAA5050 à l’ancienne boucle pour le clipping et les deux cellules de curseur.
   - [x] Créer `artifacts/Tests_Emulation/Acorn/SystemVideo/Benchmarks/System.Video.Tests.csproj` pour compiler le fichier permanent System existant isolément ; créer `artifacts/Tests_Emulation/Acorn/SystemVideo/Benchmarks/System.Video.Benchmark.cs` pour le vrai appel `ClockTeletext` et comparer les versions A/B/B/A en Debug/Release.
   - [x] Compléter `docs/project/emulations/Acorn/Acorn System 3/Acorn.System3.Surcouts.md` et `docs/project/emulations/Acorn/Acorn System 4/Acorn.System4.Surcouts.md` avec les résultats fonctionnels et intrinsèques, sans annoncer de gain FPS non mesuré.
   - [x] Supprimer le projet, le benchmark, les copies DLL et les sorties temporaires créés pour A4 après consolidation ; conserver les tests permanents et les références préexistantes.

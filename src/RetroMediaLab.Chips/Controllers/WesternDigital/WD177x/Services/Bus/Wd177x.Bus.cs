@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
+using Wd177xConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
 
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
 
@@ -20,7 +20,7 @@ public sealed partial class Wd177x
     /// </summary>
     public void SetBus(bool selected, bool read, int register, byte value = 0)
     {
-        register &= C.RegisterMask;
+        register &= Wd177xConstants.RegisterMask;
         var continuing = _busSelected && selected && _busRead == read && _busRegister == register;
         if (_busSelected && !continuing)
         {
@@ -44,7 +44,7 @@ public sealed partial class Wd177x
     {
         _busSelected = false;
         _busRead = false;
-        _busRegister = C.StatusCommandRegister;
+        _busRegister = Wd177xConstants.StatusCommandRegister;
         _busWriteData = 0;
         BusData = null;
     }

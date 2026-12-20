@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Constants.Via6522Constants;
+using Via6522Constants = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Constants.Via6522Constants;
 
 namespace RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services;
 
@@ -19,7 +19,7 @@ public sealed partial class Via6522
     private bool _timer2PulseMode;
 
     private byte ApplyTimerPb7(byte pins) => !_timer1Output
-        ? pins : _timerPb7 ? (byte)(pins | C.Pb7) : (byte)(pins & ~C.Pb7);
+        ? pins : _timerPb7 ? (byte)(pins | Via6522Constants.Pb7) : (byte)(pins & ~Via6522Constants.Pb7);
 
     private void TickTimers()
     {
@@ -34,10 +34,10 @@ public sealed partial class Via6522
             }
             else if (--_timer1 < 0)
             {
-                _timer1 = C.CounterMask;
+                _timer1 = Via6522Constants.CounterMask;
                 if (_timer1Armed)
                 {
-                    _timerInterruptsPending |= C.Timer1Interrupt;
+                    _timerInterruptsPending |= Via6522Constants.Timer1Interrupt;
                     _timer1JustFired = true;
                 }
                 _timer1Armed &= _timer1Continuous;
@@ -55,13 +55,13 @@ public sealed partial class Via6522
         if (!_shiftUsesTimer) { CountTimer2(); return; }
         if (_timer2Reload)
         {
-            _timer2 = (_timer2 & C.HighByteMask) | _registers[C.Timer2Low];
+            _timer2 = (_timer2 & Via6522Constants.HighByteMask) | _registers[Via6522Constants.Timer2Low];
             _timer2Reload = false;
         }
         else if ((_timer2 & byte.MaxValue) == 0)
         {
-            var high = ((_timer2 >> C.HighByteShift) - 1) & byte.MaxValue;
-            _timer2 = (high << C.HighByteShift) | byte.MaxValue;
+            var high = ((_timer2 >> Via6522Constants.HighByteShift) - 1) & byte.MaxValue;
+            _timer2 = (high << Via6522Constants.HighByteShift) | byte.MaxValue;
             _timer2Reload = true;
             if (high == byte.MaxValue) FireTimer2();
             ToggleShiftClock();
@@ -72,7 +72,7 @@ public sealed partial class Via6522
     private void FireTimer2()
     {
         if (!_timer2Armed) return;
-        _timerInterruptsPending |= C.Timer2Interrupt;
+        _timerInterruptsPending |= Via6522Constants.Timer2Interrupt;
         _timer2JustFired = true;
         _timer2Armed = false;
     }
@@ -82,7 +82,7 @@ public sealed partial class Via6522
         _timer1 = _latch1;
         _timer1Running = _timer1Armed = true;
         _timer1Reload = false;
-        _timer1LoadDelay = C.TimerLoadCycles;
+        _timer1LoadDelay = Via6522Constants.TimerLoadCycles;
         _timerPb7 = false;
         PortBPinsChanged?.Invoke(PortBPins);
     }

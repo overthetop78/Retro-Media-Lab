@@ -1,6 +1,5 @@
 using System.Text.Json;
 using RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Contracts;
-using RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Enums;
 using RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Services;
 using static RetroMediaLab.Chips.Tests.Video.Motorola.M6845.Chip6845.CrtcTestFixture;
 

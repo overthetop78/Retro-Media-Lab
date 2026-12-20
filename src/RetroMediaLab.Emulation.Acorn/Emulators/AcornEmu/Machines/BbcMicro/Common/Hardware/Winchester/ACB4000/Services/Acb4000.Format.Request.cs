@@ -1,5 +1,5 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
-using O = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000CommandOptionConstants;
+using Acb4000FormatConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
+using Acb4000CommandOptionConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000CommandOptionConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -23,20 +23,20 @@ public readonly record struct Acb4000FormatRequest
         out Acb4000FormatRequest request, bool expandedCommandSet = false)
     {
         request = default;
-        var controlMask = expandedCommandSet ? O.LinkedControlMask : byte.MaxValue;
-        if (command.Length != C.CommandLength || command[0] != C.Opcode || (command[C.ControlOffset] & controlMask) != 0)
+        var controlMask = expandedCommandSet ? Acb4000CommandOptionConstants.LinkedControlMask : byte.MaxValue;
+        if (command.Length != Acb4000FormatConstants.CommandLength || command[0] != Acb4000FormatConstants.Opcode || (command[Acb4000FormatConstants.ControlOffset] & controlMask) != 0)
             return false;
-        var options = command[C.OptionsOffset] & C.OptionsMask;
-        var defects = (options & C.DefectDataMask) != 0;
-        var complete = (options & C.CompleteDefectsMask) != 0;
-        var extended = (options & C.ExtendedOptionsMask) != 0;
-        var uniqueFill = (options & C.UniqueFillMask) != 0;
-        if ((options & C.DefectEncodingMask) != 0 || defects != complete
+        var options = command[Acb4000FormatConstants.OptionsOffset] & Acb4000FormatConstants.OptionsMask;
+        var defects = (options & Acb4000FormatConstants.DefectDataMask) != 0;
+        var complete = (options & Acb4000FormatConstants.CompleteDefectsMask) != 0;
+        var extended = (options & Acb4000FormatConstants.ExtendedOptionsMask) != 0;
+        var uniqueFill = (options & Acb4000FormatConstants.UniqueFillMask) != 0;
+        if ((options & Acb4000FormatConstants.DefectEncodingMask) != 0 || defects != complete
             || (defects || uniqueFill) && !extended) return false;
-        if (!Acb4000FormatGeometry.TryCreate(parameters, command[C.InterleaveHighOffset],
-            command[C.InterleaveLowOffset], out var geometry)) return false;
-        request = new(command[C.OptionsOffset] >> C.UnitShift,
-            uniqueFill ? command[C.FillOffset] : C.DefaultFill, defects, geometry);
+        if (!Acb4000FormatGeometry.TryCreate(parameters, command[Acb4000FormatConstants.InterleaveHighOffset],
+            command[Acb4000FormatConstants.InterleaveLowOffset], out var geometry)) return false;
+        request = new(command[Acb4000FormatConstants.OptionsOffset] >> Acb4000FormatConstants.UnitShift,
+            uniqueFill ? command[Acb4000FormatConstants.FillOffset] : Acb4000FormatConstants.DefaultFill, defects, geometry);
         return true;
     }
 }

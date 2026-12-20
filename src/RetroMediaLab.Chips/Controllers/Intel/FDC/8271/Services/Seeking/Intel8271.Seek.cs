@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
@@ -21,7 +21,7 @@ public sealed partial class Intel8271
         StepDrive();
         if (SeekFinished())
         {
-            PublishDriveControl((byte)(_driveOutput & ~C.OutputStep));
+            PublishDriveControl((byte)(_driveOutput & ~Intel8271Constants.OutputStep));
             FinishSeek();
         }
         PublishClockEvent();
@@ -33,17 +33,17 @@ public sealed partial class Intel8271
         _recalibrating = _seekTarget == 0;
         if (!_recalibrating)
         {
-            var first = _drive == 0 ? C.BadTrack00 : C.BadTrack10;
-            for (var bad = 0; bad < C.BadTracksPerDrive; bad++)
+            var first = _drive == 0 ? Intel8271Constants.BadTrack00 : Intel8271Constants.BadTrack10;
+            for (var bad = 0; bad < Intel8271Constants.BadTracksPerDrive; bad++)
                 if (_special[first + bad] <= _seekTarget) _seekTarget = (_seekTarget + 1) & byte.MaxValue;
         }
         _seekDirection = _recalibrating || _seekTarget < _tracks[_drive] ? -1 : 1;
-        _seekRemaining = _recalibrating ? C.MaximumRecalibrateSteps : Math.Abs(_seekTarget - _tracks[_drive]);
+        _seekRemaining = _recalibrating ? Intel8271Constants.MaximumRecalibrateSteps : Math.Abs(_seekTarget - _tracks[_drive]);
         _didStep = false;
-        PublishDriveControl((byte)((_driveOutput & ~(C.OutputDirection | C.OutputLowCurrent | C.OutputStep)) |
-            (_seekDirection > 0 ? C.OutputDirection : 0) | (_seekTarget >= C.LowCurrentTrack ? C.OutputLowCurrent : 0)));
+        PublishDriveControl((byte)((_driveOutput & ~(Intel8271Constants.OutputDirection | Intel8271Constants.OutputLowCurrent | Intel8271Constants.OutputStep)) |
+            (_seekDirection > 0 ? Intel8271Constants.OutputDirection : 0) | (_seekTarget >= Intel8271Constants.LowCurrentTrack ? Intel8271Constants.OutputLowCurrent : 0)));
         _tracks[_drive] = (byte)_seekTarget;
-        if ((_mode & C.SingleActuator) != 0) _tracks[0] = _tracks[1] = (byte)_seekTarget;
+        if ((_mode & Intel8271Constants.SingleActuator) != 0) _tracks[0] = _tracks[1] = (byte)_seekTarget;
         if (SeekFinished()) { FinishSeek(); return; }
         SetPhase(Phase.SeekSetup);
         _delay = MechanicalDelay(_directionSetupTicks);

@@ -5,7 +5,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Drive;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
+
 
 using System.IO;
 using System.Buffers.Binary;
@@ -40,7 +40,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
     private readonly Dictionary<int, bool> _leds = new();
     private MachineConfiguration? _configuration;
     private SystemConfiguration _settings = new();
-    private SegaBoard? _system;
+    private ISegaMachine? _system;
     private EmulationTapeSignal? _sc3000Tape;
     private string? _masterSystemCartridge, _masterSystemSegaCard;
     private SaturnMachine? _saturn;
@@ -68,15 +68,15 @@ internal sealed partial class ManagedCore : IEmulatorCore
         ? DreamcastStateFiles.CanSave()
         : _system is not null
             && _sc3000Tape is null;
-    internal EmulationTapeState TapeState => (_system as Sc3000Machine)?.Cassette.State ?? EmulationTapeState.Empty;
+    internal EmulationTapeState TapeState => (_system as ISegaComputer)?.TapeState ?? EmulationTapeState.Empty;
     internal IReadOnlySet<EmulationTapeCommand> TapeCommands =>
-        (_system as Sc3000Machine)?.Cassette.Commands ?? Sc3000Cassette.EmptyCommands;
+        (_system as ISegaComputer)?.TapeCommands ?? Sc3000Cassette.EmptyCommands;
 
     internal void ExecuteTape(EmulationTapeCommand command)
     {
-        if (_system is not Sc3000Machine machine)
+        if (_system is not ISegaComputer machine)
             throw new InvalidOperationException();
-        machine.Cassette.Execute(command, machine.MasterClock);
+        machine.ExecuteTape(command);
     }
     public bool ShutdownRequested => _lifetime.IsCancellationRequested;
     public VideoFrame? LatestVideoFrame { get; private set; }
@@ -182,11 +182,11 @@ internal sealed partial class ManagedCore : IEmulatorCore
             return;
         }
 
-        SegaBoard? previous = _system;
+        ISegaMachine? previous = _system;
         try { if (previous is not null && savePrevious) SavePersistent(); }
         finally { try { previous?.Dispose(); } finally { _system = null; } }
         _settings = CreateSettings();
-        SegaBoard? next = null;
+        ISegaMachine? next = null;
         bool transferred = false;
         try
         {
@@ -203,8 +203,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
                 sf7000.ConnectPrinter(_configuration.Options?.GetValueOrDefault(Sf7000PrintFile.DirectoryOption));
             }
             else if (!next.Load(_contentPath)) throw new InvalidDataException(ErrorMessages.ContentRefused());
-            if (next is Sc3000Machine computer && _sc3000Tape is { } tape)
-                computer.Cassette.Insert(tape);
+            if (next is ISegaComputer computer && _sc3000Tape is { } tape)
+                computer.InsertTape(tape);
             next.RefreshConfiguration(Number("overclock", 100));
             next.PollInput = PollInputs;
             LoadPersistent();
@@ -692,10 +692,10 @@ internal sealed partial class ManagedCore : IEmulatorCore
             else
                 SetMasterSystemMedia(media.Path, _masterSystemSegaCard);
         }
-        else if (_system is Sc3000Machine computer && media.Category == MediaCategory.Tape)
+        else if (_system is ISegaComputer computer && media.Category == MediaCategory.Tape)
         {
             EmulationTapeSignal tape = ReadSc3000Tape(media.Path);
-            computer.Cassette.Insert(tape);
+            computer.InsertTape(tape);
             _sc3000Tape = tape;
         }
         else if (_dreamcast is not null)
@@ -726,9 +726,9 @@ internal sealed partial class ManagedCore : IEmulatorCore
                 SetMasterSystemMedia(_masterSystemCartridge, null);
             else throw new InvalidDataException(ErrorMessages.ContentRefused());
         }
-        else if (_system is Sc3000Machine computer && slot == EmulationMediaSlot.Tape0)
+        else if (_system is ISegaComputer computer && slot == EmulationMediaSlot.Tape0)
         {
-            computer.Cassette.Eject();
+            computer.EjectTape();
             _sc3000Tape = null;
         }
         else if (_system is Sf7000Machine sf7000 && slot == EmulationMediaSlot.Floppy0)

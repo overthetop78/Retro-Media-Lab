@@ -1,9 +1,12 @@
-using RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Enums;
+using RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Contracts;
 
 namespace RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Interfaces;
 /// <summary>Contrat matériel du composant Hd146818 ; aucune ressource hôte n'est possédée par ce contrat.</summary>
 public interface IHd146818
 {
+    bool TwentyFourHourClock { get; set; }
+    void ConfigureOscillator(byte dividerControl);
+    void SetCalendar(DateTime value);
     long ReferenceFrequency { get; }
     int ClockFrequency { get; }
     long ClockCount { get; }

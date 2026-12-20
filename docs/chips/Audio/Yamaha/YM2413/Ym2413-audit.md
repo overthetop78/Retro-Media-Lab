@@ -209,7 +209,7 @@ Supprimer `status` de l'état interne du YM2413 et transférer sa sérialisation
 
 ### **2.4. Corriger la synchronisation de l'activation FM dans SegaEmu**
 
-**Fichier :** `SegaEmu/Audio/SoundUnit.cs`
+**Fichier :** `SegaEmu/Audio/Sound.Unit.cs`
 
 L'activation FM du moteur Cycle modifie `_opllStatus` sans synchroniser l'audio. Le moteur Sample présente également ce problème lors de la désactivation.
 
@@ -262,13 +262,13 @@ if (!_isMd)
 
 Renommer ensuite `_opllStatus` en `_fmOutputEnabled` dans l'ensemble de `SoundUnit`.
 
-**Fichier :** `SoundUnit.Context.cs`
+**Fichier :** `Sound.Unit.Context.cs`
 
 Pour préserver la compatibilité des sauvegardes Sample de 5 984 octets, utiliser l'ancien emplacement du statut (offset 5965 du contexte YM2413) pour sérialiser `_fmOutputEnabled` depuis `SoundUnit`, et non depuis la puce.
 
 ### **2.5. Corriger la réinitialisation de l'accumulateur Cycle**
 
-**Fichier :** `SegaEmu/Audio/SoundUnit.cs`
+**Fichier :** `SegaEmu/Audio/Sound.Unit.cs`
 
 Dans `ResetFm()`, remplacer :
 
@@ -485,7 +485,7 @@ private void OPLL_initalize()
 
 ### **3.4. Supprimer le parcours de l'accumulateur toutes les 18 périodes**
 
-**Fichier :** `SegaEmu/Audio/SoundUnit.cs`
+**Fichier :** `SegaEmu/Audio/Sound.Unit.cs`
 
 Dans `UpdateOpll()`, accumuler progressivement les sorties au lieu de reparcourir les 36 valeurs après chaque groupe de 18 cycles.
 
@@ -523,7 +523,7 @@ private void UpdateOpll(Span<int> buffer, int length)
 }
 ```
 
-Adapter `SoundUnit.Context.cs` pour sérialiser `_opllSum` et reconstruire cette somme depuis les anciens contextes. Réinitialiser également `_opllSum` dans `ResetFm()`.
+Adapter `Sound.Unit.Context.cs` pour sérialiser `_opllSum` et reconstruire cette somme depuis les anciens contextes. Réinitialiser également `_opllSum` dans `ResetFm()`.
 
 ### **3.5. Dynarec**
 

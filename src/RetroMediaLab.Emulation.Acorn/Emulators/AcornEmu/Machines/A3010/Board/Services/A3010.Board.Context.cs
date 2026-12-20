@@ -1,5 +1,5 @@
 using System.IO;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Board.Constants.A3010BoardConstants;
+using A3010BoardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Board.Constants.A3010BoardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Board.Services;
 
@@ -94,8 +94,8 @@ internal partial class A3010Board
         state.Cmos = reader.ReadBytes(ReadNativeCount(reader, 1));
         if (stream.Position != stream.Length || state.LastBusTicks <= 0 || state.MasterTicks < 0 ||
             state.CpuPhase < 0 || state.CpuPhase >= _cpuClockHz || state.DmaTicks < 0 ||
-            state.DmaTicks > Math.Max(C.DmaBurstMemoryCycles, C.RefreshMemoryCycles) * _memoryMasterTicks ||
-            state.AudioPhase < 0 || state.AudioPhase >= C.MasterClockHz ||
+            state.DmaTicks > Math.Max(A3010BoardConstants.DmaBurstMemoryCycles, A3010BoardConstants.RefreshMemoryCycles) * _memoryMasterTicks ||
+            state.AudioPhase < 0 || state.AudioPhase >= A3010BoardConstants.MasterClockHz ||
             !double.IsFinite(state.LastFrameSeconds) || state.LastFrameSeconds < 0 ||
             !double.IsFinite(state.SpeakerLeft) || !double.IsFinite(state.SpeakerRight) ||
             !_integrated.CanLoadContext(state.Chip) || !_arm250Board.CanLoadContext(state.Board) ||

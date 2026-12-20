@@ -1,5 +1,4 @@
-using ChipConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
+using Wd1770DriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -52,7 +51,7 @@ internal sealed partial class Wd1770Drive
         }
 
         var accelerated =
-            MechanicalSpeedPercent != C.NormalSpeedPercent
+            MechanicalSpeedPercent != Wd1770DriveConstants.NormalSpeedPercent
             && Active
             && !Drq
             && !Irq;
@@ -60,11 +59,11 @@ internal sealed partial class Wd1770Drive
         if (accelerated)
         {
             clocks = MechanicalSpeedPercent == 0
-                ? clocks * C.MaximumClockMultiplier
+                ? clocks * Wd1770DriveConstants.MaximumClockMultiplier
                 : Math.Max(
                     1,
                     clocks * MechanicalSpeedPercent
-                    / C.NormalSpeedPercent);
+                    / Wd1770DriveConstants.NormalSpeedPercent);
         }
 
         _tickBaseHalfClock = Chip.HalfClocks;
@@ -129,10 +128,10 @@ internal sealed partial class Wd1770Drive
 
         var index =
             _cachedImage is not null
-            && rotation < C.IndexNanoseconds;
+            && rotation < Wd1770DriveConstants.IndexNanoseconds;
 
         if (index != _indexPin
-            || (index && lastRotation >= C.IndexNanoseconds))
+            || (index && lastRotation >= Wd1770DriveConstants.IndexNanoseconds))
         {
             return 0;
         }
@@ -179,7 +178,7 @@ internal sealed partial class Wd1770Drive
 
             var indexLevel =
                 _cachedImage is not null
-                && _rotation[_drive] < C.IndexNanoseconds;
+                && _rotation[_drive] < Wd1770DriveConstants.IndexNanoseconds;
 
             if (indexLevel != _indexPin)
             {
@@ -227,7 +226,7 @@ internal sealed partial class Wd1770Drive
         Chip.Tick();
 
         _tickBaseHalfClock +=
-            ChipConstants.HalfClocksPerClock;
+            Chip.HalfClocksPerClock;
 
         var elapsed = _nanosecondsPerClock;
 

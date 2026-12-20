@@ -1,8 +1,9 @@
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using RetroMediaLab.Emulation.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
@@ -34,7 +35,7 @@ internal sealed partial class ManagedCore
             Sh4Machine.BindContent(static () =>
                 (DreamcastSettings.Content.Path, DreamcastSettings.Content.GameId, DreamcastSettings.Content.FileName));
             BindDreamcastInput();
-            PvrConfiguration.BindFrameSynchronization(Ggpo.Active, Ggpo.EndOfFrame);
+            HollyChip.GraphicsBindFrameSynchronization(Ggpo.Active, Ggpo.EndOfFrame);
             var network = ConfigureDreamcastNetwork(machine);
             ConfigureDreamcastExecution();
             DreamcastHost.RequestShutdown = _lifetime.Cancel;
@@ -116,7 +117,7 @@ internal sealed partial class ManagedCore
                     Array.Clear(_dreamcastVibration);
                 MapleMachine.BindPeripherals(null);
                 MapleMachine.BindArcadeSettings(null);
-                PvrConfiguration.BindFrameSynchronization(null, null);
+                HollyChip.GraphicsBindFrameSynchronization(null, null);
                 try
                 {
                     DreamcastNetwork.Release();

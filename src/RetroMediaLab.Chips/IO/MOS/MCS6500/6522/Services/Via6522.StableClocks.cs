@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Constants.Via6522Constants;
+using Via6522Constants = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Constants.Via6522Constants;
 
 namespace RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services;
 
@@ -17,7 +17,7 @@ public sealed partial class Via6522
         // keeps the canonical edges until the current stable-input interval ends.
         if ((_shiftActive && _shiftSystemClock)
             || (_timer1Running && _latch1 <= 1 && (_timer1 <= 1 || _timer1Reload))
-            || (_timer2Running && _timer2PulseMode && (_registers[C.DirectionB] & C.Pb6) == 0
+            || (_timer2Running && _timer2PulseMode && (_registers[Via6522Constants.DirectionB] & Via6522Constants.Pb6) == 0
                 && !_pb6Input.HasValue && ReadPortB is not null))
         {
             retryAfterBoundary = false;

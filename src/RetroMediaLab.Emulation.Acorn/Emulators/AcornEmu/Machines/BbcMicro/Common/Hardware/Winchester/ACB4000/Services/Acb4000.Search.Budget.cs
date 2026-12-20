@@ -1,5 +1,5 @@
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
-using S = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000SearchConstants;
+using Acb4000FormatConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
+using Acb4000SearchConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000SearchConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -11,15 +11,15 @@ public sealed class Acb4000SearchBudget
     public void Begin(int sectorsPerTrack)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sectorsPerTrack);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(sectorsPerTrack, F.SmallBlockInterleavedSectors);
-        Remaining = sectorsPerTrack * S.TrackAttempts;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(sectorsPerTrack, Acb4000FormatConstants.SmallBlockInterleavedSectors);
+        Remaining = sectorsPerTrack * Acb4000SearchConstants.TrackAttempts;
     }
 
     /// <summary>À épuisement, le statut de la dernière identité détermine le code, comme B en 16A1.</summary>
     public byte? ObserveId(bool checkValid)
     {
         if (Remaining > 0) Remaining--;
-        return Remaining == 0 ? checkValid ? S.SectorNotFound : S.IdDataCheck : null;
+        return Remaining == 0 ? checkValid ? Acb4000SearchConstants.SectorNotFound : Acb4000SearchConstants.IdDataCheck : null;
     }
 
     public void Reset() => Remaining = 0;

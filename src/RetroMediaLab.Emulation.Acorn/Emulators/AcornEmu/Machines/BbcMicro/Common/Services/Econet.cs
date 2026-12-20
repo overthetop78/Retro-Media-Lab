@@ -1,6 +1,5 @@
 using RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
-using C = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 
@@ -21,7 +20,7 @@ internal sealed partial class Econet
     internal Action<bool>? NmiChanged { get; set; }
     internal Action<ReadOnlyMemory<byte>>? FrameTransmitted { get => _controller.FrameTransmitted; set => _controller.FrameTransmitted = value; }
 
-    internal Econet(bool enabled, int station, int cyclesPerByte = C.DefaultCyclesPerByte)
+    internal Econet(bool enabled, int station, int cyclesPerByte = Mc6854.DefaultCyclesPerByte)
     {
         if (station is < 1 or > 254) throw new ArgumentOutOfRangeException(nameof(station));
         _enabled = enabled; _station = (byte)station; _controller = new(cyclesPerByte);

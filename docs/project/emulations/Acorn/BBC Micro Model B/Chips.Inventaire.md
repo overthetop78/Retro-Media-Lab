@@ -16,12 +16,37 @@ Montage AcornEmu. Les extensions et les variantes sont indiquées dans les ligne
 | Network | MC6854 — Motorola, extension Econet | ADLC, émission et réception. |
 | Controller | Intel8271 — Intel 8271, interface disquette optionnelle | Commandes et transferts disquette. |
 
-## Corrections à effectuer
+## Appartenance matérielle
 
 Les coprocesseurs Turbo/512, lorsqu’ils sont présents, sont des puces distinctes du CPU hôte, reliées par le Tube. Le Tube ne doit pas être déplacé dans le CPU. Les périphériques intégrés du 80186 restent dans le 80186. Aucun déplacement de module externe établi ici.
 
+## Relecture des appartenances et raccordements
+
+- `BbcMicroMachine.cs` possède le CPU, les VIA et les assemblages vidéo/disquette ; les routes restent dans cette machine.
+- Les callbacks CRTC/ULA/SAA5050 se trouvent dans le montage Video de la machine, et non dans l’une des puces. Les périphériques intégrés du 80186, lorsqu’il est présent, restent dans le CPU.
+
+- VIA6522 et CRTC6845 : les broches de contrôle, le choix du modèle CRTC et les données de sauvegarde existantes sont classés dans leurs contrats publics. Les consommateurs importent ces contrats plutôt que des namespaces d’enums internes.
+
+- Le catalogue construit BbcMicroModelBBoard depuis Machines/BbcMicro/BbcMicro.ModelB.Board.cs. Ses routes et son ordonnanceur sont propres au Model B ; ses constructeurs ne sélectionnent ni Master ni B+. Le source du banc Model B utilise cette board, avec les mêmes données de sauvegarde et périphériques. Aucun build ni test exécuté.
+
+- Les sept partials de BbcMicroMachine partagés sont supprimés après réaffectation des consommateurs de production et des sources de tests aux neuf boards BBC. Aucun ancien assemblage parallèle ne reste dans BbcMicro/Common/Services.
+
 ## Sources du montage
 
-- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/BbcMicroMachine.cs`
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/BbcMicro.ModelB.Board.cs`
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/`
 
+
+## Corrections effectuées
+
+- Les voies de synchronisation, de retard de lecture et de codage d’écriture de l’AIC250 sont des modules internes. Le raccordement ACB4000 passe par Aic250 et son contrat de format MFM ; il ne possède plus de référence à ces modules.
+
+- Le raccordement Winchester ACB4000 accède aux fonctions ECC, séquenceur et horloges par Aic010. Ces modules sont internes à la puce ; leurs moteurs sont classés sous Modules. Le firmware utilise des contrats publics de registres et de microprogramme. Le tampon AIC300 expose aussi ses échanges par contrats ; ses constantes internes ne sont plus importées.
+
+- Les paramètres du signal RGB (nombre de bits, masque et délai de sortie télétexte) sont exposés explicitement par les API BbcVideoUla et TeletextSaa5050. Les cartes ne dépendent plus de leurs classes de constantes internes.
+
+- La valeur optionnelle de cadence ADLC est obtenue par Mc6854.DefaultCyclesPerByte, dans son API ; ses constantes de décodage, FIFO et trames restent internes.
+
+- Les sorties du 8271 passent par le contrat matériel Intel8271DrivePins et les paramètres sélectionnés de son API. Les neuf classes partielles de constantes sont internes ; la fréquence de référence du séparateur externe reste dans le raccordement des lecteurs.
+
+- La lecture du SERPROC passe par BbcSerialUla.Read ; le transport cassette conserve ses notifications de moteur et de latence. Les constantes ULA série sont internes.

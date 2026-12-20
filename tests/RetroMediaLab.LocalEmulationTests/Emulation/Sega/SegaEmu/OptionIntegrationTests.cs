@@ -268,7 +268,7 @@ public sealed class OptionIntegrationTests
     public void MegaDrivePublishesNativeFieldParity()
     {
         using var fixture = Create("segaemu", "MegaDrive");
-        var board = (SE.Boards.SegaBoard)Read(fixture.Core, "_system")!;
+        var board = (SE.Contracts.ISegaMachine)Read(fixture.Core, "_system")!;
         fixture.Core.RunFrame();
         var progressive = fixture.Core.LatestVideoFrame!;
         Assert.Equal(EmulationVideoScanMode.Progressive, progressive.ScanMode);

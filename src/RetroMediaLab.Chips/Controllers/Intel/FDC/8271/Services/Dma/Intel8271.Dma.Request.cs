@@ -1,6 +1,6 @@
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 using SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase;
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 
@@ -21,7 +21,7 @@ public sealed partial class Intel8271
     {
         if (!_awaitingData) return;
         _dataRequest = _awaitingData = false;
-        SetStatus((byte)(_status & ~(C.Interrupt | C.NonDma)));
+        SetStatus((byte)(_status & ~(Intel8271Constants.Interrupt | Intel8271Constants.NonDma)));
         PublishClockEvent();
     }
 
@@ -29,7 +29,7 @@ public sealed partial class Intel8271
     {
         if (_awaitingData)
         {
-            Complete(C.LateDma);
+            Complete(Intel8271Constants.LateDma);
             return false;
         }
 
@@ -41,9 +41,9 @@ public sealed partial class Intel8271
         _serialRequestTicks = _transferDeadlineTicks;
 
         SetStatus((byte)(
-            C.Busy |
-            ((_mode & C.NonDmaMode) != 0
-                ? C.Interrupt | C.NonDma
+            Intel8271Constants.Busy |
+            ((_mode & Intel8271Constants.NonDmaMode) != 0
+                ? Intel8271Constants.Interrupt | Intel8271Constants.NonDma
                 : 0)));
 
         return generation == _sequencerGeneration &&

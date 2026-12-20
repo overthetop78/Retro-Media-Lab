@@ -1,5 +1,6 @@
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Contracts;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
 
@@ -60,7 +61,7 @@ public interface IUpd765
     byte? BusData { get; }
 
     void SetBus(bool selected, bool read, bool write, bool dataRegister,
-        bool dmaAcknowledge = false, byte value = C.OpenBus);
+        bool dmaAcknowledge = false, byte value = Upd765Constants.OpenBus);
     void SetReset(bool asserted);
     int ContextSize { get; }
     void SaveContext(Span<byte> destination);

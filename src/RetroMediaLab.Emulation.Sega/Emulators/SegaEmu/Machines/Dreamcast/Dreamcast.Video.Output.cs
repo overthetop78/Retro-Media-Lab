@@ -1,13 +1,14 @@
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Interfaces;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed class DreamcastVideoOutput : IDisposable
 {
     private readonly List<byte> _rgb = [];
-    private readonly PvrFrameOutput _output = new();
+    private readonly PvrFrameOutput _output = HollyChip.CreateFrameOutput();
     private DreamcastWindowsVideoSurface? _surface;
     private bool _directXrgb;
     private byte[] _borrowedPixels = [];

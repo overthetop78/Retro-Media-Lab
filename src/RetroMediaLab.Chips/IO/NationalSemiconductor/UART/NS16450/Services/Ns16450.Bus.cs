@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Constants.Ns16450Constants;
+using Ns16450Constants = RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Constants.Ns16450Constants;
 using RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Enums;
 
 namespace RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Services;
@@ -24,7 +24,7 @@ public sealed partial class Ns16450
         if (!addressStrobeHigh || !_addressStrobeHigh)
         {
             _selected = cs0High && cs1High && !cs2High;
-            _busRegister = register & C.RegisterMask;
+            _busRegister = register & Ns16450Constants.RegisterMask;
         }
         _addressStrobeHigh = addressStrobeHigh;
         var reading = _selected && !_reset && (readHigh || !readLowHigh);
@@ -45,7 +45,7 @@ public sealed partial class Ns16450
             if (!_busWriteActive && _busRegister == (int)Ns16450Register.DataDivisorLow && !DivisorAccess)
             {
                 // WRTHR clears both empty flags at its leading edge, before data is latched.
-                _lineStatus &= unchecked((byte)~(C.HoldingEmpty | C.TransmitterEmpty));
+                _lineStatus &= unchecked((byte)~(Ns16450Constants.HoldingEmpty | Ns16450Constants.TransmitterEmpty));
                 _transmitInterrupt = false;
                 _transmitInterruptTicks = _transmitEmptyTicks = 0;
                 UpdateInterrupt();

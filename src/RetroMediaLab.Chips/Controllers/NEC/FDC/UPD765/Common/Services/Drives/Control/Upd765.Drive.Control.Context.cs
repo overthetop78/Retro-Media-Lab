@@ -1,6 +1,6 @@
 using System.IO;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -145,16 +145,16 @@ public sealed partial class Upd765DriveControl
             || state._recalibrationLimit != _recalibrationLimit
             || !Enum.IsDefined(state._signalPhase)
             || state._unitResponseClocks != _unitResponseClocks
-            || (uint)state._signalUnit >= C.DriveCount
+            || (uint)state._signalUnit >= Upd765Constants.DriveCount
             || (uint)state._signalHead > 1
-            || (uint)state._pollUnit > C.DriveCount
+            || (uint)state._pollUnit > Upd765Constants.DriveCount
             || state._signalDelay < 0 || state._pollClockUnits < 0 || state._timeUnits < 0
             || state._stepUnits <= 0 || state.HeadLoadTicks < 0 || state.HeadUnloadTicks < 0
-            || (uint)state._resetReadyReports >= (1 << C.DriveCount)
-            || state._busyMask >= (1 << C.DriveCount) || state._seekingMask >= (1 << C.DriveCount))
+            || (uint)state._resetReadyReports >= (1 << Upd765Constants.DriveCount)
+            || state._busyMask >= (1 << Upd765Constants.DriveCount) || state._seekingMask >= (1 << Upd765Constants.DriveCount))
             throw new InvalidDataException("Invalid Upd765DriveControl context.");
         byte seekingMask = 0;
-        for (int unit = 0; unit < C.DriveCount; unit++)
+        for (int unit = 0; unit < Upd765Constants.DriveCount; unit++)
         {
             if (state._delay[unit] < 0 || state._remaining[unit] < 0)
                 throw new InvalidDataException("Invalid seek delay or step count.");

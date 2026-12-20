@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemKeyboard.Interfaces;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemKeyboard.Constants.SystemKeyboardOutputConstants;
+using SystemKeyboardOutputConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemKeyboard.Constants.SystemKeyboardOutputConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemKeyboard.Services;
 
@@ -19,15 +19,15 @@ public sealed class SystemKeyboardOutput : ISystemKeyboardOutput
     public SystemKeyboardOutput(int clockFrequency)
     {
         _repeatCircuit = new SystemKeyboardRepeat(clockFrequency);
-        _rolloverClocks = Math.Max(1, ((long)clockFrequency * C.RolloverPeriods
-            + C.EncoderFrequency - 1) / C.EncoderFrequency);
+        _rolloverClocks = Math.Max(1, ((long)clockFrequency * SystemKeyboardOutputConstants.RolloverPeriods
+            + SystemKeyboardOutputConstants.EncoderFrequency - 1) / SystemKeyboardOutputConstants.EncoderFrequency);
         _repeatCircuit.StrobeChanged = high => StrobeChanged?.Invoke(high);
         _repeatCircuit.NextClockEventChanged = _ => PublishDeadline();
     }
 
     public int ClockFrequency => _repeatCircuit.ClockFrequency;
     public long ClockCount => _repeatCircuit.ClockCount;
-    public byte Data { get; private set; } = C.DataMask;
+    public byte Data { get; private set; } = SystemKeyboardOutputConstants.DataMask;
     public bool Strobe => _repeatCircuit.Strobe;
     public long? NextClockEvent => _restoreAt is not { } restore ? _repeatCircuit.NextClockEvent
         : _repeatCircuit.NextClockEvent is { } repeat ? Math.Min(restore, repeat) : restore;
@@ -37,7 +37,7 @@ public sealed class SystemKeyboardOutput : ISystemKeyboardOutput
 
     public void SetInputs(byte? encodedData, bool anyKeyDown, bool repeat, bool newKey)
     {
-        if (encodedData is > C.DataMask) throw new ArgumentOutOfRangeException(nameof(encodedData));
+        if (encodedData is > SystemKeyboardOutputConstants.DataMask) throw new ArgumentOutOfRangeException(nameof(encodedData));
         if (newKey && (!anyKeyDown || !encodedData.HasValue)) throw new ArgumentException(nameof(newKey));
         var rollover = newKey && _anyKeyDown;
         var restore = rollover ? checked(ClockCount + _rolloverClocks) : anyKeyDown ? _restoreAt : null;
@@ -85,7 +85,7 @@ public sealed class SystemKeyboardOutput : ISystemKeyboardOutput
             _restoreAt = null;
             _anyKeyDown = _repeat = false;
             _repeatCircuit.Reset();
-            SetData(C.DataMask);
+            SetData(SystemKeyboardOutputConstants.DataMask);
         }
         finally { _changing--; PublishDeadline(); }
     }

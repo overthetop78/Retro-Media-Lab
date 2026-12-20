@@ -1,8 +1,7 @@
+using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts;
 using System.IO;
-using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums;
 using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
-using ChipConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
+using Wd1770DriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -10,9 +9,9 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 internal sealed partial class Wd1770Drive
 {
     private static readonly IReadOnlyDictionary<string, int> FmAttributes = new Dictionary<string, int>
-        { [C.FmPhysicalLayout] = C.PhysicalLayoutEnabled };
+        { [Wd1770DriveConstants.FmPhysicalLayout] = Wd1770DriveConstants.PhysicalLayoutEnabled };
     private static readonly IReadOnlyDictionary<string, int> MfmAttributes = new Dictionary<string, int>
-        { [C.MfmPhysicalLayout] = C.PhysicalLayoutEnabled };
+        { [Wd1770DriveConstants.MfmPhysicalLayout] = Wd1770DriveConstants.PhysicalLayoutEnabled };
     private readonly Func<int, IEmulationDiskImage?> _images;
     private readonly int _ownerClock;
     private readonly uint _siliconClock;
@@ -27,7 +26,7 @@ internal sealed partial class Wd1770Drive
     private int _cachedDrive = -1;
     private uint[] _cachedRevolutionPeriods = [];
     private uint[][] _cachedRevolutionPulses = [];
-    private uint _writePeriod = C.RevolutionNanoseconds;
+    private uint _writePeriod = Wd1770DriveConstants.RevolutionNanoseconds;
     private readonly long[] _seeks;
     private readonly long[] _reads;
     private readonly long[] _writes;
@@ -91,7 +90,7 @@ internal sealed partial class Wd1770Drive
         get => Chip.DoubleDensity;
         set { if (Chip.DoubleDensity != value) { Chip.DoubleDensity = value; _changed = true; } }
     }
-    internal int MechanicalSpeedPercent { get; set; } = C.NormalSpeedPercent;
+    internal int MechanicalSpeedPercent { get; set; } = Wd1770DriveConstants.NormalSpeedPercent;
     internal bool Active => Chip.Active;
     internal bool Reading => Chip.Reading;
     internal bool Writing => Chip.Writing;
@@ -103,32 +102,32 @@ internal sealed partial class Wd1770Drive
     internal long ReadBytes(int drive) => _reads[drive];
     internal long WrittenBytes(int drive) => _writes[drive];
     private bool DriveMotor => Selected && (MotorOverride ?? Chip.Motor);
-    private string EncodingId => DoubleDensity ? C.MfmEncoding : C.FmEncoding;
-    private uint CellNanoseconds => DoubleDensity ? C.MfmCellNanoseconds : C.FmCellNanoseconds;
+    private string EncodingId => DoubleDensity ? Wd1770DriveConstants.MfmEncoding : Wd1770DriveConstants.FmEncoding;
+    private uint CellNanoseconds => DoubleDensity ? Wd1770DriveConstants.MfmCellNanoseconds : Wd1770DriveConstants.FmCellNanoseconds;
     private IReadOnlyDictionary<string, int> Attributes => DoubleDensity ? MfmAttributes : FmAttributes;
 
-    internal Wd1770Drive(Func<int, IEmulationDiskImage?> images, int ticksPerSecond = C.OwnerClock,
-        Wd177xModel model = Wd177xModel.Wd1770, int driveCount = C.DefaultDriveCount)
+    internal Wd1770Drive(Func<int, IEmulationDiskImage?> images, int ticksPerSecond = Wd1770DriveConstants.OwnerClock,
+        Wd177xModel model = Wd177xModel.Wd1770, int driveCount = Wd1770DriveConstants.DefaultDriveCount)
     {
         ArgumentNullException.ThrowIfNull(images);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerSecond);
         ArgumentOutOfRangeException.ThrowIfLessThan(driveCount, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(driveCount, C.MaximumDriveCount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(driveCount, Wd1770DriveConstants.MaximumDriveCount);
         _images = images;
         _ownerClock = ticksPerSecond;
         Chip = new(model);
         _siliconClock = (uint)Chip.ClockFrequency;
         _clocksPerOwnerTick = Chip.ClockFrequency / _ownerClock;
         _ownerClockRemainder = Chip.ClockFrequency % _ownerClock;
-        _nanosecondsPerClock = C.NanosecondsPerSecond / (uint)Chip.ClockFrequency;
-        _nanosecondRemainder = C.NanosecondsPerSecond % (uint)Chip.ClockFrequency;
+        _nanosecondsPerClock = Wd1770DriveConstants.NanosecondsPerSecond / (uint)Chip.ClockFrequency;
+        _nanosecondRemainder = Wd1770DriveConstants.NanosecondsPerSecond % (uint)Chip.ClockFrequency;
         Chip.DriveSignalsChanged += () => _changed = true;
         Chip.WriteDataChanged += CaptureWriteData;
         _tracks = new int[driveCount];
         _rotation = new uint[driveCount];
         _revolutionNumbers = new ulong[driveCount];
         _revolutionPeriods = new uint[driveCount];
-        Array.Fill(_revolutionPeriods, C.RevolutionNanoseconds);
+        Array.Fill(_revolutionPeriods, Wd1770DriveConstants.RevolutionNanoseconds);
         _seeks = new long[driveCount];
         _reads = new long[driveCount];
         _writes = new long[driveCount];

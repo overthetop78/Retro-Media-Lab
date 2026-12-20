@@ -1,7 +1,8 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using System.IO;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using A3 = RetroMediaLab.Chips.CPU.ARM.ARM3.Constants.Arm3Constants;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -9,11 +10,11 @@ public sealed partial class CpuArm26
 {
     public byte[] SaveContext()
     {
-        using var stream = new MemoryStream(C.ContextSize);
+        using var stream = new MemoryStream(Arm26Constants.ContextSize);
         using var writer = new BinaryWriter(stream);
-        writer.Write(C.ContextSignature);
+        writer.Write(Arm26Constants.ContextSignature);
         writer.Write((int)model);
-        foreach (var value in _registers.AsSpan(0, C.RegisterCount)) writer.Write(value);
+        foreach (var value in _registers.AsSpan(0, Arm26Constants.RegisterCount)) writer.Write(value);
         foreach (var value in _pipeline) writer.Write(value);
         foreach (var value in _prefetchAborts) writer.Write(value);
         if (model == Arm26Model.Arm3)

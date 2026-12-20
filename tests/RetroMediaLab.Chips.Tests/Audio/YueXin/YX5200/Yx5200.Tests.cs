@@ -1,5 +1,4 @@
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Contracts;
-using RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;
 using System.Buffers.Binary;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Common.Resampling;

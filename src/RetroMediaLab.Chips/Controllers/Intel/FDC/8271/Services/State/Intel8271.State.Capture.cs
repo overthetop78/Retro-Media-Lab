@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 using SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase;
 using WritePhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271WritePhase;
@@ -11,7 +11,7 @@ public sealed partial class Intel8271
     /// <summary>Capture à l'instant courant sans acquitter DRQ, IRQ ou le bus.</summary>
     public Intel8271State CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = Intel8271Constants.StateFormatVersion,
         InputClock = _clock,
         ChipClock = _chipClock,
         BusData = BusData,

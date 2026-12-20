@@ -4,7 +4,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 internal sealed class Sh2Cache(
     Sh2Core core,
     Sh2Bus memory,
-    Sh2Bus masterMemory,
+    Func<uint, uint> readCacheRefill,
     Action<int> addCycles)
 {
     private readonly Sh2Core _core = core;
@@ -439,7 +439,7 @@ internal sealed class Sh2Cache(
 
         for (int index = 0; index < 16; index += 4)
         {
-            uint value = masterMemory.ReadCacheRefill((address & 0xFFFFFFF0) + (uint)index);
+            uint value = readCacheRefill((address & 0xFFFFFFF0) + (uint)index);
             _state.Way[way, entry].Data[index] = (byte)((value >> 24) & 0xFF);
             _state.Way[way, entry].Data[index + 1] = (byte)((value >> 16) & 0xFF);
             _state.Way[way, entry].Data[index + 2] = (byte)((value >> 8) & 0xFF);

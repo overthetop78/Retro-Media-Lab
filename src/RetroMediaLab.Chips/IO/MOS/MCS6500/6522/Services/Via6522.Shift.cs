@@ -1,5 +1,5 @@
-using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Enums;
-using C = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Constants.Via6522Constants;
+using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Contracts;
+using Via6522Constants = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Constants.Via6522Constants;
 
 namespace RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services;
 
@@ -31,14 +31,14 @@ public sealed partial class Via6522
     {
         var previousOutputs = ControlOutputs;
         var keepClockPhase = _shiftActive && _shiftInternalClock;
-        InterruptFlags &= unchecked((byte)~C.ShiftInterrupt);
+        InterruptFlags &= unchecked((byte)~Via6522Constants.ShiftInterrupt);
         _shiftBits = 0;
         _shiftOutputComplete = _shiftFinishOutputPending = false;
         _externalShiftPending = _internalShiftPending = _shiftInterruptPending = _shiftLeadingPending = false;
         _shiftActive = _shiftArmed = _shiftMode != ViaShiftMode.Disabled;
         if (!keepClockPhase)
         {
-            _shiftClockDelay = C.ShiftClockDelay + C.ShiftStartDelay;
+            _shiftClockDelay = Via6522Constants.ShiftClockDelay + Via6522Constants.ShiftStartDelay;
             SetShiftClock(true);
         }
         else UpdateShiftLeadingPending();
@@ -49,14 +49,14 @@ public sealed partial class Via6522
     private void EnsureShiftTimer()
     {
         if (!_shiftUsesTimer || _timer2Running) return;
-        _timer2 = C.HighByteMask | _registers[C.Timer2Low];
+        _timer2 = Via6522Constants.HighByteMask | _registers[Via6522Constants.Timer2Low];
         _timer2Running = true;
-        _timer2LoadDelay = C.TimerLoadCycles;
+        _timer2LoadDelay = Via6522Constants.TimerLoadCycles;
     }
 
     private void ConfigureShift(ViaShiftMode previous)
     {
-        if (_shiftMode == ViaShiftMode.Disabled) InterruptFlags &= unchecked((byte)~C.ShiftInterrupt);
+        if (_shiftMode == ViaShiftMode.Disabled) InterruptFlags &= unchecked((byte)~Via6522Constants.ShiftInterrupt);
         if (previous == _shiftMode) return;
         _externalShiftPending = _internalShiftPending = false;
         _shiftActive = _shiftArmed && _shiftMode != ViaShiftMode.Disabled;
@@ -78,7 +78,7 @@ public sealed partial class Via6522
         _shiftActive = _shiftArmed = _shiftOutputComplete = _shiftFinishOutputPending = false;
         _externalShiftPending = _internalShiftPending = _shiftInterruptPending = _shiftLeadingPending = false;
         _shiftBits = 0;
-        _shiftClockDelay = C.ShiftClockDelay;
+        _shiftClockDelay = Via6522Constants.ShiftClockDelay;
         SetShiftClock(true);
     }
 
@@ -93,7 +93,7 @@ public sealed partial class Via6522
         }
         if (!_shiftActive || !_shiftSystemClock || _shiftFinishOutputPending) return;
         if (--_shiftClockDelay != 0) return;
-        _shiftClockDelay = C.ShiftClockDelay;
+        _shiftClockDelay = Via6522Constants.ShiftClockDelay;
         ToggleShiftClock();
     }
 
@@ -127,7 +127,7 @@ public sealed partial class Via6522
         {
             var previousOutputs = ControlOutputs;
             _shiftFinishOutputPending = false;
-            InterruptFlags |= C.ShiftInterrupt;
+            InterruptFlags |= Via6522Constants.ShiftInterrupt;
             _shiftActive = _shiftArmed = _shiftOutputComplete = false;
             RestoreCb2Control();
             PublishControlOwnership(previousOutputs);
@@ -135,7 +135,7 @@ public sealed partial class Via6522
         if (_shiftInterruptPending)
         {
             _shiftInterruptPending = false;
-            InterruptFlags |= C.ShiftInterrupt;
+            InterruptFlags |= Via6522Constants.ShiftInterrupt;
         }
         UpdateShiftLeadingPending();
     }
@@ -159,13 +159,13 @@ public sealed partial class Via6522
         {
             if (!level)
             {
-                var outgoing = (_registers[C.Shift] & C.Pb7) != 0;
+                var outgoing = (_registers[Via6522Constants.Shift] & Via6522Constants.Pb7) != 0;
                 SetControlOutput(false, outgoing);
-                _registers[C.Shift] = (byte)((_registers[C.Shift] << 1) | (outgoing ? 1 : 0));
+                _registers[Via6522Constants.Shift] = (byte)((_registers[Via6522Constants.Shift] << 1) | (outgoing ? 1 : 0));
                 if (_shiftMode == ViaShiftMode.OutputTimer2Continuous) return;
-                if (++_shiftBits != C.ShiftBitCount) return;
+                if (++_shiftBits != Via6522Constants.ShiftBitCount) return;
                 _shiftBits = 0;
-                if (external) InterruptFlags |= C.ShiftInterrupt;
+                if (external) InterruptFlags |= Via6522Constants.ShiftInterrupt;
                 else _shiftOutputComplete = true;
             }
             else if (_shiftOutputComplete)
@@ -178,10 +178,10 @@ public sealed partial class Via6522
     private void ShiftInput(bool external, bool input)
     {
         if (!_shiftActive) return;
-        _registers[C.Shift] = (byte)((_registers[C.Shift] << 1) | (input ? 1 : 0));
-        if (++_shiftBits != C.ShiftBitCount) return;
+        _registers[Via6522Constants.Shift] = (byte)((_registers[Via6522Constants.Shift] << 1) | (input ? 1 : 0));
+        if (++_shiftBits != Via6522Constants.ShiftBitCount) return;
         _shiftBits = 0;
-        if (external) InterruptFlags |= C.ShiftInterrupt;
+        if (external) InterruptFlags |= Via6522Constants.ShiftInterrupt;
         else
         {
             _shiftActive = _shiftArmed = false;

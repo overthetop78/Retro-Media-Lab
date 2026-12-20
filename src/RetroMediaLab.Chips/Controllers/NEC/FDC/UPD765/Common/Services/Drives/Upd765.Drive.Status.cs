@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -8,5 +8,5 @@ namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 public abstract partial class Upd765 : IUpd765
 {
 
-    private bool Ready() => (_statusPins(_unit) & C.ReadyPin) != 0;
+    private bool Ready() => (_statusPins(_unit) & Upd765Constants.ReadyPin) != 0;
 }

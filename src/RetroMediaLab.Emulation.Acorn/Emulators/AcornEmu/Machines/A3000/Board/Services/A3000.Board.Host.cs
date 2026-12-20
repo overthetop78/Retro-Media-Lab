@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3000.Board.Constants.A3000BoardConstants;
+using A3000BoardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3000.Board.Constants.A3000BoardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3000.Board.Services;
 
@@ -11,9 +11,9 @@ internal partial class A3000Board
     public double? VideoFramesPerSecond => _vidc.FramesPerSecond;
     public double? VideoFrameDurationSeconds => _lastFrameSeconds > 0 ? _lastFrameSeconds : null;
     public int FloppyDriveCount => _floppyDriveCount;
-    public int HardDiskDriveCount => _hardDisk is null ? 0 : C.HardDiskDrives;
+    public int HardDiskDriveCount => _hardDisk is null ? 0 : A3000BoardConstants.HardDiskDrives;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Stereo;
-    public string? NonvolatileMemoryFile => C.CmosFile;
+    public string? NonvolatileMemoryFile => A3000BoardConstants.CmosFile;
     public IEmulatorTapeTransport? TapeTransport => null;
     public bool TapeHasChanges => false;
     public EmulationTapeSignal RecordedTape => throw new NotSupportedException();

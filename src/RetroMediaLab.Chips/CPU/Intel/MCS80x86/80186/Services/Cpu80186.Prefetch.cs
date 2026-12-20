@@ -1,11 +1,11 @@
-using Q = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Prefetch80186Constants;
+using Prefetch80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Prefetch80186Constants;
 using static RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Constants;
 
 namespace RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
 
 public sealed partial class Cpu80186
 {
-    private readonly byte[] _prefetch = new byte[Q.Capacity];
+    private readonly byte[] _prefetch = new byte[Prefetch80186Constants.Capacity];
     private int _prefetchHead;
     private int _prefetchCount;
     private ushort _prefetchSegment;
@@ -47,10 +47,10 @@ public sealed partial class Cpu80186
 
     private bool StartPrefetch()
     {
-        if (_prefetchPending || _prefetchCount > Q.Capacity - Q.WordBytes) return false;
+        if (_prefetchPending || _prefetchCount > Prefetch80186Constants.Capacity - Prefetch80186Constants.WordBytes) return false;
         _prefetchPendingAddress = ((_prefetchSegment << 4) + _prefetchFillOffset) & AddressMask;
-        _prefetchPendingBytes = (_prefetchFillOffset & 1) != 0 ? 1 : Q.WordBytes;
-        _prefetchPendingClocks = Q.BusCycles + ChipSelectWaits(SelectBusTargets(_prefetchPendingAddress, true));
+        _prefetchPendingBytes = (_prefetchFillOffset & 1) != 0 ? 1 : Prefetch80186Constants.WordBytes;
+        _prefetchPendingClocks = Prefetch80186Constants.BusCycles + ChipSelectWaits(SelectBusTargets(_prefetchPendingAddress, true));
         _prefetchPending = true;
         _prefetchDiscardPending = false;
         return true;
@@ -62,7 +62,7 @@ public sealed partial class Cpu80186
         IsInstructionFetch = true;
         try
         {
-            value = _prefetchPendingBytes == Q.WordBytes ? ReadExternalWord(_prefetchPendingAddress, true)
+            value = _prefetchPendingBytes == Prefetch80186Constants.WordBytes ? ReadExternalWord(_prefetchPendingAddress, true)
                 : ReadExternalByte(_prefetchPendingAddress, true);
         }
         finally { IsInstructionFetch = false; }
@@ -71,7 +71,7 @@ public sealed partial class Cpu80186
         if (_prefetchDiscardPending) return;
         for (var index = 0; index < _prefetchPendingBytes; index++)
         {
-            _prefetch[(_prefetchHead + _prefetchCount++) % Q.Capacity] = (byte)(value >> (index * Q.ByteShift));
+            _prefetch[(_prefetchHead + _prefetchCount++) % Prefetch80186Constants.Capacity] = (byte)(value >> (index * Prefetch80186Constants.ByteShift));
             _prefetchFillOffset++;
         }
     }
@@ -92,7 +92,7 @@ public sealed partial class Cpu80186
             FinishPendingPrefetch();
         }
         var value = _prefetch[_prefetchHead];
-        _prefetchHead = (_prefetchHead + 1) % Q.Capacity;
+        _prefetchHead = (_prefetchHead + 1) % Prefetch80186Constants.Capacity;
         _prefetchCount--;
         _prefetchHeadOffset++;
         IP++;
@@ -127,6 +127,6 @@ public sealed partial class Cpu80186
     {
         if (IsInstructionFetch) return;
         FinishPendingPrefetch();
-        _executionBusClocks += Q.BusCycles;
+        _executionBusClocks += Prefetch80186Constants.BusCycles;
     }
 }

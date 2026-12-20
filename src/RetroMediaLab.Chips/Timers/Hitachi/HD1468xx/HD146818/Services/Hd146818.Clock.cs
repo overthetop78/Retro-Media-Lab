@@ -1,4 +1,4 @@
-using R = RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Constants.Hd146818Constants;
+using Hd146818Constants = RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Constants.Hd146818Constants;
 
 namespace RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Services;
 
@@ -9,9 +9,9 @@ public sealed partial class Hd146818
     private long _referenceClock;
     private long? _publishedNextClockEvent;
 
-    public long ClockCount => _halfClocks / R.HalfClocksPerCycle;
+    public long ClockCount => _halfClocks / Hd146818Constants.HalfClocksPerCycle;
     public long ClockHalfCount => _halfClocks;
-    private uint HalfClockFrequency => (uint)ClockFrequency * R.HalfClocksPerCycle;
+    private uint HalfClockFrequency => (uint)ClockFrequency * Hd146818Constants.HalfClocksPerCycle;
 
     public long? NextClockEvent
     {
@@ -38,7 +38,7 @@ public sealed partial class Hd146818
     public void AdvanceClocks(long clocks)
     {
         if (clocks < 0) throw new ArgumentOutOfRangeException(nameof(clocks));
-        AdvanceHalfClocks(checked(clocks * R.HalfClocksPerCycle));
+        AdvanceHalfClocks(checked(clocks * Hd146818Constants.HalfClocksPerCycle));
     }
 
     /// <summary>Front externe OSC1 ; les deux phases sont distinctes, y compris sur CKOUT non divisé.</summary>
@@ -65,7 +65,7 @@ public sealed partial class Hd146818
             var period = PeriodicHalfPeriod;
             var periodicDue = period == 0 ? long.MaxValue : NextDividerEdge(period);
             _halfClocks = Math.Min(target, NextOscillatorEvent());
-            if (periodicDue <= _halfClocks && !_reset) _registers[R.StatusC] |= R.PeriodicFlag;
+            if (periodicDue <= _halfClocks && !_reset) _registers[Hd146818Constants.StatusC] |= Hd146818Constants.PeriodicFlag;
             if (UpdatesEnabled)
             {
                 if (_halfClocks == _updateEnd) CompleteUpdate();
@@ -85,13 +85,13 @@ public sealed partial class Hd146818
     {
         var next = UpdatesEnabled ? (_updateEnd != long.MaxValue ? _updateEnd : _nextUip) : long.MaxValue;
         var period = PeriodicHalfPeriod;
-        if (period != 0 && !_reset && (_registers[R.StatusC] & R.PeriodicFlag) == 0)
+        if (period != 0 && !_reset && (_registers[Hd146818Constants.StatusC] & Hd146818Constants.PeriodicFlag) == 0)
             next = Math.Min(next, NextDividerEdge(period));
-        if (period != 0 && _squareWaveChanged is not null && (_registers[R.StatusB] & R.SquareWaveEnable) != 0)
-            next = Math.Min(next, NextDividerEdge(period / R.HalfClocksPerCycle));
+        if (period != 0 && _squareWaveChanged is not null && (_registers[Hd146818Constants.StatusB] & Hd146818Constants.SquareWaveEnable) != 0)
+            next = Math.Min(next, NextDividerEdge(period / Hd146818Constants.HalfClocksPerCycle));
         if (_clockOutChanged is not null)
         {
-            var halfPeriod = _clockFrequencySelect ? 1 : R.ClockOutDivider;
+            var halfPeriod = _clockFrequencySelect ? 1 : Hd146818Constants.ClockOutDivider;
             next = Math.Min(next, _halfClocks + halfPeriod - _halfClocks % halfPeriod);
         }
         return next;
@@ -110,14 +110,14 @@ public sealed partial class Hd146818
     private void PublishClockOutputs()
     {
         var period = PeriodicHalfPeriod;
-        var squareWave = Running && (_registers[R.StatusB] & R.SquareWaveEnable) != 0 &&
-            (period == 0 || ((_halfClocks - _dividerOrigin) / (period / R.HalfClocksPerCycle) & 1) != 0);
+        var squareWave = Running && (_registers[Hd146818Constants.StatusB] & Hd146818Constants.SquareWaveEnable) != 0 &&
+            (period == 0 || ((_halfClocks - _dividerOrigin) / (period / Hd146818Constants.HalfClocksPerCycle) & 1) != 0);
         if (squareWave != _squareWave)
         {
             _squareWave = squareWave;
             _squareWaveChanged?.Invoke(squareWave);
         }
-        var clockOut = _clockFrequencySelect ? OscillatorHigh : (_halfClocks / R.ClockOutDivider & 1) != 0;
+        var clockOut = _clockFrequencySelect ? OscillatorHigh : (_halfClocks / Hd146818Constants.ClockOutDivider & 1) != 0;
         if (clockOut == _clockOut) return;
         _clockOut = clockOut;
         _clockOutChanged?.Invoke(clockOut);

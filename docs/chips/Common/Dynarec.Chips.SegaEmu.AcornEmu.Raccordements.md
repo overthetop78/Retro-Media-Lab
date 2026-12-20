@@ -43,7 +43,7 @@ Les callbacks doivent annoncer les cycles déjà avancés par le bus dans `Jit.C
 | SH-1 du bloc CD Saturn | Même fichier ; `Hardware/Memory/Services/Saturn.Memory.Mapping.SH1.cs` | Exécution par `Sh2Core` avec périphériques `Sh7034<Sh1ExternalBus>` ; conserver cette distinction cœur/périphériques |
 | SH7095 du 32X | `SegaEmu/Machines/ThirtyTwoX/Hardware/Mega32X.cs` | Deux `Sh7095`, distincts de l’implémentation `CPU/Hitachi/SH2` utilisée par Saturn |
 | SH-4 Dreamcast | `SegaEmu/Machines/Dreamcast/Dreamcast.Machine.cs` | `Sh4` et configuration Dreamcast existante ; ne pas supprimer son MMU ni ses contrôles de blocs |
-| ARM7DI audio | `Chips/Audio/Yamaha/AICA/Services/AicaMachine.cs` | `ConfigureArm7()` sélectionne `Arm7Di.UseDynarec` |
+| ARM7DI audio | `Chips/Audio/Yamaha/AICA/Services/Aica.Machine.cs` | `ConfigureArm7()` sélectionne `Arm7Di.UseDynarec` |
 | DSP AICA | Même fichier | `ConfigureDsp()` et invalidation `AicaDsp.State.Dirty` |
 | DSP SCU | `SegaEmu/Machines/Saturn/Saturn.Machine.cs` ; `Chips/Controllers/Yamaha/SCU/Services/Dsp/Execution/Scu.Dsp.Execution.cs` | Choix de moteur par architecture hôte ; horloge DSP et DMA partagés dans `ExecuteSlice()` |
 | DSP SCSP | `Chips/Audio/Yamaha/SCSP/Services/Dsp/Scsp.Dsp.Dynarec.cs` ; `SegaEmu/Machines/Saturn/SaturnScspHost.cs` | Moteurs audio et DSP distincts ; leur cycle de vie doit être suivi séparément |
@@ -4554,7 +4554,7 @@ L’inventaire suivant définit les fichiers proposés, pas des raccordements ap
   - [x] Modifier ici `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Machine.cs` et les raccordements concernés : conserver les décisions de configuration existantes.
 - [x] ARM7DI de l'AICA.
   - [x] Créer ici le frontend et les traductions IR sous `src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/`, distincts de l'ARM26, avec son pipeline et ses banques.
-  - [x] Modifier ici `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/AicaMachine.cs` : sélection du moteur, notifications et fermeture du CPU possédé.
+  - [x] Modifier ici `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Aica.Machine.cs` : sélection du moteur, notifications et fermeture du CPU possédé.
 - [x] Samsung SSP1601 du SVP.
   - [x] Créer ici le frontend et les traductions IR sous `src/RetroMediaLab.Chips/CPU/Samsung/SSP1601/`, avec les registres et RAM de son contexte réel.
   - [x] Modifier ici `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Cartridge/Svp.cs` : choix du moteur, budgets et invalidation du code concerné.
@@ -4562,7 +4562,7 @@ L’inventaire suivant définit les fichiers proposés, pas des raccordements ap
   - [x] Créer ici le frontend et les traductions IR sous `src/RetroMediaLab.Chips/Controllers/Yamaha/SCU/` : instructions parallèles, DMA, branchements retardés, contexte et invalidation de RAM programme.
   - [x] Créer ici le frontend et les traductions IR sous `src/RetroMediaLab.Chips/Audio/Yamaha/SCSP/` : programme DSP, arithmétique et chemin audio existants.
   - [x] Créer ici le frontend et les traductions IR sous `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/` : programme DSP et invalidation `Dirty` existante.
-  - [x] Modifier ici les consommateurs de `AicaMachine.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Saturn/` pour atteindre ces frontends et fermer leurs sessions.
+  - [x] Modifier ici les consommateurs de `Aica.Machine.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Saturn/` pour atteindre ces frontends et fermer leurs sessions.
 
 Le R6785 reste distingué : l'état actuel contient des commandes et une RAM de téléchargement, mais aucun décodeur de son ISA n'a été identifié. Aucun jeu d'instructions, firmware ou résultat DSP ne sera inventé pour le présenter artificiellement comme raccordé.
 
@@ -38584,7 +38584,7 @@ InvalidatePortableCode();
 
 Conserver toutes les initialisations matérielles de `Reset()` et tous les helpers d’interruption, de banque, de lecture et d’écriture. Supprimer le dernier bloc `#if !ARM7_DYNAREC_NONE` du fichier, allant des anciens pointeurs `UpdateCpsrEntry` jusqu’à `MsrDo()` inclus : leurs consommateurs étaient les anciens compilateurs supprimés ci-dessous. Le frontend froid appelle directement `ExecuteInstruction(..., readOpcode: false)` ; il n’utilise aucun des anciens points d’entrée natifs.
 
-### Modifier `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/AicaMachine.cs`
+### Modifier `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Aica.Machine.cs`
 
 Remplacer `ConfigureArm7()` par :
 
@@ -40633,7 +40633,7 @@ internal sealed unsafe partial class Sh4AddressSpace
   - [x] Créer dans ce document `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Jit.Capture.cs` avec la capture des mots réellement acquis par le décodeur, leur identité et les dépendances des pages de code.
   - [x] Remplacer dans ce document `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.RecompilerDriver.cs` par le pilote effectif du moteur commun, avec Run, Initialize, ResetCache et Terminate et leur libération dans finally.
   - [x] Modifier dans ce document les fichiers de gestion des blocs et des écritures mémoire SH-4 pour invalider les bindings communs tout en conservant les protections RAM et les notifications existantes.
-  - [x] Modifier dans ce document `Sh4Execution.cs`, les fabriques SH-4 et les consommateurs Dreamcast, puis déclarer la suppression complète des anciens backends et de leurs consommateurs devenus inutiles.
+  - [x] Modifier dans ce document `Sh4.Execution.cs`, les fabriques SH-4 et les consommateurs Dreamcast, puis déclarer la suppression complète des anciens backends et de leurs consommateurs devenus inutiles.
   - [x] Compléter dans ce document la traduction native FMA et des conversions typées, en retirant leurs chemins protégés temporaires lorsque les conditions natives sont satisfaites.
 
 ### Suite ordonnée — code ROM derrière le bus matériel
@@ -42022,7 +42022,7 @@ Conserver les identifiants de registres, les paramètres typés et les métadonn
 - [x] Modifier dans le document `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interface.cs` pour retirer la table FPCB du stockage du contexte.
 - [x] Modifier dans le document `Sh4.Virtual.Memory.Windows.cs`, `Sh4.Virtual.Memory.Posix.cs` et `Sh4.Machine.Memory.Map.cs` pour allouer et engager le seul stockage du contexte.
 - [x] Supprimer dans le manifeste `Memory/AddressSpace/Sh4.Address.Space.Compilation.cs` après remplacement de ses derniers consommateurs.
-- [x] Modifier dans le document `Sh4Execution.cs` pour faire passer ResetCompiledBlocks par le nouveau pilote.
+- [x] Modifier dans le document `Sh4.Execution.cs` pour faire passer ResetCompiledBlocks par le nouveau pilote.
 
 ### Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interface.cs`
 
@@ -42099,7 +42099,7 @@ public static void AllocateNativeControlBlock()
 
 Les méthodes de remplissage FPCB et de reprise des défauts de sa réservation disparaissent. Les deux recherches de pointeur constant du pilote utilisent désormais TryGetDirectCodeView(), déjà proposée, après leur traduction d’adresse existante. Les appels à ReadConstant()/WriteConstant() de l’ancien backend ne subsistent pas dans le nouveau pilote.
 
-### Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4Execution.cs`
+### Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Execution.cs`
 
 Remplacer le bloc conditionnel définissant ResetCompiledBlocks() par :
 
@@ -47039,7 +47039,7 @@ internal static unsafe partial class AicaDsp
 }
 ```
 
-### Modifier `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/AicaMachine.cs`
+### Modifier `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Aica.Machine.cs`
 
 Remplacer ConfigureDsp() par :
 
@@ -47774,7 +47774,7 @@ Ce tableau regroupe les fichiers des blocs de code, les suppressions intégrales
 | `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Contracts/Aica.Dsp.Instruction.cs` | Renommer depuis src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Contracts/AicaDspInstruction.cs | 95 |
 | `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Contracts/Aica.Dsp.Registers.cs` | Renommer depuis src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Contracts/AicaDspRegisters.cs | 95 |
 | `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Contracts/Aica.Dsp.State.cs` | Renommer depuis src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Contracts/AicaDspState.cs | 95 |
-| `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/AicaMachine.cs` | Modifier | 86, 95 |
+| `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Aica.Machine.cs` | Modifier | 86, 95 |
 | `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Dsp/Aica.Dsp.Decoder.cs` | Renommer depuis src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Dsp/AicaDsp.Decoder.cs | 95 |
 | `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Dsp/Aica.Dsp.Dynarec.cs` | Renommer depuis src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Dsp/AicaDsp.Dynarec.cs ; remplacer le contenu | 95 |
 | `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Dsp/Aica.Dsp.IR.Compiler.cs` | Créer | 95 |
@@ -47958,7 +47958,7 @@ Ce tableau regroupe les fichiers des blocs de code, les suppressions intégrales
 | `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X86Compiler.Opcodes.cs` | Supprimer | 88 |
 | `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X86RegisterAllocator.cs` | Supprimer | 88 |
 | `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.XbyakBaseCompiler.cs` | Supprimer | 88 |
-| `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4Execution.cs` | Modifier | 88 |
+| `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Execution.cs` | Modifier | 88 |
 | `src/RetroMediaLab.Chips/CPU/Hitachi/SH7095/Services/Sh7095.cs` | Modifier | 85 |
 | `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Constants/Cpu.80186.Jit.Constants.cs` | Créer | 18 |
 | `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Services/Cpu80186.cs` | Modifier | 21 |

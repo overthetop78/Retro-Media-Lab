@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
@@ -8,14 +8,14 @@ public sealed partial class Hd63463
     {
         if (DmaMode && !_recordDmaDone && !_readyBuffers[_diskBuffer])
         {
-            Finish(C.DataOverrun);
+            Finish(Hd63463Constants.DataOverrun);
             return;
         }
         _betweenRecords = false;
         if (!StoreOrCompareFragment(_diskBuffer)) return;
         _readyBuffers[_diskBuffer] = false;
-        _diskBuffer = (_diskBuffer + 1) % C.BufferCount;
-        _recordOffset += C.SectorBytes;
+        _diskBuffer = (_diskBuffer + 1) % Hd63463Constants.BufferCount;
+        _recordOffset += Hd63463Constants.SectorBytes;
         if (_recordOffset == RecordBytes)
         {
             RecordAccessCompleted();

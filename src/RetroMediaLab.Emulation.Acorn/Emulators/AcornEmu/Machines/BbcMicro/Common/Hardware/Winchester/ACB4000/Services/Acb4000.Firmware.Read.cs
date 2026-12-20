@@ -1,7 +1,4 @@
-using B = RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants.Aic300RegisterConstants;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000AicFirmwareConstants;
-using R = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
-using S = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
+using Acb4000AicFirmwareConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000AicFirmwareConstants;
 using Read = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ReadSequencerConstants;
 using Write = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000WriteSequencerConstants;
 using BusTime = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000BusConstants;
@@ -16,26 +13,26 @@ public sealed partial class Acb4000
     private void BeginNativeReadBuffer()
     {
         _nativeReadOperation = true;
-        _sequencerBuffer.TryWrite(B.ResetControl, 0);
-        _sequencerBuffer.TryWrite(B.DmaControl, Acb4000FirmwareBufferConstants.HostReadPreparation);
-        _aic.Sequencer.WriteOperation((byte)(_aic.Sequencer.ReadOperation() & Read.ReadOperationMask));
+        _sequencerBuffer.TryWrite((byte)Aic300Register.ResetControl, 0);
+        _sequencerBuffer.TryWrite((byte)Aic300Register.DmaControl, Acb4000FirmwareBufferConstants.HostReadPreparation);
+        _aic.SequencerWriteOperation((byte)(_aic.SequencerReadOperation() & Read.ReadOperationMask));
     }
 
     private void MaintainNativeReadCounter()
     {
-        var sequencer = _aic.Sequencer;
+        var controller = _aic;
         if (_stage is not (Acb4000Stage.Read or Acb4000Stage.Write or Acb4000Stage.Format)
-            || sequencer.State != Read.DataState || !sequencer.TransferEnabled || sequencer.CarryInhibited) return;
+            || controller.SequencerState != Read.DataState || !controller.SequencerTransferEnabled || controller.SequencerCarryInhibited) return;
         // Carry belongs to the serial field counter, not the later RAM completion.
-        var transferred = sequencer.FieldDataByteCount;
+        var transferred = controller.SequencerFieldDataByteCount;
         if (transferred >= (ulong)BlockSize || (ulong)BlockSize - transferred <= Read.DataChunkBytes) return;
-        sequencer.WriteOperation((byte)(sequencer.ReadOperation() | S.InhibitCarry));
+        controller.SequencerWriteOperation((byte)(controller.SequencerReadOperation() | (byte)Aic010OperationControl.InhibitCarry));
     }
 
     private void BeginNativeDataRead()
     {
-        _sequencerBuffer.TryWrite(B.WritePointerLow, 0);
-        _sequencerBuffer.TryWrite(B.WritePointerHigh, 0);
+        _sequencerBuffer.TryWrite((byte)Aic300Register.WritePointerLow, 0);
+        _sequencerBuffer.TryWrite((byte)Aic300Register.WritePointerHigh, 0);
         _readChannel.BeginDataRead();
     }
 

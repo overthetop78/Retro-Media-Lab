@@ -630,7 +630,7 @@ public sealed partial class DreamcastBootTests
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
         var ta = typeof(Sh4FirmwareContext).Assembly.GetType(
-            "RetroMediaLab.Chips.Video.NEC.PowerVr2.PowerVr2Ta", throwOnError: true)!;
+            "RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PowerVr2Ta", throwOnError: true)!;
         var context = ta.GetField("CurrentContext", flags)!.GetValue(null);
         Assert.NotNull(context);
         using var stream = new MemoryStream();

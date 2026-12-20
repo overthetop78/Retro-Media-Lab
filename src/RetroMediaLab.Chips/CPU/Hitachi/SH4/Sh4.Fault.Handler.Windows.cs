@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
@@ -96,7 +95,7 @@ internal static unsafe class Sh4WindowsFaultHandler
             return true;
         if (Sh4BlockManager.HandleRamWriteAccess(address))
             return true;
-        if (PvrTextureCache.VramLockedWrite((byte*)address))
+        if (Sh4DreamcastRuntime.AddressSpace.ExternalMemoryMap.HandlePeripheralWriteFault(address))
             return true;
 
         ReadContext(exception, ref context);

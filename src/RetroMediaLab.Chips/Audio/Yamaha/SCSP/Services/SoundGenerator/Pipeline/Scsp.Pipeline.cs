@@ -151,9 +151,9 @@ public sealed partial class Scsp
                 return;
 
             if (slot.Regs.Pcm8b == 0)
-                slot.State.Wave = (ushort)SoundCpuReadWord(addr & ~1u);
+                slot.State.Wave = (ushort)ReadSoundBusWord(addr & ~1u);
             else
-                slot.State.Wave = (ushort)(SoundCpuReadByte(addr) << 8);
+                slot.State.Wave = (ushort)(ReadSoundBusByte(addr) << 8);
 
             slot.State.Output = (short)slot.State.Wave;
         }

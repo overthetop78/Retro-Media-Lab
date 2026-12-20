@@ -1,7 +1,7 @@
-using C = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Constants;
-using N = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186JitConstants;
-using T = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Timings;
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Cpu80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Constants;
+using Cpu80186JitConstants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186JitConstants;
+using Cpu80186Timings = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Timings;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Jit;
 
 namespace RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
 
@@ -14,22 +14,22 @@ public sealed partial class Cpu80186
             private int MemoryInstruction(byte opcode, byte modrm, OperandRef operand)
             {
                 bool word = (opcode & 1) != 0;
-                int index = modrm >> C.ModRmOperationShift & C.RegisterMask;
+                int index = modrm >> Cpu80186Constants.ModRmOperationShift & Cpu80186Constants.RegisterMask;
                 switch (opcode)
                 {
                     case 0x62:
                     {
                         if (operand.IsRegister)
                         {
-                            RaiseIf(Const(1), C.InvalidOpcodeVector, false, T.ExceptionDecode);
-                            return T.ExceptionDecode;
+                            RaiseIf(Const(1), Cpu80186Constants.InvalidOpcodeVector, false, Cpu80186Timings.ExceptionDecode);
+                            return Cpu80186Timings.ExceptionDecode;
                         }
-                        J.Value bound = SignedWord(Register(index));
-                        J.Value lower = SignedWord(ReadOperandWord(operand, 0));
-                        J.Value upper = SignedWord(ReadOperandWord(operand, C.StackWordBytes));
-                        RaiseIf(Or(Binary(J.IrOp.LessSigned, bound, lower), Binary(J.IrOp.LessSigned, upper, bound)),
-                            C.BoundsVector, false, T.Bounds);
-                        return T.Bounds;
+                        Dynarec.Value bound = SignedWord(Register(index));
+                        Dynarec.Value lower = SignedWord(ReadOperandWord(operand, 0));
+                        Dynarec.Value upper = SignedWord(ReadOperandWord(operand, Cpu80186Constants.StackWordBytes));
+                        RaiseIf(Or(Binary(Dynarec.IrOp.LessSigned, bound, lower), Binary(Dynarec.IrOp.LessSigned, upper, bound)),
+                            Cpu80186Constants.BoundsVector, false, Cpu80186Timings.Bounds);
+                        return Cpu80186Timings.Bounds;
                     }
                     case 0x69:
                     case 0x6b:
@@ -37,76 +37,76 @@ public sealed partial class Cpu80186
                     case 0x84:
                     case 0x85:
                     {
-                        J.Value left = ReadOperand(operand, word);
+                        Dynarec.Value left = ReadOperand(operand, word);
                         Alu(4, left, ReadRegister(index, word), word);
-                        return operand.IsRegister ? T.RegisterAlu : T.MemoryAlu;
+                        return operand.IsRegister ? Cpu80186Timings.RegisterAlu : Cpu80186Timings.MemoryAlu;
                     }
                     case 0x86:
                     case 0x87:
                     {
-                        J.Value value = ReadOperand(operand, word);
+                        Dynarec.Value value = ReadOperand(operand, word);
                         WriteOperand(operand, ReadRegister(index, word), word);
                         WriteRegister(index, value, word);
-                        return operand.IsRegister ? T.RegisterExchange : T.MemoryExchange;
+                        return operand.IsRegister ? Cpu80186Timings.RegisterExchange : Cpu80186Timings.MemoryExchange;
                     }
                     case >= 0x88 and <= 0x8b:
                         if ((opcode & 2) == 0) WriteOperand(operand, ReadRegister(index, word), word);
                         else WriteRegister(index, ReadOperand(operand, word), word);
-                        return operand.IsRegister ? T.RegisterMove
-                            : (opcode & 2) != 0 ? T.MemoryToRegisterMove : T.RegisterToMemoryMove;
+                        return operand.IsRegister ? Cpu80186Timings.RegisterMove
+                            : (opcode & 2) != 0 ? Cpu80186Timings.MemoryToRegisterMove : Cpu80186Timings.RegisterToMemoryMove;
                     case 0x8c:
                     case 0x8e:
-                        if (index >= N.SegmentCount || opcode == 0x8e && index == C.Cs)
+                        if (index >= Cpu80186JitConstants.SegmentCount || opcode == 0x8e && index == Cpu80186Constants.Cs)
                         {
-                            RaiseIf(Const(1), C.InvalidOpcodeVector, false, T.ExceptionDecode);
-                            return T.ExceptionDecode;
+                            RaiseIf(Const(1), Cpu80186Constants.InvalidOpcodeVector, false, Cpu80186Timings.ExceptionDecode);
+                            return Cpu80186Timings.ExceptionDecode;
                         }
                         if (opcode == 0x8c) WriteOperand(operand, Segment(index), true);
                         else
                         {
                             Segment(index, ReadOperand(operand, true));
-                            Store(N.Word.InterruptDelay, Const(1));
-                            Store(N.Word.SuppressSingleStep, Const(1));
+                            Store(Cpu80186JitConstants.Word.InterruptDelay, Const(1));
+                            Store(Cpu80186JitConstants.Word.SuppressSingleStep, Const(1));
                         }
-                        return operand.IsRegister ? T.RegisterMove
-                            : opcode == 0x8c ? T.SegmentToMemoryMove : T.MemoryToRegisterMove;
+                        return operand.IsRegister ? Cpu80186Timings.RegisterMove
+                            : opcode == 0x8c ? Cpu80186Timings.SegmentToMemoryMove : Cpu80186Timings.MemoryToRegisterMove;
                     case 0x8d:
-                        if (operand.IsRegister) RaiseIf(Const(1), C.InvalidOpcodeVector, false, T.EffectiveAddress);
+                        if (operand.IsRegister) RaiseIf(Const(1), Cpu80186Constants.InvalidOpcodeVector, false, Cpu80186Timings.EffectiveAddress);
                         else Register(index, operand.Offset);
-                        return T.EffectiveAddress;
+                        return Cpu80186Timings.EffectiveAddress;
                     case 0x8f:
                         if (index != 0)
                         {
-                            RaiseIf(Const(1), C.InvalidOpcodeVector, false, T.ExceptionDecode);
-                            return T.ExceptionDecode;
+                            RaiseIf(Const(1), Cpu80186Constants.InvalidOpcodeVector, false, Cpu80186Timings.ExceptionDecode);
+                            return Cpu80186Timings.ExceptionDecode;
                         }
                         WriteOperand(operand, Pop(), true);
-                        return operand.IsRegister ? T.RegisterPop : T.MemoryPop;
+                        return operand.IsRegister ? Cpu80186Timings.RegisterPop : Cpu80186Timings.MemoryPop;
                     case 0xc4:
                     case 0xc5:
                         if (operand.IsRegister)
                         {
-                            RaiseIf(Const(1), C.InvalidOpcodeVector, false, T.ExceptionDecode);
-                            return T.ExceptionDecode;
+                            RaiseIf(Const(1), Cpu80186Constants.InvalidOpcodeVector, false, Cpu80186Timings.ExceptionDecode);
+                            return Cpu80186Timings.ExceptionDecode;
                         }
                         Register(index, ReadOperandWord(operand, 0));
-                        Segment(opcode == 0xc4 ? C.Es : C.Ds, ReadOperandWord(operand, C.StackWordBytes));
-                        return T.PointerLoad;
+                        Segment(opcode == 0xc4 ? Cpu80186Constants.Es : Cpu80186Constants.Ds, ReadOperandWord(operand, Cpu80186Constants.StackWordBytes));
+                        return Cpu80186Timings.PointerLoad;
                     case 0xc6:
                     case 0xc7:
                         if (index != 0)
                         {
-                            RaiseIf(Const(1), C.InvalidOpcodeVector, false, T.ExceptionDecode);
-                            return T.ExceptionDecode;
+                            RaiseIf(Const(1), Cpu80186Constants.InvalidOpcodeVector, false, Cpu80186Timings.ExceptionDecode);
+                            return Cpu80186Timings.ExceptionDecode;
                         }
                         WriteOperand(operand, word ? FetchWord() : Fetch(), word);
-                        return operand.IsRegister ? word ? T.WordImmediateMove : T.ByteImmediateMove
-                            : word ? T.WordImmediateMemoryMove : T.ByteImmediateMemoryMove;
+                        return operand.IsRegister ? word ? Cpu80186Timings.WordImmediateMove : Cpu80186Timings.ByteImmediateMove
+                            : word ? Cpu80186Timings.WordImmediateMemoryMove : Cpu80186Timings.ByteImmediateMemoryMove;
                     case >= 0xd8 and <= 0xdf:
                         if (!operand.IsRegister) ReadOperand(operand, true);
-                        return T.Escape;
+                        return Cpu80186Timings.Escape;
                     default:
-                        throw new InvalidOperationException(N.StateError);
+                        throw new InvalidOperationException(Cpu80186JitConstants.StateError);
                 }
             }
         }

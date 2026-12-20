@@ -1,6 +1,7 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -12,23 +13,23 @@ public sealed partial class CpuArm26
         if (!_pipelineReady)
             RefillPipeline();
 
-        if (bus.Fiq && (_status & C.FiqDisable) == 0)
+        if (bus.Fiq && (_status & Arm26Constants.FiqDisable) == 0)
         {
             EnterException(
-                C.FiqVector,
+                Arm26Constants.FiqVector,
                 Arm26Mode.Fiq,
-                _address + C.ExceptionReturnOffset,
+                _address + Arm26Constants.ExceptionReturnOffset,
                 maskFiq: true);
 
             return;
         }
 
-        if (bus.Irq && (_status & C.IrqDisable) == 0)
+        if (bus.Irq && (_status & Arm26Constants.IrqDisable) == 0)
         {
             EnterException(
-                C.IrqVector,
+                Arm26Constants.IrqVector,
                 Arm26Mode.Irq,
-                _address + C.ExceptionReturnOffset);
+                _address + Arm26Constants.ExceptionReturnOffset);
 
             return;
         }
@@ -38,10 +39,10 @@ public sealed partial class CpuArm26
         if (_prefetchAborts[0])
         {
             EnterException(
-                C.PrefetchAbortVector,
+                Arm26Constants.PrefetchAbortVector,
                 Arm26Mode.Supervisor,
                 InstructionAddress +
-                C.ExceptionReturnOffset);
+                Arm26Constants.ExceptionReturnOffset);
 
             return;
         }
@@ -55,19 +56,19 @@ public sealed partial class CpuArm26
         _prefetchAborts[0] = _prefetchAborts[1];
 
         _prefetchAborts[1] = !ReadWord(
-            (_address + C.OperandPcOffset) & C.AddressMask,
+            (_address + Arm26Constants.OperandPcOffset) & Arm26Constants.AddressMask,
             _nextFetchSequential,
             Mode == Arm26Mode.User,
             true,
             out _pipeline[1]);
 
         _nextFetchSequential = true;
-        _address = (_address + C.WordBytes) & C.AddressMask;
+        _address = (_address + Arm26Constants.WordBytes) & Arm26Constants.AddressMask;
 
         Instructions++;
 
         var condition =
-            (ArmCondition)(instruction >> C.ConditionShift);
+            (ArmCondition)(instruction >> Arm26Constants.ConditionShift);
 
         if (condition != ArmCondition.Always &&
             !ConditionPassed(condition))
@@ -87,20 +88,20 @@ public sealed partial class CpuArm26
     {
         instruction = 0;
         if (!_pipelineReady) RefillPipeline();
-        if (bus.Fiq && (_status & C.FiqDisable) == 0)
+        if (bus.Fiq && (_status & Arm26Constants.FiqDisable) == 0)
         {
-            EnterException(C.FiqVector, Arm26Mode.Fiq, _address + C.ExceptionReturnOffset, maskFiq: true);
+            EnterException(Arm26Constants.FiqVector, Arm26Mode.Fiq, _address + Arm26Constants.ExceptionReturnOffset, maskFiq: true);
             return false;
         }
-        if (bus.Irq && (_status & C.IrqDisable) == 0)
+        if (bus.Irq && (_status & Arm26Constants.IrqDisable) == 0)
         {
-            EnterException(C.IrqVector, Arm26Mode.Irq, _address + C.ExceptionReturnOffset);
+            EnterException(Arm26Constants.IrqVector, Arm26Mode.Irq, _address + Arm26Constants.ExceptionReturnOffset);
             return false;
         }
         InstructionAddress = _address;
         if (_prefetchAborts[0])
         {
-            EnterException(C.PrefetchAbortVector, Arm26Mode.Supervisor, InstructionAddress + C.ExceptionReturnOffset);
+            EnterException(Arm26Constants.PrefetchAbortVector, Arm26Mode.Supervisor, InstructionAddress + Arm26Constants.ExceptionReturnOffset);
             return false;
         }
         instruction = _pipeline[0];
@@ -108,10 +109,10 @@ public sealed partial class CpuArm26
         _deferredOperandMode = null;
         _pipeline[0] = _pipeline[1];
         _prefetchAborts[0] = _prefetchAborts[1];
-        _prefetchAborts[1] = !ReadWord((_address + C.OperandPcOffset) & C.AddressMask,
+        _prefetchAborts[1] = !ReadWord((_address + Arm26Constants.OperandPcOffset) & Arm26Constants.AddressMask,
             _nextFetchSequential, Mode == Arm26Mode.User, true, out _pipeline[1]);
         _nextFetchSequential = true;
-        _address = (_address + C.WordBytes) & C.AddressMask;
+        _address = (_address + Arm26Constants.WordBytes) & Arm26Constants.AddressMask;
         Instructions++;
         return true;
     }
@@ -119,10 +120,10 @@ public sealed partial class CpuArm26
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool InstructionConditionPassed(uint instruction)
     {
-        var condition = (ArmCondition)(instruction >> C.ConditionShift);
+        var condition = (ArmCondition)(instruction >> Arm26Constants.ConditionShift);
         return condition == ArmCondition.Always || ConditionPassed(condition);
     }
 
     private bool ConditionPassed(ArmCondition condition) =>
-        (C.GetConditionMask((int)condition) & (1u << (int)(_status >> C.ConditionShift))) != 0;
+        (Arm26Constants.GetConditionMask((int)condition) & (1u << (int)(_status >> Arm26Constants.ConditionShift))) != 0;
 }

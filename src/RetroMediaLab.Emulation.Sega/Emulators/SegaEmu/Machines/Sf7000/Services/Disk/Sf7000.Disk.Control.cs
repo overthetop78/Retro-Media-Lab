@@ -1,9 +1,8 @@
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Contracts;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Constants.Sf7000DiskConstants;
 using System.IO;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.UPD765A.Services;
 using TrackEncodingAttributeKeys = RetroMediaLab.Emulation.Constants.EmulationDiskEncoding;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Disk;
 
@@ -41,9 +40,9 @@ internal sealed partial class Sf7000DiskDrive
     {
         if (unit != 0) return 0;
         byte status = 0;
-        if (_cylinder == 0) status |= C.TrackZeroPin;
-        if (_motor && _image is not null) status |= C.ReadyPin;
-        if (IsReadOnly) status |= C.WriteProtectedPin;
+        if (_cylinder == 0) status |= (byte)Upd765DrivePins.TrackZero;
+        if (_motor && _image is not null) status |= (byte)Upd765DrivePins.Ready;
+        if (IsReadOnly) status |= (byte)Upd765DrivePins.WriteProtected;
         return status;
     }
 

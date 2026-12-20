@@ -1,0 +1,103 @@
+using BbcMicroStateConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.BbcMicroStateConstants;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Contracts;
+
+namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.ModelA;
+
+internal sealed partial class BbcMicroModelABoard
+{
+    private long _reservedMasterClockWakeTick = long.MaxValue;
+
+    // Les assemblages optionnels non raccordés ne proposent pas de sauvegarde partielle.
+    public Type? StateType => !_winchester.Enabled ? typeof(BbcMicroState) : null;
+
+    public object CaptureState()
+    {
+        if (StateType is null) throw new NotSupportedException();
+        return new BbcMicroState
+        {
+            Version = BbcMicroStateConstants.Version,
+            Tube = null,
+            Turbo = null,
+            MasterMemory = null,
+            MasterClock = null,
+            Pointer = _pointer?.CaptureState(),
+            PointerWakeTick = _pointerWakeTick,
+            Ram = (byte[])_ram.Clone(),
+            PlusMemory = null,
+            CyclesPerFrame = _cyclesPerFrame,
+            Cpu = Cpu.CaptureState(),
+            SystemVia = _via.CaptureState(),
+            UserVia = _userVia?.CaptureState(),
+            Adc = _adc?.CaptureState(),
+            Keyboard = _keyboard.CaptureState(),
+            SidewaysRam = _roms.CaptureState(),
+            MemoryExtension = _memoryExtension.CaptureState(),
+            Audio = _audio.CaptureState(),
+            Video = Video.CaptureState(),
+            Serial = _serial.CaptureState(),
+            Tape = _tape.CaptureState(),
+            Disks = _disks.CaptureState(),
+            Econet = _econet.CaptureState(),
+            MasterClockWakeTick = _reservedMasterClockWakeTick,
+            WinchesterWakeTick = _winchesterWakeTick,
+            AdcWakeTick = _adcWakeTick,
+            FireInputs = _fireInputs,
+            TapeClockRequired = _tapeClockRequired,
+            Latch = _latch,
+            SoundDataBus = _soundDataBus,
+            KeyboardColumn = _keyboardColumn,
+            Ticks = _ticks,
+            NextFrame = _nextFrame,
+            Break = _break,
+            InterruptSources = _interruptSources,
+            NmiSources = _nmiSources,
+            ViaTrailingEdgePending = _viaTrailingEdgePending,
+        };
+    }
+
+    public void RestoreState(object state)
+    {
+        if (StateType is null) throw new NotSupportedException();
+        if (state is not BbcMicroState saved || saved.Version is < 0 or > BbcMicroStateConstants.Version
+            || saved.Tube is not null
+            || saved.Turbo is not null
+            || saved.MasterMemory is not null
+            || saved.MasterClock is not null
+            || (_pointer is null) != (saved.Pointer is null)
+            || saved.Ram?.Length != _ram.Length
+            || saved.CyclesPerFrame != _cyclesPerFrame || (_userVia is null) != (saved.UserVia is null)
+            || (_adc is null) != (saved.Adc is null) || saved.PlusMemory is not null)
+            throw new ArgumentException(nameof(state));
+        saved.Ram.CopyTo(_ram, 0);
+        _ticks = saved.Ticks;
+        _pointer?.RestoreState(saved.Pointer!);
+        _pointerWakeTick = saved.PointerWakeTick;
+        _roms.RestoreState(saved.SidewaysRam);
+        _memoryExtension.RestoreState(saved.MemoryExtension);
+        _keyboard.RestoreState(saved.Keyboard);
+        _via.RestoreState(saved.SystemVia);
+        if (_userVia is not null) _userVia.RestoreState(saved.UserVia!);
+        if (_adc is not null) _adc.RestoreState(saved.Adc!);
+        _audio.RestoreState(saved.Audio);
+        Video.RestoreState(saved.Video);
+        _serial.RestoreState(saved.Serial);
+        _tape.RestoreState(saved.Tape);
+        _disks.RestoreState(saved.Disks);
+        _econet.RestoreState(saved.Econet);
+        _reservedMasterClockWakeTick = saved.MasterClockWakeTick;
+        _winchesterWakeTick = saved.WinchesterWakeTick;
+        _adcWakeTick = saved.AdcWakeTick;
+        _fireInputs = saved.FireInputs;
+        _tapeClockRequired = saved.TapeClockRequired;
+        _latch = saved.Latch;
+        _soundDataBus = saved.SoundDataBus;
+        _keyboardColumn = saved.KeyboardColumn;
+        _ticks = saved.Ticks;
+        _nextFrame = saved.NextFrame;
+        _break = saved.Break;
+        _interruptSources = saved.InterruptSources;
+        _nmiSources = saved.NmiSources;
+        _viaTrailingEdgePending = saved.ViaTrailingEdgePending;
+        Cpu.RestoreState(saved.Cpu);
+    }
+}

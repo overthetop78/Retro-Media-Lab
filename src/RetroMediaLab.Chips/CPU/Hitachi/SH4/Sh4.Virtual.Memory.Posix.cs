@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-public static unsafe partial class Sh4VirtualMemory
+internal static unsafe partial class Sh4VirtualMemory
 {
     private const int PosixNone = 0;
     private const int PosixRead = 1;
@@ -224,11 +224,11 @@ public static unsafe partial class Sh4VirtualMemory
         Sh4HostRuntime.Verify(unlocked);
     }
 
-    private static void CreateMappingsPosix(ReadOnlySpan<Mapping> mappings)
+    private static void CreateMappingsPosix(ReadOnlySpan<Sh4Machine.MemoryMapping> mappings)
     {
         for (int i = 0; i < mappings.Length; i++)
         {
-            ref readonly Mapping mapping = ref mappings[i];
+            ref readonly Sh4Machine.MemoryMapping mapping = ref mappings[i];
             if (mapping.MemorySize == 0)
                 continue;
 

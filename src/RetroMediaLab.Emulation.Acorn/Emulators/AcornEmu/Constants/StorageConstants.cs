@@ -1,6 +1,6 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Constants;
 using RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
-using S = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
+using EmulationMechanicalSoundConstants = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Dictionaries;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
@@ -108,7 +108,7 @@ internal static class StorageConstants
     /// <summary>Clé persistante du profil de bruitages mécaniques du lecteur.</summary>
     internal const string SoundProfileOption = "soundProfile";
     /// <summary>Clé persistante du volume des bruitages mécaniques du lecteur.</summary>
-    internal const string SoundVolumeOption = S.VolumeOption;
+    internal const string SoundVolumeOption = EmulationMechanicalSoundConstants.VolumeOption;
     /// <summary>Nombre de lecteurs de disquettes raccordables.</summary>
     internal const int DriveCount = 2;
 

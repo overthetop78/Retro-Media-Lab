@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
+using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Modules.Floppy.Enums;
 
 namespace RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Services;
 
@@ -60,9 +60,9 @@ public sealed partial class Upc82C711
 
     private void ApplyDataRate() => Floppy.DataRate = _rateControl switch
     {
-        0 => Upd765DataRate.Kbps500,
-        1 => _driveTypeHigh ? Upd765DataRate.Kbps300 : Upd765DataRate.Kbps250,
-        2 => Upd765DataRate.Kbps250,
-        _ => Upd765DataRate.Kbps1000
+        0 => FloppyControllerDataRate.Kbps500,
+        1 => _driveTypeHigh ? FloppyControllerDataRate.Kbps300 : FloppyControllerDataRate.Kbps250,
+        2 => FloppyControllerDataRate.Kbps250,
+        _ => FloppyControllerDataRate.Kbps1000
     };
 }

@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants.Aic300RegisterConstants;
+using Aic300RegisterConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants.Aic300RegisterConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Services;
 
@@ -98,7 +98,7 @@ public sealed partial class Aic300
     {
         CancelHostCycle();
         hostPending = hostLast = done = false;
-        dmaControl &= unchecked((byte)~(C.ReadLatch | C.WriteLatch));
+        dmaControl &= unchecked((byte)~(Aic300RegisterConstants.ReadLatch | Aic300RegisterConstants.WriteLatch));
         PublishHostOutputs();
     }
 

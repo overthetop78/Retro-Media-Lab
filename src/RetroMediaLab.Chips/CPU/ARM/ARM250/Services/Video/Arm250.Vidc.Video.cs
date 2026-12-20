@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250VidcConstants;
+using Arm250VidcConstants = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250VidcConstants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
@@ -40,16 +40,16 @@ public sealed partial class Arm250
             if (_x == HorizontalSyncEnd)
             {
                 RequestVideoData();
-                if (CursorRaster && _cursorFifo.Count < C.DmaWords / 2) CursorDmaRequest = true;
+                if (CursorRaster && _cursorFifo.Count < Arm250VidcConstants.DmaWords / 2) CursorDmaRequest = true;
             }
             var border = _x >= HorizontalBorderStart && _x < HorizontalBorderEnd &&
                 _line >= VerticalBorderStart && _line < VerticalBorderEnd;
             var active = DisplayRaster && _x >= HorizontalDisplayStart && _x < HorizontalDisplayEnd;
-            var color = active ? NextVideoColor() : _palette[C.BorderIndex];
+            var color = active ? NextVideoColor() : _palette[Arm250VidcConstants.BorderIndex];
             var cursorPen = NextCursorPixel();
             if (border)
             {
-                if (cursorPen != 0) color = _palette[C.BorderIndex + cursorPen];
+                if (cursorPen != 0) color = _palette[Arm250VidcConstants.BorderIndex + cursorPen];
                 DrawPixel(color, cursorPen);
             }
             _x++;
@@ -73,9 +73,9 @@ public sealed partial class Arm250
         {
             var width = HorizontalBorderEnd - HorizontalBorderStart;
             var height = VerticalBorderEnd - VerticalBorderStart;
-            _drawingWidth = width > 0 ? width * (HighResolutionMonochrome ? C.PixelBytes : 1) : C.DefaultWidth;
-            _drawingHeight = height > 0 ? height * (Interlaced ? C.HorizontalUnits : 1) : C.DefaultHeight;
-            var length = _drawingWidth * _drawingHeight * C.PixelBytes;
+            _drawingWidth = width > 0 ? width * (HighResolutionMonochrome ? Arm250VidcConstants.PixelBytes : 1) : Arm250VidcConstants.DefaultWidth;
+            _drawingHeight = height > 0 ? height * (Interlaced ? Arm250VidcConstants.HorizontalUnits : 1) : Arm250VidcConstants.DefaultHeight;
+            var length = _drawingWidth * _drawingHeight * Arm250VidcConstants.PixelBytes;
             if (_drawing.Length != length) _drawing = new byte[length];
             else Array.Clear(_drawing);
         }
@@ -102,7 +102,7 @@ public sealed partial class Arm250
 
         private void RequestVideoData()
         {
-            if (DisplayRaster && _videoWordsFetched < VideoWordsPerRaster && _videoFifo.Count <= C.VideoFifoWords - C.DmaWords)
+            if (DisplayRaster && _videoWordsFetched < VideoWordsPerRaster && _videoFifo.Count <= Arm250VidcConstants.VideoFifoWords - Arm250VidcConstants.DmaWords)
                 VideoDmaRequest = true;
         }
 
@@ -111,27 +111,27 @@ public sealed partial class Arm250
             if (_videoBits == 0)
             {
                 _videoFifo.TryTake(out _videoWord);
-                _videoBits = C.WordBits;
+                _videoBits = Arm250VidcConstants.WordBits;
                 _videoWordsTaken++;
-                if ((_videoWordsTaken & C.DmaRequestMask) == DmaTrigger) RequestVideoData();
+                if ((_videoWordsTaken & Arm250VidcConstants.DmaRequestMask) == DmaTrigger) RequestVideoData();
             }
             var pen = (int)(_videoWord & PixelMask);
             _videoWord >>= BitsPerPixel;
             _videoBits -= BitsPerPixel;
-            return BitsPerPixel == C.ByteBits ? _extendedPalette[pen] : _palette[pen];
+            return BitsPerPixel == Arm250VidcConstants.ByteBits ? _extendedPalette[pen] : _palette[pen];
         }
 
         private int NextCursorPixel()
         {
-            if (!CursorRaster || _x < CursorStart || _x >= CursorStart + C.CursorPixels) return 0;
+            if (!CursorRaster || _x < CursorStart || _x >= CursorStart + Arm250VidcConstants.CursorPixels) return 0;
             if (_cursorBits == 0)
             {
                 _cursorFifo.TryTake(out _cursorWord);
-                _cursorBits = C.WordBits;
+                _cursorBits = Arm250VidcConstants.WordBits;
             }
-            var pen = (int)(_cursorWord & ((1 << C.CursorBits) - 1));
-            _cursorWord >>= C.CursorBits;
-            _cursorBits -= C.CursorBits;
+            var pen = (int)(_cursorWord & ((1 << Arm250VidcConstants.CursorBits) - 1));
+            _cursorWord >>= Arm250VidcConstants.CursorBits;
+            _cursorBits -= Arm250VidcConstants.CursorBits;
             return pen;
         }
 
@@ -139,8 +139,8 @@ public sealed partial class Arm250
         {
             var x = _x - HorizontalBorderStart;
             var y = _line - VerticalBorderStart;
-            if (Interlaced) y = y * C.HorizontalUnits + _fieldParity;
-            var scale = HighResolutionMonochrome ? C.PixelBytes : 1;
+            if (Interlaced) y = y * Arm250VidcConstants.HorizontalUnits + _fieldParity;
+            var scale = HighResolutionMonochrome ? Arm250VidcConstants.PixelBytes : 1;
             x *= scale;
             if (x < 0 || x + scale > _drawingWidth || y < 0 || y >= _drawingHeight) return;
             for (var subpixel = 0; subpixel < scale; subpixel++)
@@ -148,13 +148,13 @@ public sealed partial class Arm250
                 var rgb = color;
                 if (HighResolutionMonochrome)
                 {
-                    if (cursorPen != 0) rgb = cursorPen == C.CursorWhitePen ? C.WhiteRgb : 0;
-                    else rgb = (((color >> C.BlueOutputShift) / C.PaletteScale >> subpixel) & 1) != 0 ? C.WhiteRgb : 0;
+                    if (cursorPen != 0) rgb = cursorPen == Arm250VidcConstants.CursorWhitePen ? Arm250VidcConstants.WhiteRgb : 0;
+                    else rgb = (((color >> Arm250VidcConstants.BlueOutputShift) / Arm250VidcConstants.PaletteScale >> subpixel) & 1) != 0 ? Arm250VidcConstants.WhiteRgb : 0;
                 }
-                var index = (y * _drawingWidth + x + subpixel) * C.PixelBytes;
+                var index = (y * _drawingWidth + x + subpixel) * Arm250VidcConstants.PixelBytes;
                 _drawing[index] = (byte)rgb;
-                _drawing[index + 1] = (byte)(rgb >> C.GreenOutputShift);
-                _drawing[index + 2] = (byte)(rgb >> C.BlueOutputShift);
+                _drawing[index + 1] = (byte)(rgb >> Arm250VidcConstants.GreenOutputShift);
+                _drawing[index + 2] = (byte)(rgb >> Arm250VidcConstants.BlueOutputShift);
                 _drawing[index + 3] = byte.MaxValue;
             }
         }

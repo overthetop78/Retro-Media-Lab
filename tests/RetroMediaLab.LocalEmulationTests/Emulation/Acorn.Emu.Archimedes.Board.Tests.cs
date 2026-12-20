@@ -1,14 +1,15 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Interfaces;
+using RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Enums;
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
+using RetroMediaLab.Chips.Video.VLSI.VL86C310.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Services;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using RetroMediaLab.Chips.CPU.ARM.ARM250.Modules.VLSI.MEMC.Common.Enums;
-using RetroMediaLab.Chips.CPU.ARM.ARM250.Modules.VLSI.VIDC.Common.Enums;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
 using System.Buffers.Binary;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Interfaces;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Services;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
 
 namespace RetroMediaLab.Tests.Emulation;
 
@@ -228,11 +229,42 @@ public sealed class AcornEmuArm26BoardTests
         Put(rom, 0x14, 0xe3a0105a);
         Put(rom, 0x18, 0xe5801000);
         Put(rom, 0x30, 0x02000000);
-        var machine = new ArchimedesMachine(rom, 4 << 20, (Arm26Model)processor, clock);
-        for (var instruction = 0; instruction < 10; instruction++) machine.Step();
-        Assert.Equal(0x5au, Read(machine, 0x02000000));
-        Assert.InRange(machine.ProgramCounter, 0x0380001cu, 0x03800024u);
-        Assert.True(machine.MasterTicks > 0);
+        IArmBus machine;
+        Action step;
+        Func<uint> programCounter;
+        Func<long> masterTicks;
+        IDisposable owner;
+        switch (processor)
+        {
+            case 0:
+                var arm2 = new ArchimedesMachine(rom, 4 << 20, cpuClockHz: clock);
+                (machine, step, programCounter, masterTicks, owner) =
+                    (arm2, arm2.Step, () => arm2.ProgramCounter, () => arm2.MasterTicks, arm2);
+                break;
+            case 1:
+                var arm250 = new RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Services.A3010Machine(rom, 4 << 20);
+                (machine, step, programCounter, masterTicks, owner) =
+                    (arm250, arm250.Step, () => arm250.ProgramCounter, () => arm250.MasterTicks, arm250);
+                break;
+            case 2:
+                var arm3 = new ArchimedesArm3Machine(rom, 4 << 20, cpuClockHz: clock);
+                (machine, step, programCounter, masterTicks, owner) =
+                    (arm3, arm3.Step, () => arm3.ProgramCounter, () => arm3.MasterTicks, arm3);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(processor));
+        }
+        try
+        {
+            for (var instruction = 0; instruction < 10; instruction++) step();
+            Assert.Equal(0x5au, Read(machine, 0x02000000));
+            Assert.InRange(programCounter(), 0x0380001cu, 0x03800024u);
+            Assert.True(masterTicks() > 0);
+        }
+        finally
+        {
+            owner.Dispose();
+        }
     }
 
     [Fact]
@@ -422,8 +454,8 @@ public sealed class AcornEmuArm26BoardTests
             {
                 foreach (var machine in new[] { reference, compiled })
                 {
-                    Write(machine, 0x03400000, ((uint)VidcRegister.HorizontalCycle << 24) | (511u << 14));
-                    Write(machine, 0x03400000, ((uint)VidcRegister.VerticalCycle << 24) | (311u << 14));
+                    Write(machine, 0x03400000, ((uint)Vl86C310Register.HorizontalCycle << 24) | (511u << 14));
+                    Write(machine, 0x03400000, ((uint)Vl86C310Register.VerticalCycle << 24) | (311u << 14));
                     Write(machine, 0x03400000, 0xe0000000u);
                 }
             }
@@ -558,7 +590,7 @@ public sealed class AcornEmuArm26BoardTests
     [InlineData((int)MemcRevision.Memc1A)]
     public void Arm3FastInternalClockDoesNotInheritTheArm2MemoryStretch(int revision)
     {
-        var machine = new ArchimedesMachine(Rom(), 4 << 20, processor: Arm26Model.Arm3,
+        var machine = new ArchimedesArm3Machine(Rom(), 4 << 20,
             cpuClockHz: 25000000, memoryRevision: (MemcRevision)revision);
         Read(machine, 0x03800000);
         var before = machine.MasterTicks;
@@ -575,13 +607,13 @@ public sealed class AcornEmuArm26BoardTests
         IAcornMachine host = machine;
         Assert.Null(host.VideoFramesPerSecond);
         Assert.Null(host.VideoFrameDurationSeconds);
-        void Timing(VidcRegister register, uint value) => Write(machine, 0x03400000, ((uint)register << 24) | (value << 14));
-        Timing(VidcRegister.HorizontalCycle, 511);
-        Timing(VidcRegister.VerticalCycle, 311);
-        Timing(VidcRegister.HorizontalBorderStart, 0);
-        Timing(VidcRegister.HorizontalBorderEnd, 400);
-        Timing(VidcRegister.VerticalBorderStart, 0);
-        Timing(VidcRegister.VerticalBorderEnd, 256);
+        void Timing(Vl86C310Register register, uint value) => Write(machine, 0x03400000, ((uint)register << 24) | (value << 14));
+        Timing(Vl86C310Register.HorizontalCycle, 511);
+        Timing(Vl86C310Register.VerticalCycle, 311);
+        Timing(Vl86C310Register.HorizontalBorderStart, 0);
+        Timing(Vl86C310Register.HorizontalBorderEnd, 400);
+        Timing(Vl86C310Register.VerticalBorderStart, 0);
+        Timing(Vl86C310Register.VerticalBorderEnd, 256);
         Write(machine, 0x03400000, interlace ? 0xe0000040u : 0xe0000000u);
         var clocksPerFrame = 1024 * 312 * 3 * (interlace ? 2 : 1);
         Assert.Equal(24000000d / clocksPerFrame, host.VideoFramesPerSecond!.Value, 8);
@@ -606,7 +638,7 @@ public sealed class AcornEmuArm26BoardTests
         return rom;
     }
     private static void Put(byte[] rom, int offset, uint word) => BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(offset), word);
-    private static uint Read(ArchimedesBoard machine, uint address)
+    private static uint Read(IArmBus machine, uint address)
     {
         Assert.True(machine.TryReadWord(address, false, false, false, out var value));
         return value;

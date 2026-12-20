@@ -1,6 +1,6 @@
-using RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Enums;
+using RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Contracts;
 using RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Interfaces;
-using C = RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Constants.Mc6847Constants;
+using Mc6847Constants = RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Constants.Mc6847Constants;
 
 namespace RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services;
 
@@ -36,14 +36,14 @@ public sealed partial class Mc6847 : IMc6847
             _mode = value;
             _timing.Graphics = (value & Mc6847Mode.Graphics) != 0;
             _address.Mode = value;
-            if (_displayValid && (changed & C.LiveModeMask) != 0)
+            if (_displayValid && (changed & Mc6847Constants.LiveModeMask) != 0)
             {
-                _displayPins = (_displayPins & C.LatchedModeMask) | (value & C.LiveModeMask);
+                _displayPins = (_displayPins & Mc6847Constants.LatchedModeMask) | (value & Mc6847Constants.LiveModeMask);
                 _pixels.Load(_displayData, _displayRow, _displayPins);
             }
             if (_fetchCount == 0)
             {
-                var start = C.ActiveHalfClockStart - C.AddressPreparationCells * Mc6847DataPath.GetPixelCount(value);
+                var start = Mc6847Constants.ActiveHalfClockStart - Mc6847Constants.AddressPreparationCells * Mc6847DataPath.GetPixelCount(value);
                 if (_timing.HalfClock < start) _nextFetchHalfClock = start;
             }
             UpdateOutput();

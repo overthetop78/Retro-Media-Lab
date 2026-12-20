@@ -3,7 +3,7 @@ using System.IO;
 using System.Security.Cryptography;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.Archimedes.Dictionaries;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Constants.ArchimedesModelConstants;
+using ArchimedesModelConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Constants.ArchimedesModelConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Functions;
 
@@ -22,8 +22,8 @@ internal static partial class ArchimedesMachineFunctions
         var hash = Convert.ToHexString(SHA1.HashData(bytes));
         AcornFirmware.BySha1.TryGetValue(hash, out var identity);
         return Slots(configuration).Select(slot => new EmulationFirmwareCandidate(
-            hash + C.IdentitySeparator + slot.FieldId, path, identity?.Name ?? Path.GetFileName(path), identity?.Version,
-            IsIntegrated(configuration) && bytes.Length != C.LargeSystemRomBytes
+            hash + ArchimedesModelConstants.IdentitySeparator + slot.FieldId, path, identity?.Name ?? Path.GetFileName(path), identity?.Version,
+            IsIntegrated(configuration) && bytes.Length != ArchimedesModelConstants.LargeSystemRomBytes
                 ? EmulationFirmwareCompatibility.Incompatible
                 : AcornArchimedesModel.Get(hash, FirmwareCategory.OperatingSystem, supportsArthur), slot.FieldId)).ToArray();
     }
@@ -36,8 +36,8 @@ internal static partial class ArchimedesMachineFunctions
                 ExceptionText.Get(CoreErrorResourceKeys.NamedFirmwareMissing,
                     ExceptionText.Get(SettingsConstants.ResourceFirmware)), isLocalized: true);
         var bytes = File.ReadAllBytes(path);
-        if (IsIntegrated(configuration) && bytes.Length != C.LargeSystemRomBytes
-            || bytes.Length is not (C.SmallSystemRomBytes or C.LargeSystemRomBytes)
+        if (IsIntegrated(configuration) && bytes.Length != ArchimedesModelConstants.LargeSystemRomBytes
+            || bytes.Length is not (ArchimedesModelConstants.SmallSystemRomBytes or ArchimedesModelConstants.LargeSystemRomBytes)
             || AcornArchimedesModel.Get(Convert.ToHexString(SHA1.HashData(bytes)), FirmwareCategory.OperatingSystem,
                 supportsArthur) == EmulationFirmwareCompatibility.Incompatible)
             throw new EmulationException(ErrorCategory.Firmware, ErrorCode.FirmwareInvalid,

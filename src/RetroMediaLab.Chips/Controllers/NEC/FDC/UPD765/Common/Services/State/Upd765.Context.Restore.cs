@@ -1,6 +1,7 @@
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Contracts;
 using System.IO;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -91,7 +92,7 @@ public abstract partial class Upd765
         state._wrongCylinder = reader.ReadByte();
         if (!Enum.IsDefined(state._busReadAccess)
             || state._clock != _clock
-            || (uint)state._command > C.CommandMask
+            || (uint)state._command > Upd765Constants.CommandMask
             || state._model != _model
             || !Enum.IsDefined(state._phase)
             || !Enum.IsDefined(state._powerState)
@@ -99,7 +100,7 @@ public abstract partial class Upd765
             || state._registerTicks != _registerTicks
             || !Enum.IsDefined(state._serialPhase)
             || !Enum.IsDefined(state._writePhase)
-            || (uint)state._unit >= C.DriveCount
+            || (uint)state._unit >= Upd765Constants.DriveCount
             || (uint)state._head > 1
             || (uint)state._parameterCount > _parameters.Length
             || (uint)state._expected > _parameters.Length
@@ -109,15 +110,15 @@ public abstract partial class Upd765
             || state._delay < 0 || state._powerDelay < 0 || state._indexSkipClocks < 0
             || state._syncGapCells < 0 || state._writeGapCells < 0
             || state._length < 0 || state._hostLength < 0 || state._offset < 0 || state._hostOffset < 0
-            || (uint)state._crcOffset > C.CrcBytes || state._indexCount < 0 || state._writeCount < 0 || state._trackFields < 0
-            || state._serialPhase == Upd765SerialPhase.Id && state._idOffset >= C.IdFieldBytes
+            || (uint)state._crcOffset > Upd765Constants.CrcBytes || state._indexCount < 0 || state._writeCount < 0 || state._trackFields < 0
+            || state._serialPhase == Upd765SerialPhase.Id && state._idOffset >= Upd765Constants.IdFieldBytes
             || state._serialPhase == Upd765SerialPhase.Data && (state._length == 0 || state._offset >= state._length)
-            || state._serialPhase == Upd765SerialPhase.Crc && (state._crcOffset >= C.CrcBytes || state._offset != state._length)
+            || state._serialPhase == Upd765SerialPhase.Crc && (state._crcOffset >= Upd765Constants.CrcBytes || state._offset != state._length)
             || state._serialPhase is Upd765SerialPhase.Data or Upd765SerialPhase.Crc or Upd765SerialPhase.Write
                 && (state._hostLength > state._length || state._hostOffset > state._hostLength)
             || state._serialPhase == Upd765SerialPhase.Write && state._offset > state._length
-            || state._serialPhase == Upd765SerialPhase.Format && (state._offset > C.IdentifierBytes
-                || state._writePhase == Upd765WritePhase.FormatId && state._offset >= C.IdentifierBytes)
+            || state._serialPhase == Upd765SerialPhase.Format && (state._offset > Upd765Constants.IdentifierBytes
+                || state._writePhase == Upd765WritePhase.FormatId && state._offset >= Upd765Constants.IdentifierBytes)
             || state._busReading && state._busWriting
             || state._busReadAccess == Upd765BusAccess.Result && (uint)state._busReadOffset >= _results.Length)
             throw new InvalidDataException("Invalid Upd765 context.");

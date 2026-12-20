@@ -34,12 +34,12 @@ Les chemins concernent les implémentations existantes ; leur déplacement ne si
 | `Machines/AcornAtom/Common/Constants/AtomVideoConstants.cs` | `Video/Motorola/M6847/6847/Constants/AtomVideoConstants.cs` |
 | `Machines/AcornAtom/Common/Dictionaries/AtomCharacterGenerator.cs` | `Video/Motorola/M6847/6847/Dictionaries/AtomCharacterGenerator.cs` |
 | `Machines/AcornSystem/Common/Services/RamIo8154.cs` | `IO/NationalSemiconductor/INS815x/8154/Services/RamIo8154.cs` |
-| `Machines/AcornSystem/Common/Constants/RamIoConstants.cs` | `IO/NationalSemiconductor/INS815x/8154/Constants/RamIoConstants.cs` |
+| `Machines/AcornSystem/Common/Constants/RamIo.Constants.cs` | `IO/NationalSemiconductor/INS815x/8154/Constants/RamIo.Constants.cs` |
 | `Machines/AcornElectron/Common/Services/ElectronUla.cs` | `Custom/Acorn/Electron/ULA/Services/ElectronUla.cs` |
 | `Machines/AcornElectron/Common/Services/ElectronUla.Serial.cs` | `Custom/Acorn/Electron/ULA/Services/ElectronUla.Serial.cs` |
 | `Machines/AcornElectron/Common/Services/ElectronVideo.cs` | `Custom/Acorn/Electron/ULA/Services/ElectronVideo.cs` |
 | `Machines/AcornElectron/Common/Constants/ElectronVideoConstants.cs` | `Custom/Acorn/Electron/ULA/Constants/ElectronVideoConstants.cs` |
-| `Machines/BbcMaster/Common/Services/MasterClock.cs` | `Timers/Hitachi/HD1468xx/HD146818/Services/Hd146818.cs` |
+| `Machines/BbcMaster/Common/Services/Master.Clock.cs` | `Timers/Hitachi/HD1468xx/HD146818/Services/Hd146818.cs` |
 | `Machines/BbcMaster/Common/Constants/MasterClockConstants.cs` | `Timers/Hitachi/HD1468xx/HD146818/Constants/MasterClockConstants.cs` |
 | `Machines/BbcMaster/Common/Services/CompactEeprom.cs` | `Memory/Generic/I2C/EEPROM128/Services/CompactEeprom.cs` |
 | `Machines/BbcMaster/Tube/Services/TubeUla.cs` | `IO/Acorn/Tube/ULA/Services/TubeUla.cs` |

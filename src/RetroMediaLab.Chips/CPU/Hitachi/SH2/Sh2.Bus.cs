@@ -1,5 +1,3 @@
-using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
-using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
@@ -27,7 +25,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
         {
         }
 
-        public Sh2Bus(Sh2Core core, Action<uint, uint> writeNotify, ISh7034 sh1)
+        public Sh2Bus(Sh2Core core, Action<uint, uint> writeNotify, Sh1BusConnections sh1)
             : this(core, writeNotify)
         {
             Sh1 = sh1;
@@ -36,21 +34,21 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
         private Sh2Cache? _cache;
         private Func<Sh2State, Sh2Bus, bool, bool>? _bios;
         private bool _biosIsSlave;
-        public ISh7034? Sh1 { get; init; }
+        public Sh1BusConnections? Sh1 { get; init; }
         public Func<Sh2Bus, uint, ushort>[] InstructionFetchList { get; set; } = null!;
         public Func<uint, uint> ReadCacheRefill { get; set; } = null!;
         public Func<uint, uint, bool, int, uint> DmaAccess { get; set; } = null!;
-        public Sh2Core DmaSlaveCore { get; set; } = null!;
+        public Action CaptureDmaSlave { get; set; } = null!;
         public ushort ReadDataArrayInstruction(uint address) => core.DataArrayReadWord(address);
 
-        private Sh2Bus _masterMemory = null!;
+        private Sh2ExternalBusConnections _externalBus = null!;
         private Func<uint, int, bool> _checkABusWait = null!;
         private uint _waitAddressMask;
         internal uint WaitAddressMask => _waitAddressMask;
         private uint _waitAddressValue;
         internal uint WaitAddressValue => _waitAddressValue;
         public Sh2Core Core => core;
-        public Sh2Core MasterCore => _masterMemory.Core;
+        public Func<int> ReadDivisionInterruptPriority { get; set; } = () => core.DivisionInterruptPriority;
         private readonly Func<uint, byte>[] _readByteList = new Func<uint, byte>[0x1000];
         private readonly Action<uint, byte>[] _writeByteList = new Action<uint, byte>[0x1000];
         private readonly Func<uint, ushort>[] _readWordList = new Func<uint, ushort>[0x1000];
@@ -58,14 +56,14 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
         private readonly Func<uint, uint>[] _readLongList = new Func<uint, uint>[0x1000];
         private readonly Action<uint, uint>[] _writeLongList = new Action<uint, uint>[0x1000];
 
-        public void Initialize(Sh2Bus master, Func<uint, int, bool> checkABusWait, uint waitAddressMask = 0, uint waitAddressValue = 0)
+        public void Initialize(Sh2ExternalBusConnections externalBus, Func<uint, int, bool> checkABusWait, uint waitAddressMask = 0, uint waitAddressValue = 0)
         {
-            _masterMemory = master;
+            _externalBus = externalBus;
             _checkABusWait = checkABusWait;
             _waitAddressMask = waitAddressMask;
             _waitAddressValue = waitAddressValue;
             if (Sh1 is null && core.CacheEmulationEnabled)
-                _cache = new Sh2Cache(core, this, master, addCycles);
+                _cache = new Sh2Cache(core, this, externalBus.ReadCacheRefill, addCycles);
         }
 
         public bool CheckWait(uint address, int size) =>
@@ -86,7 +84,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
         {
             core.FrtExec(cycles);
             core.WdtExec(cycles);
-            core.Sh2DmaExec(cycles, _masterMemory, _checkABusWait, sendInterrupt, writeNotify);
+            core.Sh2DmaExec(cycles, _externalBus, _checkABusWait, sendInterrupt, writeNotify);
         }
 
         public void InputCaptureWriteWord(uint address, ushort value) =>

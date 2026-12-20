@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
+using Acb4000Constants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -58,7 +58,7 @@ public sealed partial class Acb4000
     // Resolve only when a cause changes. Cell clocks consume the retained electrical levels.
     private void UpdateDriveGates()
     {
-        var ready = _unit < C.DriveCount && _driveReady[_unit] && !_eccRegisters.ResetAsserted;
+        var ready = _unit < Acb4000Constants.DriveCount && _driveReady[_unit] && !_aic.EccResetAsserted;
         var read = ready && _stage is Acb4000Stage.Read or Acb4000Stage.WriteSearch or Acb4000Stage.Parameters;
         var write = ready && !_driveWriteFault && (_stage == Acb4000Stage.Format && _formatChannel.WriteGate
             || _stage == Acb4000Stage.Write && _writeChannel.WriteGate);

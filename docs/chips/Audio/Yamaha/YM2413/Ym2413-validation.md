@@ -1,4 +1,4 @@
-﻿# Suivi d’exécution YM2413
+# Suivi d’exécution YM2413
 
 La référence de travail est `Ym2413-audit.md`, remplacée intégralement par la version fournie le 5 décembre 2026 dans la pièce jointe `907630f7-d67a-475b-8f9d-2a81e291b07b`. Ce suivi contient les actions concrètes et leurs résultats. Les anciennes cases ne valident pas la nouvelle révision.
 
@@ -12,7 +12,7 @@ La référence de travail est `Ym2413-audit.md`, remplacée intégralement par l
   - [x] 2.1 Modifier `Cycle/Services/Ym2413.Cycle.cs` : constructeur initialisant le moteur, Reset refusant les variantes hors plage avant mutation.
   - [x] 2.2 Modifier les points de chargement dans `Sample/Services/Ym2413.Sample.Context.cs` et `Cycle/Services/Ym2413.Cycle.Context.cs` : rejeter eg_timer_overflow nul et variante Cycle invalide avant toute écriture ; ajouter explicitement System.IO aux fichiers utilisant InvalidDataException.
   - [x] 2.3 Vérifier le retrait du status/Read du circuit dans les fichiers Sample existants ; garder l’emplacement binaire historique réservé, sans recréer un contrôle propre à Sega dans la puce.
-  - [x] 2.4 Modifier `SegaEmu/Audio/SoundUnit.cs` et `.Context.cs` : Synchronize avant toute écriture FM, nom `_fmOutputEnabled`, appliquer le latch au mixage ; sérialiser le latch Sample dans l’ancien octet 5965. Rétablir la taille/version antérieure des contextes machine Sample, sans conserver l’ajout de quatre octets de l’ancienne révision.
+  - [x] 2.4 Modifier `SegaEmu/Audio/Sound.Unit.cs` et `.Context.cs` : Synchronize avant toute écriture FM, nom `_fmOutputEnabled`, appliquer le latch au mixage ; sérialiser le latch Sample dans l’ancien octet 5965. Rétablir la taille/version antérieure des contextes machine Sample, sans conserver l’ajout de quatre octets de l’ancienne révision.
   - [x] 2.5 Vérifier et compléter `SoundUnit.ResetFm` : remise à zéro de l’accumulateur, de l’échantillon et de la phase Cycle.
   - [x] 2.6 Vérifier la branche DS1001 de `Cycle/Services/Ym2413.Cycle.Channel.cs`, puis consigner qu’aucun patch ne doit être appliqué conformément à la rectification explicite du nouvel audit.
   - [x] Mesurer le lot corrections et vérifier les contrôles ciblés correspondants ; consigner les résultats et les cas modifiant légitimement le PCM.
@@ -39,14 +39,14 @@ Le contenu ci-dessous est conservé comme trace, pas comme plan actif. Les ancie
 - [x] 2. Réorganisation stricte.
   - [x] Déplacer et découper les onze fichiers de `src/RetroMediaLab.Chips/Audio/Yamaha/YM2413/Instruction` vers Services/Constants/Models selon les tableaux de l’audit ; renommer CycleOpll en Ym2413Cycle, actualiser les références au namespace racine, retirer les anciens fichiers une fois leur contenu déplacé. Ne changer aucun calcul dans ce lot.
 - [x] 3. Corrections techniques.
-  - [x] Modifier `Services/Ym2413.Registers.cs`, `.Audio.cs`, `.Context.cs`, `Models/Ym2413.State.cs` : retirer status/Read du circuit, réserver l’ancien emplacement sérialisé ; déplacer le contrôle FM dans `SoundUnit.cs` et l’enregistrer pour les deux moteurs dans `SoundUnit.Context.cs` avec taille/version adaptées.
-  - [x] Modifier `Services/Ym2413Cycle.cs`, `.Timing.cs` et `SoundUnit.cs` : exposer melodic/rhythm par out, conserver l’ordre sortie puis clock, adapter les appels.
+  - [x] Modifier `Services/Ym2413.Registers.cs`, `.Audio.cs`, `.Context.cs`, `Models/Ym2413.State.cs` : retirer status/Read du circuit, réserver l’ancien emplacement sérialisé ; déplacer le contrôle FM dans `Sound.Unit.cs` et l’enregistrer pour les deux moteurs dans `Sound.Unit.Context.cs` avec taille/version adaptées.
+  - [x] Modifier `Services/Ym2413Cycle.cs`, `.Timing.cs` et `Sound.Unit.cs` : exposer melodic/rhythm par out, conserver l’ordre sortie puis clock, adapter les appels.
   - [x] Modifier `SoundUnit.ResetFm` : réinitialiser accumulateur, échantillon et phase du moteur cyclique ; conserver la synchronisation prescrite.
   - [x] Compléter les tests ciblés demandés dans les deux fichiers de tests de puce et l’existant machine ; mesurer le lot corrections et consigner résultats/limites, sans élargir aux autres puces.
 - [ ] 4. Optimisations, séparées des corrections.
   - [x] Modifier les méthodes YM2413/Ym2413Cycle n’utilisant qu’un objet : remplacer les ArrayPointer par les objets correspondants ; conserver les pointeurs des vrais tableaux et les algorithmes.
   - [ ] Modifier `Services/Ym2413.Initialization.cs` : appliquer InitializeFrequencyTables et son appel exactement comme demandé.
-  - [ ] Modifier `SoundUnit.cs` et `.Context.cs` : somme progressive sur 18 cycles, reset/sérialisation cohérents ; supprimer l’ancien accumulateur après adaptation.
+  - [ ] Modifier `Sound.Unit.cs` et `.Context.cs` : somme progressive sur 18 cycles, reset/sérialisation cohérents ; supprimer l’ancien accumulateur après adaptation.
   - [ ] Mesurer le lot optimisé avec les mêmes contrôles et les deux builds ; conserver les gains établis, retirer les candidats défavorables, sans retirer les corrections matérielles.
 - [ ] 5. Clôture.
   - [ ] Terminer les seuls tests ciblés listés dans l’audit ; documenter les comportements réellement validés, les résultats des trois lots et les limites sans prétendre terminer l’audit algorithmique déclaré incomplet.
@@ -441,10 +441,10 @@ La revue demandée est traitée sur les scénarios explicitement décrits. Ce bi
 ## Dernier lot autorisé — uniquement les propositions utiles
 
 - [x] 1. Normaliser le latch Cycle restauré.
-  - [x] Modifier `SoundUnit.Context.cs` : ajouter `& 1` à la lecture Cycle de `_fmOutputEnabled`, sans changer le format binaire.
+  - [x] Modifier `Sound.Unit.Context.cs` : ajouter `& 1` à la lecture Cycle de `_fmOutputEnabled`, sans changer le format binaire.
   - [x] Compléter le contrôle machine existant `Ym2413CycleReconstructsAllLegacyAccumulatorPhases` : statuts 0, 1, 2, 3 et −1, lecture et nouvelle sérialisation sur un bit.
 - [x] 2. Retirer le reset d’initialisation redondant.
-  - [x] Modifier uniquement `EnsureFm()` dans `SoundUnit.cs` : supprimer `_opll?.Reset(...)`, conserver le constructeur et le reset matériel `ResetFm()`.
+  - [x] Modifier uniquement `EnsureFm()` dans `Sound.Unit.cs` : supprimer `_opll?.Reset(...)`, conserver le constructeur et le reset matériel `ResetFm()`.
   - [x] Exécuter les trois contrôles machine YM2413 concernés en Debug ; garder le journal.
 - [x] 3. Supprimer la table Sample calculable.
   - [x] Établir la référence des seuls benchmarks Sample/Cycle existants, cinq fenêtres, Debug/Release, protocole diagnostique à tiering fixe ; conserver journaux et empreintes.

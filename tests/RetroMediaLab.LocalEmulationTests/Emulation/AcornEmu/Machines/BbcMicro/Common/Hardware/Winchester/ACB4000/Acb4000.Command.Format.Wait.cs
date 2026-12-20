@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Contracts;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
@@ -12,7 +12,7 @@ using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
-using T = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000SearchTimingConstants;
+using Acb4000SearchTimingConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000SearchTimingConstants;
 
 namespace RetroMediaLab.Tests.Emulation.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000;
 
@@ -29,7 +29,7 @@ public sealed partial class Acb4000CommandTests
         Assert.Equal(0, Run(target, Short(0x15, count: 22), EncodeParameters(selected)).Status);
         disk.SuppressIndex = true;
         SendCommand(target, [4, 0, 0, 0, 2, 0]);
-        var ticks = (T.IndexWaitTStates + T.IndexSetupTStates) * 2L * 2_000_000 / T.RevisionBSequencerClock;
+        var ticks = (Acb4000SearchTimingConstants.IndexWaitTStates + Acb4000SearchTimingConstants.IndexSetupTStates) * 2L * 2_000_000 / Acb4000SearchTimingConstants.RevisionBSequencerClock;
         for (long tick = 0; tick < ticks; tick++) Tick(target);
         Assert.True(target.Bus.Busy);
         Assert.False(target.Bus.Request);

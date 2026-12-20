@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 
@@ -14,7 +14,7 @@ public sealed partial class Intel8271
             if (_resetAsserted)
                 return null;
 
-            // CS + DACK : accès CPU au registre de données.
+            // CS + DACK : accï¿½s CPU au registre de donnï¿½es.
             if (selected)
                 return Read(4);
 
@@ -26,7 +26,7 @@ public sealed partial class Intel8271
         }
 
         return selected
-            ? Read(register & C.RegisterMask)
+            ? Read(register & Intel8271Constants.RegisterMask)
             : null;
     }
 }

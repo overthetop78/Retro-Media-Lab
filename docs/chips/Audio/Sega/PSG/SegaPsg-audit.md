@@ -83,7 +83,7 @@ _noiseBitMask =
 
 Ces différences sont significatives : il ne faut pas remplacer les deux variantes par le SN76489A précédemment audité sans vérifier leur équivalence matérielle.
 
-Dans [`SoundUnit.cs`](https://github.com/overthetop78/Retro-Media-Lab/blob/b9cf3e374b970892dc848a72a5223a8e5c2bec19/src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Audio/SoundUnit.cs?utm_source=chatgpt.com), la sélection est actuellement effectuée ainsi :
+Dans [`Sound.Unit.cs`](https://github.com/overthetop78/Retro-Media-Lab/blob/b9cf3e374b970892dc848a72a5223a8e5c2bec19/src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Audio/SoundUnit.cs?utm_source=chatgpt.com), la sélection est actuellement effectuée ainsi :
 
 ```
 Psg = new(

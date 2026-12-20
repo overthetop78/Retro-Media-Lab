@@ -1,5 +1,5 @@
-using R = RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Constants.Hd146818Constants;
-using RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Enums;
+using Hd146818Constants = RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Constants.Hd146818Constants;
+using RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Contracts;
 
 namespace RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Services;
 
@@ -20,8 +20,8 @@ public sealed partial class Hd146818
     public bool DrivingDataBus => _busReading;
     public byte DataBus => _busAddress switch
     {
-        R.StatusC => _busReadData,
-        R.StatusA => (byte)(_registers[R.StatusA] | (_updateInProgress ? R.UpdateInProgress : 0)),
+        Hd146818Constants.StatusC => _busReadData,
+        Hd146818Constants.StatusA => (byte)(_registers[Hd146818Constants.StatusA] | (_updateInProgress ? Hd146818Constants.UpdateInProgress : 0)),
         _ => _registers[_busAddress]
     };
 
@@ -35,7 +35,7 @@ public sealed partial class Hd146818
         var selected = chipEnabled && !_standby;
         if (selected && addressFell)
         {
-            _busAddress = data & R.AddressMask;
+            _busAddress = data & Hd146818Constants.AddressMask;
             _busIntelMode = Variant == Hd146818Variant.Hd146818A ? !_motorolaMode : dataStrobe;
         }
         var reading = selected && !addressStrobe && (_busIntelMode ? !dataStrobe : dataStrobe && readWriteHigh);

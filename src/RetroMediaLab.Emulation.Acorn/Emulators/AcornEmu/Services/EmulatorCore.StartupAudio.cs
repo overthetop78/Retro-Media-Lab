@@ -1,5 +1,5 @@
-using S = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
+using EmulationMechanicalSoundConstants = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
+using StorageConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -9,7 +9,7 @@ internal sealed partial class EmulatorCore
     private void ResetRestoredMediaAudio()
     {
         _tapeMechanics?.Reset();
-        _tapeSoundOperation = S.None;
+        _tapeSoundOperation = EmulationMechanicalSoundConstants.None;
         ConfigureTapeSound();
         for (var drive = 0; drive < _floppyImages.Length; drive++)
         {

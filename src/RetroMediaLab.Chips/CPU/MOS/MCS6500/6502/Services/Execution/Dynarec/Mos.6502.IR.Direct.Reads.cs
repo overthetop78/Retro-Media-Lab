@@ -1,6 +1,6 @@
-using C = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
-using N = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502JitConstants;
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Cpu6502Constants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
+using Cpu6502JitConstants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502JitConstants;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Jit;
 using Op = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502Operation;
 using Mode = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502AddressMode;
 using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
@@ -16,33 +16,33 @@ public partial class Cpu6502
 
         private sealed partial class PhaseEmitter
         {
-            private J.Value[]? _directRegisters;
+            private Dynarec.Value[]? _directRegisters;
 
-            private J.Value DirectByte(J.Value address)
-                => _b.Read(_b.Unary(J.IrOp.ZeroExtend, Word(address), J.IrType.I64),
-                    J.IrType.I32, new J.Access(N.DirectReadSpace, 1, 1, J.ByteOrder.Little, false));
+            private Dynarec.Value DirectByte(Dynarec.Value address)
+                => _b.Read(_b.Unary(Dynarec.IrOp.ZeroExtend, Word(address), Dynarec.IrType.I64),
+                    Dynarec.IrType.I32, new Dynarec.Access(Cpu6502JitConstants.DirectReadSpace, 1, 1, Dynarec.ByteOrder.Little, false));
 
-            internal J.IrBlock CompileDirectReads(ReadOnlySpan<byte> snapshot)
+            internal Dynarec.IrBlock CompileDirectReads(ReadOnlySpan<byte> snapshot)
             {
-                _directRegisters = new J.Value[N.CachedRegisterCount];
+                _directRegisters = new Dynarec.Value[Cpu6502JitConstants.CachedRegisterCount];
                 for (int i = 0; i < _directRegisters.Length; i++)
-                    _directRegisters[i] = _b.LoadState(N.Offset((N.Word)i), J.IrType.I32);
+                    _directRegisters[i] = _b.LoadState(Cpu6502JitConstants.Offset((Cpu6502JitConstants.Word)i), Dynarec.IrType.I32);
                 foreach (var instruction in _instructions!)
                 {
                     _b.Checkpoint(instruction.Address, _completedCycles);
                     _checkpointCycleBase = _completedCycles;
-                    J.Value opcode = DirectByte(Const(instruction.Address));
-                    J.Value mismatch = NotBool(Equal(opcode, Const(instruction.Opcode)));
+                    Dynarec.Value opcode = DirectByte(Const(instruction.Address));
+                    Dynarec.Value mismatch = NotBool(Equal(opcode, Const(instruction.Opcode)));
                     _b.BeginIf(mismatch);
-                    _b.Call(N.InvalidateCodeHelper, null, [], 0);
+                    _b.Call(Cpu6502JitConstants.InvalidateCodeHelper, null, [], 0);
                     _b.EndIf();
-                    _b.Guard(mismatch, Destination(), J.Exit.Interpret, _completedCycles);
+                    _b.Guard(mismatch, Destination(), Dynarec.Exit.Interpret, _completedCycles);
 
-                    _operation = (Op)(instruction.Descriptor & N.ByteMask);
-                    _mode = (Mode)((instruction.Descriptor >> N.MetadataModeShift) & N.ByteMask);
-                    uint cycles = N.ImmediateReadCycles;
-                    J.Value low = J.Value.None, pointer = J.Value.None, baseAddress = J.Value.None;
-                    J.Value address = J.Value.None, value, extra = Const(0);
+                    _operation = (Op)(instruction.Descriptor & Cpu6502JitConstants.ByteMask);
+                    _mode = (Mode)((instruction.Descriptor >> Cpu6502JitConstants.MetadataModeShift) & Cpu6502JitConstants.ByteMask);
+                    uint cycles = Cpu6502JitConstants.ImmediateReadCycles;
+                    Dynarec.Value low = Dynarec.Value.None, pointer = Dynarec.Value.None, baseAddress = Dynarec.Value.None;
+                    Dynarec.Value address = Dynarec.Value.None, value, extra = Const(0);
                     // Read faults precede all changes to the current guest instruction.
                     if (_mode is Mode.Implied or Mode.Accumulator)
                         value = DirectByte(Const(unchecked((ushort)(instruction.Address + 1))));
@@ -55,10 +55,10 @@ public partial class Cpu6502
                             case Mode.Absolute:
                             case Mode.AbsoluteX:
                             case Mode.AbsoluteY:
-                                J.Value high = DirectByte(Const(unchecked((ushort)(instruction.Address + 2))));
+                                Dynarec.Value high = DirectByte(Const(unchecked((ushort)(instruction.Address + 2))));
                                 baseAddress = Pair(low, high);
                                 address = _mode == Mode.Absolute ? baseAddress : Word(Add(baseAddress, Index()));
-                                cycles = N.AbsoluteReadCycles;
+                                cycles = Cpu6502JitConstants.AbsoluteReadCycles;
                                 break;
                             case Mode.ZeroPage:
                             case Mode.ZeroPageX:
@@ -66,74 +66,74 @@ public partial class Cpu6502
                                 pointer = _mode == Mode.ZeroPage ? pointer : Byte(Add(pointer, Index()));
                                 if (_mode != Mode.ZeroPage) DirectByte(low); // NMOS unindexed dummy read.
                                 baseAddress = address = pointer;
-                                cycles = _mode == Mode.ZeroPage ? N.ZeroPageReadCycles : N.ZeroIndexedReadCycles;
+                                cycles = _mode == Mode.ZeroPage ? Cpu6502JitConstants.ZeroPageReadCycles : Cpu6502JitConstants.ZeroIndexedReadCycles;
                                 break;
                             case Mode.IndexedIndirect:
                             case Mode.IndirectIndexed:
                                 if (_mode == Mode.IndexedIndirect)
                                 {
                                     DirectByte(pointer);
-                                    pointer = Byte(Add(pointer, Load(N.Word.X)));
+                                    pointer = Byte(Add(pointer, Load(Cpu6502JitConstants.Word.X)));
                                 }
                                 low = DirectByte(pointer);
-                                J.Value pointerHigh = DirectByte(Byte(Add(pointer, Const(1))));
+                                Dynarec.Value pointerHigh = DirectByte(Byte(Add(pointer, Const(1))));
                                 baseAddress = Pair(low, pointerHigh);
-                                address = _mode == Mode.IndexedIndirect ? baseAddress : Word(Add(baseAddress, Load(N.Word.Y)));
-                                cycles = _mode == Mode.IndexedIndirect ? N.IndexedIndirectReadCycles : N.IndirectIndexedReadCycles;
+                                address = _mode == Mode.IndexedIndirect ? baseAddress : Word(Add(baseAddress, Load(Cpu6502JitConstants.Word.Y)));
+                                cycles = _mode == Mode.IndexedIndirect ? Cpu6502JitConstants.IndexedIndirectReadCycles : Cpu6502JitConstants.IndirectIndexedReadCycles;
                                 break;
                         }
                         if (!address.IsNone)
                         {
                             if (_mode is Mode.AbsoluteX or Mode.AbsoluteY or Mode.IndirectIndexed)
                             {
-                                extra = NotBool(Equal(And(baseAddress, C.PageMask), And(address, C.PageMask)));
+                                extra = NotBool(Equal(And(baseAddress, Cpu6502Constants.PageMask), And(address, Cpu6502Constants.PageMask)));
                                 _b.BeginIf(extra);
-                                DirectByte(Or(And(baseAddress, C.PageMask), Byte(address)));
+                                DirectByte(Or(And(baseAddress, Cpu6502Constants.PageMask), Byte(address)));
                                 _b.EndIf();
                             }
                             value = DirectByte(address);
                         }
                     }
-                    J.Value previousFlags = Load(N.Word.P);
-                    Store(N.Word.FlagsBefore, previousFlags);
-                    Store(N.Word.InstructionAddress, Const(instruction.Address));
-                    Store(N.Word.Pc, Const(instruction.Next));
+                    Dynarec.Value previousFlags = Load(Cpu6502JitConstants.Word.P);
+                    Store(Cpu6502JitConstants.Word.FlagsBefore, previousFlags);
+                    Store(Cpu6502JitConstants.Word.InstructionAddress, Const(instruction.Address));
+                    Store(Cpu6502JitConstants.Word.Pc, Const(instruction.Next));
                     if (!low.IsNone)
                     {
-                        Store(N.Word.Low, low);
-                        Store(N.Word.Pointer, pointer);
+                        Store(Cpu6502JitConstants.Word.Low, low);
+                        Store(Cpu6502JitConstants.Word.Pointer, pointer);
                     }
                     if (!address.IsNone)
                     {
-                        Store(N.Word.Base, baseAddress);
-                        Store(N.Word.Address, address);
+                        Store(Cpu6502JitConstants.Word.Base, baseAddress);
+                        Store(Cpu6502JitConstants.Word.Address, address);
                     }
                     if (_mode is Mode.Implied or Mode.Accumulator) ImpliedOperation();
                     else ReadOperation(value);
-                    Store(N.Word.P, Or(Load(N.Word.P), Const(Unused)));
-                    Store(N.Word.Operation, Const((uint)_operation));
-                    Store(N.Word.AddressMode, Const((uint)_mode));
-                    Store(N.Word.RepeatedCycles, Const(0));
-                    Store(N.Word.Phase, Const((uint)Phase.Opcode));
-                    Store(N.Word.HardwareInterrupt, Const(0));
-                    Store(N.Word.OpcodeHeld, Const(0));
-                    Store(N.Word.HeldSync, Const(0));
-                    Store(N.Word.Advanced, Const(1));
-                    J.Value irqFlags = _operation is Op.Cli or Op.Sei ? previousFlags : Load(N.Word.P);
-                    J.Value status = _b.Call(N.CommitReadCyclesHelper, J.IrType.I32,
-                        [Or(Const(cycles), ShiftLeft(extra, N.ReadExtraCyclesShift)), irqFlags], 0, J.HelperStateEffects.None);
+                    Store(Cpu6502JitConstants.Word.P, Or(Load(Cpu6502JitConstants.Word.P), Const(Unused)));
+                    Store(Cpu6502JitConstants.Word.Operation, Const((uint)_operation));
+                    Store(Cpu6502JitConstants.Word.AddressMode, Const((uint)_mode));
+                    Store(Cpu6502JitConstants.Word.RepeatedCycles, Const(0));
+                    Store(Cpu6502JitConstants.Word.Phase, Const((uint)Phase.Opcode));
+                    Store(Cpu6502JitConstants.Word.HardwareInterrupt, Const(0));
+                    Store(Cpu6502JitConstants.Word.OpcodeHeld, Const(0));
+                    Store(Cpu6502JitConstants.Word.HeldSync, Const(0));
+                    Store(Cpu6502JitConstants.Word.Advanced, Const(1));
+                    Dynarec.Value irqFlags = _operation is Op.Cli or Op.Sei ? previousFlags : Load(Cpu6502JitConstants.Word.P);
+                    Dynarec.Value status = _b.Call(Cpu6502JitConstants.CommitReadCyclesHelper, Dynarec.IrType.I32,
+                        [Or(Const(cycles), ShiftLeft(extra, Cpu6502JitConstants.ReadExtraCyclesShift)), irqFlags], 0, Dynarec.HelperStateEffects.None);
                     _completedCycles += cycles;
-                    J.Value precise = NonZero(And(status, N.ReadInterruptPending | N.ReadCapabilityChanged));
-                    Store(N.Word.VariantLow, _b.Choose(precise,
-                        Const((uint)(N.AtomicReadVariant | N.PreciseReadVariant)), Const((uint)N.AtomicReadVariant)));
+                    Dynarec.Value precise = NonZero(And(status, Cpu6502JitConstants.ReadInterruptPending | Cpu6502JitConstants.ReadCapabilityChanged));
+                    Store(Cpu6502JitConstants.Word.VariantLow, _b.Choose(precise,
+                        Const((uint)(Cpu6502JitConstants.AtomicReadVariant | Cpu6502JitConstants.PreciseReadVariant)), Const((uint)Cpu6502JitConstants.AtomicReadVariant)));
                     // The frame deadline wins over a newly pending interrupt, like Step at a frame boundary.
-                    _b.Guard(NonZero(And(status, N.ReadBudgetReached)), Destination(), J.Exit.Stopped, _completedCycles);
-                    _b.Guard(NonZero(And(status, N.ReadInterruptPending)), Destination(), J.Exit.Interrupt, _completedCycles);
-                    _b.Guard(NonZero(And(status, N.ReadCapabilityChanged)), Destination(), J.Exit.Dispatch, _completedCycles);
+                    _b.Guard(NonZero(And(status, Cpu6502JitConstants.ReadBudgetReached)), Destination(), Dynarec.Exit.Stopped, _completedCycles);
+                    _b.Guard(NonZero(And(status, Cpu6502JitConstants.ReadInterruptPending)), Destination(), Dynarec.Exit.Interrupt, _completedCycles);
+                    _b.Guard(NonZero(And(status, Cpu6502JitConstants.ReadCapabilityChanged)), Destination(), Dynarec.Exit.Dispatch, _completedCycles);
                     EmittedInstructions++;
                 }
-                J.Destination next = Destination();
-                return _b.Finish(new(J.Value.None, next, next, _completedCycles, J.Exit.Dispatch), snapshot, []);
+                Dynarec.Destination next = Destination();
+                return _b.Finish(new(Dynarec.Value.None, next, next, _completedCycles, Dynarec.Exit.Dispatch), snapshot, []);
             }
         }
     }

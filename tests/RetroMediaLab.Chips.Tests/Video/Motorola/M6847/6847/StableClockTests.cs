@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Enums;
+using RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Contracts;
 using RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services;
 
 namespace RetroMediaLab.Chips.Tests.Video.Motorola.M6847.Chip6847;
@@ -85,39 +85,6 @@ public sealed class StableClockTests
         }
     }
 
-    [Theory]
-    [InlineData(0)] [InlineData(1)] [InlineData(0x10)] [InlineData(0x30)]
-    [InlineData(0x50)] [InlineData(0x70)] [InlineData(0x90)] [InlineData(0xb0)]
-    [InlineData(0xd0)] [InlineData(0xf0)]
-    public void ReceiverPreservesEveryPixelAndAccessAcrossPartialIntervalsAndControlChanges(int mode)
-    {
-        long unitReads = 0, groupedReads = 0;
-        byte Read(int address) => (byte)(address * 17 | (mode == 1 ? 0x40 : 0));
-        var unit = new AtomVideo(address => { unitReads++; return Read(address); }, new byte[280]);
-        var grouped = new AtomVideo(address => { groupedReads++; return Read(address); }, new byte[280]);
-        var unitSync = new List<bool>(); var groupedSync = new List<bool>();
-        unit.FrameSyncChanged = unitSync.Add; grouped.FrameSyncChanged = groupedSync.Add;
-        try
-        {
-            for (var part = 0; part < 11; part++)
-            {
-                unit.SetMode((byte)mode); grouped.SetMode((byte)mode);
-                unit.SetColorSet((part & 1) != 0); grouped.SetColorSet((part & 1) != 0);
-                var clocks = 11909 + part;
-                for (var clock = 0; clock < clocks; clock++) unit.Tick();
-                grouped.AdvanceClocks(clocks);
-                Assert.Equal((unit.Frame, unit.FrameSync, unitReads), (grouped.Frame, grouped.FrameSync, groupedReads));
-                Assert.Equal(unitSync, groupedSync);
-                Assert.Equal(unit.CompletedFrame, grouped.CompletedFrame);
-            }
-            unit.Reset(); grouped.Reset();
-            for (var clock = 0; clock < 228 * 262; clock++) unit.Tick();
-            grouped.AdvanceClocks(228 * 262);
-            Assert.Equal(unit.CompletedFrame, grouped.CompletedFrame);
-        }
-        finally { unit.FrameSyncChanged = grouped.FrameSyncChanged = null; }
-    }
-
     [Fact]
     public void EmptyAndInvalidRequestsDoNotAdvance()
     {
@@ -125,10 +92,7 @@ public sealed class StableClockTests
         Assert.Equal(0, chip.TryAdvanceStableHalfClocks(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => chip.TryAdvanceStableHalfClocks(-1));
         Assert.Equal(0, chip.HalfClock);
-        var video = new AtomVideo(_ => 0, new byte[280]);
-        video.AdvanceClocks(0);
-        Assert.Throws<ArgumentOutOfRangeException>(() => video.AdvanceClocks(-1));
-        Assert.Equal(0, video.Frame);
+
     }
 
     private static Mc6847Mode Mode(int mode) => mode < 8 ? Mc6847Mode.Graphics | (Mc6847Mode)(mode << 4)

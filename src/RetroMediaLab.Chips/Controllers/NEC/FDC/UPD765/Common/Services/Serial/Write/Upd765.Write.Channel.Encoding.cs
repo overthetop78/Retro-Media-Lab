@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -41,10 +41,10 @@ internal sealed partial class Upd765WriteChannel
             {
                 ushort sync =
                     kind == Upd765WriteWordKind.SyncA1
-                        ? C.MfmA1Word
-                        : C.MfmC2Word;
+                        ? Upd765Constants.MfmA1Word
+                        : Upd765Constants.MfmC2Word;
 
-                previous = (sync & C.LowBit) != 0;
+                previous = (sync & Upd765Constants.LowBit) != 0;
 
                 return sync;
             }
@@ -67,12 +67,12 @@ internal sealed partial class Upd765WriteChannel
         uint fmClocks = kind switch
         {
             Upd765WriteWordKind.FmAddress =>
-                C.FmAddressClockLane,
+                Upd765Constants.FmAddressClockLane,
 
             Upd765WriteWordKind.FmIndex =>
-                C.FmIndexClockLane,
+                Upd765Constants.FmIndexClockLane,
 
-            _ => C.ClockLaneMask
+            _ => Upd765Constants.ClockLaneMask
         };
 
         previous = (value & 1) != 0;

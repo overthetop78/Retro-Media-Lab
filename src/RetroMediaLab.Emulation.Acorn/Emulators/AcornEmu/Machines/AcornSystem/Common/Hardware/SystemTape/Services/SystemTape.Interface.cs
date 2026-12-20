@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemTape.Constants.SystemTapeConstants;
+using SystemTapeConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemTape.Constants.SystemTapeConstants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemTape.Interfaces;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemTape.Services;
@@ -20,7 +20,7 @@ public sealed class SystemTapeInterface : ISystemTapeInterface
     private bool _comparatorHigh;
     private bool _inputBit = true;
     private bool _publishedOutput;
-    private byte _publishedPins = C.DataInputPin;
+    private byte _publishedPins = SystemTapeConstants.DataInputPin;
 
     public SystemTapeInterface(int clockFrequency)
     {
@@ -71,7 +71,7 @@ public sealed class SystemTapeInterface : ISystemTapeInterface
         _comparatorHigh = high;
         if (high)
         {
-            _inputBit = (_receiveCounter & C.CarrierBit) == 0;
+            _inputBit = (_receiveCounter & SystemTapeConstants.CarrierBit) == 0;
             _receiveCounter = 0;
             PublishOutputs();
             UpdateNextEvent();
@@ -95,29 +95,29 @@ public sealed class SystemTapeInterface : ISystemTapeInterface
     {
         var before = _clock - _origin;
         var after = clock - _origin;
-        var divisions = after / C.Divider - before / C.Divider;
+        var divisions = after / SystemTapeConstants.Divider - before / SystemTapeConstants.Divider;
         if (divisions != 0)
         {
             _latchedOutputBit = _outputBit;
-            _toneCounter = (int)((_toneCounter + divisions) & C.CounterMask);
+            _toneCounter = (int)((_toneCounter + divisions) & SystemTapeConstants.CounterMask);
         }
-        _receiveCounter = (int)((_receiveCounter + ReceiveClocks(after) - ReceiveClocks(before)) & C.CounterMask);
+        _receiveCounter = (int)((_receiveCounter + ReceiveClocks(after) - ReceiveClocks(before)) & SystemTapeConstants.CounterMask);
         _clock = clock;
     }
 
-    private static long ReceiveClocks(long clock) => clock / C.Divider * C.Q3EdgesPerDivision
-        + Math.Min(clock % C.Divider / C.Q3Period, C.Q3EdgesPerDivision);
+    private static long ReceiveClocks(long clock) => clock / SystemTapeConstants.Divider * SystemTapeConstants.Q3EdgesPerDivision
+        + Math.Min(clock % SystemTapeConstants.Divider / SystemTapeConstants.Q3Period, SystemTapeConstants.Q3EdgesPerDivision);
 
     private void PublishOutputs()
     {
-        var output = (_toneCounter & (_latchedOutputBit ? C.MarkBit : C.SpaceBit)) != 0;
+        var output = (_toneCounter & (_latchedOutputBit ? SystemTapeConstants.MarkBit : SystemTapeConstants.SpaceBit)) != 0;
         if (output != _publishedOutput)
         {
             _publishedOutput = output;
             TapeOutputChanged?.Invoke(output);
         }
-        var pins = (byte)((_inputBit ? C.DataInputPin : 0)
-            | ((_receiveCounter & C.CarrierBit) != 0 ? C.CarrierInputPin : 0));
+        var pins = (byte)((_inputBit ? SystemTapeConstants.DataInputPin : 0)
+            | ((_receiveCounter & SystemTapeConstants.CarrierBit) != 0 ? SystemTapeConstants.CarrierInputPin : 0));
         if (pins == _publishedPins) return;
         _publishedPins = pins;
         InputPinsChanged?.Invoke(pins);
@@ -126,12 +126,12 @@ public sealed class SystemTapeInterface : ISystemTapeInterface
     private void UpdateNextEvent()
     {
         var relative = _clock - _origin;
-        var toneBit = _latchedOutputBit ? C.MarkBit : C.SpaceBit;
+        var toneBit = _latchedOutputBit ? SystemTapeConstants.MarkBit : SystemTapeConstants.SpaceBit;
         var divisions = _outputBit != _latchedOutputBit ? 1 : toneBit - (_toneCounter & (toneBit - 1));
-        var nextTone = _origin + (relative / C.Divider + divisions) * C.Divider;
-        var nextReceiveEdge = ReceiveClocks(relative) + C.CarrierBit - (_receiveCounter & (C.CarrierBit - 1));
-        var nextReceive = _origin + (nextReceiveEdge - 1) / C.Q3EdgesPerDivision * C.Divider
-            + ((nextReceiveEdge - 1) % C.Q3EdgesPerDivision + 1) * C.Q3Period;
+        var nextTone = _origin + (relative / SystemTapeConstants.Divider + divisions) * SystemTapeConstants.Divider;
+        var nextReceiveEdge = ReceiveClocks(relative) + SystemTapeConstants.CarrierBit - (_receiveCounter & (SystemTapeConstants.CarrierBit - 1));
+        var nextReceive = _origin + (nextReceiveEdge - 1) / SystemTapeConstants.Q3EdgesPerDivision * SystemTapeConstants.Divider
+            + ((nextReceiveEdge - 1) % SystemTapeConstants.Q3EdgesPerDivision + 1) * SystemTapeConstants.Q3Period;
         var next = Math.Min(nextTone, nextReceive);
         if (next == NextClockEvent) return;
         NextClockEvent = next;

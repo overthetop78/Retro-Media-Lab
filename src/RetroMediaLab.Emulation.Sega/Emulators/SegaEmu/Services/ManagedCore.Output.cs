@@ -1,4 +1,5 @@
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
+
 
 using System.IO;
 using System.Buffers.Binary;
@@ -24,7 +25,7 @@ internal sealed partial class ManagedCore
         uint MasterClock, byte Pal, int Overscan, int Extra, object? Options);
     private VideoPresentation? _presentation;
 
-    private VideoPresentation Presentation(SegaBoard system)
+    private VideoPresentation Presentation(ISegaMachine system)
     {
         bool interlaced = system.Video.interlaced != 0 && _settings.Video.render != 0;
         var key = new VideoLayoutKey(system.Video.OutputWidth, system.Video.ViewportWidth,
@@ -44,7 +45,7 @@ internal sealed partial class ManagedCore
             normalWidth, interlaced, GetOption("gun_cursor") == "enabled", CalculateAspect(system, normalWidth, height));
     }
 
-    private void PublishVideo(SegaBoard system)
+    private void PublishVideo(ISegaMachine system)
     {
         VideoPresentation layout = Presentation(system);
         // The VDP writes the current parity into alternating rows in double-field mode.
@@ -73,7 +74,7 @@ internal sealed partial class ManagedCore
                 : parity == 0 ? EmulationVideoScanMode.InterlacedEvenField : EmulationVideoScanMode.InterlacedOddField
         };
     }
-    private static void DrawGunCursors(SegaBoard system, Span<byte> pixels, int width, int height,
+    private static void DrawGunCursors(ISegaMachine system, Span<byte> pixels, int width, int height,
         int pitch, int bytesPerPixel, int croppedLeft, int normalWidth)
     {
         for (int device = 0; device < system.Input.DeviceTypes.Length; device++)
@@ -100,7 +101,7 @@ internal sealed partial class ManagedCore
         if (bytesPerPixel == 4) BinaryPrimitives.WriteUInt32LittleEndian(pixel, color);
         else BinaryPrimitives.WriteUInt16LittleEndian(pixel, color565);
     }
-    private float CalculateAspect(SegaBoard system, int width, int height)
+    private float CalculateAspect(ISegaMachine system, int width, int height)
     {
         if (_configuration?.Model is ModelConstants.MasterSystem or ModelConstants.MasterSystemII)
             return (float)width / height;

@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
@@ -17,13 +17,13 @@ public sealed partial class Hd63463
         }
         if (image is not null)
         {
-            if (replaced && _selected && Busy) Finish(C.NotReady);
+            if (replaced && _selected && Busy) Finish(Hd63463Constants.NotReady);
             return;
         }
         _validUnits &= (byte)~UnitBit(unit);
         _completedSeeks &= (byte)~UnitBit(unit);
         _seekDelays[unit] = 0;
-        if (_polling && _specified[unit]) EndPolling(unit, C.NotReady);
-        else if (_selected && _unit == unit && Busy) Finish(C.NotReady);
+        if (_polling && _specified[unit]) EndPolling(unit, Hd63463Constants.NotReady);
+        else if (_selected && _unit == unit && Busy) Finish(Hd63463Constants.NotReady);
     }
 }

@@ -1,7 +1,7 @@
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants;
 
 /// <summary>Organisation ARM 26 bits : registres, alignement, adressage et état.</summary>
-public static partial class Arm26Constants
+internal static partial class Arm26Constants
 {
     public const int RegisterCount = 16;
     public const int ModeCount = 4;

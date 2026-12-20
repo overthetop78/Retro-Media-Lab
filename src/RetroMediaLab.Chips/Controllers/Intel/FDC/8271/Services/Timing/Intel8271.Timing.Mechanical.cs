@@ -1,11 +1,11 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 
 public sealed partial class Intel8271
 {
     /// <summary>Accélère les délais mécaniques ; le transfert non DMA conserve son horloge matérielle.</summary>
-    private int _mechanicalSpeedPercent = C.PercentageScale;
+    private int _mechanicalSpeedPercent = Intel8271Constants.PercentageScale;
     public int MechanicalSpeedPercent
     {
         get => _mechanicalSpeedPercent;
@@ -19,14 +19,14 @@ public sealed partial class Intel8271
     {
         int speed = _mechanicalSpeedPercent;
 
-        if (speed == C.PercentageScale)
+        if (speed == Intel8271Constants.PercentageScale)
             return Math.Max(1, ticks);
 
         if (speed == 0)
             return 1;
 
         return Math.Max(1, checked((int)(
-            (long)ticks * C.PercentageScale / speed)));
+            (long)ticks * Intel8271Constants.PercentageScale / speed)));
     }
 
 }

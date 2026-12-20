@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
@@ -16,7 +16,7 @@ public sealed partial class Intel8271
     {
         register = (register & 4) != 0
             ? 4
-            : register & C.RegisterMask;
+            : register & Intel8271Constants.RegisterMask;
 
         if (_resetAsserted && register != 2)
             return;
@@ -28,7 +28,7 @@ public sealed partial class Intel8271
                 break;
 
             case 1:
-                if ((_status & C.Busy) == 0 ||
+                if ((_status & Intel8271Constants.Busy) == 0 ||
                     _parameterCount >= _requiredParameters)
                     return;
 
@@ -51,7 +51,7 @@ public sealed partial class Intel8271
                     break;
                 }
 
-                // Ne pas détruire un octet de lecture
+                // Ne pas dï¿½truire un octet de lecture
                 // attendant son acquittement.
                 if (!CanWriteTransfer)
                     break;

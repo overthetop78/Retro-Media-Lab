@@ -1,4 +1,4 @@
-using N = RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Z80InstructionJitConstants;
+using Z80InstructionJitConstants = RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Z80InstructionJitConstants;
 using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
 
 namespace RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction;
@@ -18,7 +18,7 @@ public sealed partial class CpuZ80<TBus> : IDisposable where TBus : class, ICpuZ
             ObjectDisposedException.ThrowIf(_portableDisposed || _portableDisposePending, this);
             _portableFrontend?.AssertCanDispose();
             if (value && !Native.Platform.IsSupported)
-                throw new PlatformNotSupportedException(N.PlatformError);
+                throw new PlatformNotSupportedException(Z80InstructionJitConstants.PlatformError);
             _portableEnabled = value;
             AbandonPortable();
         }
@@ -27,7 +27,7 @@ public sealed partial class CpuZ80<TBus> : IDisposable where TBus : class, ICpuZ
     public void RunNative(uint target)
     {
         ObjectDisposedException.ThrowIf(_portableDisposed || _portableDisposePending, this);
-        if (!Native.Platform.IsSupported) throw new PlatformNotSupportedException(N.PlatformError);
+        if (!Native.Platform.IsSupported) throw new PlatformNotSupportedException(Z80InstructionJitConstants.PlatformError);
         if (_state.cycles >= target) return;
         (_portableFrontend ??= new PortableFrontend(this)).Run(target);
     }
@@ -44,6 +44,8 @@ public sealed partial class CpuZ80<TBus> : IDisposable where TBus : class, ICpuZ
         try { _portableFrontend?.Dispose(); }
         finally
         {
+            _state.irq_callback = null;
+            _state.daisy = null;
             AbandonPortable();
             _portableFrontend = null;
             _portableWords = null;

@@ -1,8 +1,8 @@
-using S = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
+using EmulationMechanicalSoundConstants = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
 using System.IO;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Functions;
 using NativeStorage = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions.StorageFunctions;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
+using StorageConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -12,7 +12,7 @@ internal sealed partial class EmulatorCore
     private IEmulationDiskImage?[] _floppyImages = [];
     private FloppyDriveSettings?[] _floppySettings = [];
     private bool[] _floppyConnected = [];
-    private IReadOnlyList<string> _diskExtensions = C.Extensions;
+    private IReadOnlyList<string> _diskExtensions = StorageConstants.Extensions;
 
     private void ConfigureDisks(MachineConfiguration configuration)
     {
@@ -25,7 +25,7 @@ internal sealed partial class EmulatorCore
         _diskExtensions = NativeStorage.Extensions(configuration);
         for (var drive = 0; drive < _floppyImages.Length; drive++)
         {
-            _floppyMechanics[drive] ??= RetroMediaLab.Emulation.Acorn.Common.Functions.CoreHostFunctions.MediaProcessing.CreateDriveMechanics(S.Floppy, hostAudio: true);
+            _floppyMechanics[drive] ??= RetroMediaLab.Emulation.Acorn.Common.Functions.CoreHostFunctions.MediaProcessing.CreateDriveMechanics(EmulationMechanicalSoundConstants.Floppy, hostAudio: true);
             _floppyConnected[drive] = NativeStorage.Connected(configuration, drive);
             var settings = _floppySettings[drive] = NativeStorage.Settings(configuration, drive);
             ConfigureFloppySound(drive, allowSound: false);

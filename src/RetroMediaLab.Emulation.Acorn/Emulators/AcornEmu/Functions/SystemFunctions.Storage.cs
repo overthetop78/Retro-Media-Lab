@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
-using C = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornSystem.Constants.SystemModelConstants;
+using SystemModelConstants = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornSystem.Constants.SystemModelConstants;
 using Tape = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.TapeConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
@@ -12,7 +12,7 @@ internal static partial class SystemFunctions
     private static IReadOnlyList<EmulationMediaDevice> TapeDevices(MachineConfiguration configuration) => !HasTape(configuration) ? []
         : [new(EmulationMediaSlot.Tape0, EmulationMediaType.Tape, Tape.Extensions,
             ConfigurationKind: EmulationStorageConfigurationKind.TapeDrive,
-            ConfigurationBlocks: EmulationTapeSettings.DescribeBlocks(configuration.Options, [C.TapeBaud]))];
+            ConfigurationBlocks: EmulationTapeSettings.DescribeBlocks(configuration.Options, [SystemModelConstants.TapeBaud]))];
 
     internal static IReadOnlyList<EmulationMediaDevice> Devices(MachineConfiguration configuration, bool available = false) =>
         (HasDisk(configuration) ? StorageFunctions.Devices(configuration).Where(device => available || StorageFunctions.Connected(configuration, device.Slot.Index)) : [])

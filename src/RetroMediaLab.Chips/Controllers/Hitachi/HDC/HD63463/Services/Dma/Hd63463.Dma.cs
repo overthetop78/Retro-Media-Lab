@@ -1,11 +1,11 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
 public sealed partial class Hd63463
 {
-    private bool DmaMode => (_specification[C.ModeParameter] & C.DmaTransfer) != 0;
+    private bool DmaMode => (_specification[Hd63463Constants.ModeParameter] & Hd63463Constants.DmaTransfer) != 0;
 
     public void DmaDone()
     {

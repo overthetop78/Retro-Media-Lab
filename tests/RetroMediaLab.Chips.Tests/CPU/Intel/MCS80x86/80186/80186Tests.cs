@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Enums;
+using RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Contracts;
 using RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
 
 namespace RetroMediaLab.Chips.Tests.CPU.Intel.MCS80x86.Chip80186;

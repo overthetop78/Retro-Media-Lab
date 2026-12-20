@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -22,20 +22,20 @@ public abstract partial class Upd765
         switch (_writePhase)
         {
             case Upd765WritePhase.FormatLead:
-                RepeatWord(GapByte, Mfm ? C.LeadMfmBytes : C.LeadFmBytes, Upd765WritePhase.FormatIndexSync);
+                RepeatWord(GapByte, Mfm ? Upd765Constants.LeadMfmBytes : Upd765Constants.LeadFmBytes, Upd765WritePhase.FormatIndexSync);
                 break;
             case Upd765WritePhase.FormatIndexSync:
                 RepeatWord(0, SyncBytes, Mfm ? Upd765WritePhase.FormatIndexC2 : Upd765WritePhase.FormatIndexMark);
                 break;
             case Upd765WritePhase.FormatIndexC2:
-                RepeatWord(C.SyncC2, C.MfmSyncWords, Upd765WritePhase.FormatIndexMark, Upd765WriteWordKind.SyncC2);
+                RepeatWord(Upd765Constants.SyncC2, Upd765Constants.MfmSyncWords, Upd765WritePhase.FormatIndexMark, Upd765WriteWordKind.SyncC2);
                 break;
             case Upd765WritePhase.FormatIndexMark:
-                QueueWord(C.IndexAddressMark, Mfm ? Upd765WriteWordKind.Data : Upd765WriteWordKind.FmIndex);
+                QueueWord(Upd765Constants.IndexAddressMark, Mfm ? Upd765WriteWordKind.Data : Upd765WriteWordKind.FmIndex);
                 SetWritePhase(Upd765WritePhase.FormatGap1);
                 break;
             case Upd765WritePhase.FormatGap1:
-                RepeatWord(GapByte, Mfm ? C.Gap1MfmBytes : C.Gap1FmBytes, Upd765WritePhase.FormatIdSync);
+                RepeatWord(GapByte, Mfm ? Upd765Constants.Gap1MfmBytes : Upd765Constants.Gap1FmBytes, Upd765WritePhase.FormatIdSync);
                 break;
             case Upd765WritePhase.FormatIdSync:
                 _writer.CrcEnabled = false;
@@ -44,11 +44,11 @@ public abstract partial class Upd765
                 break;
             case Upd765WritePhase.FormatIdA1:
                 if (_writeCount == 0) StartWriteCrc();
-                RepeatWord(C.SyncA1, C.MfmSyncWords, Upd765WritePhase.FormatIdMark, Upd765WriteWordKind.SyncA1);
+                RepeatWord(Upd765Constants.SyncA1, Upd765Constants.MfmSyncWords, Upd765WritePhase.FormatIdMark, Upd765WriteWordKind.SyncA1);
                 break;
             case Upd765WritePhase.FormatIdMark:
                 if (!Mfm) StartWriteCrc();
-                QueueWord(C.IdAddressMark, Mfm ? Upd765WriteWordKind.Data : Upd765WriteWordKind.FmAddress);
+                QueueWord(Upd765Constants.IdAddressMark, Mfm ? Upd765WriteWordKind.Data : Upd765WriteWordKind.FmAddress);
                 SetWritePhase(Upd765WritePhase.FormatId);
                 break;
             case Upd765WritePhase.FormatId:
@@ -56,12 +56,12 @@ public abstract partial class Upd765
                 _formatId[_offset++] = _hostData;
                 QueueWord(_hostData);
                 _hostDataReady = false;
-                if (_offset == C.IdentifierBytes) SetWritePhase(Upd765WritePhase.FormatIdCrcHigh);
+                if (_offset == Upd765Constants.IdentifierBytes) SetWritePhase(Upd765WritePhase.FormatIdCrcHigh);
                 else SetRequest(true);
                 break;
             case Upd765WritePhase.FormatIdCrcHigh:
                 _writeCrc = _writer.Crc;
-                QueueWord((byte)(_writeCrc >> C.BitsPerByte));
+                QueueWord((byte)(_writeCrc >> Upd765Constants.BitsPerByte));
                 SetWritePhase(Upd765WritePhase.FormatIdCrcLow);
                 break;
             case Upd765WritePhase.FormatIdCrcLow:
@@ -77,21 +77,21 @@ public abstract partial class Upd765
                 break;
             case Upd765WritePhase.FormatDataA1:
                 if (_writeCount == 0) StartWriteCrc();
-                RepeatWord(C.SyncA1, C.MfmSyncWords, Upd765WritePhase.FormatDataMark, Upd765WriteWordKind.SyncA1);
+                RepeatWord(Upd765Constants.SyncA1, Upd765Constants.MfmSyncWords, Upd765WritePhase.FormatDataMark, Upd765WriteWordKind.SyncA1);
                 break;
             case Upd765WritePhase.FormatDataMark:
                 if (!Mfm) StartWriteCrc();
-                QueueWord(C.DataAddressMark, Mfm ? Upd765WriteWordKind.Data : Upd765WriteWordKind.FmAddress);
+                QueueWord(Upd765Constants.DataAddressMark, Mfm ? Upd765WriteWordKind.Data : Upd765WriteWordKind.FmAddress);
                 SetWritePhase(Upd765WritePhase.FormatFill);
                 break;
             case Upd765WritePhase.FormatFill:
                 _writtenDataWord = true;
-                RepeatWord(_parameters[C.FormatFillParameter], C.MinimumSectorBytes << _parameters[C.FormatSizeParameter],
+                RepeatWord(_parameters[Upd765Constants.FormatFillParameter], Upd765Constants.MinimumSectorBytes << _parameters[Upd765Constants.FormatSizeParameter],
                     Upd765WritePhase.FormatDataCrcHigh);
                 break;
             case Upd765WritePhase.FormatDataCrcHigh:
                 _writeCrc = _writer.Crc;
-                QueueWord((byte)(_writeCrc >> C.BitsPerByte));
+                QueueWord((byte)(_writeCrc >> Upd765Constants.BitsPerByte));
                 SetWritePhase(Upd765WritePhase.FormatDataCrcLow);
                 break;
             case Upd765WritePhase.FormatDataCrcLow:
@@ -101,15 +101,15 @@ public abstract partial class Upd765
             case Upd765WritePhase.FormatGap3:
                 if (_writeCount == 0)
                 {
-                    _cylinder = _formatId[C.IdentifierCylinderOffset];
-                    _logicalHead = _formatId[C.IdentifierHeadOffset];
-                    _record = _formatId[C.IdentifierRecordOffset];
-                    _size = _formatId[C.IdentifierSizeOffset];
+                    _cylinder = _formatId[Upd765Constants.IdentifierCylinderOffset];
+                    _logicalHead = _formatId[Upd765Constants.IdentifierHeadOffset];
+                    _record = _formatId[Upd765Constants.IdentifierRecordOffset];
+                    _size = _formatId[Upd765Constants.IdentifierSizeOffset];
                     _trackFields++;
                 }
                 _writer.CrcEnabled = false;
-                RepeatWord(GapByte, _parameters[C.FormatGapParameter],
-                    _trackFields == _parameters[C.FormatCountParameter] ? Upd765WritePhase.FormatTail : Upd765WritePhase.FormatIdSync);
+                RepeatWord(GapByte, _parameters[Upd765Constants.FormatGapParameter],
+                    _trackFields == _parameters[Upd765Constants.FormatCountParameter] ? Upd765WritePhase.FormatTail : Upd765WritePhase.FormatIdSync);
                 break;
             case Upd765WritePhase.FormatTail:
                 QueueWord(GapByte);

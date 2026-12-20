@@ -1,4 +1,5 @@
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDeviceType;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleProtocol;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDevices;
@@ -66,9 +67,9 @@ internal abstract partial class MapleLightGun : MaplePeripheralBase
         Config.GetInput(state);
         Config.GetAbsCoordinates(out int x, out int y);
         if ((state.Keys & ButtonReload) == 0)
-            PvrMachineLink.SampleLightGunPosition(-1, -1);
+            HollyChip.GraphicsSampleLightGunPosition(-1, -1);
         else
-            PvrMachineLink.SampleLightGunPosition(x, y);
+            HollyChip.GraphicsSampleLightGunPosition(x, y);
         return true;
     }
 

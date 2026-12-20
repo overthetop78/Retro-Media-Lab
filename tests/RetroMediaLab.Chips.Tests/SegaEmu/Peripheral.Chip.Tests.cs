@@ -2,7 +2,7 @@ using RetroMediaLab.Chips.Common.Registers;
 using RetroMediaLab.Chips.Audio.Common.Resampling;
 using RetroMediaLab.Chips.Common.Memory;
 
-using RetroMediaLab.Chips.CPU.Samsung.SSP1601;
+using RetroMediaLab.Chips.Controllers.Sega.SVP.Modules.Samsung.SSP1601;
 using RetroMediaLab.Chips.Memory.Flash.Cfi;
 using RetroMediaLab.Chips.Memory.Serial.I2c;
 

@@ -1,6 +1,6 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Interfaces;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Constants.ScsiHostAdapterConstants;
+using ScsiHostAdapterConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Constants.ScsiHostAdapterConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Services;
 
@@ -13,10 +13,10 @@ public sealed class ScsiHostAdapter : IAcornScsiHostAdapter
         | ScsiBusSignals.Request | ScsiBusSignals.InputOutput | ScsiBusSignals.ControlData;
     private byte _targetData;
     private (byte Data, bool Driven, bool Select, bool Acknowledge, bool Reset) _publishedOutputs
-        = (C.InitialDataLatch, true, false, false, false);
+        = (ScsiHostAdapterConstants.InitialDataLatch, true, false, false, false);
     /// <summary>Changement des niveaux ou du pilotage du bus ; aucun rappel à état identique.</summary>
     public event Action? OutputsChanged;
-    public byte OutputData { get; private set; } = C.InitialDataLatch;
+    public byte OutputData { get; private set; } = ScsiHostAdapterConstants.InitialDataLatch;
     public bool DrivesData => (TargetSignals & ScsiBusSignals.InputOutput) == 0;
     public bool Select { get; private set; }
     public bool Acknowledge { get; private set; }
@@ -52,33 +52,33 @@ public sealed class ScsiHostAdapter : IAcornScsiHostAdapter
 
     public byte Read(int register)
     {
-        switch (register & C.RegisterMask)
+        switch (register & ScsiHostAdapterConstants.RegisterMask)
         {
-            case C.DataRegister:
+            case ScsiHostAdapterConstants.DataRegister:
                 StrobeAcknowledge();
                 // Without target data drivers the host output latch is read back through the buffers.
                 return DrivesData ? OutputData : _targetData;
-            case C.StatusRegister:
-                return (byte)((byte)TargetSignals | (Irq ? C.InterruptStatusMask : 0));
+            case ScsiHostAdapterConstants.StatusRegister:
+                return (byte)((byte)TargetSignals | (Irq ? ScsiHostAdapterConstants.InterruptStatusMask : 0));
             default:
-                return C.OpenBus;
+                return ScsiHostAdapterConstants.OpenBus;
         }
     }
 
     public void Write(int register, byte value)
     {
-        switch (register & C.RegisterMask)
+        switch (register & ScsiHostAdapterConstants.RegisterMask)
         {
-            case C.DataRegister:
+            case ScsiHostAdapterConstants.DataRegister:
                 OutputData = value;
                 StrobeAcknowledge();
                 break;
-            case C.SelectRegister:
+            case ScsiHostAdapterConstants.SelectRegister:
                 Select = !ResetAsserted && (TargetSignals & ScsiBusSignals.Busy) == 0;
                 PublishOutputs();
                 break;
-            case C.InterruptEnableRegister:
-                IrqEnabled = !ResetAsserted && (value & C.InterruptEnableMask) != 0;
+            case ScsiHostAdapterConstants.InterruptEnableRegister:
+                IrqEnabled = !ResetAsserted && (value & ScsiHostAdapterConstants.InterruptEnableMask) != 0;
                 UpdateInterruptLatch();
                 break;
         }

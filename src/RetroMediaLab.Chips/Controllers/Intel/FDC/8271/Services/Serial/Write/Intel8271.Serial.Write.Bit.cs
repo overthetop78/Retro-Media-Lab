@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase;
 using WritePhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271WritePhase;
 
@@ -48,7 +48,7 @@ public sealed partial class Intel8271
                 --_writeHalfDelay > 0)
                 continue;
 
-            if (_writeHalfBit == C.FmBitsPerWord)
+            if (_writeHalfBit == Intel8271Constants.FmBitsPerWord)
             {
                 if (!LoadSerialWriteWord() ||
                     generation != _sequencerGeneration ||
@@ -59,7 +59,7 @@ public sealed partial class Intel8271
             }
 
             bool bit = (_writeWord &
-                (1 << (C.FmBitsPerWord - 1 - _writeHalfBit))) != 0;
+                (1 << (Intel8271Constants.FmBitsPerWord - 1 - _writeHalfBit))) != 0;
 
             SetWriteData(bit);
 
@@ -76,9 +76,9 @@ public sealed partial class Intel8271
             }
 
             _writeHalfBit++;
-            _writeHalfDelay = C.ChipCyclesPerHalfBit;
+            _writeHalfDelay = Intel8271Constants.ChipCyclesPerHalfBit;
 
-            if (_writeHalfBit == C.FmBitsPerWord &&
+            if (_writeHalfBit == Intel8271Constants.FmBitsPerWord &&
                 _writePhase == WritePhase.FinishSector)
             {
                 _writeStopping = true;

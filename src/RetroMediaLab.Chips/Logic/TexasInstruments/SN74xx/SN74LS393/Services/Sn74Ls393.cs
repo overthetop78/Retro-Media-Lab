@@ -1,7 +1,7 @@
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS393.Interfaces;
-using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS393.Models;
+using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS393.Contracts;
 using System.Numerics;
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS393.Constants.Sn74Ls393Constants;
+using Sn74Ls393Constants = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS393.Constants.Sn74Ls393Constants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS393.Services;
 
@@ -22,10 +22,10 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
         internal bool QdPatternActive;
         internal Action<long, long, long>? QdReceiver;
         internal byte Outputs = initial;
-        internal byte Observed = C.OutputMask;
+        internal byte Observed = Sn74Ls393Constants.OutputMask;
         internal byte EffectiveObserved;
         // One pending transition per physical stage, not a software input FIFO.
-        internal readonly long[] Due = new long[C.Stages];
+        internal readonly long[] Due = new long[Sn74Ls393Constants.Stages];
         internal byte Clearing;
         internal byte Pending;
     }
@@ -83,8 +83,8 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
     {
         ValidateFrequency(firstClockFrequency);
         ValidateFrequency(secondClockFrequency);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(firstInitial, C.OutputMask);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(secondInitial, C.OutputMask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(firstInitial, Sn74Ls393Constants.OutputMask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(secondInitial, Sn74Ls393Constants.OutputMask);
         ArgumentNullException.ThrowIfNull(timing);
         Timing = timing;
         _toggleDelays = [timing.QaRiseNanoseconds, timing.QbStageNanoseconds, timing.QcStageNanoseconds, timing.QdStageNanoseconds,
@@ -109,7 +109,7 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
 
     public void SetObservedOutputs(int channel, byte mask)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(mask, C.OutputMask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(mask, Sn74Ls393Constants.OutputMask);
         var state = Get(channel);
         state.Observed = mask;
         var receiver = channel == 0 ? _firstOutputsChanged : _secondOutputsChanged;
@@ -119,7 +119,7 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
 
     public void SetClock(int channel, bool high)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)channel, (uint)C.Channels);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)channel, (uint)Sn74Ls393Constants.Channels);
         var state = _channels[channel];
         if (state.Period != 0) DisconnectPeriodicClock(channel);
         if (state.ClockHigh == high) return;
@@ -137,7 +137,7 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
         if (!state.ClearHigh)
         {
             if (state.Due[0] != 0) throw new InvalidOperationException("Input edge overlaps an unresolved stage transition.");
-            var due = checked(_timeNanoseconds + _toggleDelays[(state.Outputs & 1) * C.Stages]);
+            var due = checked(_timeNanoseconds + _toggleDelays[(state.Outputs & 1) * Sn74Ls393Constants.Stages]);
             state.Due[0] = due;
             state.Pending |= 1;
             if (_nextEvent == 0 || due < _nextEvent) _nextEvent = due;
@@ -157,7 +157,7 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
         state.ClearHigh = high;
         if (high)
         {
-            for (var stage = 0; stage < C.Stages; stage++)
+            for (var stage = 0; stage < Sn74Ls393Constants.Stages; stage++)
             {
                 var mask = (byte)(1 << stage);
                 state.Due[stage] = (state.Outputs & mask) != 0 ? due : 0;
@@ -215,17 +215,17 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
                     single.Outputs ^= (byte)sole;
                     _nextEvent = 0;
                     var singleChanged = sole;
-                    if (fallingCount && !single.ClearHigh && stage + 1 < C.Stages)
+                    if (fallingCount && !single.ClearHigh && stage + 1 < Sn74Ls393Constants.Stages)
                     {
-                        if (stage == 1 && (single.Outputs & C.QcMask) != 0
-                            && (single.EffectiveObserved & C.QbQcMask) == 0
+                        if (stage == 1 && (single.Outputs & Sn74Ls393Constants.QcMask) != 0
+                            && (single.EffectiveObserved & Sn74Ls393Constants.QbQcMask) == 0
                             && _upperRippleNanoseconds <= nanoseconds - _timeNanoseconds)
                         {
                             // Same proven unobserved upper ripple as the general
                             // path, bounded by the caller and with no other slot.
-                            single.Outputs ^= C.QcQdMask;
+                            single.Outputs ^= Sn74Ls393Constants.QcQdMask;
                             _timeNanoseconds += _upperRippleNanoseconds;
-                            singleChanged |= C.QcQdMask;
+                            singleChanged |= Sn74Ls393Constants.QcQdMask;
                         }
                         else
                         {
@@ -272,7 +272,7 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
                         state.Clearing &= (byte)~mask;
                         // A count toggles its stage; clear only arms a high stage.
                         state.Outputs ^= mask;
-                        if (fallingCount && !state.ClearHigh && stage + 1 < C.Stages)
+                        if (fallingCount && !state.ClearHigh && stage + 1 < Sn74Ls393Constants.Stages)
                         {
                             var carryStage = stage + 1;
                             if (state.Due[carryStage] != 0) throw new InvalidOperationException("Input edge overlaps an unresolved stage transition.");
@@ -314,9 +314,9 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
         var state = Get(channel);
         if (state.Period != 0) throw new InvalidOperationException("Disconnect the periodic input before supplying explicit periods.");
         if (_resolving || state.ClockHigh) throw new InvalidOperationException("Periods require CLK low outside a notification.");
-        if (C.NanosecondsPerSecond % state.Frequency != 0)
+        if (Sn74Ls393Constants.NanosecondsPerSecond % state.Frequency != 0)
             throw new InvalidOperationException("Use timed SetClock inputs for fractional-nanosecond periods.");
-        var period = C.NanosecondsPerSecond / state.Frequency;
+        var period = Sn74Ls393Constants.NanosecondsPerSecond / state.Frequency;
         var half = period / 2;
         _ = checked(_timeNanoseconds + checked(period * clocks));
         _ = checked(state.Clocks + clocks);
@@ -344,7 +344,7 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
                     if (!state.ClearHigh)
                     {
                         state.QaRises = checked(state.QaRises + (stable + ((state.Outputs & 1) == 0 ? 1 : 0)) / 2);
-                        state.Outputs = (byte)((state.Outputs + (stable & C.OutputMask)) & C.OutputMask);
+                        state.Outputs = (byte)((state.Outputs + (stable & Sn74Ls393Constants.OutputMask)) & Sn74Ls393Constants.OutputMask);
                     }
                     _timeNanoseconds = checked(_timeNanoseconds + stable * period);
                     clocks -= stable;
@@ -375,7 +375,7 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
         var end = _timeNanoseconds + period;
         var fallingAt = _timeNanoseconds + period / 2;
         var before = state.Outputs;
-        var qaAt = fallingAt + _toggleDelays[(before & 1) * C.Stages];
+        var qaAt = fallingAt + _toggleDelays[(before & 1) * Sn74Ls393Constants.Stages];
         var other = _channels[1 - channel];
         var hasDeadlineReceiver = _nextEventChanged is not null;
         state.ClockHigh = true;
@@ -390,7 +390,7 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
             PublishDeadline();
             return true;
         }
-        var final = (byte)((before + 1) & C.OutputMask);
+        var final = (byte)((before + 1) & Sn74Ls393Constants.OutputMask);
         var changes = (byte)(before ^ final);
         var pendingStage = 0;
         var fallback = false;
@@ -411,11 +411,11 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
                     break;
                 }
                 var stage = BitOperations.TrailingZeroCount((uint)observed);
-                _timeNanoseconds = qaAt + _toggleDelays[C.RippleOffsetBase + stage];
+                _timeNanoseconds = qaAt + _toggleDelays[Sn74Ls393Constants.RippleOffsetBase + stage];
                 state.Outputs = (byte)(before ^ (changes & ((1 << (stage + 1)) - 1)));
                 pendingStage = stage + 1;
                 var pendingMask = (byte)(changes & (1 << pendingStage));
-                var next = pendingMask == 0 ? 0 : qaAt + _toggleDelays[C.RippleOffsetBase + pendingStage];
+                var next = pendingMask == 0 ? 0 : qaAt + _toggleDelays[Sn74Ls393Constants.RippleOffsetBase + pendingStage];
                 if (pendingMask != 0) state.Due[pendingStage] = next;
                 state.Pending = pendingMask;
                 _nextEvent = next;
@@ -518,19 +518,19 @@ public sealed partial class Sn74Ls393 : ISn74Ls393
         var connectedChanges = (state.Outputs ^ (state.Outputs + pending)) & observed;
         if (connectedChanges == 0) return 0;
         var target = BitOperations.TrailingZeroCount((uint)connectedChanges);
-        return checked(_nextEvent + (_toggleDelays[C.RippleOffsetBase + target]
-            - _toggleDelays[C.RippleOffsetBase + stage]));
+        return checked(_nextEvent + (_toggleDelays[Sn74Ls393Constants.RippleOffsetBase + target]
+            - _toggleDelays[Sn74Ls393Constants.RippleOffsetBase + stage]));
     }
 
     private Channel Get(int channel)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)channel, (uint)C.Channels);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)channel, (uint)Sn74Ls393Constants.Channels);
         return _channels[channel];
     }
 
     private static void ValidateFrequency(long frequency)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frequency);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(frequency, C.MaximumClockFrequency);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(frequency, Sn74Ls393Constants.MaximumClockFrequency);
     }
 }

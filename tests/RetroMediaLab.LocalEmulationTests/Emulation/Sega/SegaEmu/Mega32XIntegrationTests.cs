@@ -1,7 +1,8 @@
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 using System.Buffers.Binary;
 using System.Reflection;
 using RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
+
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories;
 
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
@@ -14,7 +15,7 @@ public sealed class Mega32XIntegrationTests
     [InlineData(true, true)]
     public void CpuPollingInADelaySlotCompletesTheBranchAndDmaWritesWakeIt(bool compiled, bool native)
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources());
@@ -61,7 +62,7 @@ public sealed class Mega32XIntegrationTests
     [InlineData(true, true)]
     public void RepeatedPwmDmaReadsCannotSuspendTheSh2AsAPollingLoop(bool compiled, bool native)
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources());
@@ -97,7 +98,7 @@ public sealed class Mega32XIntegrationTests
     [Fact]
     public void CartridgeReadsKeepBytesWordsLongsMirrorsAndFetchWaits()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             byte[] rom = Program(); Array.Resize(ref rom, 0x300000);
@@ -125,7 +126,7 @@ public sealed class Mega32XIntegrationTests
     [Fact]
     public void CartridgeBankWindowsPreserveAllFourSelections()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             byte[] rom = Program(); Array.Resize(ref rom, 0x400000);
@@ -151,7 +152,7 @@ public sealed class Mega32XIntegrationTests
     [InlineData(true, true)]
     public void PwmSh2DeadlineAndDreqSurviveIndependentIrqAcknowledgement(bool compiled, bool native)
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources());
@@ -211,7 +212,7 @@ public sealed class Mega32XIntegrationTests
     [Fact]
     public void VdpFillTimeIsIndependentOfMasterClockSubdivision()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources());
@@ -244,15 +245,15 @@ public sealed class Mega32XIntegrationTests
         new byte[] { 0xe0, 0x22, 0xc2, 0x0b, 0xaf, 0xfe, 0x00, 0x09 }.CopyTo(rom, 0x810);
         return rom;
     }
-    private static ICpu68000Bus Bus(SegaBoard board)
+    private static ICpu68000Bus Bus(ISegaMachine board)
     {
-        object cpu = typeof(SegaBoard).GetField("_mainCpuComponent", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
+        object cpu = global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetField("_mainCpuComponent", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
         return (ICpu68000Bus)cpu.GetType().GetField("_bus", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(cpu)!;
     }
     [Fact]
     public void PollingAdjacentWordsAtDifferentInstructionsSleepsAndWakesOnWrite()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources()); Assert.True(board.Load("synthetic.32x", Program()));
@@ -272,7 +273,7 @@ public sealed class Mega32XIntegrationTests
     [Fact]
     public void CommandInterruptRequestsCanBeWithdrawnIndependently()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources()); Assert.True(board.Load("synthetic.32x", Program()));
@@ -297,7 +298,7 @@ public sealed class Mega32XIntegrationTests
     [Fact]
     public void AdapterRegistersAndBothProcessorsWorkThroughTheMachineBus()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources()); Assert.True(board.Load("synthetic.32x", Program()));
@@ -317,7 +318,7 @@ public sealed class Mega32XIntegrationTests
     [Fact]
     public void ReplacementBootstrapUsesTheRegistersWithoutACartridge()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources()); Assert.True(board.Load(""));
@@ -334,7 +335,7 @@ public sealed class Mega32XIntegrationTests
     [InlineData(true, true)]
     public void MachineStateIncludesThe32XAndRejectsCorruptionBeforeMutation(bool compiled, bool native)
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources()); Assert.True(board.Load("synthetic.32x", Program()));
@@ -373,7 +374,7 @@ public sealed class Mega32XIntegrationTests
     [Theory, InlineData(false), InlineData(true)]
     public void CompiledSdramOpcodesStayCachedWhenUnchangedAndRefreshWhenWritten(bool byteWrite)
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources());

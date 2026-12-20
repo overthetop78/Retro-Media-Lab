@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -13,14 +13,14 @@ public sealed partial class Upd765DriveControl
 
     public bool Seek(byte unitHead, byte cylinder) => Begin(unitHead, cylinder, recalibrate: false);
 
-    public bool Recalibrate(byte unit) => Begin((byte)(unit & C.UnitMask), 0, recalibrate: true);
+    public bool Recalibrate(byte unit) => Begin((byte)(unit & Upd765Constants.UnitMask), 0, recalibrate: true);
 
     private bool Begin(byte unitHead, byte cylinder, bool recalibrate)
     {
-        var unit = unitHead & C.UnitMask;
+        var unit = unitHead & Upd765Constants.UnitMask;
         if ((_busyMask & (1 << unit)) != 0) return false;
         _busyMask |= (byte)(1 << unit);
-        _heads[unit] = (byte)(unitHead & C.HeadMask);
+        _heads[unit] = (byte)(unitHead & Upd765Constants.HeadMask);
         _targets[unit] = cylinder;
         _recalibrating[unit] = recalibrate;
         if (recalibrate) _cylinders[unit] = 0;
@@ -31,10 +31,10 @@ public sealed partial class Upd765DriveControl
         var generation = _resetGeneration;
         var pins = _statusPins(unit);
         if (_resetGeneration != generation) return false;
-        _ready[unit] = (pins & C.ReadyPin) != 0;
-        if (!_ready[unit]) Complete(unit, C.Abnormal | C.NotReady);
-        else if ((pins & C.FaultPin) != 0) Complete(unit, C.Abnormal | C.EquipmentCheck);
-        else if (recalibrate && (pins & C.TrackZeroPin) != 0)
+        _ready[unit] = (pins & Upd765Constants.ReadyPin) != 0;
+        if (!_ready[unit]) Complete(unit, Upd765Constants.Abnormal | Upd765Constants.NotReady);
+        else if ((pins & Upd765Constants.FaultPin) != 0) Complete(unit, Upd765Constants.Abnormal | Upd765Constants.EquipmentCheck);
+        else if (recalibrate && (pins & Upd765Constants.TrackZeroPin) != 0)
         {
             _cylinders[unit] = 0;
             Complete(unit);

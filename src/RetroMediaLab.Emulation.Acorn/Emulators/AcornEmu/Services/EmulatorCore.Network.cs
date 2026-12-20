@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.NetworkConstants;
+using NetworkConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.NetworkConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -11,7 +11,7 @@ internal sealed partial class EmulatorCore
     private void ConfigureNetwork(MachineConfiguration configuration)
     {
         var settings = NetworkFunctions.Read(configuration);
-        if (!settings.Enabled || settings.Mode == C.Disconnected)
+        if (!settings.Enabled || settings.Mode == NetworkConstants.Disconnected)
         {
             if (settings.Enabled) _disconnectedNetwork = EmulationSdk.Networks.Register(NetworkFunctions.Endpoint(configuration, settings),
                 peer => NetworkFunctions.CanConnect(settings, peer));

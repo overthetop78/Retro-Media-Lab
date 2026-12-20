@@ -1,6 +1,7 @@
+using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts;
 using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums;
 using Phase = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xPhase;
-using C = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
+using Wd177xConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
 
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
 
@@ -11,7 +12,7 @@ public sealed partial class Wd177x : Interfaces.IWd177x
     private readonly IReadOnlyList<int> _stepMilliseconds;
     private readonly Wd177xReadChannel _reader = new();
     private readonly Wd177xWriteChannel _writer = new();
-    private readonly byte[] _id = new byte[C.IdBytes];
+    private readonly byte[] _id = new byte[Wd177xConstants.IdBytes];
     private byte _command;
     private byte _track;
     private byte _sector;
@@ -53,13 +54,13 @@ public sealed partial class Wd177x : Interfaces.IWd177x
     public long StepPulses { get; private set; }
     public long DataBytesRead { get; private set; }
     public long DataBytesWritten { get; private set; }
-    public Wd177x(Wd177xModel model = Wd177xModel.Wd1770, int clockFrequency = C.SiliconClock)
+    public Wd177x(Wd177xModel model = Wd177xModel.Wd1770, int clockFrequency = Wd177xConstants.SiliconClock)
     {
         if (!Enum.IsDefined(model)) throw new ArgumentOutOfRangeException(nameof(model));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clockFrequency);
         _model = model;
         _clock = clockFrequency;
-        _stepMilliseconds = model == Wd177xModel.Wd1772 ? C.Wd1772StepMilliseconds : C.StepMilliseconds;
+        _stepMilliseconds = model == Wd177xModel.Wd1772 ? Wd177xConstants.Wd1772StepMilliseconds : Wd177xConstants.StepMilliseconds;
         _reader.ByteReceived += ReceiveByte;
         _writer.WriteDataChanged += (time, high) => WriteDataChanged?.Invoke(time, high);
         Reset();

@@ -1,6 +1,6 @@
 using static RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Constants;
-using T = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Timings;
-using I = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Interrupt80186Constants;
+using Cpu80186Timings = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186Timings;
+using Interrupt80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Interrupt80186Constants;
 
 namespace RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
 
@@ -45,7 +45,7 @@ public sealed partial class Cpu80186(Func<int, byte> read, Action<int, byte> wri
             {
                 _nmiPending = true;
                 // DHLT arrête le prochain DMA ; le transfert qui reçoit ce front se termine.
-                if (!SlaveInterruptMode) _interruptStatus |= I.DmaHalt;
+                if (!SlaveInterruptMode) _interruptStatus |= Interrupt80186Constants.DmaHalt;
             }
             _nmiLevel = value;
         }
@@ -188,11 +188,11 @@ public sealed partial class Cpu80186(Func<int, byte> read, Action<int, byte> wri
         else while (true)
         {
             opcode = Fetch();
-            if (opcode is 0x26 or 0x2e or 0x36 or 0x3e) { _segmentOverride = (opcode >> 3) & 3; prefixCycles += T.Prefix; }
-            else if (opcode is 0xf2 or 0xf3) { _repeat = opcode; prefixCycles += T.Prefix; }
-            else if (opcode == 0xf0) { _lockPrefix = true; prefixCycles += T.Prefix; }
+            if (opcode is 0x26 or 0x2e or 0x36 or 0x3e) { _segmentOverride = (opcode >> 3) & 3; prefixCycles += Cpu80186Timings.Prefix; }
+            else if (opcode is 0xf2 or 0xf3) { _repeat = opcode; prefixCycles += Cpu80186Timings.Prefix; }
+            else if (opcode == 0xf0) { _lockPrefix = true; prefixCycles += Cpu80186Timings.Prefix; }
             else break;
-            PrefetchDuringPrefix(T.Prefix);
+            PrefetchDuringPrefix(Cpu80186Timings.Prefix);
             if (++prefixCount == PrefixWorkLimit)
             {
                 _prefixPending = true;
@@ -201,7 +201,7 @@ public sealed partial class Cpu80186(Func<int, byte> read, Action<int, byte> wri
             }
         }
         _prefixPending = false;
-        if (_repeat != 0 && IsStringInstruction(opcode)) prefixCycles -= T.Prefix;
+        if (_repeat != 0 && IsStringInstruction(opcode)) prefixCycles -= Cpu80186Timings.Prefix;
         _suspendedOpcode = opcode;
         _suspendedEnd = IP;
         _suspendedSegmentOverride = _segmentOverride;

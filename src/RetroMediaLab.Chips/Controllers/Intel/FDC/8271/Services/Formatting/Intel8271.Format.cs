@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 using SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase;
 using WritePhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271WritePhase;
@@ -12,7 +12,7 @@ public sealed partial class Intel8271
             .AggressiveInlining)]
     private static byte SizeCode(int length)
     {
-        if (length <= C.MinimumSectorSize)
+        if (length <= Intel8271Constants.MinimumSectorSize)
             return 0;
 
         int size = System.Numerics.BitOperations.Log2(

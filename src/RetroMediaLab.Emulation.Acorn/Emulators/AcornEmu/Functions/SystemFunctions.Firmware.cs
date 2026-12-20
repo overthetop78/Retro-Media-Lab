@@ -1,7 +1,7 @@
 using System.IO;
 using System.Security.Cryptography;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
-using C = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornSystem.Constants.SystemModelConstants;
+using SystemModelConstants = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornSystem.Constants.SystemModelConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
 
@@ -10,11 +10,11 @@ internal static partial class SystemFunctions
     internal static IReadOnlyList<FirmwareSlot> Slots(MachineConfiguration configuration)
     {
         var models = new HashSet<string>(StringComparer.Ordinal) { configuration.Model.ToString() };
-        var slots = new List<FirmwareSlot> { new(EmulatorConstants.SystemFirmware, string.Empty, C.MonitorLabel, IsRequired: true, MachineIds: models) };
+        var slots = new List<FirmwareSlot> { new(EmulatorConstants.SystemFirmware, string.Empty, SystemModelConstants.MonitorLabel, IsRequired: true, MachineIds: models) };
         if (configuration.Model != MachineModel.AcornSystem1)
-            slots.Add(new(EmulatorConstants.CharacterFirmware, string.Empty, C.CharactersLabel, IsRequired: true, MachineIds: models));
+            slots.Add(new(EmulatorConstants.CharacterFirmware, string.Empty, SystemModelConstants.CharactersLabel, IsRequired: true, MachineIds: models));
         if (configuration.Model == MachineModel.AcornSystem2)
-            slots.Add(new(EmulatorConstants.BasicFirmware, string.Empty, C.BasicLabel, IsRequired: false, MachineIds: models));
+            slots.Add(new(EmulatorConstants.BasicFirmware, string.Empty, SystemModelConstants.BasicLabel, IsRequired: false, MachineIds: models));
         return slots;
     }
 
@@ -50,11 +50,11 @@ internal static partial class SystemFunctions
         var compatibility = AcornSystemModel.Get(configuration.Model, Cpu(configuration), Convert.ToHexString(SHA1.HashData(bytes)), role);
         var validSize = role switch
         {
-            FirmwareCategory.Basic => bytes.Length == C.BasicRomBytes,
-            FirmwareCategory.CharacterGenerator => bytes.Length == (configuration.Model == MachineModel.AcornSystem5 ? C.MonochromeCharacterRomBytes : C.CharacterRomBytes),
-            _ when configuration.Model == MachineModel.AcornSystem1 => bytes.Length == C.KeypadMonitorBytes,
-            _ when configuration.Model == MachineModel.AcornSystem5 => bytes.Length is C.MonitorBytes or C.FastMonitorBytes or C.LargestMonitorBytes,
-            _ => bytes.Length is C.SmallMonitorBytes or C.MonitorBytes or C.FastMonitorBytes
+            FirmwareCategory.Basic => bytes.Length == SystemModelConstants.BasicRomBytes,
+            FirmwareCategory.CharacterGenerator => bytes.Length == (configuration.Model == MachineModel.AcornSystem5 ? SystemModelConstants.MonochromeCharacterRomBytes : SystemModelConstants.CharacterRomBytes),
+            _ when configuration.Model == MachineModel.AcornSystem1 => bytes.Length == SystemModelConstants.KeypadMonitorBytes,
+            _ when configuration.Model == MachineModel.AcornSystem5 => bytes.Length is SystemModelConstants.MonitorBytes or SystemModelConstants.FastMonitorBytes or SystemModelConstants.LargestMonitorBytes,
+            _ => bytes.Length is SystemModelConstants.SmallMonitorBytes or SystemModelConstants.MonitorBytes or SystemModelConstants.FastMonitorBytes
         };
         if (!validSize || compatibility == EmulationFirmwareCompatibility.Incompatible)
             throw new EmulationException(ErrorCategory.Firmware, ErrorCode.FirmwareInvalid,

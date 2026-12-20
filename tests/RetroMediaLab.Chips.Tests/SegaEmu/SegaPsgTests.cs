@@ -1,7 +1,7 @@
 using System.Reflection;
 using RetroMediaLab.Chips.Audio.Common.Resampling;
 using RetroMediaLab.Chips.Audio.Sega.PSG.Services;
-using RetroMediaLab.Chips.Audio.Sega.PSG.Enums;
+using RetroMediaLab.Chips.Audio.Sega.PSG.Contracts;
 namespace RetroMediaLab.Chips.Tests.SegaEmu;
 public sealed class SegaPsgTests
 {

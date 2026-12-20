@@ -1,15 +1,15 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
 public sealed partial class Hd63463
 {
-    private readonly long[] _seeks = new long[C.UnitCount];
+    private readonly long[] _seeks = new long[Hd63463Constants.UnitCount];
 
-    private readonly long[] _reads = new long[C.UnitCount];
+    private readonly long[] _reads = new long[Hd63463Constants.UnitCount];
 
-    private readonly long[] _writes = new long[C.UnitCount];
+    private readonly long[] _writes = new long[Hd63463Constants.UnitCount];
 
     private int _activity;
 
@@ -25,6 +25,6 @@ public sealed partial class Hd63463
     {
         if (_phase is Phase.Reading or Phase.Checking) _reads[_unit]++;
         else if (_phase is Phase.Writing or Phase.Formatting) _writes[_unit]++;
-        _driveSignals?.Invoke(_unit)?.Seek(_tracks[_unit], _parameters[C.PhysicalHeadParameter], PhysicalRecord);
+        _driveSignals?.Invoke(_unit)?.Seek(_tracks[_unit], _parameters[Hd63463Constants.PhysicalHeadParameter], PhysicalRecord);
     }
 }

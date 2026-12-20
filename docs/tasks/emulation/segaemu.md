@@ -209,7 +209,7 @@
   - [x] Retirer les multiplicateurs de carte des autres puces
     - [x] Modifier Chips/CPU/Zilog/Z80/Instruction/Services/CpuZ80.cs et CpuZ80.Tables.cs : exprimer les tables en T-states et recevoir explicitement le multiplicateur d'horloge, neutre par défaut.
     - [x] Modifier Chips/Audio/TexasInstruments/SN76489/Instruction/Sn76489.cs et Chips/Audio/Ricoh/RF5C164/Rf5c164.cs : fournir les unités d'horloge au constructeur, sans facteur Sega implicite.
-    - [x] Créer SegaEmu/Constants/MachineClockRatios.cs ; modifier Functions/CpuConfigurationFunctions.cs, Common/SegaBoard*.cs, Common/Audio/SoundUnit.cs et Machines/MegaCd/Hardware/Scd.cs : fournir les facteurs Sega aux puces, et ajouter leurs sources aux contrôles ciblés dans artifacts/Emulation/segaemu-refactor/.work/run.ps1.
+    - [x] Créer SegaEmu/Constants/MachineClockRatios.cs ; modifier Functions/CpuConfigurationFunctions.cs, Common/SegaBoard*.cs, Common/Audio/Sound.Unit.cs et Machines/MegaCd/Hardware/Scd.cs : fournir les facteurs Sega aux puces, et ajouter leurs sources aux contrôles ciblés dans artifacts/Emulation/segaemu-refactor/.work/run.ps1.
   - [x] Fiabiliser les contextes des périphériques et le chargement d'état
     - [x] Créer Chips/Controllers/Sega/Input/Contracts/InputDeviceConfiguration.cs et SegaEmu/Functions/InputConfigurationFunctions.cs ; modifier InputHardware.cs, InputHardware.Input.cs, InputHardware.Io.cs et IoController.cs : sortir les métadonnées ROM et le gain PSG du contrôleur, séparer la liaison des callbacks de la remise à zéro.
     - [x] Créer src/RetroMediaLab.Chips/Controllers/Sega/Input/InputHardware.Context.cs et modifier ses contrats nécessaires : capturer les phases, compteurs et temporisations des périphériques, sans conserver de callbacks dans l'état.
@@ -220,7 +220,7 @@
     - [x] Créer les composants Scheduling/{MegaDriveFrameScheduler,MegaCdFrameScheduler,EightBitFrameScheduler}.cs à partir des ordonnanceurs existants ; modifier SegaBoard.cs et Machines/*/*Machine.cs pour choisir le routage une fois à l'initialisation et conserver les mêmes algorithmes.
     - [x] Déplacer les fichiers partiels d'intégration SegaBoard vers Boards/ et Buses/ selon leur responsabilité, les chargeurs LoadRom vers Media/Loading/, supprimer imports et vides redondants, garder les protocoles matériels et la compatibilité SC-3000 existants sans inventer un clavier absent.
   - [x] Réduire les ressources et copies inutiles sans modifier les contrats partagés
-    - [x] Modifier SegaEmu/Audio/SoundUnit.cs et SoundUnit.Context.cs : créer la FM et son buffer à la première utilisation nécessaire, préserver la compatibilité de contexte et le comportement des ports.
+    - [x] Modifier SegaEmu/Audio/Sound.Unit.cs et Sound.Unit.Context.cs : créer la FM et son buffer à la première utilisation nécessaire, préserver la compatibilité de contexte et le comportement des ports.
     - [x] Modifier SegaBoard.cs, Cartridge/CartridgeAddressSpace.cs et Media/Loading/LoadRom.cs : créer les buffers annexes et tables d'adressage à leur utilisation, dimensionner la ROM 8 bits avec ses réserves de firmware et croissance contrôlée.
     - [x] Modifier Services/ManagedCore.cs et ManagedCore.Output.cs, créer Services/ManagedCore.Persistence.cs : isoler les accès aux sauvegardes persistantes, conserver la dernière image quand le rendu est sauté, regrouper les copies contiguës, préserver la propriété et la durée de vie des tableaux publiés.
   - [x] Corriger les erreurs de compilation de la refonte
@@ -950,7 +950,7 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
 
 - [x] Rendre sélectionnable le moteur ARM7 en conservant le dynarec par défaut.
   - [x] Modifier src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.cs et Arm7Di.Recompiler.cs pour réunir le choix moteur, la tranche et l’anticipation IRQ sans modifier leurs calculs respectifs.
-  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaMachine.cs pour exposer le choix ARM7 au module d’émulation.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Aica.Machine.cs pour exposer le choix ARM7 au module d’émulation.
 
   - [x] Créer deux DLL Chips Release sous artifacts/dreamcast-arm7-ab pour vérifier la compilation standard et ARM7_DYNAREC_NONE.
 
@@ -967,7 +967,7 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
 
 - [x] Rendre sélectionnable le moteur DSP AICA.
   - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaDsp.cs et AicaDsp.Interpreter.cs pour sélectionner le moteur interprété ou compilé lors de Step, en gardant la compilation et les timings existants.
-  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaMachine.cs pour configurer le DSP avant l’initialisation de la machine.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Aica.Machine.cs pour configurer le DSP avant l’initialisation de la machine.
 
   - [x] Créer des DLL Chips de validation dans artifacts/dreamcast-arm7-ab pour les builds DSP standard et interpréteur seul.
 

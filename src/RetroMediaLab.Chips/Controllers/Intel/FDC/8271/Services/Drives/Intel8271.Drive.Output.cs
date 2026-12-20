@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
@@ -18,7 +18,7 @@ public sealed partial class Intel8271
         NotifyDriveChanged();
     }
     public byte DriveControl => _driveOutput;
-    public bool Motor => (_driveOutput & C.OutputLoadHead) != 0;
+    public bool Motor => (_driveOutput & Intel8271Constants.OutputLoadHead) != 0;
     public bool Reading => _phase is Phase.Read or Phase.Id or Phase.Verify or Phase.Scan or Phase.ScanTail;
     public bool Writing => _phase is Phase.Write or Phase.Format;
 
@@ -30,22 +30,22 @@ public sealed partial class Intel8271
 
         try
         {
-            if ((value & C.Drive1Select) != 0)
+            if ((value & Intel8271Constants.Drive1Select) != 0)
                 SetActiveDrive(1);
-            else if ((value & C.Drive0Select) != 0)
+            else if ((value & Intel8271Constants.Drive0Select) != 0)
                 SetActiveDrive(0);
 
             bool stepRising =
-                (old & C.OutputStep) == 0 &&
-                (value & C.OutputStep) != 0;
+                (old & Intel8271Constants.OutputStep) == 0 &&
+                (value & Intel8271Constants.OutputStep) != 0;
 
             bool selected =
-                (value & C.DriveSelectMask) != 0;
+                (value & Intel8271Constants.DriveSelectMask) != 0;
 
             if (stepRising && selected)
             {
                 MovePhysicalTrack(
-                    (value & C.OutputDirection) != 0
+                    (value & Intel8271Constants.OutputDirection) != 0
                         ? 1
                         : -1);
             }
@@ -59,5 +59,5 @@ public sealed partial class Intel8271
     }
 
     private void UnloadHead() =>
-        PublishDriveControl((byte)(_driveOutput & ~(C.OutputLoadHead | C.DriveSelectMask | C.OutputWriteEnable | C.OutputStep | C.OutputDirection | C.OutputLowCurrent)));
+        PublishDriveControl((byte)(_driveOutput & ~(Intel8271Constants.OutputLoadHead | Intel8271Constants.DriveSelectMask | Intel8271Constants.OutputWriteEnable | Intel8271Constants.OutputStep | Intel8271Constants.OutputDirection | Intel8271Constants.OutputLowCurrent)));
 }

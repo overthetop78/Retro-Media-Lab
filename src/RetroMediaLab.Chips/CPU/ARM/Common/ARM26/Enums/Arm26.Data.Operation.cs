@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 
-public enum ArmDataOperation : uint
+internal enum ArmDataOperation : uint
 {
     And,
     ExclusiveOr,

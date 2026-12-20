@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -12,9 +12,9 @@ public abstract partial class Upd765
     private bool _writeClockPin;
     private bool _writtenDataWord;
     private bool _closeAfterWord;
-    private byte GapByte => Mfm ? C.MfmGap : C.FmGap;
-    private int SyncBytes => Mfm ? C.SyncMfmBytes : C.SyncFmBytes;
-    private int Gap2Bytes => Mfm ? C.Gap2MfmBytes : C.Gap2FmBytes;
+    private byte GapByte => Mfm ? Upd765Constants.MfmGap : Upd765Constants.FmGap;
+    private int SyncBytes => Mfm ? Upd765Constants.SyncMfmBytes : Upd765Constants.SyncFmBytes;
+    private int Gap2Bytes => Mfm ? Upd765Constants.Gap2MfmBytes : Upd765Constants.Gap2FmBytes;
 
     private void BeginWriteField()
     {
@@ -25,10 +25,10 @@ public abstract partial class Upd765
         _writePhase = Upd765WritePhase.Sync;
         _writeCount = _offset = _hostOffset = 0;
         _hostDataReady = _closeAfterWord = _writtenDataWord = false;
-        _length = C.MinimumSectorBytes << _size;
-        _hostLength = _size == 0 && _parameters[C.LengthParameter] != 0
-            ? Math.Min((int)_parameters[C.LengthParameter], C.MinimumSectorBytes) : _length;
-        _writeGapCells = Gap2Bytes * C.EncodedCellsPerByte;
+        _length = Upd765Constants.MinimumSectorBytes << _size;
+        _hostLength = _size == 0 && _parameters[Upd765Constants.LengthParameter] != 0
+            ? Math.Min((int)_parameters[Upd765Constants.LengthParameter], Upd765Constants.MinimumSectorBytes) : _length;
+        _writeGapCells = Gap2Bytes * Upd765Constants.EncodedCellsPerByte;
         SetRequest(true);
     }
 
@@ -66,11 +66,11 @@ public abstract partial class Upd765
                 break;
             case Upd765WritePhase.A1:
                 if (_writeCount == 0) StartWriteCrc();
-                RepeatWord(C.SyncA1, C.MfmSyncWords, Upd765WritePhase.Mark, Upd765WriteWordKind.SyncA1);
+                RepeatWord(Upd765Constants.SyncA1, Upd765Constants.MfmSyncWords, Upd765WritePhase.Mark, Upd765WriteWordKind.SyncA1);
                 break;
             case Upd765WritePhase.Mark:
                 if (!Mfm) StartWriteCrc();
-                QueueWord(_command == Upd765Command.WriteDeleted ? C.DeletedAddressMark : C.DataAddressMark,
+                QueueWord(_command == Upd765Command.WriteDeleted ? Upd765Constants.DeletedAddressMark : Upd765Constants.DataAddressMark,
                     Mfm ? Upd765WriteWordKind.Data : Upd765WriteWordKind.FmAddress);
                 SetWritePhase(Upd765WritePhase.Data);
                 break;
@@ -85,7 +85,7 @@ public abstract partial class Upd765
                 break;
             case Upd765WritePhase.CrcHigh:
                 _writeCrc = _writer.Crc;
-                QueueWord((byte)(_writeCrc >> C.BitsPerByte));
+                QueueWord((byte)(_writeCrc >> Upd765Constants.BitsPerByte));
                 SetWritePhase(Upd765WritePhase.CrcLow);
                 break;
             case Upd765WritePhase.CrcLow:

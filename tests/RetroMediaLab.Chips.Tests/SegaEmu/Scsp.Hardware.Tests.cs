@@ -396,45 +396,9 @@ public sealed class ScspHardwareTests
         finally { chip.Dispose(); }
     }
 
-    [Fact]
-    public void SoundCpuSeesTimerIrqOnlyAfterItsSampleBoundary()
-    {
-        Scsp chip = Create();
-        try
-        {
-            chip.SoundRamWriteWord(0, 2);
-            chip.SoundRamWriteWord(2, 0);
-            chip.SoundRamWriteWord(4, 0);
-            chip.SoundRamWriteWord(6, 0x100);
-            chip.SoundRamWriteWord(0x68, 0);
-            chip.SoundRamWriteWord(0x6A, 0x200);
-            ushort[] wait = [0x4E72, 0x2000, 0x60FE];
-            ushort[] handler = [0x13FC, 0x005A, 0, 0x1000, 0x4E73];
-            for (int i = 0; i < wait.Length; i++) chip.SoundRamWriteWord((uint)(0x100 + i * 2), wait[i]);
-            for (int i = 0; i < handler.Length; i++) chip.SoundRamWriteWord((uint)(0x200 + i * 2), handler[i]);
-            chip.WriteWord(0x426, 0x40);
-            chip.WriteWord(0x418, 0x00FE);
-            chip.WriteWord(0x41E, 0x40);
-            chip.StartSoundCpu();
-            var run = typeof(Scsp).GetMethod("ExecuteScspCycles", BindingFlags.Public | BindingFlags.Instance)!.CreateDelegate<Func<uint, uint>>(chip);
-            run(511);
-            Assert.Equal(0, chip.SoundRamReadByte(0x1000));
-            Assert.Equal(0, chip.ReadWord(0x420) & 0x40);
-            run(1);
-            Assert.Equal(0x40, chip.ReadWord(0x420) & 0x40);
-            Assert.Equal(0, chip.SoundRamReadByte(0x1000));
-            run(256);
-            Assert.Equal(0x5A, chip.SoundRamReadByte(0x1000));
-        }
-        finally { chip.Dispose(); }
-    }
 
-    private static int SoundIrqLevel(Scsp chip)
-    {
-        var cpu = typeof(Scsp).GetField("_soundCpu", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(chip)!;
-        var core = cpu.GetType().GetField("_core", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(cpu)!;
-        return (int)core.GetType().GetField("_irqLine", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(core)!;
-    }
+
+    private static int SoundIrqLevel(Scsp chip) => chip.SoundInterruptLevel;
 
     [Theory]
     [InlineData("Legacy", false)]

@@ -1,8 +1,9 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using A3 = RetroMediaLab.Chips.CPU.ARM.ARM3.Constants.Arm3Constants;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
-using N = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26JitConstants;
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26JitConstants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26JitConstants;
+using JitApi = RetroMediaLab.Chips.Common.Dynarec.Jit;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -10,10 +11,10 @@ public sealed partial class CpuArm26
 {
     private sealed unsafe partial class PortableFrontend
     {
-        private J.CallbackEffect ReadCache(ReadOnlySpan<J.Slot> arguments, out J.Slot result)
+        private JitApi.CallbackEffect ReadCache(ReadOnlySpan<JitApi.Slot> arguments, out JitApi.Slot result)
         {
-            if (arguments.Length != 1 || arguments[0].Low >= C.RegisterCount)
-                throw new InvalidOperationException(N.StateInvariant);
+            if (arguments.Length != 1 || arguments[0].Low >= Arm26Constants.RegisterCount)
+                throw new InvalidOperationException(Arm26JitConstants.StateInvariant);
             uint value = (int)arguments[0].Low switch
             {
                 A3.CacheIdRegister => A3.Arm3Identification,
@@ -23,14 +24,14 @@ public sealed partial class CpuArm26
                 A3.CacheDisruptiveRegister => _cpu._cacheDisruptive,
                 _ => 0u
             };
-            result = new J.Slot { Low = value };
-            return new(J.CallbackResult.Completed);
+            result = new JitApi.Slot { Low = value };
+            return new(JitApi.CallbackResult.Completed);
         }
 
-        private J.CallbackEffect WriteCache(ReadOnlySpan<J.Slot> arguments)
+        private JitApi.CallbackEffect WriteCache(ReadOnlySpan<JitApi.Slot> arguments)
         {
-            if (arguments.Length != 2 || arguments[0].Low >= C.RegisterCount)
-                throw new InvalidOperationException(N.StateInvariant);
+            if (arguments.Length != 2 || arguments[0].Low >= Arm26Constants.RegisterCount)
+                throw new InvalidOperationException(Arm26JitConstants.StateInvariant);
             long before = _cpu.Cycles;
             _cpu.CompleteCacheFill();
             uint value = (uint)arguments[1].Low;
@@ -44,36 +45,36 @@ public sealed partial class CpuArm26
             }
             Invalidate();
             _cpu.ExportPortableControl();
-            return new(J.CallbackResult.Completed,
+            return new(JitApi.CallbackResult.Completed,
                 checked((uint)(_cpu.Cycles - before)), 0, true);
         }
 
-        private static void EmitCoprocessor(J.Builder builder,
+        private static void EmitCoprocessor(JitApi.Builder builder,
             uint instruction, Arm26Model model, uint prefix)
         {
             bool supported = model == Arm26Model.Arm3
-                && (instruction & C.CoprocessorRegisterTransferMask) == C.CoprocessorRegisterTransferPattern
-                && ((instruction >> C.CoprocessorNumberShift) & C.RegisterMask) == A3.CacheCoprocessor;
+                && (instruction & Arm26Constants.CoprocessorRegisterTransferMask) == Arm26Constants.CoprocessorRegisterTransferPattern
+                && ((instruction >> Arm26Constants.CoprocessorNumberShift) & Arm26Constants.RegisterMask) == A3.CacheCoprocessor;
             GuardFault(builder, supported ? BusUser(builder) : builder.Constant(1u),
-                N.UndefinedFault, prefix);
+                Arm26JitConstants.UndefinedFault, prefix);
             if (!supported)
                 return;
-            uint register = (instruction >> C.BaseRegisterShift) & C.RegisterMask;
-            uint armRegister = (instruction >> C.DestinationRegisterShift) & C.RegisterMask;
-            builder.Call(N.InternalCycleHelper, null, [], cyclesBeforeCall: 1);
-            if ((instruction & C.Load) != 0)
+            uint register = (instruction >> Arm26Constants.BaseRegisterShift) & Arm26Constants.RegisterMask;
+            uint armRegister = (instruction >> Arm26Constants.DestinationRegisterShift) & Arm26Constants.RegisterMask;
+            builder.Call(Arm26JitConstants.InternalCycleHelper, null, [], cyclesBeforeCall: 1);
+            if ((instruction & Arm26Constants.Load) != 0)
             {
-                J.Value value = builder.Call(N.ReadCacheHelper, J.IrType.I32,
+                JitApi.Value value = builder.Call(Arm26JitConstants.ReadCacheHelper, JitApi.IrType.I32,
                     [builder.Constant(register)], cyclesBeforeCall: 1);
-                if (armRegister == C.ProgramCounter)
-                    builder.Call(N.StatusHelper, null,
+                if (armRegister == Arm26Constants.ProgramCounter)
+                    builder.Call(Arm26JitConstants.StatusHelper, null,
                         [value, builder.Constant(0u)], cyclesBeforeCall: 1);
                 else
-                    builder.StoreState(checked((int)armRegister * C.WordBytes), value);
+                    builder.StoreState(checked((int)armRegister * Arm26Constants.WordBytes), value);
             }
             else
             {
-                builder.Call(N.WriteCacheHelper, null,
+                builder.Call(Arm26JitConstants.WriteCacheHelper, null,
                     [builder.Constant(register), Operand(builder, armRegister)], cyclesBeforeCall: 1);
             }
         }

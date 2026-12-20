@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Constants.Via6522Constants;
+using Via6522Constants = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Constants.Via6522Constants;
 
 namespace RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services;
 
@@ -35,7 +35,7 @@ public sealed partial class Via6522
 
     private void UpdateIrq()
     {
-        var asserted = (_interruptFlags & _interruptEnabled & C.InterruptMask) != 0;
+        var asserted = (_interruptFlags & _interruptEnabled & Via6522Constants.InterruptMask) != 0;
         if (_irq == asserted) return;
         _irq = asserted;
         IrqChanged?.Invoke(asserted);

@@ -1,16 +1,16 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 
 public sealed partial class Intel8271
 {
     // null raccorde la broche au lecteur sectoriel emprunté ; une valeur fournit un signal externe explicite.
-    private readonly bool?[] _readyInputs = new bool?[C.DriveCount];
-    private readonly bool?[] _protectInputs = new bool?[C.DriveCount];
-    private readonly bool?[] _trackZeroInputs = new bool?[C.DriveCount];
-    private readonly bool?[] _indexInputs = new bool?[C.DriveCount];
-    private readonly bool[] _faultInputs = new bool[C.DriveCount];
-    private readonly bool[] _notReadyLatched = new bool[C.DriveCount];
+    private readonly bool?[] _readyInputs = new bool?[Intel8271Constants.DriveCount];
+    private readonly bool?[] _protectInputs = new bool?[Intel8271Constants.DriveCount];
+    private readonly bool?[] _trackZeroInputs = new bool?[Intel8271Constants.DriveCount];
+    private readonly bool?[] _indexInputs = new bool?[Intel8271Constants.DriveCount];
+    private readonly bool[] _faultInputs = new bool[Intel8271Constants.DriveCount];
+    private readonly bool[] _notReadyLatched = new bool[Intel8271Constants.DriveCount];
 
     public void SetReady(int drive, bool? ready)
     {
@@ -19,7 +19,7 @@ public sealed partial class Intel8271
         if (!Ready(drive))
         {
             _notReadyLatched[drive] = true;
-            if (Active && drive == _drive) Complete(C.NotReady);
+            if (Active && drive == _drive) Complete(Intel8271Constants.NotReady);
         }
         PublishClockEvent();
     }
@@ -28,7 +28,7 @@ public sealed partial class Intel8271
     {
         ValidateDrive(drive);
         _protectInputs[drive] = writeProtected;
-        if (Active && drive == _drive && IsWriteCommand && WriteProtected()) Complete(C.WriteProtected);
+        if (Active && drive == _drive && IsWriteCommand && WriteProtected()) Complete(Intel8271Constants.WriteProtected);
         PublishClockEvent();
     }
 

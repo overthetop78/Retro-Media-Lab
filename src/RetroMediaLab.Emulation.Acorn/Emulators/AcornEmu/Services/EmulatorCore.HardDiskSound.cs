@@ -1,5 +1,5 @@
-using S = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
+using EmulationMechanicalSoundConstants = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
+using StorageConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -14,7 +14,7 @@ internal sealed partial class EmulatorCore
         _hardDiskMechanics[unit]?.Configure(
             RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StoragePresentationConstants.WinchesterSound,
             _hardDiskSoundVolume[unit], allowSound && _hardDiskConnected[unit] && _hardDiskSoundEnabled[unit]
-                && _hardDiskSettings[unit].Speed == C.DefaultSpeedPercent);
+                && _hardDiskSettings[unit].Speed == StorageConstants.DefaultSpeedPercent);
     }
 
 }

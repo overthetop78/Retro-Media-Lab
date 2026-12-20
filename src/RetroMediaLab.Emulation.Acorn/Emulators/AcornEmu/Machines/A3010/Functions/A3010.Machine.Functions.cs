@@ -1,14 +1,12 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
-using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using RetroMediaLab.Chips.CPU.ARM.ARM250.Modules.VLSI.MEMC.Common.Enums;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
 using System.Globalization;
 using System.Security.Cryptography;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Board.Constants;
 
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Constants.A3010ModelConstants;
+using A3010ModelConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Constants.A3010ModelConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Functions;
 
@@ -19,36 +17,36 @@ internal static partial class A3010MachineFunctions
     internal static bool IsModel(MachineModel model) => model == MachineModel.AcornA3010;
     internal static bool IsIntegrated(MachineConfiguration configuration)=>IsIntegrated(configuration.Model);
     internal static bool IsIntegrated(MachineModel model) => true;
-    internal static int DefaultMemoryKib(MachineConfiguration configuration) => C.DefaultMemoryKib;
+    internal static int DefaultMemoryKib(MachineConfiguration configuration) => A3010ModelConstants.DefaultMemoryKib;
     internal static bool HasIde(MachineConfiguration configuration) => false;
     internal static int HardDiskDriveCount(MachineConfiguration configuration)=>IsIntegrated(configuration)?HasIde(configuration)?1:0:HasSt506(configuration)?A3010BoardConstants.HardDiskDrives:0;
     internal static bool IsA3000(MachineConfiguration configuration) => false;
     internal static bool SupportsArthur(MachineConfiguration configuration) => !IsA3000(configuration) && !IsIntegrated(configuration);
     internal static int FloppyDriveCount(MachineConfiguration configuration) =>
-        IsA3000(configuration) || IsIntegrated(configuration) ? C.A3000FloppyDrives : A3010BoardConstants.FloppyDrives;
+        IsA3000(configuration) || IsIntegrated(configuration) ? A3010ModelConstants.A3000FloppyDrives : A3010BoardConstants.FloppyDrives;
     private static IEnumerable<int> MemorySizes(MachineConfiguration configuration) => IsIntegrated(configuration)
-        ? C.MemorySizesKib.Where(kib=>kib>=DefaultMemoryKib(configuration)&&kib<=C.MaximumSingleMemcMemoryKib)
-        : C.MemorySizesKib.Where(kib => !IsA3000(configuration) || kib >= C.DefaultMemoryKib);
+        ? A3010ModelConstants.MemorySizesKib.Where(kib=>kib>=DefaultMemoryKib(configuration)&&kib<=A3010ModelConstants.MaximumSingleMemcMemoryKib)
+        : A3010ModelConstants.MemorySizesKib.Where(kib => !IsA3000(configuration) || kib >= A3010ModelConstants.DefaultMemoryKib);
 
     internal static IReadOnlyDictionary<string, string> Defaults(MachineConfiguration configuration) =>
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [SettingsConstants.MainMemory] = DefaultMemoryKib(configuration).ToString(CultureInfo.InvariantCulture),
             [EmulatorConstants.Arm26Execution] = EmulatorConstants.Arm26Interpreter,
-            [C.CpuOption] = IsIntegrated(configuration)?nameof(Arm26Model.Arm250):nameof(Arm26Model.Arm2),
-            [C.MemcOption] = (IsA3000(configuration) || IsIntegrated(configuration) ? MemcRevision.Memc1A : MemcRevision.Memc1).ToString(),
-            [C.St506Option] = bool.FalseString,
-            [C.SerialOption] = (!IsA3000(configuration)).ToString(),
+            [A3010ModelConstants.CpuOption] = IsIntegrated(configuration)?nameof(HardwareCpu.Arm250):nameof(HardwareCpu.Arm2),
+            [A3010ModelConstants.MemcOption] = (IsA3000(configuration) || IsIntegrated(configuration) ? MemcRevision.Memc1A : MemcRevision.Memc1).ToString(),
+            [A3010ModelConstants.St506Option] = bool.FalseString,
+            [A3010ModelConstants.SerialOption] = (!IsA3000(configuration)).ToString(),
             [EmulatorConstants.VideoOutput] = EmulatorConstants.RgbOutput,
             [StorageConstants.Key(EmulationMediaSlot.Floppy0.Index, StorageConstants.ConnectedOption)] = bool.TrueString
         };
 
-    internal static Arm26Model Processor(MachineConfiguration configuration) =>
-        configuration.Options.GetValueOrDefault(C.CpuOption, IsIntegrated(configuration)?nameof(Arm26Model.Arm250):nameof(Arm26Model.Arm2)) switch
+    internal static HardwareCpu Processor(MachineConfiguration configuration) =>
+        configuration.Options.GetValueOrDefault(A3010ModelConstants.CpuOption, IsIntegrated(configuration)?nameof(HardwareCpu.Arm250):nameof(HardwareCpu.Arm2)) switch
         {
-            nameof(Arm26Model.Arm2) when !IsIntegrated(configuration) => Arm26Model.Arm2,
-            nameof(Arm26Model.Arm3) when !IsIntegrated(configuration) => Arm26Model.Arm3,
-            nameof(Arm26Model.Arm250) when IsIntegrated(configuration) => Arm26Model.Arm250,
+            nameof(HardwareCpu.Arm2) when !IsIntegrated(configuration) => HardwareCpu.Arm2,
+            nameof(HardwareCpu.Arm3) when !IsIntegrated(configuration) => HardwareCpu.Arm3,
+            nameof(HardwareCpu.Arm250) when IsIntegrated(configuration) => HardwareCpu.Arm250,
             _ => throw new ArgumentException(ErrorMessages.OptionValueInvalidFormat, nameof(configuration))
         };
 
@@ -61,7 +59,7 @@ internal static partial class A3010MachineFunctions
         };
 
     internal static MemcRevision MemoryController(MachineConfiguration configuration) =>
-        configuration.Options.GetValueOrDefault(C.MemcOption,
+        configuration.Options.GetValueOrDefault(A3010ModelConstants.MemcOption,
             (IsA3000(configuration) || IsIntegrated(configuration) ? MemcRevision.Memc1A : MemcRevision.Memc1).ToString()) switch
         {
             nameof(MemcRevision.Memc1) when !IsA3000(configuration) && !IsIntegrated(configuration) => MemcRevision.Memc1,
@@ -74,18 +72,18 @@ internal static partial class A3010MachineFunctions
         if (!int.TryParse(configuration.Options.GetValueOrDefault(SettingsConstants.MainMemory,
                 DefaultMemoryKib(configuration).ToString(CultureInfo.InvariantCulture)), NumberStyles.None,
                 CultureInfo.InvariantCulture, out var kib) || !MemorySizes(configuration).Contains(kib)
-            || kib > C.MaximumSingleMemcMemoryKib && MemoryController(configuration) != MemcRevision.Memc1A)
+            || kib > A3010ModelConstants.MaximumSingleMemcMemoryKib && MemoryController(configuration) != MemcRevision.Memc1A)
             throw new ArgumentException(ErrorMessages.OptionValueInvalidFormat, nameof(configuration));
-        return kib * C.Kibibyte;
+        return kib * A3010ModelConstants.Kibibyte;
     }
 
     internal static bool HasSt506(MachineConfiguration configuration) =>
-        bool.TryParse(configuration.Options.GetValueOrDefault(C.St506Option, bool.FalseString), out var enabled)
+        bool.TryParse(configuration.Options.GetValueOrDefault(A3010ModelConstants.St506Option, bool.FalseString), out var enabled)
             && (!enabled || !IsA3000(configuration) && !IsIntegrated(configuration)) ? enabled
             : throw new ArgumentException(ErrorMessages.OptionValueInvalidFormat, nameof(configuration));
 
     internal static bool HasSerialPort(MachineConfiguration configuration) =>
-        bool.TryParse(configuration.Options.GetValueOrDefault(C.SerialOption, (!IsA3000(configuration)).ToString()), out var enabled)
+        bool.TryParse(configuration.Options.GetValueOrDefault(A3010ModelConstants.SerialOption, (!IsA3000(configuration)).ToString()), out var enabled)
             && (enabled || IsA3000(configuration) && !IsIntegrated(configuration)) ? enabled
             : throw new ArgumentException(ErrorMessages.OptionValueInvalidFormat, nameof(configuration));
 
@@ -93,10 +91,10 @@ internal static partial class A3010MachineFunctions
     {
         var rom = ReadSystemRom(configuration, SupportsArthur(configuration));
         AcornFirmware.BySha1.TryGetValue(Convert.ToHexString(SHA1.HashData(rom)), out var identity);
-        var profile = identity?.Name.StartsWith(C.ArthurNamePrefix, StringComparison.Ordinal) == true
+        var profile = identity?.Name.StartsWith(A3010ModelConstants.ArthurNamePrefix, StringComparison.Ordinal) == true
             ? Arm26CmosProfile.Arthur
-            : identity?.Version?.StartsWith(C.RiscOs3VersionPrefix, StringComparison.Ordinal) == true
-                || identity is null && rom.Length == C.LargeSystemRomBytes
+            : identity?.Version?.StartsWith(A3010ModelConstants.RiscOs3VersionPrefix, StringComparison.Ordinal) == true
+                || identity is null && rom.Length == A3010ModelConstants.LargeSystemRomBytes
                 ? Arm26CmosProfile.RiscOs3 : Arm26CmosProfile.RiscOs2;
         if (IsIntegrated(configuration)) profile = Arm26CmosProfile.RiscOs3;
         var now = DateTime.Now;
@@ -111,56 +109,56 @@ internal static partial class A3010MachineFunctions
 
     internal static IReadOnlyList<EmulationSettingsBlock> Describe(MachineConfiguration configuration) =>
     [
-        new(C.Group, EmulationMachineTab.Cpu, SettingsConstants.ResourceCpu,
-            [new(C.CpuOption, EmulationMachineTab.Cpu, C.Group, SettingsConstants.ResourceCpu,
+        new(A3010ModelConstants.Group, EmulationMachineTab.Cpu, SettingsConstants.ResourceCpu,
+            [new(A3010ModelConstants.CpuOption, EmulationMachineTab.Cpu, A3010ModelConstants.Group, SettingsConstants.ResourceCpu,
                 EmulationSettingsEditor.Selection, Processor(configuration).ToString(),
-                IsIntegrated(configuration)?[new(nameof(Arm26Model.Arm250),C.ResourcePrefix+nameof(Arm26Model.Arm250))]:[new(nameof(Arm26Model.Arm2), C.ResourcePrefix + nameof(Arm26Model.Arm2)),
-                 new(nameof(Arm26Model.Arm3), C.ResourcePrefix + nameof(Arm26Model.Arm3))], RequiresRestart: true),
-             new(EmulatorConstants.Arm26Execution, EmulationMachineTab.Cpu, C.Group, EmulatorConstants.Arm26ExecutionResource,
+                IsIntegrated(configuration)?[new(nameof(HardwareCpu.Arm250),A3010ModelConstants.ResourcePrefix+nameof(HardwareCpu.Arm250))]:[new(nameof(HardwareCpu.Arm2), A3010ModelConstants.ResourcePrefix + nameof(HardwareCpu.Arm2)),
+                 new(nameof(HardwareCpu.Arm3), A3010ModelConstants.ResourcePrefix + nameof(HardwareCpu.Arm3))], RequiresRestart: true),
+             new(EmulatorConstants.Arm26Execution, EmulationMachineTab.Cpu, A3010ModelConstants.Group, EmulatorConstants.Arm26ExecutionResource,
                 EmulationSettingsEditor.Selection,
                 UseDynarec(configuration) ? EmulatorConstants.Arm26Dynarec : EmulatorConstants.Arm26Interpreter,
                 [new(EmulatorConstants.Arm26Interpreter, EmulatorConstants.Arm26InterpreterResource),
                  new(EmulatorConstants.Arm26Dynarec, EmulatorConstants.Arm26DynarecResource)], RequiresRestart: true)]),
-        new(C.Group, EmulationMachineTab.Ram, SettingsConstants.ResourceMemory,
-            [new(SettingsConstants.MainMemory, EmulationMachineTab.Ram, C.Group, SettingsConstants.ResourceMemory,
-                EmulationSettingsEditor.Selection, (MemoryBytes(configuration) / C.Kibibyte).ToString(CultureInfo.InvariantCulture),
-                MemorySizes(configuration).Where(kib => kib <= C.MaximumSingleMemcMemoryKib
+        new(A3010ModelConstants.Group, EmulationMachineTab.Ram, SettingsConstants.ResourceMemory,
+            [new(SettingsConstants.MainMemory, EmulationMachineTab.Ram, A3010ModelConstants.Group, SettingsConstants.ResourceMemory,
+                EmulationSettingsEditor.Selection, (MemoryBytes(configuration) / A3010ModelConstants.Kibibyte).ToString(CultureInfo.InvariantCulture),
+                MemorySizes(configuration).Where(kib => kib <= A3010ModelConstants.MaximumSingleMemcMemoryKib
                     || MemoryController(configuration) == MemcRevision.Memc1A)
                     .Select(kib => new EmulationSettingsChoice(kib.ToString(CultureInfo.InvariantCulture), string.Empty,
-                        IsA3000(configuration) && kib == C.ExpandedMemoryKib ? C.A3000ExpandedMemoryDisplay
-                            : string.Format(CultureInfo.InvariantCulture, C.MemoryDisplayFormat, kib))).ToArray(), RequiresRestart: true),
-             new(C.MemcOption, EmulationMachineTab.Ram, C.Group, C.MemcResource,
+                        IsA3000(configuration) && kib == A3010ModelConstants.ExpandedMemoryKib ? A3010ModelConstants.A3000ExpandedMemoryDisplay
+                            : string.Format(CultureInfo.InvariantCulture, A3010ModelConstants.MemoryDisplayFormat, kib))).ToArray(), RequiresRestart: true),
+             new(A3010ModelConstants.MemcOption, EmulationMachineTab.Ram, A3010ModelConstants.Group, A3010ModelConstants.MemcResource,
                 EmulationSettingsEditor.Selection, MemoryController(configuration).ToString(),
                 Enum.GetValues<MemcRevision>().Where(revision => !IsA3000(configuration) && !IsIntegrated(configuration)
                     || revision == MemcRevision.Memc1A).Select(revision => new EmulationSettingsChoice(
-                    revision.ToString(), C.ResourcePrefix + revision)).ToArray(), RequiresRestart: true,
+                    revision.ToString(), A3010ModelConstants.ResourcePrefix + revision)).ToArray(), RequiresRestart: true,
                 IsEnabled: !IsA3000(configuration) && !IsIntegrated(configuration), RefreshSettingsOnChange: true)]),
-        new(C.RomGroup, EmulationMachineTab.Rom, SettingsConstants.ResourceFirmware,
+        new(A3010ModelConstants.RomGroup, EmulationMachineTab.Rom, SettingsConstants.ResourceFirmware,
             Slots(configuration).Select(slot => new EmulationSettingsField(slot.FieldId, EmulationMachineTab.Rom,
-                C.RomGroup, slot.LabelResourceKey, EmulationSettingsEditor.Path,
+                A3010ModelConstants.RomGroup, slot.LabelResourceKey, EmulationSettingsEditor.Path,
                 configuration.Options.GetValueOrDefault(slot.FieldId), DefaultFolderCategory: EmulationDefaultFolderCategory.Firmware,
                 RequiresRestart: true)).ToArray()),
-        new(C.Group, EmulationMachineTab.Extensions, IsIntegrated(configuration)?C.NativeSerialResource:IsA3000(configuration) ? C.SerialResource : C.St506Resource,
+        new(A3010ModelConstants.Group, EmulationMachineTab.Extensions, IsIntegrated(configuration)?A3010ModelConstants.NativeSerialResource:IsA3000(configuration) ? A3010ModelConstants.SerialResource : A3010ModelConstants.St506Resource,
             IsIntegrated(configuration)
-            ? [new(C.SerialOption,EmulationMachineTab.Extensions,C.Group,C.NativeSerialResource,EmulationSettingsEditor.Toggle,bool.TrueString,EnabledValue:bool.TrueString,DisabledValue:bool.FalseString,IsEnabled:false)]
+            ? [new(A3010ModelConstants.SerialOption,EmulationMachineTab.Extensions,A3010ModelConstants.Group,A3010ModelConstants.NativeSerialResource,EmulationSettingsEditor.Toggle,bool.TrueString,EnabledValue:bool.TrueString,DisabledValue:bool.FalseString,IsEnabled:false)]
             :
             IsA3000(configuration)
-            ? [new(C.SerialOption, EmulationMachineTab.Extensions, C.Group, C.SerialResource,
+            ? [new(A3010ModelConstants.SerialOption, EmulationMachineTab.Extensions, A3010ModelConstants.Group, A3010ModelConstants.SerialResource,
                 EmulationSettingsEditor.Toggle, HasSerialPort(configuration).ToString(), EnabledValue: bool.TrueString,
                 DisabledValue: bool.FalseString, RequiresRestart: true)]
-            : [new(C.St506Option, EmulationMachineTab.Extensions, C.Group, C.St506Resource,
+            : [new(A3010ModelConstants.St506Option, EmulationMachineTab.Extensions, A3010ModelConstants.Group, A3010ModelConstants.St506Resource,
                 EmulationSettingsEditor.Toggle, HasSt506(configuration).ToString(), EnabledValue: bool.TrueString,
                 DisabledValue: bool.FalseString, RequiresRestart: true, RefreshSettingsOnChange: true)])
     ];
 
     internal static EmulationConfigurationSummary Summary(MachineConfiguration configuration) => new(
         HardwareModelCatalog.Get(configuration.Model).DisplayNameResourceKey,
-        [string.Format(CultureInfo.InvariantCulture, C.CpuSummaryFormat, Processor(configuration)),
-         string.Format(CultureInfo.InvariantCulture, C.MemorySummaryFormat, MemoryBytes(configuration) / C.Kibibyte),
-         string.Format(CultureInfo.InvariantCulture, C.CoreSummaryFormat, configuration.Core)]);
+        [string.Format(CultureInfo.InvariantCulture, A3010ModelConstants.CpuSummaryFormat, Processor(configuration)),
+         string.Format(CultureInfo.InvariantCulture, A3010ModelConstants.MemorySummaryFormat, MemoryBytes(configuration) / A3010ModelConstants.Kibibyte),
+         string.Format(CultureInfo.InvariantCulture, A3010ModelConstants.CoreSummaryFormat, configuration.Core)]);
 
     internal static IReadOnlyList<InputBindingDefinition> KeyboardDefinitions() =>
-        [new(nameof(EmulationKey.Break), C.BreakResource, nameof(EmulationKey.Break))];
+        [new(nameof(EmulationKey.Break), A3010ModelConstants.BreakResource, nameof(EmulationKey.Break))];
 
     internal static EmulationInputSnapshot MapInput(EmulationInputSnapshot snapshot, MachineConfiguration configuration)
     {

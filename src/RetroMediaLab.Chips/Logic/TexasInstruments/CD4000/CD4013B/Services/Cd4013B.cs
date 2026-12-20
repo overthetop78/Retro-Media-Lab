@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4013B.Interfaces;
-using RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4013B.Models;
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4013B.Constants.Cd4013BConstants;
+using RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4013B.Contracts;
+using Cd4013BConstants = RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4013B.Constants.Cd4013BConstants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4013B.Services;
 
@@ -59,8 +59,8 @@ public sealed class Cd4013B : ICd4013B
     public bool GetClock(int channel) => Get(channel).ClockHigh;
     public bool GetSet(int channel) => Get(channel).SetHigh;
     public bool GetReset(int channel) => Get(channel).ResetHigh;
-    public bool? GetQ(int channel) => Decode(Get(channel).Outputs, C.Q, C.QKnown);
-    public bool? GetNotQ(int channel) => Decode(Get(channel).Outputs, C.NotQ, C.NotQKnown);
+    public bool? GetQ(int channel) => Decode(Get(channel).Outputs, Cd4013BConstants.Q, Cd4013BConstants.QKnown);
+    public bool? GetNotQ(int channel) => Decode(Get(channel).Outputs, Cd4013BConstants.NotQ, Cd4013BConstants.NotQKnown);
     public void SetData(int channel, bool? high) => Get(channel).Data = Encode(high);
 
     public void SetClock(int channel, bool high)
@@ -111,15 +111,15 @@ public sealed class Cd4013B : ICd4013B
         if (state.SetHigh == setHigh && state.ResetHigh == resetHigh) return;
         var simultaneousRelease = state.SetHigh && state.ResetHigh && !setHigh && !resetHigh;
         if (setHigh || resetHigh)
-            ScheduleOutputs(state, setHigh && resetHigh ? C.BothHigh : setHigh ? C.High : C.Low, true);
+            ScheduleOutputs(state, setHigh && resetHigh ? Cd4013BConstants.BothHigh : setHigh ? Cd4013BConstants.High : Cd4013BConstants.Low, true);
         state.SetHigh = setHigh;
         state.ResetHigh = resetHigh;
         if (simultaneousRelease)
         {
             // Knowledge becomes indeterminate; this does not invent a physical voltage edge.
             var previous = state.Outputs;
-            state.Logical = C.Unknown;
-            state.Outputs = C.Unknown;
+            state.Logical = Cd4013BConstants.Unknown;
+            state.Outputs = Cd4013BConstants.Unknown;
             state.QDue = state.NotQDue = 0;
             _next = FindDeadline();
             if (previous != state.Outputs)
@@ -143,14 +143,14 @@ public sealed class Cd4013B : ICd4013B
             var changed = state.Outputs ^ logical;
             var due = checked(_time + _clockDelay);
             state.Logical = logical;
-            state.QDue = (changed & (C.Q | C.QKnown)) != 0 ? due : 0;
-            state.NotQDue = (changed & (C.NotQ | C.NotQKnown)) != 0 ? due : 0;
+            state.QDue = (changed & (Cd4013BConstants.Q | Cd4013BConstants.QKnown)) != 0 ? due : 0;
+            state.NotQDue = (changed & (Cd4013BConstants.NotQ | Cd4013BConstants.NotQKnown)) != 0 ? due : 0;
             if ((state.QDue != 0 || state.NotQDue != 0) && (_next == 0 || due < _next)) _next = due;
             return;
         }
         var previous = state.Logical;
-        var qDue = SchedulePin(state.Outputs, previous, logical, C.Q, C.QKnown, state.QDue, asynchronous);
-        var notQDue = SchedulePin(state.Outputs, previous, logical, C.NotQ, C.NotQKnown, state.NotQDue, asynchronous);
+        var qDue = SchedulePin(state.Outputs, previous, logical, Cd4013BConstants.Q, Cd4013BConstants.QKnown, state.QDue, asynchronous);
+        var notQDue = SchedulePin(state.Outputs, previous, logical, Cd4013BConstants.NotQ, Cd4013BConstants.NotQKnown, state.NotQDue, asynchronous);
         state.Logical = logical;
         state.QDue = qDue;
         state.NotQDue = notQDue;
@@ -202,12 +202,12 @@ public sealed class Cd4013B : ICd4013B
         if (state.QDue == time)
         {
             state.QDue = 0;
-            state.Outputs = (byte)((state.Outputs & ~(C.Q | C.QKnown)) | (state.Logical & (C.Q | C.QKnown)));
+            state.Outputs = (byte)((state.Outputs & ~(Cd4013BConstants.Q | Cd4013BConstants.QKnown)) | (state.Logical & (Cd4013BConstants.Q | Cd4013BConstants.QKnown)));
         }
         if (state.NotQDue == time)
         {
             state.NotQDue = 0;
-            state.Outputs = (byte)((state.Outputs & ~(C.NotQ | C.NotQKnown)) | (state.Logical & (C.NotQ | C.NotQKnown)));
+            state.Outputs = (byte)((state.Outputs & ~(Cd4013BConstants.NotQ | Cd4013BConstants.NotQKnown)) | (state.Logical & (Cd4013BConstants.NotQ | Cd4013BConstants.NotQKnown)));
         }
     }
 
@@ -216,15 +216,15 @@ public sealed class Cd4013B : ICd4013B
         ArgumentOutOfRangeException.ThrowIfNegative(clocks);
         var state = Get(channel);
         if (_resolving || state.ClockHigh) throw new InvalidOperationException("Periods require CLK low outside a callback.");
-        if (C.NanosecondsPerSecond % state.Frequency != 0)
+        if (Cd4013BConstants.NanosecondsPerSecond % state.Frequency != 0)
             throw new InvalidOperationException("Use timed SetClock inputs for fractional-nanosecond periods.");
-        var period = C.NanosecondsPerSecond / state.Frequency;
+        var period = Cd4013BConstants.NanosecondsPerSecond / state.Frequency;
         _ = checked(_time + checked(period * clocks));
         _ = checked(state.Clocks + clocks);
         while (clocks > 0)
         {
             var logical = state.SetHigh || state.ResetHigh
-                ? state.SetHigh && state.ResetHigh ? C.BothHigh : state.SetHigh ? C.High : C.Low
+                ? state.SetHigh && state.ResetHigh ? Cd4013BConstants.BothHigh : state.SetHigh ? Cd4013BConstants.High : Cd4013BConstants.Low
                 : state.Data;
             if (_next == 0 && state.Logical == logical && state.Outputs == logical)
             {
@@ -269,18 +269,18 @@ public sealed class Cd4013B : ICd4013B
         var receiver = channel == 0 ? _firstChanged : _secondChanged;
         if (receiver is null) return;
         var levels = state.Outputs;
-        bool? q = (levels & C.QKnown) == 0 ? null : (levels & C.Q) != 0;
-        bool? notQ = (levels & C.NotQKnown) == 0 ? null : (levels & C.NotQ) != 0;
+        bool? q = (levels & Cd4013BConstants.QKnown) == 0 ? null : (levels & Cd4013BConstants.Q) != 0;
+        bool? notQ = (levels & Cd4013BConstants.NotQKnown) == 0 ? null : (levels & Cd4013BConstants.NotQ) != 0;
         receiver(q, notQ);
     }
 
     private Channel Get(int channel)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)channel, (uint)C.Channels);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)channel, (uint)Cd4013BConstants.Channels);
         return _channels[channel];
     }
 
-    private static byte Encode(bool? value) => value.HasValue ? value.Value ? C.High : C.Low : C.Unknown;
+    private static byte Encode(bool? value) => value.HasValue ? value.Value ? Cd4013BConstants.High : Cd4013BConstants.Low : Cd4013BConstants.Unknown;
     private static bool? Decode(byte value, byte pin, byte known) => (value & known) != 0 ? (value & pin) != 0 : null;
     private static void ValidateFrequency(long frequency, long maximum)
     {

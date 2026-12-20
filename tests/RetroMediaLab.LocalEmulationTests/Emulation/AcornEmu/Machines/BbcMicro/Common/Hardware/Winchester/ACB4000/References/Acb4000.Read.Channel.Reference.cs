@@ -5,12 +5,12 @@ using Constants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcM
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000MfmConstants;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
-using A = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
-using R = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ReadSequencerConstants;
-using S = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
-using D = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants.Aic250ReadSynchronizerConstants;
+using Acb4000MfmConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000MfmConstants;
+using Acb4000FieldConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
+using Aic010RegisterConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
+using Acb4000ReadSequencerConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ReadSequencerConstants;
+using Aic010SequencerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
+using Aic250ReadSynchronizerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants.Aic250ReadSynchronizerConstants;
 
 namespace RetroMediaLab.Tests.Emulation.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.References;
 
@@ -32,9 +32,9 @@ public sealed class Acb4000ReadChannelReference
     private Acb4000FieldKind kind;
 
     public Acb4000ReadChannelReference(int blockSize = Acb4000ParameterConstants.MinimumBlockSize)
-        : this(Acb4000.CreateFirmwareEcc(), blockSize) { }
+        : this(Acb4000FirmwareTestAccess.CreateFirmwareEcc(), blockSize) { }
 
-    public Acb4000ReadChannelReference(Aic010Ecc ecc, int blockSize = Acb4000ParameterConstants.MinimumBlockSize)
+    internal Acb4000ReadChannelReference(Aic010Ecc ecc, int blockSize = Acb4000ParameterConstants.MinimumBlockSize)
     {
         ArgumentNullException.ThrowIfNull(ecc);
         this.ecc = ecc;
@@ -82,7 +82,7 @@ public sealed class Acb4000ReadChannelReference
         shift = (ushort)((shift << 1) | (cell ? 1 : 0));
         if (seenCells < Aic250MfmConstants.CellsPerByte) seenCells++;
         var synchronization = seenCells == Aic250MfmConstants.CellsPerByte && shift == Aic250MfmConstants.MissingClockA1;
-        var syncByte = F.SyncByte;
+        var syncByte = Acb4000FieldConstants.SyncByte;
         if (synchronization)
         {
             FieldSequence = unchecked(FieldSequence + 1);
@@ -95,7 +95,7 @@ public sealed class Acb4000ReadChannelReference
             FieldClockValid = false;
             buffer[0] = syncByte;
             ecc.BeginField();
-            ecc.TryClockDataByte(F.SyncByte);
+            ecc.TryClockDataByte(Acb4000FieldConstants.SyncByte);
             return Acb4000FieldKind.None;
         }
         if (!active) return Acb4000FieldKind.None;
@@ -108,13 +108,13 @@ public sealed class Acb4000ReadChannelReference
         var value = Acb4000MfmEncoding.Decode(shift, ref previousData, out var valid);
         clocksValid &= valid;
         buffer[count++] = value;
-        if (count == F.DataOffset)
+        if (count == Acb4000FieldConstants.DataOffset)
         {
-            kind = value switch { F.IdMark => Acb4000FieldKind.Id, F.DataMark => Acb4000FieldKind.Data, _ => Acb4000FieldKind.None };
+            kind = value switch { Acb4000FieldConstants.IdMark => Acb4000FieldKind.Id, Acb4000FieldConstants.DataMark => Acb4000FieldKind.Data, _ => Acb4000FieldKind.None };
             expectedLength = kind switch
             {
-                Acb4000FieldKind.Id => F.IdRecordLength,
-                Acb4000FieldKind.Data => blockSize + F.DataOverhead,
+                Acb4000FieldKind.Id => Acb4000FieldConstants.IdRecordLength,
+                Acb4000FieldKind.Data => blockSize + Acb4000FieldConstants.DataOverhead,
                 _ => 0
             };
             if (kind == Acb4000FieldKind.None) active = false;

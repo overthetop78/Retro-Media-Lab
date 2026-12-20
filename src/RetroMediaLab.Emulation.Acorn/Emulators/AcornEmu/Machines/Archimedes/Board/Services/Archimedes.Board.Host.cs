@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Constants.ArchimedesBoardConstants;
+using ArchimedesBoardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Constants.ArchimedesBoardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Services;
 
@@ -11,9 +11,9 @@ internal partial class ArchimedesBoard
     public double? VideoFramesPerSecond => _vidc.FramesPerSecond;
     public double? VideoFrameDurationSeconds => _lastFrameSeconds > 0 ? _lastFrameSeconds : null;
     public int FloppyDriveCount => _floppyDriveCount;
-    public int HardDiskDriveCount => _hardDisk is null ? 0 : C.HardDiskDrives;
+    public int HardDiskDriveCount => _hardDisk is null ? 0 : ArchimedesBoardConstants.HardDiskDrives;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Stereo;
-    public string? NonvolatileMemoryFile => C.CmosFile;
+    public string? NonvolatileMemoryFile => ArchimedesBoardConstants.CmosFile;
     public IEmulatorTapeTransport? TapeTransport => null;
     public bool TapeHasChanges => false;
     public EmulationTapeSignal RecordedTape => throw new NotSupportedException();

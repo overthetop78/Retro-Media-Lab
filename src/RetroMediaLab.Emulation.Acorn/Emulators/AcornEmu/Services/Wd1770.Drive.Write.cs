@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
+using Wd1770DriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -13,7 +13,7 @@ internal sealed partial class Wd1770Drive
 
         var when = _time
             + ((halfClock - _tickBaseHalfClock)
-                * C.HalfNanosecondsPerSecond
+                * Wd1770DriveConstants.HalfNanosecondsPerSecond
                 + _nanosecondFraction)
                 / _siliconClock;
 
@@ -59,12 +59,12 @@ internal sealed partial class Wd1770Drive
             count);
 
         var encoding = _writingDensity
-            ? C.MfmEncoding
-            : C.FmEncoding;
+            ? Wd1770DriveConstants.MfmEncoding
+            : Wd1770DriveConstants.FmEncoding;
 
         var cell = _writingDensity
-            ? C.MfmCellNanoseconds
-            : C.FmCellNanoseconds;
+            ? Wd1770DriveConstants.MfmCellNanoseconds
+            : Wd1770DriveConstants.FmCellNanoseconds;
 
         var attributes = _writingDensity
             ? MfmAttributes

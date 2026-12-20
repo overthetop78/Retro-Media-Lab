@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts;
 using System.Text.Json;
 using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums;
 using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;

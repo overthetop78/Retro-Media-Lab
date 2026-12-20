@@ -14,8 +14,8 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
     public int ClockMultiplier { get; }
     public byte LastFetch { get; private set; }
     public uint Cycles { get => _state.cycles; set => _state.cycles = value; }
-    public CpuZ80State Context { get => _state; set => _state = value; }
-    public ref CpuZ80State State => ref _state;
+    internal CpuZ80State Context { get => _state; set => _state = value; }
+    internal ref CpuZ80State State => ref _state;
 
     public CpuZ80(TBus bus, Func<int, int> irqCallback, object? daisy = null, int clockMultiplier = 1)
     {

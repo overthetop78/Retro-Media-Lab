@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
@@ -12,8 +12,8 @@ public sealed partial class Hd63463
         _polling = false;
         _delay = 0;
         _phase = Phase.Idle;
-        _status = (byte)(C.ParameterReject | C.CommandEnd | (error != 0 ? C.AbnormalEnd : 0));
-        Array.Copy(_parameters, 0, _parameters, C.ResultPrefixBytes, C.TransferResultBytes);
+        _status = (byte)(Hd63463Constants.ParameterReject | Hd63463Constants.CommandEnd | (error != 0 ? Hd63463Constants.AbnormalEnd : 0));
+        Array.Copy(_parameters, 0, _parameters, Hd63463Constants.ResultPrefixBytes, Hd63463Constants.TransferResultBytes);
         _parameters[0] = 0;
         _parameters[1] = error;
         _parameterRead = _parameterWrite = 0;

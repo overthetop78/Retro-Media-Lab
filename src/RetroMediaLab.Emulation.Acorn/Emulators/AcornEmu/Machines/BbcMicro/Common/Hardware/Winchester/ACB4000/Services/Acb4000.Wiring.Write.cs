@@ -1,4 +1,3 @@
-using Encoding = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants.Aic250WriteEncoderConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -6,7 +5,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 internal sealed class Acb4000WriteWiring
 {
     private readonly Aic010 aic;
-    private readonly Aic250WriteEncoder encoder;
+    private readonly Aic250 aic250;
     private readonly Action clockReferenceCell;
     private bool dataCellPending;
     private byte pair;
@@ -20,7 +19,7 @@ internal sealed class Acb4000WriteWiring
     public Acb4000WriteWiring(Aic010 aic, Aic250 aic250, Action clockReferenceCell)
     {
         this.aic = aic;
-        encoder = aic250.WriteEncoder;
+        this.aic250 = aic250;
         this.clockReferenceCell = clockReferenceCell;
     }
 
@@ -36,22 +35,22 @@ internal sealed class Acb4000WriteWiring
 
     public bool ClockBit(out bool hasStarted, out bool gateActive)
     {
-        var sequencer = aic.Sequencer;
-        sequencer.ClockBit(false);
-        pair = encoder.ClockBit(sequencer.NrzOutput, aic.WriteAddressMarkOutput);
-        var gate = sequencer.WriteGate;
+        var controller = aic;
+        controller.SequencerClockBit(false);
+        pair = aic250.ClockWriteBit(controller.SequencerNrzOutput, aic.WriteAddressMarkOutput);
+        var gate = controller.SequencerWriteGate;
         if (writeGate != gate) SetWriteGate(gate);
         started |= writeGate;
         dataCellPending = true;
         hasStarted = started;
         gateActive = writeGate;
-        return (pair & (1 << Encoding.ClockCellShift)) != 0;
+        return (pair & (1 << Aic250MfmFormat.ClockCellShift)) != 0;
     }
 
     // FORMAT can close WG on an immediate INDEX branch between CLOCK and DATA.
     public void CloseInactiveGate()
     {
-        if (writeGate && !aic.Sequencer.WriteGate) SetWriteGate(false);
+        if (writeGate && !aic.SequencerWriteGate) SetWriteGate(false);
     }
 
     private void SetWriteGate(bool active)

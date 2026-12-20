@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.CPU.Common.Enums;
+using RetroMediaLab.Chips.CPU.Common.Contracts;
 
 namespace RetroMediaLab.Chips.CPU.Common.Interfaces;
 

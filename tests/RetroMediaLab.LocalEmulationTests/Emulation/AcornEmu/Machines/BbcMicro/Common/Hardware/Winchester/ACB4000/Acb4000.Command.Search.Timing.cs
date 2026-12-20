@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Contracts;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
@@ -12,7 +12,7 @@ using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
-using T = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000SearchTimingConstants;
+using Acb4000SearchTimingConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000SearchTimingConstants;
 
 namespace RetroMediaLab.Tests.Emulation.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000;
 
@@ -26,7 +26,7 @@ public sealed partial class Acb4000CommandTests
         var target = CreateManualTarget();
         SendCommand(target, verify ? Long(0x2f, address: 1, count: 1) : Short(8, address: 1, count: 1));
         Assert.True(target.ReadGate);
-        var limit = 132L * T.FollowingFieldWaitTStates * 2_000_000 / T.RevisionBSequencerClock + 16;
+        var limit = 132L * Acb4000SearchTimingConstants.FollowingFieldWaitTStates * 2_000_000 / Acb4000SearchTimingConstants.RevisionBSequencerClock + 16;
         for (long tick = 0; tick < limit && !target.Bus.Request; tick++) target.Tick();
         Assert.True(target.Bus.Request);
         Assert.False(target.ReadGate);
@@ -43,11 +43,11 @@ public sealed partial class Acb4000CommandTests
         SendCommand(target, Short(0x0f, address: 1));
         for (var tick = 0; tick < 8 && !target.ReadGate; tick++) target.Tick();
         Assert.True(target.ReadGate);
-        var limit = (T.IndexWaitTStates + T.IndexSetupTStates) * 2L + 16;
+        var limit = (Acb4000SearchTimingConstants.IndexWaitTStates + Acb4000SearchTimingConstants.IndexSetupTStates) * 2L + 16;
         for (long tick = 0; tick < limit && !target.Bus.Request; tick++) target.Tick();
         Assert.True(target.Bus.Request);
         Assert.Equal(2, ReceiveResult(target).Status);
-        Assert.Equal(T.NoIndex, Run(target, Short(3, count: 4)).Data[0]);
+        Assert.Equal(Acb4000SearchTimingConstants.NoIndex, Run(target, Short(3, count: 4)).Data[0]);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed partial class Acb4000CommandTests
         var target = CreateManualTarget();
         SendCommand(target, Short(8, address: 1, count: 1));
         FeedTranslationId(target, 1);
-        for (var tick = 0; tick <= T.FollowingFieldWaitTStates; tick++) target.Tick();
+        for (var tick = 0; tick <= Acb4000SearchTimingConstants.FollowingFieldWaitTStates; tick++) target.Tick();
         var payload = Enumerable.Repeat((byte)0x6c, 256).ToArray();
         PhysicalField(target, PhysicalData(payload));
         Assert.False(target.Bus.Request);
@@ -72,7 +72,7 @@ public sealed partial class Acb4000CommandTests
     {
         var target = CreateManualTarget();
         SendCommand(target, Short(8, address: 1, count: 1));
-        var window = (int)((long)T.FollowingFieldWaitTStates * 2_000_000 / T.RevisionBSequencerClock);
+        var window = (int)((long)Acb4000SearchTimingConstants.FollowingFieldWaitTStates * 2_000_000 / Acb4000SearchTimingConstants.RevisionBSequencerClock);
         // The field serializer now advances the controller clock as physical cells arrive.
         const int fieldArrivalTicks = 64;
         for (var tick = 0; tick < window - fieldArrivalTicks; tick++) target.Tick();

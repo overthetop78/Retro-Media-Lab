@@ -1,15 +1,15 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
-using E = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463ErrorCodeConstants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463ErrorCodeConstants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463ErrorCodeConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Functions;
 
-public static partial class Hd63463ErrorCodeFunctions
+internal static partial class Hd63463ErrorCodeFunctions
 {
     private static readonly ushort[] CcittTable =
-        BuildCrcTable(E.CcittPolynomial);
+        BuildCrcTable(Hd63463ErrorCodeConstants.CcittPolynomial);
 
     private static readonly ushort[] AlternateTable =
-        BuildCrcTable(E.AlternateCrcPolynomial);
+        BuildCrcTable(Hd63463ErrorCodeConstants.AlternateCrcPolynomial);
 
     private static ushort[] BuildCrcTable(ushort polynomial)
     {
@@ -17,13 +17,13 @@ public static partial class Hd63463ErrorCodeFunctions
 
         for (var index = 0; index < table.Length; index++)
         {
-            var state = (ushort)(index << C.ByteBits);
+            var state = (ushort)(index << Hd63463Constants.ByteBits);
 
-            for (var bit = 0; bit < C.ByteBits; bit++)
+            for (var bit = 0; bit < Hd63463Constants.ByteBits; bit++)
             {
                 state = unchecked((ushort)(
                     (state << 1) ^
-                    ((state & E.CrcHighBit) != 0
+                    ((state & Hd63463ErrorCodeConstants.CrcHighBit) != 0
                         ? polynomial
                         : 0)));
             }
@@ -42,8 +42,8 @@ public static partial class Hd63463ErrorCodeFunctions
     {
         var table = polynomial switch
         {
-            E.CcittPolynomial => CcittTable,
-            E.AlternateCrcPolynomial => AlternateTable,
+            Hd63463ErrorCodeConstants.CcittPolynomial => CcittTable,
+            Hd63463ErrorCodeConstants.AlternateCrcPolynomial => AlternateTable,
             _ => null
         };
 
@@ -67,10 +67,10 @@ public static partial class Hd63463ErrorCodeFunctions
         foreach (var value in data)
         {
             var index = (byte)(
-                (state >> C.ByteBits) ^ value);
+                (state >> Hd63463Constants.ByteBits) ^ value);
 
             state = unchecked((ushort)(
-                (state << C.ByteBits) ^ table[index]));
+                (state << Hd63463Constants.ByteBits) ^ table[index]));
         }
 
         return state;
@@ -80,9 +80,9 @@ public static partial class Hd63463ErrorCodeFunctions
     {
         foreach (var value in data)
         {
-            state ^= (ushort)(value << C.ByteBits);
-            for (var bit = 0; bit < C.ByteBits; bit++)
-                state = unchecked((ushort)((state << 1) ^ ((state & E.CrcHighBit) != 0 ? polynomial : 0)));
+            state ^= (ushort)(value << Hd63463Constants.ByteBits);
+            for (var bit = 0; bit < Hd63463Constants.ByteBits; bit++)
+                state = unchecked((ushort)((state << 1) ^ ((state & Hd63463ErrorCodeConstants.CrcHighBit) != 0 ? polynomial : 0)));
         }
         return state;
     }

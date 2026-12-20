@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Contracts;
-using C = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants;
+using Adc7002Constants = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants;
 
 namespace RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Services;
 
@@ -8,7 +8,7 @@ public sealed partial class Adc7002
     /// <summary>Conserve les échéances absolues, le front WR suspendu et la conversion partiellement intégrée.</summary>
     public Adc7002State CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = Adc7002Constants.StateFormatVersion,
         InputClockFrequency = InputClockFrequency,
         ConversionClockFrequency = ConversionClockFrequency,
         Channels = _channels.ToArray(),
@@ -32,8 +32,8 @@ public sealed partial class Adc7002
     public void RestoreState(Adc7002State state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.FormatVersion != C.StateFormatVersion || state.InputClockFrequency != InputClockFrequency
-            || state.ConversionClockFrequency != ConversionClockFrequency || state.Channels is not { Length: C.ChannelCount }
+        if (state.FormatVersion != Adc7002Constants.StateFormatVersion || state.InputClockFrequency != InputClockFrequency
+            || state.ConversionClockFrequency != ConversionClockFrequency || state.Channels is not { Length: Adc7002Constants.ChannelCount }
             || !Enum.IsDefined(state.Phase)) throw new ArgumentException(nameof(state));
         state.Channels.CopyTo(_channels, 0);
         TestMode = state.TestMode;

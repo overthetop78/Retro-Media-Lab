@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts;
 using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 using RetroMediaLab.Tests.Emulation.Wd1770;

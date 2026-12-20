@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Contracts;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
@@ -297,7 +297,7 @@ public sealed class Acb4000ClockedBufferTests(ITestOutputHelper output)
     {
         var ram = new byte[1024];
         var buffer = CreateBuffer(ram);
-        var sequencer = new Aic010Sequencer(Acb4000.CreateFirmwareEcc(), new Acb4000SequencerBus(buffer));
+        var sequencer = new Aic010Sequencer(Acb4000FirmwareTestAccess.CreateFirmwareEcc(), new Acb4000SequencerBus(buffer));
         sequencer.ConfigureClockedBufferTransfers(true);
         Program(sequencer, 0, 0x1f, 0x41, 0, 0);
         sequencer.Start(0);
@@ -330,7 +330,7 @@ public sealed class Acb4000ClockedBufferTests(ITestOutputHelper output)
         ram[0] = 0xa5;
         ram[1] = 0x3c;
         var buffer = CreateBuffer(ram);
-        var sequencer = new Aic010Sequencer(Acb4000.CreateFirmwareEcc(), new Acb4000SequencerBus(buffer));
+        var sequencer = new Aic010Sequencer(Acb4000FirmwareTestAccess.CreateFirmwareEcc(), new Acb4000SequencerBus(buffer));
         sequencer.ConfigureClockedBufferTransfers(true);
         Program(sequencer, 0, 1, 0x80, 0, 0);
         Program(sequencer, 1, 2, 0, 0, 0xf8);
@@ -365,7 +365,7 @@ public sealed class Acb4000ClockedBufferTests(ITestOutputHelper output)
     {
         var ram = new byte[1024];
         var buffer = CreateBuffer(ram);
-        var sequencer = new Aic010Sequencer(Acb4000.CreateFirmwareEcc(), new Acb4000SequencerBus(buffer));
+        var sequencer = new Aic010Sequencer(Acb4000FirmwareTestAccess.CreateFirmwareEcc(), new Acb4000SequencerBus(buffer));
         sequencer.ConfigureClockedBufferTransfers(true);
         Program(sequencer, 0, 1, 0x41, 1, 0);
         Program(sequencer, 1, 0x1f, 0, 1, 0);
@@ -404,7 +404,7 @@ public sealed class Acb4000ClockedBufferTests(ITestOutputHelper output)
     private static Aic010 CreateAic(Aic300 buffer)
     {
         var aic = new Aic010(new Acb4000SequencerBus(buffer));
-        var ecc = Acb4000.CreateFirmwareEcc();
+        var ecc = Acb4000FirmwareTestAccess.CreateFirmwareEcc();
         uint taps = ecc.Polynomial >> 1;
         for (int register = 0x74; register <= 0x77; register++, taps >>= 8)
             aic.Ecc.WritePolynomial(register, (byte)taps);

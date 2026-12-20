@@ -1,4 +1,4 @@
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
+
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardware;
 using System.Reflection;
@@ -154,10 +154,10 @@ public sealed partial class ScdCdcBindingTests
                     var board = BoardFactory.Create(model, resources);
                     try
                     {
-                        var machine = Assert.IsType<Scd>(typeof(SegaBoard).GetProperty("_cd", flags)!.GetValue(board));
+                        var machine = Assert.IsType<Scd>(global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetProperty("_cd", flags)!.GetValue(board));
                         Assert.Equal(revision.Mce, machine.Controller.Revision);
                         Assert.Equal(revision.Profile, machine.DataController.Profile);
-                        Assert.Same(machine, typeof(SegaBoard).GetField("_cdComponent", flags)!.GetValue(board));
+                        Assert.Same(machine, global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetField("_cdComponent", flags)!.GetValue(board));
                     }
                     finally
                     {

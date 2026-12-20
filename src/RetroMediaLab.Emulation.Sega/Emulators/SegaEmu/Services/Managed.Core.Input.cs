@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
@@ -34,7 +35,7 @@ internal sealed partial class ManagedCore
         uint buttons = _polledInput.Controllers.Count > 0 ? _polledInput.Controllers[0].Buttons : 0;
         board.ConsolePausePressed = (buttons & (1u << 3)) != 0;
         board.ConsoleResetPressed = (buttons & (1u << 2)) != 0;
-        if (board is Machines.Sc3000.Sc3000Machine computer)
+        if (board is ISegaComputer computer)
             computer.Keys = _polledInput.Keys;
     }
     private static EmulationInputSnapshot ConsumePointing(EmulationInputSnapshot input) =>

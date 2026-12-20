@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Timers.Philips.PCF85xx.PCF8583.Constants.Pcf8583Constants;
+using Pcf8583Constants = RetroMediaLab.Chips.Timers.Philips.PCF85xx.PCF8583.Constants.Pcf8583Constants;
 
 namespace RetroMediaLab.Chips.Timers.Philips.PCF85xx.PCF8583.Services;
 
@@ -6,19 +6,19 @@ public sealed partial class Pcf8583
 :RetroMediaLab.Chips.Timers.Philips.PCF85xx.PCF8583.Interfaces.IPcf8583{
     private void SetTime(DateTime time)
     {
-        _memory[C.Hundredths] = Bcd(time.Millisecond / C.BcdRadix);
-        _memory[C.Seconds] = Bcd(time.Second);
-        _memory[C.Minutes] = Bcd(time.Minute);
-        _memory[C.Hours] = Bcd(time.Hour);
-        _memory[C.Date] = (byte)(((time.Year & C.YearMask) << C.YearShift) | Bcd(time.Day));
-        _memory[C.Month] = (byte)(((int)time.DayOfWeek << C.WeekdayShift) | Bcd(time.Month));
+        _memory[Pcf8583Constants.Hundredths] = Bcd(time.Millisecond / Pcf8583Constants.BcdRadix);
+        _memory[Pcf8583Constants.Seconds] = Bcd(time.Second);
+        _memory[Pcf8583Constants.Minutes] = Bcd(time.Minute);
+        _memory[Pcf8583Constants.Hours] = Bcd(time.Hour);
+        _memory[Pcf8583Constants.Date] = (byte)(((time.Year & Pcf8583Constants.YearMask) << Pcf8583Constants.YearShift) | Bcd(time.Day));
+        _memory[Pcf8583Constants.Month] = (byte)(((int)time.DayOfWeek << Pcf8583Constants.WeekdayShift) | Bcd(time.Month));
     }
 
     public void Advance(int ticks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(ticks);
-        if ((_memory[C.Control] & (C.Stop | C.FunctionMask)) != 0) return;
-        _fraction += (long)ticks * C.HundredthsPerSecond;
+        if ((_memory[Pcf8583Constants.Control] & (Pcf8583Constants.Stop | Pcf8583Constants.FunctionMask)) != 0) return;
+        _fraction += (long)ticks * Pcf8583Constants.HundredthsPerSecond;
         while (_fraction >= _ticksPerSecond)
         {
             _fraction -= _ticksPerSecond;
@@ -29,14 +29,14 @@ public sealed partial class Pcf8583
     /// <summary>Entrée OSCI pour les modes référence 50 Hz et compteur d'événements.</summary>
     public void ExternalClockPulse()
     {
-        if ((_memory[C.Control] & C.Stop) != 0) return;
-        switch (_memory[C.Control] & C.FunctionMask)
+        if ((_memory[Pcf8583Constants.Control] & Pcf8583Constants.Stop) != 0) return;
+        switch (_memory[Pcf8583Constants.Control] & Pcf8583Constants.FunctionMask)
         {
-            case C.FiftyHertzMode:
+            case Pcf8583Constants.FiftyHertzMode:
                 CountHundredth();
                 CountHundredth();
                 break;
-            case C.EventMode:
+            case Pcf8583Constants.EventMode:
                 CountEvent();
                 break;
         }
@@ -44,52 +44,52 @@ public sealed partial class Pcf8583
 
     private void CountHundredth()
     {
-        var second = IncrementBcd(C.Hundredths, C.HundredthsPerSecond);
-        var minute = second && IncrementBcd(C.Seconds, C.SecondsPerMinute);
-        var hour = minute && IncrementBcd(C.Minutes, C.MinutesPerHour);
+        var second = IncrementBcd(Pcf8583Constants.Hundredths, Pcf8583Constants.HundredthsPerSecond);
+        var minute = second && IncrementBcd(Pcf8583Constants.Seconds, Pcf8583Constants.SecondsPerMinute);
+        var hour = minute && IncrementBcd(Pcf8583Constants.Minutes, Pcf8583Constants.MinutesPerHour);
         var day = hour && IncrementHours();
         if (day) IncrementDate();
-        if ((_memory[C.Control] & C.EnableAlarm) == 0)
+        if ((_memory[Pcf8583Constants.Control] & Pcf8583Constants.EnableAlarm) == 0)
         {
-            _memory[C.Control] = (byte)((_memory[C.Control] & ~(C.AlarmFlag | C.TimerFlag))
-                | (FromBcd(_memory[C.Hundredths]) >= C.HalfSecond ? C.TimerFlag : 0)
-                | (FromBcd(_memory[C.Seconds]) >= C.SecondsPerMinute / 2 ? C.AlarmFlag : 0));
-            if (day) IncrementBcd(C.Timer, C.HundredthsPerSecond);
+            _memory[Pcf8583Constants.Control] = (byte)((_memory[Pcf8583Constants.Control] & ~(Pcf8583Constants.AlarmFlag | Pcf8583Constants.TimerFlag))
+                | (FromBcd(_memory[Pcf8583Constants.Hundredths]) >= Pcf8583Constants.HalfSecond ? Pcf8583Constants.TimerFlag : 0)
+                | (FromBcd(_memory[Pcf8583Constants.Seconds]) >= Pcf8583Constants.SecondsPerMinute / 2 ? Pcf8583Constants.AlarmFlag : 0));
+            if (day) IncrementBcd(Pcf8583Constants.Timer, Pcf8583Constants.HundredthsPerSecond);
             return;
         }
-        var timerMode = _memory[C.AlarmControl] & C.TimerModeMask;
-        var timerTick = timerMode == C.TimerHundredths || timerMode == C.TimerSeconds && second
-            || timerMode == C.TimerMinutes && minute || timerMode == C.TimerHours && hour
-            || timerMode == C.TimerDays && day;
+        var timerMode = _memory[Pcf8583Constants.AlarmControl] & Pcf8583Constants.TimerModeMask;
+        var timerTick = timerMode == Pcf8583Constants.TimerHundredths || timerMode == Pcf8583Constants.TimerSeconds && second
+            || timerMode == Pcf8583Constants.TimerMinutes && minute || timerMode == Pcf8583Constants.TimerHours && hour
+            || timerMode == Pcf8583Constants.TimerDays && day;
         if (timerTick) CountTimer();
         CheckClockAlarm();
     }
 
     private void CountEvent()
     {
-        var hundreds = IncrementBcd(C.Hundredths, C.HundredthsPerSecond);
-        var tenThousands = hundreds && IncrementBcd(C.Seconds, C.HundredthsPerSecond);
-        var millions = tenThousands && IncrementBcd(C.Minutes, C.HundredthsPerSecond);
-        if ((_memory[C.Control] & C.EnableAlarm) == 0)
+        var hundreds = IncrementBcd(Pcf8583Constants.Hundredths, Pcf8583Constants.HundredthsPerSecond);
+        var tenThousands = hundreds && IncrementBcd(Pcf8583Constants.Seconds, Pcf8583Constants.HundredthsPerSecond);
+        var millions = tenThousands && IncrementBcd(Pcf8583Constants.Minutes, Pcf8583Constants.HundredthsPerSecond);
+        if ((_memory[Pcf8583Constants.Control] & Pcf8583Constants.EnableAlarm) == 0)
         {
-            if (millions) IncrementBcd(C.Timer, C.HundredthsPerSecond);
+            if (millions) IncrementBcd(Pcf8583Constants.Timer, Pcf8583Constants.HundredthsPerSecond);
             return;
         }
-        var mode = _memory[C.AlarmControl] & C.TimerModeMask;
-        if (mode == C.EventTimerUnits || mode == C.EventTimerHundreds && hundreds
-            || mode == C.EventTimerTenThousands && tenThousands || mode == C.EventTimerMillions && millions)
+        var mode = _memory[Pcf8583Constants.AlarmControl] & Pcf8583Constants.TimerModeMask;
+        if (mode == Pcf8583Constants.EventTimerUnits || mode == Pcf8583Constants.EventTimerHundreds && hundreds
+            || mode == Pcf8583Constants.EventTimerTenThousands && tenThousands || mode == Pcf8583Constants.EventTimerMillions && millions)
             CountTimer();
-        if ((_memory[C.AlarmControl] & C.ClockAlarmMask) != C.EventAlarm) return;
-        for (var address = C.Hundredths; address <= C.Minutes; address++)
-            if (_memory[address] != _memory[address + C.AlarmControl]) return;
-        _memory[C.Control] |= C.AlarmFlag;
+        if ((_memory[Pcf8583Constants.AlarmControl] & Pcf8583Constants.ClockAlarmMask) != Pcf8583Constants.EventAlarm) return;
+        for (var address = Pcf8583Constants.Hundredths; address <= Pcf8583Constants.Minutes; address++)
+            if (_memory[address] != _memory[address + Pcf8583Constants.AlarmControl]) return;
+        _memory[Pcf8583Constants.Control] |= Pcf8583Constants.AlarmFlag;
     }
 
     private void CountTimer()
     {
-        if (IncrementBcd(C.Timer, C.HundredthsPerSecond)) _memory[C.Control] |= C.TimerFlag;
-        if ((_memory[C.AlarmControl] & C.TimerAlarmEnable) != 0 && _memory[C.Timer] == _memory[C.AlarmTimer])
-            _memory[C.Control] |= C.AlarmFlag;
+        if (IncrementBcd(Pcf8583Constants.Timer, Pcf8583Constants.HundredthsPerSecond)) _memory[Pcf8583Constants.Control] |= Pcf8583Constants.TimerFlag;
+        if ((_memory[Pcf8583Constants.AlarmControl] & Pcf8583Constants.TimerAlarmEnable) != 0 && _memory[Pcf8583Constants.Timer] == _memory[Pcf8583Constants.AlarmTimer])
+            _memory[Pcf8583Constants.Control] |= Pcf8583Constants.AlarmFlag;
     }
 
     private bool IncrementBcd(int address, int limit)
@@ -102,53 +102,53 @@ public sealed partial class Pcf8583
 
     private bool IncrementHours()
     {
-        var flags = _memory[C.Hours] & ~C.HourMask;
-        var hour = FromBcd((byte)(_memory[C.Hours] & C.HourMask)) + 1;
-        if ((flags & C.TwelveHourMode) == 0)
+        var flags = _memory[Pcf8583Constants.Hours] & ~Pcf8583Constants.HourMask;
+        var hour = FromBcd((byte)(_memory[Pcf8583Constants.Hours] & Pcf8583Constants.HourMask)) + 1;
+        if ((flags & Pcf8583Constants.TwelveHourMode) == 0)
         {
-            var overflow = hour >= C.HoursPerDay;
-            _memory[C.Hours] = (byte)(flags | Bcd(overflow ? 0 : hour));
+            var overflow = hour >= Pcf8583Constants.HoursPerDay;
+            _memory[Pcf8583Constants.Hours] = (byte)(flags | Bcd(overflow ? 0 : hour));
             return overflow;
         }
-        var midnight = hour == C.TwelveHourCycle && (flags & C.Afternoon) != 0;
-        if (hour == C.TwelveHourCycle) flags ^= C.Afternoon;
-        if (hour > C.TwelveHourCycle) hour = 1;
-        _memory[C.Hours] = (byte)(flags | Bcd(hour));
+        var midnight = hour == Pcf8583Constants.TwelveHourCycle && (flags & Pcf8583Constants.Afternoon) != 0;
+        if (hour == Pcf8583Constants.TwelveHourCycle) flags ^= Pcf8583Constants.Afternoon;
+        if (hour > Pcf8583Constants.TwelveHourCycle) hour = 1;
+        _memory[Pcf8583Constants.Hours] = (byte)(flags | Bcd(hour));
         return midnight;
     }
 
     private void IncrementDate()
     {
-        var year = _memory[C.Date] >> C.YearShift;
-        var month = Math.Clamp(FromBcd((byte)(_memory[C.Month] & C.MonthMask)), 1, C.MonthsPerYear);
-        var date = FromBcd((byte)(_memory[C.Date] & C.DateMask)) + 1;
-        var weekday = ((_memory[C.Month] >> C.WeekdayShift) + 1) % C.Weekdays;
-        if (date > DateTime.DaysInMonth(C.BaseYear + year, month))
+        var year = _memory[Pcf8583Constants.Date] >> Pcf8583Constants.YearShift;
+        var month = Math.Clamp(FromBcd((byte)(_memory[Pcf8583Constants.Month] & Pcf8583Constants.MonthMask)), 1, Pcf8583Constants.MonthsPerYear);
+        var date = FromBcd((byte)(_memory[Pcf8583Constants.Date] & Pcf8583Constants.DateMask)) + 1;
+        var weekday = ((_memory[Pcf8583Constants.Month] >> Pcf8583Constants.WeekdayShift) + 1) % Pcf8583Constants.Weekdays;
+        if (date > DateTime.DaysInMonth(Pcf8583Constants.BaseYear + year, month))
         {
             date = 1;
-            if (++month > C.MonthsPerYear) { month = 1; year = (year + 1) & C.YearMask; }
+            if (++month > Pcf8583Constants.MonthsPerYear) { month = 1; year = (year + 1) & Pcf8583Constants.YearMask; }
         }
-        _memory[C.Date] = (byte)((year << C.YearShift) | Bcd(date));
-        _memory[C.Month] = (byte)((weekday << C.WeekdayShift) | Bcd(month));
+        _memory[Pcf8583Constants.Date] = (byte)((year << Pcf8583Constants.YearShift) | Bcd(date));
+        _memory[Pcf8583Constants.Month] = (byte)((weekday << Pcf8583Constants.WeekdayShift) | Bcd(month));
     }
 
     private void CheckClockAlarm()
     {
-        var mode = _memory[C.AlarmControl] & C.ClockAlarmMask;
+        var mode = _memory[Pcf8583Constants.AlarmControl] & Pcf8583Constants.ClockAlarmMask;
         if (mode == 0) return;
-        for (var address = C.Hundredths; address <= C.Hours; address++)
-            if (_memory[address] != _memory[address + C.AlarmControl]) return;
-        if (mode == C.WeekdayAlarm && (_memory[C.AlarmControl + C.Month] & (1 << (_memory[C.Month] >> C.WeekdayShift))) == 0) return;
-        if (mode == C.DatedAlarm && ((_memory[C.Date] & C.DateMask) != (_memory[C.Date + C.AlarmControl] & C.DateMask)
-            || (_memory[C.Month] & C.MonthMask) != (_memory[C.Month + C.AlarmControl] & C.MonthMask))) return;
-        _memory[C.Control] |= C.AlarmFlag;
+        for (var address = Pcf8583Constants.Hundredths; address <= Pcf8583Constants.Hours; address++)
+            if (_memory[address] != _memory[address + Pcf8583Constants.AlarmControl]) return;
+        if (mode == Pcf8583Constants.WeekdayAlarm && (_memory[Pcf8583Constants.AlarmControl + Pcf8583Constants.Month] & (1 << (_memory[Pcf8583Constants.Month] >> Pcf8583Constants.WeekdayShift))) == 0) return;
+        if (mode == Pcf8583Constants.DatedAlarm && ((_memory[Pcf8583Constants.Date] & Pcf8583Constants.DateMask) != (_memory[Pcf8583Constants.Date + Pcf8583Constants.AlarmControl] & Pcf8583Constants.DateMask)
+            || (_memory[Pcf8583Constants.Month] & Pcf8583Constants.MonthMask) != (_memory[Pcf8583Constants.Month + Pcf8583Constants.AlarmControl] & Pcf8583Constants.MonthMask))) return;
+        _memory[Pcf8583Constants.Control] |= Pcf8583Constants.AlarmFlag;
     }
 
-    public bool InterruptLow => (_memory[C.Control] & C.EnableAlarm) == 0
-        ? (_memory[C.Control] & C.FunctionMask) != C.EventMode && FromBcd(_memory[C.Hundredths]) >= C.HalfSecond
-        : (_memory[C.Control] & C.AlarmFlag) != 0 && (_memory[C.AlarmControl] & C.AlarmInterruptEnable) != 0
-            || (_memory[C.Control] & C.TimerFlag) != 0 && (_memory[C.AlarmControl] & C.TimerInterruptEnable) != 0;
+    public bool InterruptLow => (_memory[Pcf8583Constants.Control] & Pcf8583Constants.EnableAlarm) == 0
+        ? (_memory[Pcf8583Constants.Control] & Pcf8583Constants.FunctionMask) != Pcf8583Constants.EventMode && FromBcd(_memory[Pcf8583Constants.Hundredths]) >= Pcf8583Constants.HalfSecond
+        : (_memory[Pcf8583Constants.Control] & Pcf8583Constants.AlarmFlag) != 0 && (_memory[Pcf8583Constants.AlarmControl] & Pcf8583Constants.AlarmInterruptEnable) != 0
+            || (_memory[Pcf8583Constants.Control] & Pcf8583Constants.TimerFlag) != 0 && (_memory[Pcf8583Constants.AlarmControl] & Pcf8583Constants.TimerInterruptEnable) != 0;
 
-    private static byte Bcd(int value) => (byte)((value / C.BcdRadix << C.BcdShift) | value % C.BcdRadix);
-    private static int FromBcd(byte value) => (value >> C.BcdShift) * C.BcdRadix + (value & C.BcdDigitMask);
+    private static byte Bcd(int value) => (byte)((value / Pcf8583Constants.BcdRadix << Pcf8583Constants.BcdShift) | value % Pcf8583Constants.BcdRadix);
+    private static int FromBcd(byte value) => (value >> Pcf8583Constants.BcdShift) * Pcf8583Constants.BcdRadix + (value & Pcf8583Constants.BcdDigitMask);
 }

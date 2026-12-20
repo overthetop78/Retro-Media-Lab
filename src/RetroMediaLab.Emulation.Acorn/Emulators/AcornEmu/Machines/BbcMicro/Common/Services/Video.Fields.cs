@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.VideoConstants;
+using VideoConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.VideoConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 
@@ -32,7 +32,7 @@ internal sealed partial class Video
         _completedInterlaced = _drawingInterlaced;
         _completedParity = _drawingParity;
         _drawingInterlaced = _crtc.InterlaceVideo;
-        _drawingParity = _crtc.RasterAddress & C.FieldParityMask;
+        _drawingParity = _crtc.RasterAddress & VideoConstants.FieldParityMask;
         Array.Clear(_drawing);
     }
 }

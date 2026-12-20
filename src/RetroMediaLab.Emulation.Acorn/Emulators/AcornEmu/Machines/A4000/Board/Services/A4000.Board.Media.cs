@@ -1,12 +1,12 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A4000.Board.Constants.A4000BoardConstants;
+using A4000BoardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A4000.Board.Constants.A4000BoardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A4000.Board.Services;
 
 internal partial class A4000Board
 {
-    private readonly IEmulationDiskImage?[] _disks = new IEmulationDiskImage?[C.FloppyDrives];
-    private readonly IEmulationDiskImage?[] _hardDisks = new IEmulationDiskImage?[C.HardDiskDrives];
-    private readonly int[] _floppySpeed = Enumerable.Repeat(C.DefaultMechanicalSpeedPercent, C.FloppyDrives).ToArray();
+    private readonly IEmulationDiskImage?[] _disks = new IEmulationDiskImage?[A4000BoardConstants.FloppyDrives];
+    private readonly IEmulationDiskImage?[] _hardDisks = new IEmulationDiskImage?[A4000BoardConstants.HardDiskDrives];
+    private readonly int[] _floppySpeed = Enumerable.Repeat(A4000BoardConstants.DefaultMechanicalSpeedPercent, A4000BoardConstants.FloppyDrives).ToArray();
     private byte _floppyLatchA;
     private byte _floppyLatchB;
 
@@ -38,12 +38,12 @@ internal partial class A4000Board
         _hardDisk?.Configure(unit, latencyMilliseconds, speedPercent, writeLatencyMilliseconds);
     }
 
-    private static bool HasHardDiskUnit(int unit) => unit >= 0 && unit < C.HardDiskDrives;
+    private static bool HasHardDiskUnit(int unit) => unit >= 0 && unit < A4000BoardConstants.HardDiskDrives;
 
     private static void ValidateHardDisk(int unit)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(unit);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(unit, C.HardDiskDrives);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(unit, A4000BoardConstants.HardDiskDrives);
     }
 
     public void AttachFloppy(int index, IEmulationDiskImage? image)
@@ -70,7 +70,7 @@ internal partial class A4000Board
     }
 
     public bool FloppyActive(int index) => _arm250Board is {} modern ? modern.Floppy.Active(index) : _floppy.Selected && _floppy.Drive == index && _floppy.Active;
-    public bool FloppyMotor(int index) => _arm250Board is {} modern ? modern.Floppy.Motor(index) : _floppy.Selected && _floppy.Drive == index && (_floppyLatchA & C.FloppyMotor) == 0;
+    public bool FloppyMotor(int index) => _arm250Board is {} modern ? modern.Floppy.Motor(index) : _floppy.Selected && _floppy.Drive == index && (_floppyLatchA & A4000BoardConstants.FloppyMotor) == 0;
     public bool FloppyReading(int index) => _arm250Board is {} modern ? modern.Floppy.Reading(index) : FloppyActive(index) && _floppy.Reading;
     public bool FloppyWriting(int index) => _arm250Board is {} modern ? modern.Floppy.Writing(index) : FloppyActive(index) && _floppy.Writing;
     public long FloppySeekSteps(int index) => _arm250Board is {} modern ? modern.Floppy.SeekSteps(index) : _floppy.SeekSteps(index);
@@ -99,15 +99,15 @@ internal partial class A4000Board
     private void WriteFloppyLatchA(byte value)
     {
         _floppyLatchA = value;
-        _floppy.MotorOverride = (value & C.FloppyMotor) == 0;
+        _floppy.MotorOverride = (value & A4000BoardConstants.FloppyMotor) == 0;
         _floppy.Selected = false;
-        for (var drive = 0; drive < C.FloppyDrives; drive++)
+        for (var drive = 0; drive < A4000BoardConstants.FloppyDrives; drive++)
         {
             if ((value & (1 << drive)) != 0) continue;
             _floppy.Selected = true;
             _floppy.Drive = drive;
         }
-        _floppy.Side = (value & C.FloppySide) == 0 ? 1 : 0;
+        _floppy.Side = (value & A4000BoardConstants.FloppySide) == 0 ? 1 : 0;
         _floppy.MechanicalSpeedPercent = _floppySpeed[_floppy.Drive];
         RefreshControlInputs();
     }
@@ -115,8 +115,8 @@ internal partial class A4000Board
     private void WriteFloppyLatchB(byte value)
     {
         _floppyLatchB = value;
-        _floppy.DoubleDensity = (value & C.FloppyDensity) == 0;
-        _floppy.SetReset((value & C.FloppyReset) == 0);
+        _floppy.DoubleDensity = (value & A4000BoardConstants.FloppyDensity) == 0;
+        _floppy.SetReset((value & A4000BoardConstants.FloppyReset) == 0);
         RefreshControlInputs();
     }
 }

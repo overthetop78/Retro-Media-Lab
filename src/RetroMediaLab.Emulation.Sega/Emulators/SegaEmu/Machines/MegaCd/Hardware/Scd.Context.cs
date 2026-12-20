@@ -23,14 +23,6 @@ internal sealed partial class Scd
     { BinaryPrimitives.WriteUInt16LittleEndian(state[offset..], value); offset += 2; }
     private static ushort Get16(ReadOnlySpan<byte> state, ref int offset)
     { ushort value = BinaryPrimitives.ReadUInt16LittleEndian(state[offset..]); offset += 2; return value; }
-    private static void SavePolling(Span<byte> state, ref int offset, in Cpu68000State cpu)
-    {
-        Put32(state, ref offset, cpu.poll_pc); Put32(state, ref offset, cpu.poll_cycle); Put32(state, ref offset, cpu.poll_detected);
-    }
-    private static void LoadPolling(ReadOnlySpan<byte> state, ref int offset, ref Cpu68000State cpu)
-    {
-        cpu.poll_pc = Get32(state, ref offset); cpu.poll_cycle = Get32(state, ref offset); cpu.poll_detected = Get32(state, ref offset);
-    }
     public int SaveContext(Span<byte> state)
     {
         if (state.Length < ContextSize) throw new ArgumentException(MegaCdMediaDiagnostics.ContextTooShort, nameof(state));
@@ -43,7 +35,12 @@ internal sealed partial class Scd
         prg_ram.CopyTo(state[offset..]); offset += prg_ram.Length;
         byte[] wordRam = (_mce.Registers[0x03 >> 1].Low & 4) != 0 ? _wordRam1M : word_ram_2M;
         wordRam.CopyTo(state[offset..]); offset += wordRam.Length;
-        SavePolling(state, ref offset, main); SavePolling(state, ref offset, sub);
+        Put32(state, ref offset, MainPollingProgramCounter);
+        Put32(state, ref offset, MainPollingDeadline);
+        Put32(state, ref offset, MainPollingFlags);
+        Put32(state, ref offset, SubPollingProgramCounter);
+        Put32(state, ref offset, SubPollingDeadline);
+        Put32(state, ref offset, SubPollingFlags);
         Put16(state, ref offset, BinaryPrimitives.ReadUInt16LittleEndian(memory_map[cd_boot].Data.Span[0x72..]));
         offset += _cpu.SaveContext(state[offset..]);
         if (cd_boot != 0) offset += _host.SaveMdCartridgeContext(state[offset..]);
@@ -66,7 +63,12 @@ internal sealed partial class Scd
         byte[] wordRam = (_mce.Registers[0x03 >> 1].Low & 4) != 0 ? _wordRam1M : word_ram_2M;
         state.Slice(offset, wordRam.Length).CopyTo(wordRam); offset += wordRam.Length;
         RestoreMemoryMap();
-        LoadPolling(state, ref offset, ref main); LoadPolling(state, ref offset, ref sub);
+        MainPollingProgramCounter = Get32(state, ref offset);
+        MainPollingDeadline = Get32(state, ref offset);
+        MainPollingFlags = Get32(state, ref offset);
+        SubPollingProgramCounter = Get32(state, ref offset);
+        SubPollingDeadline = Get32(state, ref offset);
+        SubPollingFlags = Get32(state, ref offset);
         BinaryPrimitives.WriteUInt16LittleEndian(memory_map[cd_boot].Data.Span[0x72..], Get16(state, ref offset));
         offset += _cpu.LoadContext(state[offset..]);
         if (cd_boot != 0) offset += _host.LoadMdCartridgeContext(state[offset..]);

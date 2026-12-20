@@ -2,7 +2,7 @@
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants;
 
-public static partial class Upd765Constants
+internal static partial class Upd765Constants
 {
     public const byte CommandMask = 0x1f;
     public const byte MultiTrack = 0x80;

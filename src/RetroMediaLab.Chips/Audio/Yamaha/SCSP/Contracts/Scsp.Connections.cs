@@ -15,6 +15,9 @@ public sealed partial class Scsp
         public ExternalBlockInput? ReadExternalBlock { get; init; }
         public Action? ReleaseExternalBlock { get; init; }
         public Action<byte>? WriteMidiOutput { get; init; }
+        public Action<int>? SoundInterruptChanged { get; init; }
+        public Action? SoundMemoryMappingChanged { get; init; }
+        public Action<uint, uint>? SoundMemoryWritten { get; init; }
     }
 
 }

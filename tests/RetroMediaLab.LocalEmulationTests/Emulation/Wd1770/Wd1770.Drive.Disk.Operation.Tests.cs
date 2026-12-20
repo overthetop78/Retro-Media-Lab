@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts;
 using Controller = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services.Wd1770Drive;
 using Disk = RetroMediaLab.Tests.Emulation.Wd1770.MemoryTrackDisk;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
@@ -5,7 +6,7 @@ using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
-using ModelAMachine = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services.BbcMicroMachine;
+using ModelAMachine = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.ModelA.BbcMicroModelABoard;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Factories;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Contracts;
@@ -26,8 +27,8 @@ public sealed class AcornEmuWd1770Tests
     [InlineData(16_000_000, true)]
     public void ClockRateIsPreservedAtRestAndDuringAnActiveCommand(int ownerClock, bool wd1772)
     {
-        var model = wd1772 ? RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xModel.Wd1772
-            : RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xModel.Wd1770;
+        var model = wd1772 ? RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts.Wd177xModel.Wd1772
+            : RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts.Wd177xModel.Wd1770;
         var controller = new Controller(_ => null, ticksPerSecond: ownerClock, model: model);
         const int periods = 10_001;
         for (var period = 0; period < periods; ++period) controller.Tick();
@@ -71,8 +72,8 @@ public sealed class AcornEmuWd1770Tests
     {
         using var diskA = new Disk(25);
         using var diskB = new Disk(25);
-        var model = wd1772 ? RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xModel.Wd1772
-            : RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xModel.Wd1770;
+        var model = wd1772 ? RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts.Wd177xModel.Wd1772
+            : RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts.Wd177xModel.Wd1770;
         var cycle = new Controller(_ => diskA, model: model);
         var events = new Controller(_ => diskB, model: model);
         foreach (byte command in new byte[] { 0x5a, 0x88, 0xa8, 0xd4, 0x08 })
@@ -111,8 +112,8 @@ public sealed class AcornEmuWd1770Tests
     [InlineData(true, 3, 3)]
     public void SteppingCadenceBelongsToTheControllerSilicon(bool wd1772, int rate, int milliseconds)
     {
-        var model = wd1772 ? RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xModel.Wd1772
-            : RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xModel.Wd1770;
+        var model = wd1772 ? RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts.Wd177xModel.Wd1772
+            : RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts.Wd177xModel.Wd1770;
         var controller = new Controller(_ => null, model: model);
         controller.Write(3, 2);
         controller.Write(0, (byte)(0x18 | rate));
@@ -140,7 +141,7 @@ public sealed class AcornEmuWd1770Tests
         using var fourth = new Disk(40);
         Disk[] disks = [first, second, third, fourth];
         var controller = new Controller(index => disks[index],
-            model: RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xModel.Wd1772, driveCount: 4)
+            model: RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts.Wd177xModel.Wd1772, driveCount: 4)
         { MechanicalSpeedPercent = 0 };
         for (var drive = 0; drive < disks.Length; drive++)
         {
@@ -359,8 +360,8 @@ public sealed class AcornEmuWd1770Tests
         using var first = new Disk(10);
         using var replacement = new Disk(40);
         Disk mounted = first;
-        var model = wd1772 ? RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xModel.Wd1772
-            : RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xModel.Wd1770;
+        var model = wd1772 ? RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts.Wd177xModel.Wd1772
+            : RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts.Wd177xModel.Wd1770;
         var controller = new Controller(_ => mounted, model: model);
         byte[] ReadSector()
         {

@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -31,10 +31,10 @@ public abstract partial class Upd765 : IUpd765
             {
                 var pins = _statusPins(_unit);
                 if (_generation != generation || _resetAsserted) return;
-                if ((pins & C.ReadyPin) == 0) FinishData(status: C.Abnormal | C.NotReady);
-                else if (Writing && (pins & C.WriteProtectedPin) != 0) FinishData(C.WriteProtected);
-                else if (_phase != Upd765Phase.DrivePrepare && (pins & C.FaultPin) != 0)
-                    FinishData(status: C.Abnormal | C.EquipmentCheck);
+                if ((pins & Upd765Constants.ReadyPin) == 0) FinishData(status: Upd765Constants.Abnormal | Upd765Constants.NotReady);
+                else if (Writing && (pins & Upd765Constants.WriteProtectedPin) != 0) FinishData(Upd765Constants.WriteProtected);
+                else if (_phase != Upd765Phase.DrivePrepare && (pins & Upd765Constants.FaultPin) != 0)
+                    FinishData(status: Upd765Constants.Abnormal | Upd765Constants.EquipmentCheck);
                 if (_generation != generation || _resetAsserted) return;
             }
             var delay = _delay;
@@ -47,7 +47,7 @@ public abstract partial class Upd765 : IUpd765
             if (_generation != generation || _resetAsserted) return;
             bool active = Active;
             int activeUnit = _unit;
-            for (int unit = 0; unit < C.DriveCount; unit++)
+            for (int unit = 0; unit < Upd765Constants.DriveCount; unit++)
             {
                 long unload = _unload[unit];
                 if (unload <= 0 || (active && unit == activeUnit))

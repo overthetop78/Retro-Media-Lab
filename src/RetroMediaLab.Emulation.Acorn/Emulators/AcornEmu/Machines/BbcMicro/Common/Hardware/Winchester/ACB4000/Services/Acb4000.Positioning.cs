@@ -1,17 +1,17 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Interfaces;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
-using M = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000PositioningConstants;
+using Acb4000Constants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
+using Acb4000PositioningConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000PositioningConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
 public sealed partial class Acb4000
 {
-    private readonly bool[] _driveReady = new bool[C.DriveCount];
-    private readonly bool[] _driveSeekComplete = new bool[C.DriveCount];
-    private readonly bool[] _driveTrackZero = new bool[C.DriveCount];
-    private readonly bool[] _driveMoving = new bool[C.DriveCount];
-    private readonly int[] _driveCylinder = new int[C.DriveCount];
+    private readonly bool[] _driveReady = new bool[Acb4000Constants.DriveCount];
+    private readonly bool[] _driveSeekComplete = new bool[Acb4000Constants.DriveCount];
+    private readonly bool[] _driveTrackZero = new bool[Acb4000Constants.DriveCount];
+    private readonly bool[] _driveMoving = new bool[Acb4000Constants.DriveCount];
+    private readonly int[] _driveCylinder = new int[Acb4000Constants.DriveCount];
     private long _positioningOffset;
     private IAcb4000Storage? _positioningDrive;
     private Acb4000PositioningPurpose _positioningPurpose;
@@ -38,11 +38,11 @@ public sealed partial class Acb4000
         _positioners[unit].ExpireSeekComplete();
     }
 
-    private static void ValidateDriveUnit(int unit) => ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)unit, (uint)C.DriveCount);
+    private static void ValidateDriveUnit(int unit) => ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)unit, (uint)Acb4000Constants.DriveCount);
 
     private void TickPositioners()
     {
-        for (var unit = 0; unit < C.DriveCount; unit++)
+        for (var unit = 0; unit < Acb4000Constants.DriveCount; unit++)
         {
             var positioning = _positioners[unit];
             var wasBusy = positioning.Busy;
@@ -60,7 +60,7 @@ public sealed partial class Acb4000
 
     private void BeginRezeroCommand()
     {
-        if (!ReservedShort()) { Complete(C.BadArgument); return; }
+        if (!ReservedShort()) { Complete(Acb4000Constants.BadArgument); return; }
         _positioningOffset = 0;
         _positioningPurpose = Acb4000PositioningPurpose.Command;
         _positioningDrive = Drive;
@@ -72,18 +72,18 @@ public sealed partial class Acb4000
 
     private void BeginSeekCommand()
     {
-        if (_command[C.ShortCountOffset] != 0) { Complete(C.BadArgument); return; }
-        if (!_hasFormat[Unit]) { Complete(C.BlownFormat); return; }
-        if (!AddressAvailable()) { Complete(C.IllegalAddress, true); return; }
+        if (_command[Acb4000Constants.ShortCountOffset] != 0) { Complete(Acb4000Constants.BadArgument); return; }
+        if (!_hasFormat[Unit]) { Complete(Acb4000Constants.BlownFormat); return; }
+        if (!AddressAvailable()) { Complete(Acb4000Constants.IllegalAddress, true); return; }
         var drive = Drive!;
         if (drive.SectorsPerTrack <= 0 || drive.Heads <= 0 || drive.SectorSize <= 0)
-        { Complete(C.BlownFormat); return; }
+        { Complete(Acb4000Constants.BlownFormat); return; }
         BeginPositioning((long)_address * BlockSize, Acb4000PositioningPurpose.Command);
     }
 
     private void BeginParkingCommand()
     {
-        if (!_hasFormat[Unit]) { Complete(C.BlownFormat); return; }
+        if (!_hasFormat[Unit]) { Complete(Acb4000Constants.BlownFormat); return; }
         _positioningDrive = Drive;
         _positioningPurpose = Acb4000PositioningPurpose.Parking;
         _positioningExpired = false;
@@ -97,10 +97,10 @@ public sealed partial class Acb4000
 
     private void BeginPositioning(long byteOffset, Acb4000PositioningPurpose purpose)
     {
-        if (Drive is not { } drive || !_driveReady[Unit]) { Complete(C.NotReady); return; }
+        if (Drive is not { } drive || !_driveReady[Unit]) { Complete(Acb4000Constants.NotReady); return; }
         if (purpose != Acb4000PositioningPurpose.Format
             && (drive.SectorsPerTrack <= 0 || drive.Heads <= 0 || drive.SectorSize <= 0))
-        { Complete(C.BlownFormat); return; }
+        { Complete(Acb4000Constants.BlownFormat); return; }
         _positioningOffset = byteOffset;
         _positioningPurpose = purpose;
         _positioningDrive = drive;
@@ -120,7 +120,7 @@ public sealed partial class Acb4000
         {
             _positioners[Unit].Reset();
             _driveMoving[Unit] = false;
-            Complete(C.NotReady);
+            Complete(Acb4000Constants.NotReady);
             return;
         }
         var positioning = _positioners[Unit];
@@ -128,18 +128,18 @@ public sealed partial class Acb4000
         {
             positioning.Reset();
             _driveMoving[Unit] = false;
-            Complete(M.NoSeekComplete);
+            Complete(Acb4000PositioningConstants.NoSeekComplete);
             return;
         }
         if (_driveWriteFault && (_positioningPurpose is Acb4000PositioningPurpose.Write or Acb4000PositioningPurpose.Format))
         {
             positioning.Reset();
             _driveMoving[Unit] = false;
-            Complete(C.WriteFault, true);
+            Complete(Acb4000Constants.WriteFault, true);
             return;
         }
         if (!positioning.Complete) return;
-        if (positioning.Error != C.NoSense)
+        if (positioning.Error != Acb4000Constants.NoSense)
         {
             _driveMoving[Unit] = false;
             Complete(positioning.Error);
@@ -187,7 +187,7 @@ public sealed partial class Acb4000
         catch (Exception error) when (StorageFailure(error))
         {
             _driveMoving[Unit] = false;
-            Complete(M.NoSeekComplete);
+            Complete(Acb4000PositioningConstants.NoSeekComplete);
         }
     }
 

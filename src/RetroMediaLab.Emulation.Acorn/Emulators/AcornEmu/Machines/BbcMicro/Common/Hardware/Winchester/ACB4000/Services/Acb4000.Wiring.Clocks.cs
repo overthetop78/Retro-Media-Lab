@@ -15,7 +15,7 @@ public sealed partial class Acb4000
     private void ClockReferenceCell()
     {
         if (!clockedTransfers) return;
-        _aic.Clocks.SelectReference(_aic.Sequencer.ReadGate || _aic.Sequencer.WriteGate);
+        _aic.SelectReferenceClock(_aic.SequencerReadGate || _aic.SequencerWriteGate);
         _aic.AdvanceReferenceHalfCycles(1);
     }
 
@@ -25,8 +25,8 @@ public sealed partial class Acb4000
         _aicSystemClockFraction += ticks * _aicSystemHalfCyclesPerSecond;
         var edges = Math.DivRem(_aicSystemClockFraction, _aicOwnerTicksPerSecond,
             out _aicSystemClockFraction);
-        _aic.Clocks.SelectReference(false);
-        _aic.Clocks.AdvanceSystemHalfCycles(edges);
+        _aic.SelectReferenceClock(false);
+        _aic.AdvanceSystemHalfCycles(edges);
     }
 
     private void TickAicSystemClock()
@@ -38,7 +38,7 @@ public sealed partial class Acb4000
             _aicSystemClockFraction -= _aicOwnerTicksPerSecond;
             edges++;
         }
-        _aic.Clocks.SelectReference(_aic.Sequencer.ReadGate || _aic.Sequencer.WriteGate);
+        _aic.SelectReferenceClock(_aic.SequencerReadGate || _aic.SequencerWriteGate);
         _aic.AdvanceSystemHalfCycles(edges);
         if (_sequencerBuffer.HostArbitrationPending)
         {

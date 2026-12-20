@@ -5,7 +5,7 @@ responsabilités Audio.Contracts / AudioPresentation. Aucun changement au plan
 d'optimisation Dreamcast.
 
 - [x] 1. Mutualiser l'égaliseur GenesisPlusGXCS.
-  - [x] Modifier `GenesisPlusGXCS/Sound/SoundUnit.Output.cs` et `SystemCore.Runtime.cs`, supprimer `Sound/Equalizer.cs` et transférer ses options de sortie dans `Factories/MachineFactory.Audio.cs` : retirer seulement l'EQ de restitution, conserver le mixage des puces et le filtre passe-bas existant ; préserver EQ → écrêtage → mono.
+  - [x] Modifier `GenesisPlusGXCS/Sound/Sound.Unit.Output.cs` et `SystemCore.Runtime.cs`, supprimer `Sound/Equalizer.cs` et transférer ses options de sortie dans `Factories/MachineFactory.Audio.cs` : retirer seulement l'EQ de restitution, conserver le mixage des puces et le filtre passe-bas existant ; préserver EQ → écrêtage → mono.
   - [x] Modifier `GenesisPlusGXCS/Services/ManagedCore.Options.cs` pour ne plus appliquer l'EQ ni le mono associé dans le cœur lorsqu'ils sont traités à la sortie.
 - [x] 2. Définir les réglages indépendants des modules.
   - [x] Ajouter aux contrats les réglages de présentation communs et à `PresentedAudioOutput.cs` la configuration de session indépendante des options Sega ; consigner ici leur raccordement et leur priorité sur les options historiques.

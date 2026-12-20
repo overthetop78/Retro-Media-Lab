@@ -170,7 +170,7 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Host.Storage.cs` pour charger et ouvrir le fichier VMU.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleHostStorage.cs`, `MapleMachine.cs` et `MapleDevices.cs` pour utiliser le flux fourni par SegaEmu et finaliser la migration après l'écriture.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs`, `MapleConfiguration.cs` et `MapleDevices.cs` pour déléguer l’affichage et le bip VMU.
-    - [x] Modifier `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrRuntime.cs` et `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaMachine.cs` pour fournir les entrées d’affichage et d’audio utilisées par SegaEmu.
+    - [x] Modifier `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrRuntime.cs` et `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Aica.Machine.cs` pour fournir les entrées d’affichage et d’audio utilisées par SegaEmu.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour raccorder et libérer les sorties de la VMU.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleDevices.Contracts.cs`, `MapleDevices.cs` et `MapleMachine.cs` pour exposer le transport et le cycle de vie d'un périphérique externe.
     - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Vmu.cs` avec les variantes virtuelle et physique et le format de sauvegarde existant.

@@ -1,7 +1,4 @@
-using B = RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants.Aic300RegisterConstants;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000AicFirmwareConstants;
-using R = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
-using S = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
+using Acb4000AicFirmwareConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000AicFirmwareConstants;
 using Read = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ReadSequencerConstants;
 using Write = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000WriteSequencerConstants;
 using BusTime = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000BusConstants;
@@ -18,18 +15,18 @@ public sealed partial class Acb4000
         _aicHostTimeFraction = 0;
         _aic.Reset();
         InitializeEcc();
-        _sequencerBuffer.TryWrite(B.ResetControl, B.HoldReset);
-        _sequencerBuffer.TryWrite(B.ResetControl, 0);
-        _sequencerBuffer.TryWrite(B.BufferSize, Acb4000FirmwareBufferConstants.FirmwareBufferSize);
-        _sequencerBuffer.TryWrite(B.DmaControl, Acb4000FirmwareBufferConstants.FirmwareDmaControl);
-        var program = F.Program;
-        for (var column = 0; column < S.ColumnCount; column++)
-            for (var state = 0; state < S.StateCount; state++)
-                _aic.TryWrite((byte)(S.RamBase + column * S.ColumnStride + state), program[column * S.StateCount + state]);
-        _aic.TryWrite(R.WriteAddressMark, F.InitialWriteAddressMark);
-        _aic.TryWrite(R.DetectAddressMark, F.InitialDetectAddressMark);
-        _aic.TryWrite(R.GpioControl, F.InitialGpioControl);
-        _aic.TryWrite(R.ClockStack, F.InitialClockControl);
+        _sequencerBuffer.TryWrite((byte)Aic300Register.ResetControl, (byte)Aic300ResetControl.HoldReset);
+        _sequencerBuffer.TryWrite((byte)Aic300Register.ResetControl, 0);
+        _sequencerBuffer.TryWrite((byte)Aic300Register.BufferSize, Acb4000FirmwareBufferConstants.FirmwareBufferSize);
+        _sequencerBuffer.TryWrite((byte)Aic300Register.DmaControl, Acb4000FirmwareBufferConstants.FirmwareDmaControl);
+        var program = Acb4000AicFirmwareConstants.Program;
+        for (var column = 0; column < Aic010MicroprogramLayout.ColumnCount; column++)
+            for (var state = 0; state < Aic010MicroprogramLayout.StateCount; state++)
+                _aic.TryWrite((byte)(Aic010MicroprogramLayout.AddressBase + column * Aic010MicroprogramLayout.ColumnStride + state), program[column * Aic010MicroprogramLayout.StateCount + state]);
+        _aic.TryWrite((byte)Aic010Register.WriteAddressMark, Acb4000AicFirmwareConstants.InitialWriteAddressMark);
+        _aic.TryWrite((byte)Aic010Register.DetectAddressMark, Acb4000AicFirmwareConstants.InitialDetectAddressMark);
+        _aic.TryWrite((byte)Aic010Register.GpioControl, Acb4000AicFirmwareConstants.InitialGpioControl);
+        _aic.TryWrite((byte)Aic010Register.ClockStack, Acb4000AicFirmwareConstants.InitialClockControl);
         ConfigureClockedBufferTransfers(true);
     }
 

@@ -1,46 +1,46 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants.Aic300RegisterConstants;
+using Aic300RegisterConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants.Aic300RegisterConstants;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Services;
 
 public sealed partial class Aic300
 {
-    public static bool CanRead(byte register) => register is C.HostInterfaceControl or C.DmaControl
-        || register is >= C.ReadPointerLow and <= C.StopPointerHigh || register == C.CpuBuffer;
+    public static bool CanRead(byte register) => register is Aic300RegisterConstants.HostInterfaceControl or Aic300RegisterConstants.DmaControl
+        || register is >= Aic300RegisterConstants.ReadPointerLow and <= Aic300RegisterConstants.StopPointerHigh || register == Aic300RegisterConstants.CpuBuffer;
 
-    public static bool CanWrite(byte register) => register is C.HostInterfaceControl or C.DmaControl or C.BufferSize or C.ResetControl
-        || register is >= C.ReadPointerLow and <= C.StopPointerHigh || register == C.CpuBuffer;
+    public static bool CanWrite(byte register) => register is Aic300RegisterConstants.HostInterfaceControl or Aic300RegisterConstants.DmaControl or Aic300RegisterConstants.BufferSize or Aic300RegisterConstants.ResetControl
+        || register is >= Aic300RegisterConstants.ReadPointerLow and <= Aic300RegisterConstants.StopPointerHigh || register == Aic300RegisterConstants.CpuBuffer;
 
     public bool TryRead(byte register, out byte value)
     {
         value = register switch
         {
-            C.HostInterfaceControl => ReadHostInterface(),
-            C.DmaControl => (byte)(dmaControl | (done ? C.DmaDone : 0)),
-            C.ReadPointerLow => (byte)ReadPointer,
-            C.ReadPointerHigh => (byte)(ReadPointer >> Aic300BufferConstants.HighByteShift),
-            C.WritePointerLow => (byte)WritePointer,
-            C.WritePointerHigh => (byte)(WritePointer >> Aic300BufferConstants.HighByteShift),
-            C.StopPointerLow => (byte)StopPointer,
-            C.StopPointerHigh => (byte)(StopPointer >> Aic300BufferConstants.HighByteShift),
-            C.CpuBuffer when !ResetAsserted => buffer[CpuPointer & physicalMask],
+            Aic300RegisterConstants.HostInterfaceControl => ReadHostInterface(),
+            Aic300RegisterConstants.DmaControl => (byte)(dmaControl | (done ? Aic300RegisterConstants.DmaDone : 0)),
+            Aic300RegisterConstants.ReadPointerLow => (byte)ReadPointer,
+            Aic300RegisterConstants.ReadPointerHigh => (byte)(ReadPointer >> Aic300BufferConstants.HighByteShift),
+            Aic300RegisterConstants.WritePointerLow => (byte)WritePointer,
+            Aic300RegisterConstants.WritePointerHigh => (byte)(WritePointer >> Aic300BufferConstants.HighByteShift),
+            Aic300RegisterConstants.StopPointerLow => (byte)StopPointer,
+            Aic300RegisterConstants.StopPointerHigh => (byte)(StopPointer >> Aic300BufferConstants.HighByteShift),
+            Aic300RegisterConstants.CpuBuffer when !ResetAsserted => buffer[CpuPointer & physicalMask],
             _ => 0
         };
-        return CanRead(register) && (register != C.CpuBuffer || !ResetAsserted);
+        return CanRead(register) && (register != Aic300RegisterConstants.CpuBuffer || !ResetAsserted);
     }
 
     public bool TryWrite(byte register, byte value)
     {
         if (!CanWrite(register)) return false;
-        if (register == C.ResetControl)
+        if (register == Aic300RegisterConstants.ResetControl)
         {
             ReadPointer = WritePointer = StopPointer = 0;
             done = false;
             hostPending = hostLast = false;
             CancelHostCycle();
             CancelBufferTransfers();
-            ResetAsserted = (value & C.HoldReset) != 0;
+            ResetAsserted = (value & Aic300RegisterConstants.HoldReset) != 0;
             if (ResetAsserted)
             {
                 dmaControl = 0;
@@ -53,16 +53,16 @@ public sealed partial class Aic300
         if (ResetAsserted) return true;
         switch (register)
         {
-            case C.HostInterfaceControl: WriteHostInterface(value); break;
-            case C.DmaControl: dmaControl = (byte)(value & C.WritableDmaControl); break;
-            case C.BufferSize: SetBufferSize(value); break;
-            case C.ReadPointerLow: ReadPointer = Low(ReadPointer, value); break;
-            case C.ReadPointerHigh: ReadPointer = High(ReadPointer, value); break;
-            case C.WritePointerLow: WritePointer = Low(WritePointer, value); break;
-            case C.WritePointerHigh: WritePointer = High(WritePointer, value); break;
-            case C.StopPointerLow: StopPointer = Low(StopPointer, value); done = false; break;
-            case C.StopPointerHigh: StopPointer = High(StopPointer, value); done = false; break;
-            case C.CpuBuffer: buffer[CpuPointer & physicalMask] = value; break;
+            case Aic300RegisterConstants.HostInterfaceControl: WriteHostInterface(value); break;
+            case Aic300RegisterConstants.DmaControl: dmaControl = (byte)(value & Aic300RegisterConstants.WritableDmaControl); break;
+            case Aic300RegisterConstants.BufferSize: SetBufferSize(value); break;
+            case Aic300RegisterConstants.ReadPointerLow: ReadPointer = Low(ReadPointer, value); break;
+            case Aic300RegisterConstants.ReadPointerHigh: ReadPointer = High(ReadPointer, value); break;
+            case Aic300RegisterConstants.WritePointerLow: WritePointer = Low(WritePointer, value); break;
+            case Aic300RegisterConstants.WritePointerHigh: WritePointer = High(WritePointer, value); break;
+            case Aic300RegisterConstants.StopPointerLow: StopPointer = Low(StopPointer, value); done = false; break;
+            case Aic300RegisterConstants.StopPointerHigh: StopPointer = High(StopPointer, value); done = false; break;
+            case Aic300RegisterConstants.CpuBuffer: buffer[CpuPointer & physicalMask] = value; break;
         }
         PublishHostOutputs();
         return true;

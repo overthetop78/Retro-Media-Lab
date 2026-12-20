@@ -1,11 +1,13 @@
 using RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Interfaces;
-using C = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
+using Mc6854Constants = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
 
 namespace RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Services;
 
 /// <summary>ADLC Motorola : registres, FIFO et broches, sans socket ni connaissance des machines.</summary>
 public sealed partial class Mc6854 : IMc6854
 {
+    public const int DefaultCyclesPerByte = Mc6854Constants.DefaultCyclesPerByte;
+
     private byte _control1;
     private byte _control2;
     private byte _control3;
@@ -30,18 +32,18 @@ public sealed partial class Mc6854 : IMc6854
 
     public Action<ReadOnlyMemory<byte>>? FrameTransmitted { get; set; }
     public Action<bool>? IrqChanged { get; set; }
-    public bool Irq => (StatusOne() & C.Interrupt) != 0;
+    public bool Irq => (StatusOne() & Mc6854Constants.Interrupt) != 0;
     public bool Receiving => (_rxInFrame && _rxTotalBits != 0) || _packetBits is not null || _receiveCount != 0;
     public bool Transmitting => _transmitting || _transmitCount != 0;
     public bool Rts => _rtsAsserted;
-    public bool DataTerminalReady => (_control3 & C.Loop) != 0 ? _loopOnline : (_control3 & C.LoopOnline) != 0;
-    public bool ReceiveServiceRequest => !_receiveDmaSuppressed && (StatusTwo() & C.ReceiveAvailable) != 0 &&
-        ((_control2 & C.Prioritize) == 0 || (RawReceiveStatus() & ~C.ReceiveAvailable) == 0);
-    public bool TransmitServiceRequest => !_transmitDmaSuppressed && (_control1 & C.TransmitReset) == 0 && _clearToSend &&
-        (_control2 & C.FrameCompleteMode) == 0 && TransmitRoom &&
-        ((_control2 & C.Prioritize) == 0 || (!_underrun && !_ctsRaised));
+    public bool DataTerminalReady => (_control3 & Mc6854Constants.Loop) != 0 ? _loopOnline : (_control3 & Mc6854Constants.LoopOnline) != 0;
+    public bool ReceiveServiceRequest => !_receiveDmaSuppressed && (StatusTwo() & Mc6854Constants.ReceiveAvailable) != 0 &&
+        ((_control2 & Mc6854Constants.Prioritize) == 0 || (RawReceiveStatus() & ~Mc6854Constants.ReceiveAvailable) == 0);
+    public bool TransmitServiceRequest => !_transmitDmaSuppressed && (_control1 & Mc6854Constants.TransmitReset) == 0 && _clearToSend &&
+        (_control2 & Mc6854Constants.FrameCompleteMode) == 0 && TransmitRoom &&
+        ((_control2 & Mc6854Constants.Prioritize) == 0 || (!_underrun && !_ctsRaised));
 
-    public Mc6854(int cyclesPerByte = C.DefaultCyclesPerByte)
+    public Mc6854(int cyclesPerByte = Mc6854Constants.DefaultCyclesPerByte)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cyclesPerByte);
         _cyclesPerByte = cyclesPerByte;
@@ -66,10 +68,10 @@ public sealed partial class Mc6854 : IMc6854
             return;
         }
         // Seuls les bits nommés par Motorola sont affectés par RESET.
-        _control1 |= C.ReceiveReset | C.TransmitReset;
-        _control2 &= unchecked((byte)~C.Rts);
-        _control3 &= unchecked((byte)~(C.Loop | C.LoopOnline));
-        _control4 &= unchecked((byte)~C.TransmitAbort);
+        _control1 |= Mc6854Constants.ReceiveReset | Mc6854Constants.TransmitReset;
+        _control2 &= unchecked((byte)~Mc6854Constants.Rts);
+        _control3 &= unchecked((byte)~(Mc6854Constants.Loop | Mc6854Constants.LoopOnline));
+        _control4 &= unchecked((byte)~Mc6854Constants.TransmitAbort);
         _readReceiveStatus = _readTransmitStatus = 0;
         _acknowledgedReceive = _acknowledgedTransmit = 0;
         _receiveStatus = 0;
@@ -108,10 +110,10 @@ public sealed partial class Mc6854 : IMc6854
             return;
         _stableIdle = false;
         _statusDirty = true;
-        if (_clearToSend && !allowed && (_control1 & C.TransmitReset) == 0)
+        if (_clearToSend && !allowed && (_control1 & Mc6854Constants.TransmitReset) == 0)
         {
             _ctsRaised = true;
-            _acknowledgedTransmit &= unchecked((byte)~C.NotClearToSend);
+            _acknowledgedTransmit &= unchecked((byte)~Mc6854Constants.NotClearToSend);
         }
         _clearToSend = allowed;
         UpdateStatus();
@@ -123,10 +125,10 @@ public sealed partial class Mc6854 : IMc6854
             return;
         _stableIdle = false;
         _statusDirty = true;
-        if (_carrierPresent && !present && (_control1 & C.ReceiveReset) == 0)
+        if (_carrierPresent && !present && (_control1 & Mc6854Constants.ReceiveReset) == 0)
         {
             _dcdRaised = true;
-            _acknowledgedReceive &= unchecked((byte)~C.DataCarrierDetect);
+            _acknowledgedReceive &= unchecked((byte)~Mc6854Constants.DataCarrierDetect);
             DiscardCurrentReceive();
         }
         _carrierPresent = present;
@@ -135,7 +137,7 @@ public sealed partial class Mc6854 : IMc6854
 
     public byte Read(int register)
     {
-        register &= C.RegisterMask;
+        register &= Mc6854Constants.RegisterMask;
         if (register > 1)
         {
             var data = ReadReceive();
@@ -145,8 +147,8 @@ public sealed partial class Mc6854 : IMc6854
         if (register == 0)
         {
             var status = StatusOne();
-            _flagRead |= (status & C.FlagDetected) != 0;
-            _readTransmitStatus |= (byte)(status & (C.NotClearToSend | C.TransmitUnderrun | C.TransmitAvailable));
+            _flagRead |= (status & Mc6854Constants.FlagDetected) != 0;
+            _readTransmitStatus |= (byte)(status & (Mc6854Constants.NotClearToSend | Mc6854Constants.TransmitUnderrun | Mc6854Constants.TransmitAvailable));
             return status;
         }
         var receive = StatusTwo();
@@ -158,60 +160,60 @@ public sealed partial class Mc6854 : IMc6854
     {
         _stableIdle = false;
         _statusDirty = true;
-        register &= C.RegisterMask;
+        register &= Mc6854Constants.RegisterMask;
         switch (register)
         {
             case 0:
-                _control1 = _resetAsserted ? (byte)(value | C.ReceiveReset | C.TransmitReset) : value;
-                if ((_control1 & C.ReceiveReset) != 0)
+                _control1 = _resetAsserted ? (byte)(value | Mc6854Constants.ReceiveReset | Mc6854Constants.TransmitReset) : value;
+                if ((_control1 & Mc6854Constants.ReceiveReset) != 0)
                 {
                     ResetReceive();
                     _receiveStatus = _readReceiveStatus = _acknowledgedReceive = 0;
                     _dcdRaised = false;
                 }
-                if ((_control1 & C.TransmitReset) != 0)
+                if ((_control1 & Mc6854Constants.TransmitReset) != 0)
                 {
                     ResetTransmit();
                     _readTransmitStatus = _acknowledgedTransmit = 0;
                     _ctsRaised = false;
                 }
-                if ((_control1 & C.Discontinue) != 0)
+                if ((_control1 & Mc6854Constants.Discontinue) != 0)
                     DiscontinueReceive();
                 break;
-            case 1 when (_control1 & C.AddressControl) != 0:
+            case 1 when (_control1 & Mc6854Constants.AddressControl) != 0:
                 var oldControl = _control3;
-                _control3 = _resetAsserted ? (byte)(value & ~(C.Loop | C.LoopOnline)) : value;
-                if (((oldControl ^ _control3) & C.Loop) != 0)
+                _control3 = _resetAsserted ? (byte)(value & ~(Mc6854Constants.Loop | Mc6854Constants.LoopOnline)) : value;
+                if (((oldControl ^ _control3) & Mc6854Constants.Loop) != 0)
                     ResetLoop();
-                if (((oldControl ^ _control3) & C.ZeroIdle) != 0 && (_control3 & C.ZeroIdle) != 0)
+                if (((oldControl ^ _control3) & Mc6854Constants.ZeroIdle) != 0 && (_control3 & Mc6854Constants.ZeroIdle) != 0)
                     _markIdlePrefix = true;
                 break;
             case 1:
-                if (((_control2 ^ value) & C.FrameCompleteMode) != 0)
-                    _readTransmitStatus &= unchecked((byte)~C.TransmitAvailable);
-                _control2 = (byte)(value & ~(C.ClearReceive | C.ClearTransmit | C.LastData));
+                if (((_control2 ^ value) & Mc6854Constants.FrameCompleteMode) != 0)
+                    _readTransmitStatus &= unchecked((byte)~Mc6854Constants.TransmitAvailable);
+                _control2 = (byte)(value & ~(Mc6854Constants.ClearReceive | Mc6854Constants.ClearTransmit | Mc6854Constants.LastData));
                 if (_resetAsserted)
-                    _control2 &= unchecked((byte)~C.Rts);
-                if ((value & C.ClearReceive) != 0)
+                    _control2 &= unchecked((byte)~Mc6854Constants.Rts);
+                if ((value & Mc6854Constants.ClearReceive) != 0)
                     ClearReceiveStatus();
-                if ((value & C.ClearTransmit) != 0)
+                if ((value & Mc6854Constants.ClearTransmit) != 0)
                     ClearTransmitStatus();
-                if ((value & C.LastData) != 0)
+                if ((value & Mc6854Constants.LastData) != 0)
                     MarkTransmitEnd();
-                if ((_control2 & C.Rts) != 0)
+                if ((_control2 & Mc6854Constants.Rts) != 0)
                 {
                     _rtsAsserted = true;
                     _transmitOutputsDirty = true;
                     _rtsReleaseBits = 0;
                 }
                 break;
-            case 3 when (_control1 & C.AddressControl) != 0:
-                _control4 = (byte)(value & ~C.TransmitAbort);
-                if ((value & C.TransmitAbort) != 0 && !_resetAsserted)
+            case 3 when (_control1 & Mc6854Constants.AddressControl) != 0:
+                _control4 = (byte)(value & ~Mc6854Constants.TransmitAbort);
+                if ((value & Mc6854Constants.TransmitAbort) != 0 && !_resetAsserted)
                     RequestAbort();
                 break;
             default:
-                WriteTransmit(value, register == C.RegisterMask);
+                WriteTransmit(value, register == Mc6854Constants.RegisterMask);
                 break;
         }
         UpdateStatus();
@@ -222,7 +224,7 @@ public sealed partial class Mc6854 : IMc6854
     {
         if (!_clockPresent)
             return;
-        _clockFraction += C.BitsPerOctet;
+        _clockFraction += Mc6854Constants.BitsPerOctet;
         if (_clockFraction < _cyclesPerByte)
             return;
         AdvanceClockBits();
@@ -236,7 +238,7 @@ public sealed partial class Mc6854 : IMc6854
             do
             {
                 _clockFraction -= _cyclesPerByte;
-                _fillBit = (_fillBit + 1) & (C.BitsPerOctet - 1);
+                _fillBit = (_fillBit + 1) & (Mc6854Constants.BitsPerOctet - 1);
             }
             while (_clockFraction >= _cyclesPerByte);
             // Un cycle complet conserve les mêmes niveaux de fin TxC/RxC.

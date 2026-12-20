@@ -127,7 +127,7 @@ Cette partie est correctement conçue.
 - L'intégralité des deux tampons.
 - La capacité et la signature du contexte.
 
-`SoundUnit.OutputContext.cs` sauvegarde également les sorties mélangées, les échantillons FM intermédiaires et l'historique du filtre passe-bas.
+`Sound.Unit.Output.Context.cs` sauvegarde également les sorties mélangées, les échantillons FM intermédiaires et l'historique du filtre passe-bas.
 
 J'ai vérifié l'ordre dans `SegaBoard.State.cs` : les tampons sont effectivement restaurés **après les composants matériels et leurs réinitialisations**.
 

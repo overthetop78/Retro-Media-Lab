@@ -2,7 +2,7 @@ using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants.WinchesterDriveConstants;
+using WinchesterDriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants.WinchesterDriveConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Services;
 
@@ -12,7 +12,7 @@ internal sealed class WinchesterController
     private readonly ScsiHostAdapter host = new();
     private readonly Acb4000 target;
     private readonly WinchesterTrackSignals signals;
-    private readonly int[] speeds = [C.NormalSpeedPercent, C.NormalSpeedPercent];
+    private readonly int[] speeds = [WinchesterDriveConstants.NormalSpeedPercent, WinchesterDriveConstants.NormalSpeedPercent];
     private int clockFraction;
     private uint deferredIdleTicks;
     private bool canDeferClock;
@@ -33,20 +33,20 @@ internal sealed class WinchesterController
                 continue;
             }
             // Same deferred periods as Tick, without entering the relay at every source cycle.
-            var count = (uint)Math.Min(ticks - ClockTicks, C.MaximumDeferredTicks - deferredIdleTicks);
+            var count = (uint)Math.Min(ticks - ClockTicks, WinchesterDriveConstants.MaximumDeferredTicks - deferredIdleTicks);
             deferredIdleTicks += count;
             ClockTicks += count;
-            if (deferredIdleTicks == C.MaximumDeferredTicks) FlushIdleClock();
+            if (deferredIdleTicks == WinchesterDriveConstants.MaximumDeferredTicks) FlushIdleClock();
         }
     }
 
     internal WinchesterController(Func<int, WinchesterStorage?> storage)
     {
         ArgumentNullException.ThrowIfNull(storage);
-        target = new Acb4000(unit => storage(unit), C.OwnerClock, C.SequencerClock);
+        target = new Acb4000(unit => storage(unit), WinchesterDriveConstants.OwnerClock, WinchesterDriveConstants.SequencerClock);
         host.OutputsChanged += () => initiatorOutputsChanged = true;
         target.Bus.OutputsChanged += () => targetOutputsChanged = true;
-        signals = new WinchesterTrackSignals(target, storage, C.OwnerClock);
+        signals = new WinchesterTrackSignals(target, storage, WinchesterDriveConstants.OwnerClock);
         Synchronize();
     }
 
@@ -67,9 +67,9 @@ internal sealed class WinchesterController
 
     internal void ConfigureSpeed(int unit, int speedPercent)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)unit, (uint)C.DriveCount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)unit, (uint)WinchesterDriveConstants.DriveCount);
         ArgumentOutOfRangeException.ThrowIfNegative(speedPercent);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(speedPercent, C.MaximumSpeedPercent);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(speedPercent, WinchesterDriveConstants.MaximumSpeedPercent);
         FlushIdleClock();
         speeds[unit] = speedPercent;
     }
@@ -97,14 +97,14 @@ internal sealed class WinchesterController
         {
             // La cible ne peut changer de sélection sans accès externe, lequel
             // restitue d'abord ces périodes et invalide cet état de repos.
-            if (++deferredIdleTicks == C.MaximumDeferredTicks) FlushIdleClock();
+            if (++deferredIdleTicks == WinchesterDriveConstants.MaximumDeferredTicks) FlushIdleClock();
             return;
         }
-        var speed = speeds[target.Unit < C.DriveCount ? target.Unit : 0];
-        if (speed == C.UnlimitedSpeed)
+        var speed = speeds[target.Unit < WinchesterDriveConstants.DriveCount ? target.Unit : 0];
+        if (speed == WinchesterDriveConstants.UnlimitedSpeed)
         {
             // Yield to the machine between bounded batches; this is not a wall-clock speed limit.
-            for (var tick = 0; tick < C.MaximumTicksPerCall; tick++)
+            for (var tick = 0; tick < WinchesterDriveConstants.MaximumTicksPerCall; tick++)
             {
                 TickHardware();
                 if (!target.Bus.Busy || target.Bus.Request) break;
@@ -112,9 +112,9 @@ internal sealed class WinchesterController
             return;
         }
         clockFraction += speed;
-        while (clockFraction >= C.NormalSpeedPercent)
+        while (clockFraction >= WinchesterDriveConstants.NormalSpeedPercent)
         {
-            clockFraction -= C.NormalSpeedPercent;
+            clockFraction -= WinchesterDriveConstants.NormalSpeedPercent;
             TickHardware();
         }
     }
@@ -123,7 +123,7 @@ internal sealed class WinchesterController
     {
         if (canDeferClock)
         {
-            if (++deferredIdleTicks == C.MaximumDeferredTicks) FlushIdleClock();
+            if (++deferredIdleTicks == WinchesterDriveConstants.MaximumDeferredTicks) FlushIdleClock();
             return;
         }
         signals.Tick();
@@ -132,7 +132,7 @@ internal sealed class WinchesterController
         if (targetOutputsChanged) Synchronize();
         canDeferClock = !host.Select && signals.CanAdvanceIdleClock;
         normalSpeedIdle = canDeferClock
-            && speeds[target.Unit < C.DriveCount ? target.Unit : 0] == C.NormalSpeedPercent;
+            && speeds[target.Unit < WinchesterDriveConstants.DriveCount ? target.Unit : 0] == WinchesterDriveConstants.NormalSpeedPercent;
     }
 
     private void FlushIdleClock()

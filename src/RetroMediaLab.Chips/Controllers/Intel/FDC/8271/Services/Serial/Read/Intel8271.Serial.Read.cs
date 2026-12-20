@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 using SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase;
 
@@ -26,7 +26,7 @@ public sealed partial class Intel8271
     private int _serialZeroBits;
     private bool _serialSyncArmed;
     private bool _inSync;
-    private readonly byte[] _serialHeader = new byte[C.FormatIdSize];
+    private readonly byte[] _serialHeader = new byte[Intel8271Constants.FormatIdSize];
     private int _serialFieldOffset;
     private int _serialCrc;
     private int _serialPayloadOffset;
@@ -74,8 +74,8 @@ public sealed partial class Intel8271
     private void StartSerialRead()
     {
         ResetSerialRead();
-        _serialPhase = _command == C.ReadId ? SerialPhase.WaitIndex : SerialPhase.SearchId;
-        SetPhase(IsWriteCommand ? Phase.Write : _command is C.VerifySingle or C.VerifyMultiple ? Phase.Verify : Phase.Read);
+        _serialPhase = _command == Intel8271Constants.ReadId ? SerialPhase.WaitIndex : SerialPhase.SearchId;
+        SetPhase(IsWriteCommand ? Phase.Write : _command is Intel8271Constants.VerifySingle or Intel8271Constants.VerifyMultiple ? Phase.Verify : Phase.Read);
         _buffer = [];
     }
 }

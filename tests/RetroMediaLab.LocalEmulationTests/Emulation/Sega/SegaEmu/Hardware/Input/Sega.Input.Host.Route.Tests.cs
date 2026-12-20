@@ -5,7 +5,7 @@ using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Contracts;
 using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Enums;
 using RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Functions;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
+
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
@@ -30,7 +30,7 @@ public sealed partial class SegaInputHostRouteTests
             computer.GetType().GetField("_basicCartridge", Private)!.SetValue(computer, new byte[0x8000]);
             Assert.True(computer.HasBasicCartridge);
             Assert.True(core.SupportsSaveStates);
-            var ram = (byte[])typeof(SegaBoard).GetField("work_ram", Private)!.GetValue(board)!;
+            var ram = (byte[])global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetField("work_ram", Private)!.GetValue(board)!;
             ram[0x8123] = 0x5a;
             byte[] state = core.SaveState();
             ram[0x8123] = 0;
@@ -430,10 +430,10 @@ public sealed partial class SegaInputHostRouteTests
             Assert.Equal(RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants.SystemHardware.PowerBaseConverter, board.Hardware);
             Poll(core, SnapshotMapper.Apply(EmulationInputSnapshot.Empty with
                 { Keys = new HashSet<EmulationKey> { EmulationKey.P } }, configuration));
-            Assert.True((bool)typeof(SegaBoard).GetProperty("PauseInterruptPressed", Private)!.GetValue(board)!);
-            Assert.False((bool)typeof(SegaBoard).GetProperty("ConsoleResetPressed", Private)!.GetValue(board)!);
+            Assert.True((bool)global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetProperty("PauseInterruptPressed", Private)!.GetValue(board)!);
+            Assert.False((bool)global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetProperty("ConsoleResetPressed", Private)!.GetValue(board)!);
             Poll(core, SnapshotMapper.Apply(EmulationInputSnapshot.Empty, configuration));
-            Assert.False((bool)typeof(SegaBoard).GetProperty("PauseInterruptPressed", Private)!.GetValue(board)!);
+            Assert.False((bool)global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetProperty("PauseInterruptPressed", Private)!.GetValue(board)!);
         });
     }
 
@@ -537,7 +537,7 @@ public sealed partial class SegaInputHostRouteTests
             input.Reset();
             Assert.Equal(0, input.DeviceTypes[5]);
             Assert.Equal(0, input.DeviceTypes[6]);
-            var cartridge = typeof(SegaBoard).GetProperty("_md", Private)!.GetValue(board)!;
+            var cartridge = global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetProperty("_md", Private)!.GetValue(board)!;
             var read = cartridge.GetType().GetMethod("ReadJCart", Private)!;
             var write = cartridge.GetType().GetMethod("WriteJCart", Private)!;
             uint Read() => (uint)read.Invoke(cartridge, [0u])!;
@@ -580,7 +580,7 @@ public sealed partial class SegaInputHostRouteTests
             input.Reset();
             input.DigitalInputs[5] = 0x40;
             input.DigitalInputs[6] = 0x80;
-            var cartridge = typeof(SegaBoard).GetProperty("_md", Private)!.GetValue(board)!;
+            var cartridge = global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetProperty("_md", Private)!.GetValue(board)!;
             var read = cartridge.GetType().GetMethod("ReadJCart", Private)!;
             var write = cartridge.GetType().GetMethod("WriteJCart", Private)!;
             write.Invoke(cartridge, [0u, 1u]);
@@ -883,11 +883,11 @@ public sealed partial class SegaInputHostRouteTests
         Assert.Contains(firstPort.Bindings.Definitions, definition => definition.Id == "ConsolePause");
         WithCore(configuration, (core, board) =>
         {
-            var pause = typeof(SegaBoard).GetProperty("PauseInterruptPressed", Private)!;
+            var pause = global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetProperty("PauseInterruptPressed", Private)!;
             Poll(core, SnapshotMapper.Apply(EmulationInputSnapshot.Empty with
                 { Keys = new HashSet<EmulationKey> { EmulationKey.P } }, configuration));
             Assert.True((bool)pause.GetValue(board)!);
-            Assert.False((bool)typeof(SegaBoard).GetProperty("ConsoleResetPressed", Private)!.GetValue(board)!);
+            Assert.False((bool)global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetProperty("ConsoleResetPressed", Private)!.GetValue(board)!);
             Poll(core, SnapshotMapper.Apply(EmulationInputSnapshot.Empty, configuration));
             Assert.False((bool)pause.GetValue(board)!);
         });
@@ -1134,7 +1134,7 @@ public sealed partial class SegaInputHostRouteTests
         WithCore(configuration, (_, board) =>
         {
             var computer = Assert.IsType<RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sc3000.Sc3000Machine>(board);
-            var ram = (byte[])typeof(SegaBoard).GetField("work_ram", Private)!.GetValue(board)!;
+            var ram = (byte[])global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetField("work_ram", Private)!.GetValue(board)!;
             var ppi = (RetroMediaLab.Chips.IO.Intel.MCS80.Chip8255.Services.Ppi8255)computer.GetType().GetField("_ppi", Private)!.GetValue(computer)!;
             ram[0x8123] = 0x5a;
             ram[0xfffe] = 0xa5;
@@ -1164,10 +1164,10 @@ public sealed partial class SegaInputHostRouteTests
     private static short Read(ManagedCore core, uint device, uint id) =>
         (short)typeof(ManagedCore).GetMethod("ReadEmulatedInput", Private)!.Invoke(core, [0u, device, 0u, id])!;
 
-    private static void WithCore(MachineConfiguration configuration, Action<ManagedCore, SegaBoard> action)
+    private static void WithCore(MachineConfiguration configuration, Action<ManagedCore, ISegaMachine> action)
     {
         ManagedCore? core = null;
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         bool transferred = false;
         try
         {

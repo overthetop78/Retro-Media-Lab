@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -16,14 +16,14 @@ public sealed partial class Upd765DriveControl
     private readonly int _unitResponseClocks;
     private readonly Func<int, byte> _statusPins;
     private readonly Action<int, int> _step;
-    private readonly byte[] _cylinders = new byte[C.DriveCount];
-    private readonly byte[] _targets = new byte[C.DriveCount];
-    private readonly byte[] _heads = new byte[C.DriveCount];
-    private readonly bool[] _seeking = new bool[C.DriveCount];
-    private readonly bool[] _recalibrating = new bool[C.DriveCount];
-    private readonly bool[] _ready = new bool[C.DriveCount];
-    private readonly int[] _remaining = new int[C.DriveCount];
-    private readonly long[] _delay = new long[C.DriveCount];
+    private readonly byte[] _cylinders = new byte[Upd765Constants.DriveCount];
+    private readonly byte[] _targets = new byte[Upd765Constants.DriveCount];
+    private readonly byte[] _heads = new byte[Upd765Constants.DriveCount];
+    private readonly bool[] _seeking = new bool[Upd765Constants.DriveCount];
+    private readonly bool[] _recalibrating = new bool[Upd765Constants.DriveCount];
+    private readonly bool[] _ready = new bool[Upd765Constants.DriveCount];
+    private readonly int[] _remaining = new int[Upd765Constants.DriveCount];
+    private readonly long[] _delay = new long[Upd765Constants.DriveCount];
     private readonly Queue<(byte Status, byte Cylinder)> _interrupts = new();
     private long _stepUnits;
     private byte _busyMask;
@@ -35,8 +35,8 @@ public sealed partial class Upd765DriveControl
     private uint _resetGeneration;
 
     public Upd765DriveControl(Func<int, byte> statusPins, Action<int, int> step,
-        int boardClockHz = C.ReferenceClockHz, int controllerClockHz = C.ReferenceClockHz,
-        int recalibrationLimit = C.RecalibrationSteps, int unitResponseClocks = C.UnitResponseClocks)
+        int boardClockHz = Upd765Constants.ReferenceClockHz, int controllerClockHz = Upd765Constants.ReferenceClockHz,
+        int recalibrationLimit = Upd765Constants.RecalibrationSteps, int unitResponseClocks = Upd765Constants.UnitResponseClocks)
     {
         ArgumentNullException.ThrowIfNull(statusPins);
         ArgumentNullException.ThrowIfNull(step);
@@ -44,14 +44,14 @@ public sealed partial class Upd765DriveControl
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(controllerClockHz);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(recalibrationLimit);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(unitResponseClocks);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(unitResponseClocks, C.ReadyPollUnitClocks - 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(unitResponseClocks, Upd765Constants.ReadyPollUnitClocks - 1);
         _unitResponseClocks = unitResponseClocks;
         _boardClock = boardClockHz;
         _controllerClock = controllerClockHz;
         _recalibrationLimit = recalibrationLimit;
         _statusPins = statusPins;
         _step = step;
-        _stepUnits = (long)C.StepRateUnits * C.StepRateClocksPerUnit * _boardClock;
+        _stepUnits = (long)Upd765Constants.StepRateUnits * Upd765Constants.StepRateClocksPerUnit * _boardClock;
         Reset();
     }
 

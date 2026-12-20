@@ -1,7 +1,5 @@
 using RetroMediaLab.Emulation.Interfaces;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Constants.Sf7000DiskConstants;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Disk;
 

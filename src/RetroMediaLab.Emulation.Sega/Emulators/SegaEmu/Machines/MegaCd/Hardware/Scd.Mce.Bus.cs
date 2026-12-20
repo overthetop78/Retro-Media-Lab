@@ -20,7 +20,7 @@ internal sealed partial class Scd
     {
         if (cdc_dma != word_ram_2M_dma_callback)
             return;
-        cdc_dma_update(unchecked((uint)sub.cycles));
+        cdc_dma_update(unchecked((uint)SubCycles));
         cdc_halted_dma = cdc_dma;
         cdc_dma = null;
     }
@@ -29,7 +29,7 @@ internal sealed partial class Scd
     Memory<ushort> IMceBus.DriveFader => _cdd.Fader;
 
     void IMceBus.ProcessDriveCommand() => cdd_process();
-    private uint MainCycleInSubClock => unchecked((uint)main.cycles * cycles_per_line / MainCyclesPerLine);
+    private uint MainCycleInSubClock => unchecked((uint)MainCycles * cycles_per_line / MainCyclesPerLine);
 
     uint IMceBus.MainCycleInSubClock => MainCycleInSubClock;
 

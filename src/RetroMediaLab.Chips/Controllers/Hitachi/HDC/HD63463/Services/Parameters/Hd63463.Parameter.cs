@@ -1,11 +1,11 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using System.Buffers.Binary;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
 public sealed partial class Hd63463
 {
-    private readonly byte[] _parameters = new byte[C.ParameterBytes];
+    private readonly byte[] _parameters = new byte[Hd63463Constants.ParameterBytes];
 
     private int _parameterRead;
 

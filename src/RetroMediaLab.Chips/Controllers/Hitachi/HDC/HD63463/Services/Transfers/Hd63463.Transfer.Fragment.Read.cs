@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
@@ -18,14 +18,14 @@ public sealed partial class Hd63463
         if (sector.IntegrityValid == false &&
             sector.RecordedErrorCheckCode.IsEmpty)
         {
-            Finish(C.DataError);
+            Finish(Hd63463Constants.DataError);
             return false;
         }
 
         if (storeInBuffer)
         {
             sector.Data.Span
-                .Slice((int)offset, C.SectorBytes)
+                .Slice((int)offset, Hd63463Constants.SectorBytes)
                 .CopyTo(_buffers[buffer]);
         }
 

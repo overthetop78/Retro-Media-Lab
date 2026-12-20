@@ -1,6 +1,6 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
-using S = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
+using EmulationMechanicalSoundConstants = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
+using StorageConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -12,9 +12,9 @@ internal sealed partial class EmulatorCore
     {
         if (_floppyMechanics[drive] is not { } mechanics) return;
         var settings = _floppySettings[drive];
-        var enabled = allowSound && _floppyConnected[drive] && settings is { Speed: C.DefaultSpeed }
-            && bool.Parse(settings.Options?.GetValueOrDefault(C.MechanicalSoundOption, bool.TrueString) ?? bool.TrueString);
-        mechanics.Configure(Functions.Arm26MachineFunctions.IsModel(_definition.Model) ? S.Floppy35 : StoragePresentationConstants.FloppySound,
+        var enabled = allowSound && _floppyConnected[drive] && settings is { Speed: StorageConstants.DefaultSpeed }
+            && bool.Parse(settings.Options?.GetValueOrDefault(StorageConstants.MechanicalSoundOption, bool.TrueString) ?? bool.TrueString);
+        mechanics.Configure(Functions.Arm26MachineFunctions.IsModel(_definition.Model) ? EmulationMechanicalSoundConstants.Floppy35 : StoragePresentationConstants.FloppySound,
             EmulationMechanicalSoundSettings.ReadVolume(settings?.Options), enabled);
     }
 

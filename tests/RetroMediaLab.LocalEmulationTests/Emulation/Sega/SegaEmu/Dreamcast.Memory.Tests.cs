@@ -1,3 +1,4 @@
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Runtime.InteropServices;
 using System.Numerics;
@@ -6,11 +7,11 @@ using System.IO;
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Chips.Tests.Controllers.NEC.Holly;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
-using RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Controllers.NEC.Holly;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2.Vulkan;
+using RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2;
+using RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Vulkan;
 using Vk = Silk.NET.Vulkan;
 
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
@@ -189,7 +190,7 @@ public sealed class DreamcastMemoryTests
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         var type = typeof(PvrFrameOutput).Assembly
-            .GetType("RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrOpenGlRenderer")!
+            .GetType("RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrOpenGlRenderer")!
             .GetNestedType("SharedCaptureSlot", BindingFlags.NonPublic)!;
         object slot = Activator.CreateInstance(type, flags, null, new object[] { 0 }, null)!;
         var begin = type.GetMethod("BeginGeneration", flags)!;
@@ -467,9 +468,9 @@ public sealed class DreamcastMemoryTests
         var platform = Sh4DreamcastRuntime.Platform;
         var oldSystem = platform.System;
         uint oldSize = platform.VramSize, oldMask = platform.VramMask, oldClip = PowerVr2Ta.GetTileClip();
-        var oldRenderer = PvrConfiguration.RendererType;
-        int oldResolution = PvrConfiguration.RenderResolution;
-        bool oldSorting = PvrConfiguration.PerStripSorting;
+        var oldRenderer = HollyChip.GraphicsRendererType;
+        int oldResolution = HollyChip.GraphicsRenderResolution;
+        bool oldSorting = HollyChip.GraphicsPerStripSorting;
         var context = new TaContext();
         TaTextureTestBackend? backend = null;
         PvrMemory.Vram.Allocate(8 * 1024 * 1024);
@@ -479,9 +480,9 @@ public sealed class DreamcastMemoryTests
             platform.VramSize = 8 * 1024 * 1024;
             platform.VramMask = platform.VramSize - 1;
             PvrMemory.Vram.Zero();
-            PvrConfiguration.RendererType = PvrRenderType.DirectX11;
-            PvrConfiguration.RenderResolution = 480;
-            PvrConfiguration.PerStripSorting = false;
+            HollyChip.GraphicsRendererType = PvrRenderType.DirectX11;
+            HollyChip.GraphicsRenderResolution = 480;
+            HollyChip.GraphicsPerStripSorting = false;
             PvrRegisters.REGION_BASE = 0x1000;
             PvrRegisters.FPU_PARAM_CFG = 1u << 21;
             PvrRegisters.PAL_RAM_CTRL = 3;
@@ -547,9 +548,9 @@ public sealed class DreamcastMemoryTests
             platform.System = oldSystem;
             platform.VramSize = oldSize;
             platform.VramMask = oldMask;
-            PvrConfiguration.RendererType = oldRenderer;
-            PvrConfiguration.RenderResolution = oldResolution;
-            PvrConfiguration.PerStripSorting = oldSorting;
+            HollyChip.GraphicsRendererType = oldRenderer;
+            HollyChip.GraphicsRenderResolution = oldResolution;
+            HollyChip.GraphicsPerStripSorting = oldSorting;
             registers.CopyTo(PvrRegisters.RegisterBytes, 0);
             colors16.CopyTo(PvrTextureConversion.Palette16Ram, 0);
             colors32.CopyTo(PvrTextureConversion.Palette32Ram, 0);
@@ -570,8 +571,8 @@ public sealed class DreamcastMemoryTests
         var pool = (List<TaContext>)Field("ContextPool").GetValue(null)!;
         object poolMutex = Field("PoolMutex").GetValue(null)!;
         Assert.Null(PowerVr2Ta.DequeueRender());
-        bool oldEnabled = PvrRenderer.IsEnabled(), oldThreaded = PvrConfiguration.ThreadedRendering;
-        int oldSkip = PvrConfiguration.SkipFrame, oldAutoSkip = PvrConfiguration.AutoSkipFrame;
+        bool oldEnabled = PvrRenderer.IsEnabled(), oldThreaded = HollyChip.GraphicsThreadedRendering;
+        int oldSkip = HollyChip.GraphicsSkipFrame, oldAutoSkip = HollyChip.GraphicsAutoSkipFrame;
         int oldRenderCount = (int)Field("_renderCount").GetValue(null)!;
         bool oldFinished = (bool)Field("_frameFinished").GetValue(null)!;
         object rollback = typeof(PvrRenderer).GetField("VramRollback", flags)!.GetValue(null)!;
@@ -588,9 +589,9 @@ public sealed class DreamcastMemoryTests
         try
         {
             PvrRenderer.Enable(true);
-            PvrConfiguration.ThreadedRendering = true;
-            PvrConfiguration.SkipFrame = 0;
-            PvrConfiguration.AutoSkipFrame = 0;
+            HollyChip.GraphicsThreadedRendering = true;
+            HollyChip.GraphicsSkipFrame = 0;
+            HollyChip.GraphicsAutoSkipFrame = 0;
             first = new TaContext();
             first.Allocate();
             second = new TaContext();
@@ -639,9 +640,9 @@ public sealed class DreamcastMemoryTests
             second?.Dispose();
             rollbackState.SetValue(rollback, oldRollback);
             PvrRenderer.Enable(oldEnabled);
-            PvrConfiguration.ThreadedRendering = oldThreaded;
-            PvrConfiguration.SkipFrame = oldSkip;
-            PvrConfiguration.AutoSkipFrame = oldAutoSkip;
+            HollyChip.GraphicsThreadedRendering = oldThreaded;
+            HollyChip.GraphicsSkipFrame = oldSkip;
+            HollyChip.GraphicsAutoSkipFrame = oldAutoSkip;
             Field("_renderCount").SetValue(null, oldRenderCount);
             Field("_frameFinished").SetValue(null, oldFinished);
             PvrRenderer.FrameCount = oldFrame;
@@ -932,8 +933,8 @@ public sealed class DreamcastMemoryTests
         var platform = Sh4DreamcastRuntime.Platform;
         uint oldSize = platform.VramSize, oldMask = platform.VramMask, oldFrame = PvrRenderer.FrameCount;
         uint oldTextControl = PvrRegisters.TEXT_CONTROL;
-        int oldUpscale = PvrConfiguration.TextureUpscale;
-        bool oldDump = PvrConfiguration.DumpTextures;
+        int oldUpscale = HollyChip.GraphicsTextureUpscale;
+        bool oldDump = HollyChip.GraphicsDumpTextures;
         byte* oldCodebook = PvrTextureConversion.VqCodebook;
         DecodedTexture? texture = null, twiddled = null;
         PvrMemory.Vram.Allocate(size);
@@ -943,8 +944,8 @@ public sealed class DreamcastMemoryTests
             platform.VramMask = size - 1;
             PvrRenderer.FrameCount = 7;
             PvrRegisters.TEXT_CONTROL = 2;
-            PvrConfiguration.TextureUpscale = 1;
-            PvrConfiguration.DumpTextures = false;
+            HollyChip.GraphicsTextureUpscale = 1;
+            HollyChip.GraphicsDumpTextures = false;
             PvrMemory.Vram.Zero();
             new Span<byte>(PvrMemory.VramPointer + start, 8).Fill(0xFF);
             for (int i = 0; i < 24; i++)
@@ -996,8 +997,8 @@ public sealed class DreamcastMemoryTests
             platform.VramMask = oldMask;
             PvrRenderer.FrameCount = oldFrame;
             PvrRegisters.TEXT_CONTROL = oldTextControl;
-            PvrConfiguration.TextureUpscale = oldUpscale;
-            PvrConfiguration.DumpTextures = oldDump;
+            HollyChip.GraphicsTextureUpscale = oldUpscale;
+            HollyChip.GraphicsDumpTextures = oldDump;
             PvrTextureConversion.VqCodebook = oldCodebook;
         }
     }
@@ -1010,8 +1011,8 @@ public sealed class DreamcastMemoryTests
         const uint size = 8 * 1024 * 1024, start = 0x1000;
         var platform = Sh4DreamcastRuntime.Platform;
         uint oldSize = platform.VramSize, oldMask = platform.VramMask, oldFrame = PvrRenderer.FrameCount;
-        int oldUpscale = PvrConfiguration.TextureUpscale;
-        bool oldDump = PvrConfiguration.DumpTextures, oldMipmaps = PvrConfiguration.UseMipmaps;
+        int oldUpscale = HollyChip.GraphicsTextureUpscale;
+        bool oldDump = HollyChip.GraphicsDumpTextures, oldMipmaps = HollyChip.GraphicsUseMipmaps;
         byte* oldCodebook = PvrTextureConversion.VqCodebook;
         DecodedTexture? texture = null;
         PvrMemory.Vram.Allocate(size);
@@ -1020,9 +1021,9 @@ public sealed class DreamcastMemoryTests
             platform.VramSize = size;
             platform.VramMask = size - 1;
             PvrRenderer.FrameCount = 7;
-            PvrConfiguration.TextureUpscale = 1;
-            PvrConfiguration.DumpTextures = false;
-            PvrConfiguration.UseMipmaps = true;
+            HollyChip.GraphicsTextureUpscale = 1;
+            HollyChip.GraphicsDumpTextures = false;
+            HollyChip.GraphicsUseMipmaps = true;
             PvrMemory.Vram.Zero();
             new Span<byte>(PvrMemory.VramPointer + start + 8, 8).Fill(0xFF);
             uint firstMip = start + PvrTextureCache.VqMipPoint[0];
@@ -1050,9 +1051,9 @@ public sealed class DreamcastMemoryTests
             platform.VramSize = oldSize;
             platform.VramMask = oldMask;
             PvrRenderer.FrameCount = oldFrame;
-            PvrConfiguration.TextureUpscale = oldUpscale;
-            PvrConfiguration.DumpTextures = oldDump;
-            PvrConfiguration.UseMipmaps = oldMipmaps;
+            HollyChip.GraphicsTextureUpscale = oldUpscale;
+            HollyChip.GraphicsDumpTextures = oldDump;
+            HollyChip.GraphicsUseMipmaps = oldMipmaps;
             PvrTextureConversion.VqCodebook = oldCodebook;
         }
     }
@@ -2946,13 +2947,13 @@ public sealed class DreamcastMemoryTests
         const uint size = 4096;
         var platform = Sh4DreamcastRuntime.Platform;
         uint previousSize = platform.VramSize, previousMask = platform.VramMask;
-        bool previousEmulate = PvrConfiguration.EmulateFramebuffer;
+        bool previousEmulate = HollyChip.GraphicsEmulateFramebuffer;
         PvrMemory.Vram.Allocate(size);
         try
         {
             platform.VramSize = size;
             platform.VramMask = size - 1;
-            PvrConfiguration.EmulateFramebuffer = true;
+            HollyChip.GraphicsEmulateFramebuffer = true;
             uint pixelSize = mode == 6 ? 4u : 2u;
             byte[] source = [0, 0, 0, 0, 203, 87, 171, 169, 203, 87, 171, 170];
             var control = new PvrRegisters.FB_W_CTRL_type
@@ -2985,7 +2986,7 @@ public sealed class DreamcastMemoryTests
             PvrMemory.Vram.Free();
             platform.VramSize = previousSize;
             platform.VramMask = previousMask;
-            PvrConfiguration.EmulateFramebuffer = previousEmulate;
+            HollyChip.GraphicsEmulateFramebuffer = previousEmulate;
         }
     }
 

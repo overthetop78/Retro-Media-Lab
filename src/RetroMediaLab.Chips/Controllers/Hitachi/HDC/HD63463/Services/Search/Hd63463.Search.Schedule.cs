@@ -1,5 +1,5 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
-using E = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463ErrorCodeConstants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463ErrorCodeConstants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463ErrorCodeConstants;
 using Command = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Command;
 using Stage = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463RecordStage;
 
@@ -12,7 +12,7 @@ public sealed partial class Hd63463
         if (!CheckAddress(requireIdentifier: false)) return;
         var image = Image!;
         _recordTrackSectors = image.SectorSize == RecordBytes
-            ? image.GetTrackSectors(_tracks[_unit], _parameters[C.PhysicalHeadParameter])
+            ? image.GetTrackSectors(_tracks[_unit], _parameters[Hd63463Constants.PhysicalHeadParameter])
             : null;
         var records = _recordTrackSectors?.Count
             ?? checked(image.SectorsPerTrack * image.SectorSize / RecordBytes);
@@ -36,7 +36,7 @@ public sealed partial class Hd63463
             for (var sector = 0; sector < records; sector++)
             {
                 _physicalRecord = sector;
-                if (ByteAngle(DataStartByte - C.AddressMarkBytes - C.DataMarkBytes) <= _rotationPositions[_unit]) continue;
+                if (ByteAngle(DataStartByte - Hd63463Constants.AddressMarkBytes - Hd63463Constants.DataMarkBytes) <= _rotationPositions[_unit]) continue;
                 next = sector;
                 break;
             }
@@ -48,7 +48,7 @@ public sealed partial class Hd63463
         {
             _recordStage = Stage.Searching;
             var start = Gap1Bytes + (long)_physicalRecord * RecordSpanBytes + SyncBytes;
-            var end = start + C.AddressMarkBytes + C.IdentifierBytes + E.CrcBytes;
+            var end = start + Hd63463Constants.AddressMarkBytes + Hd63463Constants.IdentifierBytes + Hd63463ErrorCodeConstants.CrcBytes;
             var angle = (long)ByteAngle(end);
             if (ByteAngle(start) <= _rotationPositions[_unit]) angle += RotationPeriod;
             _delay = TicksToAngle(angle);

@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Services.Configuration;
 
-public sealed partial class Upc82C711Configuration
+internal sealed partial class Upc82C711Configuration
 {
     public const int ContextSize = 10;
     public void SaveContext(Span<byte> state)

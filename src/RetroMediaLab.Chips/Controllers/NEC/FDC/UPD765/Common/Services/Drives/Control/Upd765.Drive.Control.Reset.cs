@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -25,7 +25,7 @@ public sealed partial class Upd765DriveControl
         _resetReadyReports = 0;
         _pollClockUnits = PollPeriod - PollScanUnits;
         // NEC 5-5 : RESET ne modifie pas les paramètres SRT, HUT et HLT.
-        for (var unit = 0; unit < C.DriveCount; unit++) _ready[unit] = Ready(unit);
+        for (var unit = 0; unit < Upd765Constants.DriveCount; unit++) _ready[unit] = Ready(unit);
         UpdateInterrupt();
     }
 
@@ -33,7 +33,7 @@ public sealed partial class Upd765DriveControl
     public void ReleaseReset()
     {
         _resetPolling = _pollingEnabled = true;
-        _resetReadyReports = C.AllDrivesMask;
+        _resetReadyReports = Upd765Constants.AllDrivesMask;
         _pollClockUnits = PollPeriod - PollScanUnits;
     }
 }

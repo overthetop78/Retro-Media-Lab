@@ -1,8 +1,9 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using System.Numerics;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
-using N = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26JitConstants;
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26JitConstants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26JitConstants;
+using JitApi = RetroMediaLab.Chips.Common.Dynarec.Jit;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -12,14 +13,14 @@ public sealed partial class CpuArm26
     {
         private static bool CanTranslateData(uint instruction)
         {
-            uint instructionClass = (instruction >> C.InstructionClassShift) & C.InstructionClassMask;
-            if (instructionClass != C.InstructionClassData
-                && instructionClass != C.InstructionClassImmediateData)
+            uint instructionClass = (instruction >> Arm26Constants.InstructionClassShift) & Arm26Constants.InstructionClassMask;
+            if (instructionClass != Arm26Constants.InstructionClassData
+                && instructionClass != Arm26Constants.InstructionClassImmediateData)
                 return false;
-            if (instructionClass == C.InstructionClassData
-                && ((instruction & C.SwapMask) == C.SwapPattern
-                    || (instruction & C.MultiplyMask) == C.MultiplyPattern
-                    || (instruction & C.InvalidRegisterShiftMask) == C.InvalidRegisterShiftMask))
+            if (instructionClass == Arm26Constants.InstructionClassData
+                && ((instruction & Arm26Constants.SwapMask) == Arm26Constants.SwapPattern
+                    || (instruction & Arm26Constants.MultiplyMask) == Arm26Constants.MultiplyPattern
+                    || (instruction & Arm26Constants.InvalidRegisterShiftMask) == Arm26Constants.InvalidRegisterShiftMask))
                 return false;
             return true;
         }
@@ -29,111 +30,111 @@ public sealed partial class CpuArm26
 
         private static bool EndsObservedBlock(uint instruction)
             => !CanTranslateData(instruction)
-                || ((instruction >> C.DestinationRegisterShift) & C.RegisterMask) == C.ProgramCounter;
+                || ((instruction >> Arm26Constants.DestinationRegisterShift) & Arm26Constants.RegisterMask) == Arm26Constants.ProgramCounter;
 
-        private static J.Destination LoadDestination(J.Builder builder)
-            => new(builder.Unary(J.IrOp.ZeroExtend,
-                    builder.LoadState(N.AddressOffset, J.IrType.I32), J.IrType.I64),
-                builder.LoadState(N.ModeOffset, J.IrType.I64),
-                builder.LoadState(N.VariantOffset, J.IrType.I64));
+        private static JitApi.Destination LoadDestination(JitApi.Builder builder)
+            => new(builder.Unary(JitApi.IrOp.ZeroExtend,
+                    builder.LoadState(Arm26JitConstants.AddressOffset, JitApi.IrType.I32), JitApi.IrType.I64),
+                builder.LoadState(Arm26JitConstants.ModeOffset, JitApi.IrType.I64),
+                builder.LoadState(Arm26JitConstants.VariantOffset, JitApi.IrType.I64));
 
-        private static J.Value Operand(J.Builder builder, uint register,
-            bool includeStatus = true, uint pcOffset = C.OperandPcOffset)
+        private static JitApi.Value Operand(JitApi.Builder builder, uint register,
+            bool includeStatus = true, uint pcOffset = Arm26Constants.OperandPcOffset)
         {
-            if (register != C.ProgramCounter)
-                return builder.LoadState(checked((int)register * C.WordBytes), J.IrType.I32);
-            J.Value address = builder.Binary(J.IrOp.Add,
-                builder.LoadState(N.InstructionAddressOffset, J.IrType.I32),
-                builder.Constant(pcOffset), J.IrType.I32);
-            address = builder.Binary(J.IrOp.And, address,
-                builder.Constant(C.AddressMask), J.IrType.I32);
+            if (register != Arm26Constants.ProgramCounter)
+                return builder.LoadState(checked((int)register * Arm26Constants.WordBytes), JitApi.IrType.I32);
+            JitApi.Value address = builder.Binary(JitApi.IrOp.Add,
+                builder.LoadState(Arm26JitConstants.InstructionAddressOffset, JitApi.IrType.I32),
+                builder.Constant(pcOffset), JitApi.IrType.I32);
+            address = builder.Binary(JitApi.IrOp.And, address,
+                builder.Constant(Arm26Constants.AddressMask), JitApi.IrType.I32);
             return includeStatus
-                ? builder.Binary(J.IrOp.Or, address,
-                    builder.LoadState(N.StatusOffset, J.IrType.I32), J.IrType.I32)
+                ? builder.Binary(JitApi.IrOp.Or, address,
+                    builder.LoadState(Arm26JitConstants.StatusOffset, JitApi.IrType.I32), JitApi.IrType.I32)
                 : address;
         }
 
-        private static J.Value Carry(J.Builder builder, J.Value status)
-            => builder.Binary(J.IrOp.And,
-                builder.Binary(J.IrOp.ShiftRight, status,
-                    builder.Constant((uint)BitOperations.TrailingZeroCount(C.Carry)), J.IrType.I32),
-                builder.Constant(1u), J.IrType.I32);
+        private static JitApi.Value Carry(JitApi.Builder builder, JitApi.Value status)
+            => builder.Binary(JitApi.IrOp.And,
+                builder.Binary(JitApi.IrOp.ShiftRight, status,
+                    builder.Constant((uint)BitOperations.TrailingZeroCount(Arm26Constants.Carry)), JitApi.IrType.I32),
+                builder.Constant(1u), JitApi.IrType.I32);
 
-        private static void EmitInstruction(J.Builder builder,
+        private static void EmitInstruction(JitApi.Builder builder,
             uint address, uint instruction, Arm26Model model, ref uint prefix)
         {
             builder.Checkpoint(address, prefix);
-            J.Value begin = builder.Call(N.BeginHelper, J.IrType.I32,
+            JitApi.Value begin = builder.Call(Arm26JitConstants.BeginHelper, JitApi.IrType.I32,
                 [builder.Constant(address), builder.Constant(instruction)]);
-            J.Destination afterBegin = LoadDestination(builder);
-            builder.Guard(builder.Binary(J.IrOp.Equal, begin,
-                builder.Constant(N.BeginBudget), J.IrType.I32), afterBegin, J.Exit.Budget, prefix);
-            builder.Guard(builder.Binary(J.IrOp.Equal, begin,
-                builder.Constant(N.BeginInterpret), J.IrType.I32), afterBegin, J.Exit.Interpret, prefix);
-            builder.Guard(builder.Binary(J.IrOp.Equal, begin,
-                builder.Constant(N.BeginInterrupt), J.IrType.I32), afterBegin, J.Exit.Interrupt, prefix);
+            JitApi.Destination afterBegin = LoadDestination(builder);
+            builder.Guard(builder.Binary(JitApi.IrOp.Equal, begin,
+                builder.Constant(Arm26JitConstants.BeginBudget), JitApi.IrType.I32), afterBegin, JitApi.Exit.Budget, prefix);
+            builder.Guard(builder.Binary(JitApi.IrOp.Equal, begin,
+                builder.Constant(Arm26JitConstants.BeginInterpret), JitApi.IrType.I32), afterBegin, JitApi.Exit.Interpret, prefix);
+            builder.Guard(builder.Binary(JitApi.IrOp.Equal, begin,
+                builder.Constant(Arm26JitConstants.BeginInterrupt), JitApi.IrType.I32), afterBegin, JitApi.Exit.Interrupt, prefix);
 
             uint fetched = checked(prefix + 1);
-            J.Value status = builder.LoadState(N.StatusOffset, J.IrType.I32);
-            ushort mask = C.GetConditionMask((int)(instruction >> C.ConditionShift));
+            JitApi.Value status = builder.LoadState(Arm26JitConstants.StatusOffset, JitApi.IrType.I32);
+            ushort mask = Arm26Constants.GetConditionMask((int)(instruction >> Arm26Constants.ConditionShift));
             if (mask != ushort.MaxValue)
             {
-                J.Value condition = builder.Binary(J.IrOp.ShiftRight, status,
-                    builder.Constant((uint)C.ConditionShift), J.IrType.I32);
-                J.Value selected = builder.Binary(J.IrOp.ShiftLeft,
-                    builder.Constant(1u), condition, J.IrType.I32);
-                J.Value passed = builder.Binary(J.IrOp.And, selected,
-                    builder.Constant((uint)mask), J.IrType.I32);
-                builder.Guard(builder.Binary(J.IrOp.Equal, passed,
-                    builder.Constant(0u), J.IrType.I32), afterBegin, J.Exit.Dispatch, fetched);
+                JitApi.Value condition = builder.Binary(JitApi.IrOp.ShiftRight, status,
+                    builder.Constant((uint)Arm26Constants.ConditionShift), JitApi.IrType.I32);
+                JitApi.Value selected = builder.Binary(JitApi.IrOp.ShiftLeft,
+                    builder.Constant(1u), condition, JitApi.IrType.I32);
+                JitApi.Value passed = builder.Binary(JitApi.IrOp.And, selected,
+                    builder.Constant((uint)mask), JitApi.IrType.I32);
+                builder.Guard(builder.Binary(JitApi.IrOp.Equal, passed,
+                    builder.Constant(0u), JitApi.IrType.I32), afterBegin, JitApi.Exit.Dispatch, fetched);
             }
 
             prefix = fetched;
-            uint instructionClass = (instruction >> C.InstructionClassShift) & C.InstructionClassMask;
-            if (instructionClass == C.InstructionClassBranch)
+            uint instructionClass = (instruction >> Arm26Constants.InstructionClassShift) & Arm26Constants.InstructionClassMask;
+            if (instructionClass == Arm26Constants.InstructionClassBranch)
             {
-                int displacement = (int)(instruction << C.BranchSignShift) >> C.BranchScaleShift;
-                if ((instruction & C.BranchLink) != 0)
+                int displacement = (int)(instruction << Arm26Constants.BranchSignShift) >> Arm26Constants.BranchScaleShift;
+                if ((instruction & Arm26Constants.BranchLink) != 0)
                 {
-                    J.Value link = Operand(builder, C.ProgramCounter,
-                        pcOffset: C.BranchReturnOffset);
-                    builder.StoreState(C.LinkRegister * C.WordBytes, link);
+                    JitApi.Value link = Operand(builder, Arm26Constants.ProgramCounter,
+                        pcOffset: Arm26Constants.BranchReturnOffset);
+                    builder.StoreState(Arm26Constants.LinkRegister * Arm26Constants.WordBytes, link);
                 }
-                J.Value target = builder.Binary(J.IrOp.Add,
-                    builder.LoadState(N.InstructionAddressOffset, J.IrType.I32),
-                    builder.Constant(unchecked((uint)(C.OperandPcOffset + displacement))), J.IrType.I32);
-                builder.Call(N.ProgramCounterHelper, null,
+                JitApi.Value target = builder.Binary(JitApi.IrOp.Add,
+                    builder.LoadState(Arm26JitConstants.InstructionAddressOffset, JitApi.IrType.I32),
+                    builder.Constant(unchecked((uint)(Arm26Constants.OperandPcOffset + displacement))), JitApi.IrType.I32);
+                builder.Call(Arm26JitConstants.ProgramCounterHelper, null,
                     [target, builder.Constant(0u)], cyclesBeforeCall: 1);
                 return;
             }
-            if ((instruction & C.SoftwareInterruptMask) == C.SoftwareInterruptPattern)
+            if ((instruction & Arm26Constants.SoftwareInterruptMask) == Arm26Constants.SoftwareInterruptPattern)
             {
-                builder.Call(N.SoftwareInterruptHelper, null, [], cyclesBeforeCall: 1);
+                builder.Call(Arm26JitConstants.SoftwareInterruptHelper, null, [], cyclesBeforeCall: 1);
                 return;
             }
             switch (instructionClass)
             {
-                case C.InstructionClassData:
-                    if ((instruction & C.SwapMask) == C.SwapPattern)
+                case Arm26Constants.InstructionClassData:
+                    if ((instruction & Arm26Constants.SwapMask) == Arm26Constants.SwapPattern)
                         EmitSwap(builder, instruction, model, prefix);
-                    else if ((instruction & C.MultiplyMask) == C.MultiplyPattern)
+                    else if ((instruction & Arm26Constants.MultiplyMask) == Arm26Constants.MultiplyPattern)
                         EmitMultiply(builder, instruction);
-                    else if ((instruction & C.InvalidRegisterShiftMask) == C.InvalidRegisterShiftMask)
-                        GuardFault(builder, builder.Constant(1u), N.UndefinedFault, prefix);
+                    else if ((instruction & Arm26Constants.InvalidRegisterShiftMask) == Arm26Constants.InvalidRegisterShiftMask)
+                        GuardFault(builder, builder.Constant(1u), Arm26JitConstants.UndefinedFault, prefix);
                     else
                         EmitDataBody(builder, instruction, status, ref prefix);
                     break;
-                case C.InstructionClassImmediateData:
+                case Arm26Constants.InstructionClassImmediateData:
                     EmitDataBody(builder, instruction, status, ref prefix);
                     break;
-                case C.InstructionClassImmediateTransfer:
-                case C.InstructionClassRegisterTransfer:
-                    if ((instruction & C.UndefinedTransferMask) == C.UndefinedTransferMask)
-                        GuardFault(builder, builder.Constant(1u), N.UndefinedFault, prefix);
+                case Arm26Constants.InstructionClassImmediateTransfer:
+                case Arm26Constants.InstructionClassRegisterTransfer:
+                    if ((instruction & Arm26Constants.UndefinedTransferMask) == Arm26Constants.UndefinedTransferMask)
+                        GuardFault(builder, builder.Constant(1u), Arm26JitConstants.UndefinedFault, prefix);
                     else
                         EmitSingleTransfer(builder, instruction, ref prefix);
                     break;
-                case C.InstructionClassBlockTransfer:
+                case Arm26Constants.InstructionClassBlockTransfer:
                     EmitBlockTransfer(builder, instruction, ref prefix);
                     break;
                 default:
@@ -142,66 +143,66 @@ public sealed partial class CpuArm26
             }
         }
 
-        private static void EmitDataBody(J.Builder builder,
-            uint instruction, J.Value status, ref uint prefix)
+        private static void EmitDataBody(JitApi.Builder builder,
+            uint instruction, JitApi.Value status, ref uint prefix)
         {
-            var operation = (ArmDataOperation)((instruction >> C.OperationShift) & C.OperationMask);
-            uint destination = (instruction >> C.DestinationRegisterShift) & C.RegisterMask;
+            var operation = (ArmDataOperation)((instruction >> Arm26Constants.OperationShift) & Arm26Constants.OperationMask);
+            uint destination = (instruction >> Arm26Constants.DestinationRegisterShift) & Arm26Constants.RegisterMask;
             bool test = operation is >= ArmDataOperation.Test and <= ArmDataOperation.CompareNegative;
-            bool flags = test || (instruction & C.SetFlags) != 0;
-            J.Value carry = Carry(builder, status);
-            J.Value left = Operand(builder,
-                (instruction >> C.BaseRegisterShift) & C.RegisterMask, includeStatus: false);
+            bool flags = test || (instruction & Arm26Constants.SetFlags) != 0;
+            JitApi.Value carry = Carry(builder, status);
+            JitApi.Value left = Operand(builder,
+                (instruction >> Arm26Constants.BaseRegisterShift) & Arm26Constants.RegisterMask, includeStatus: false);
             Arm26Ir.ShiftResult right;
-            bool registerShift = (instruction & C.ImmediateOperand) == 0
-                && (instruction & C.RegisterShift) != 0;
-            if ((instruction & C.ImmediateOperand) != 0)
+            bool registerShift = (instruction & Arm26Constants.ImmediateOperand) == 0
+                && (instruction & Arm26Constants.RegisterShift) != 0;
+            if ((instruction & Arm26Constants.ImmediateOperand) != 0)
             {
-                int rotation = (int)((instruction >> C.RotateShift) & C.RotateMask) * C.RotateUnit;
-                uint immediate = BitOperations.RotateRight(instruction & C.ByteMask, rotation);
+                int rotation = (int)((instruction >> Arm26Constants.RotateShift) & Arm26Constants.RotateMask) * Arm26Constants.RotateUnit;
+                uint immediate = BitOperations.RotateRight(instruction & Arm26Constants.ByteMask, rotation);
                 right = new(builder.Constant(immediate), rotation == 0 ? carry
-                    : builder.Constant((immediate & C.Negative) != 0 ? 1u : 0u));
+                    : builder.Constant((immediate & Arm26Constants.Negative) != 0 ? 1u : 0u));
             }
             else
             {
-                J.Value value = Operand(builder, instruction & C.RegisterMask,
-                    pcOffset: checked((uint)(registerShift ? C.StoredPcOffset : C.OperandPcOffset)));
-                var shift = (ArmShiftType)((instruction >> C.ShiftTypeShift) & C.ShiftTypeMask);
+                JitApi.Value value = Operand(builder, instruction & Arm26Constants.RegisterMask,
+                    pcOffset: checked((uint)(registerShift ? Arm26Constants.StoredPcOffset : Arm26Constants.OperandPcOffset)));
+                var shift = (ArmShiftType)((instruction >> Arm26Constants.ShiftTypeShift) & Arm26Constants.ShiftTypeMask);
                 if (registerShift)
                 {
-                    J.Value amount = Operand(builder,
-                        (instruction >> C.ShiftRegisterShift) & C.RegisterMask);
-                    builder.Call(N.MergeCycleHelper, null, [], cyclesBeforeCall: 1);
+                    JitApi.Value amount = Operand(builder,
+                        (instruction >> Arm26Constants.ShiftRegisterShift) & Arm26Constants.RegisterMask);
+                    builder.Call(Arm26JitConstants.MergeCycleHelper, null, [], cyclesBeforeCall: 1);
                     right = Arm26Ir.ShiftRegister(builder, value, shift, amount, carry, flags);
                 }
                 else
                 {
                     right = Arm26Ir.ShiftImmediate(builder, value, shift,
-                        (int)((instruction >> C.ImmediateShiftShift) & C.ImmediateShiftMask), carry, flags);
+                        (int)((instruction >> Arm26Constants.ImmediateShiftShift) & Arm26Constants.ImmediateShiftMask), carry, flags);
                 }
             }
             Arm26Ir.DataResult result = Arm26Ir.Data(builder,
                 operation, left, right.Result, carry, right.Carry, flags);
             uint elapsed = registerShift ? 2u : 1u;
-            if (destination == C.ProgramCounter)
+            if (destination == Arm26Constants.ProgramCounter)
             {
                 if (test)
                 {
-                    builder.Call(N.StatusHelper, null, [result.Result, builder.Constant(1u)], cyclesBeforeCall: elapsed);
+                    builder.Call(Arm26JitConstants.StatusHelper, null, [result.Result, builder.Constant(1u)], cyclesBeforeCall: elapsed);
                 }
                 else
                 {
-                    builder.Call(N.ProgramCounterHelper, null,
-                        [result.Result, builder.Constant((instruction & C.SetFlags) != 0 ? 1u : 0u)],
+                    builder.Call(Arm26JitConstants.ProgramCounterHelper, null,
+                        [result.Result, builder.Constant((instruction & Arm26Constants.SetFlags) != 0 ? 1u : 0u)],
                         cyclesBeforeCall: elapsed);
                 }
             }
             else
             {
                 if (flags)
-                    builder.StoreState(N.StatusOffset, Arm26Ir.Flags(builder, status, result));
+                    builder.StoreState(Arm26JitConstants.StatusOffset, Arm26Ir.Flags(builder, status, result));
                 if (!test)
-                    builder.StoreState(checked((int)destination * C.WordBytes), result.Result);
+                    builder.StoreState(checked((int)destination * Arm26Constants.WordBytes), result.Result);
             }
             prefix = checked(prefix + (registerShift ? 1u : 0u));
         }

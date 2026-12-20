@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants;
 
-public static partial class Wd177xConstants
+internal static partial class Wd177xConstants
 {
     public const byte FirstDataCommand = 0x80;
     public const byte CommandGroupMask = 0xe0;

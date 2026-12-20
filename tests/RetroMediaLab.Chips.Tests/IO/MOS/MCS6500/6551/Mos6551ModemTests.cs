@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Enums;
+using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Contracts;
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Services;
 using static RetroMediaLab.Chips.Tests.IO.MOS.MCS6500.Chip6551.Mos6551TestSignals;
 

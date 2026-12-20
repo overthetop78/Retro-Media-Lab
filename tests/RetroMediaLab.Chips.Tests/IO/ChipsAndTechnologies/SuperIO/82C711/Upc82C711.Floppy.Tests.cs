@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Services;
 
 namespace RetroMediaLab.Chips.Tests.IO.ChipsAndTechnologies.SuperIO.Chip82C711;
@@ -18,7 +17,7 @@ public sealed class Upc82C711FloppyTests
     {
         var device = Device(type);
         device.Write(0x3f7, (byte)control);
-        Assert.Equal((Upd765DataRate)rate, device.Floppy.DataRate);
+        Assert.Equal(rate, device.FloppyDataRate);
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 
-public enum ArmCondition : uint
+internal enum ArmCondition : uint
 {
     Equal,
     NotEqual,

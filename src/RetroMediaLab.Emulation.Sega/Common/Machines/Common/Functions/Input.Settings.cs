@@ -396,7 +396,9 @@ internal static partial class InputSettingsFunctions
         var definitions = ExplicitKeyboardDefinitions(configuration);
         return configuration.Model is ModelConstants.Sc3000 or ModelConstants.Sf7000
             && configuration.EmulatorId == Emulators.SegaEmu.Constants.CoreConstants.Id
-            ? definitions.Concat(Emulators.SegaEmu.Machines.Sc3000.Sc3000Machine.SupportedKeys
+            ? definitions.Concat((configuration.Model == ModelConstants.Sf7000
+                ? Emulators.SegaEmu.Machines.Sf7000.Services.Sf7000Machine.SupportedKeys
+                : Emulators.SegaEmu.Machines.Sc3000.Sc3000Machine.SupportedKeys)
                 .Where(key => !definitions.Any(item => item.Id == key.ToString()))
                 .Select(key => ComputerKey(key, key.ToString(), InputSnapshotFunctionsConstants.Keyboard + key))).ToArray()
             : definitions;

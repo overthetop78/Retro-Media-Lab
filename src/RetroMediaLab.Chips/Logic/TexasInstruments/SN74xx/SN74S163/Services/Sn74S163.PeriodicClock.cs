@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74S163.Constants.Sn74S163Constants;
+using Sn74S163Constants = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74S163.Constants.Sn74S163Constants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74S163.Services;
 
@@ -13,13 +13,13 @@ public sealed partial class Sn74S163
     {
         var capture = inputs.Capture(_count, _inputClockCount, originClock, periods);
         var total = checked(_inputClockCount + periods);
-        _count = (byte)(capture & C.CounterMask);
-        _capturedCount = (byte)((capture >> C.PeriodicCountShift) & C.CounterMask);
-        _clearHigh = (capture & (C.ClearHigh << C.PeriodicInputShift)) != 0;
-        _loadHigh = (capture & (C.LoadHigh << C.PeriodicInputShift)) != 0;
-        _enableP = (capture & (C.EnableP << C.PeriodicInputShift)) != 0;
-        _enableTMask = (capture & (C.EnableT << C.PeriodicInputShift)) != 0 ? C.CarryMask : (byte)0;
-        _data = (byte)(capture >> (C.PeriodicInputShift + C.DataShift));
+        _count = (byte)(capture & Sn74S163Constants.CounterMask);
+        _capturedCount = (byte)((capture >> Sn74S163Constants.PeriodicCountShift) & Sn74S163Constants.CounterMask);
+        _clearHigh = (capture & (Sn74S163Constants.ClearHigh << Sn74S163Constants.PeriodicInputShift)) != 0;
+        _loadHigh = (capture & (Sn74S163Constants.LoadHigh << Sn74S163Constants.PeriodicInputShift)) != 0;
+        _enableP = (capture & (Sn74S163Constants.EnableP << Sn74S163Constants.PeriodicInputShift)) != 0;
+        _enableTMask = (capture & (Sn74S163Constants.EnableT << Sn74S163Constants.PeriodicInputShift)) != 0 ? Sn74S163Constants.CarryMask : (byte)0;
+        _data = (byte)(capture >> (Sn74S163Constants.PeriodicInputShift + Sn74S163Constants.DataShift));
         _inputClockCount = total;
         _clockHigh = true;
         _clockPending = true;

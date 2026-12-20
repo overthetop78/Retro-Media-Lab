@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Reflection;
 using RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 using RetroMediaLab.Chips.CPU.ARM.ARM250.Interfaces;
-using R = RetroMediaLab.Chips.CPU.ARM.ARM250.Enums.Arm250IoExtensionRegister;
+using Arm250IoExtensionRegister = RetroMediaLab.Chips.CPU.ARM.ARM250.Contracts.Arm250IoExtensionRegister;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A4000.Services;
@@ -85,17 +85,17 @@ public sealed class Arm250IntegrationTests
             Assert.Same(integrated, memory.SoundInterruptChanged!.Target);
             foreach (Delegate signal in new Delegate[] { video.FlybackChanged!, video.VideoFrameStarted!, video.CursorFrameStarted! })
                 Assert.Equal(typeof(Arm250), signal.Target!.GetType().DeclaringType);
-            Assert.Equal(5, integrated.ReadIoExtension(R.DeviceId));
-            Assert.Equal(0x0f, integrated.ReadIoExtension(R.MonitorId));
-            Assert.Equal(0xef, integrated.ReadIoExtension(R.Joystick1, 0xef));
-            Assert.Equal(0xf7, integrated.ReadIoExtension(R.Joystick2, 0xf7));
+            Assert.Equal(5, integrated.ReadIoExtension(Arm250IoExtensionRegister.DeviceId));
+            Assert.Equal(0x0f, integrated.ReadIoExtension(Arm250IoExtensionRegister.MonitorId));
+            Assert.Equal(0xef, integrated.ReadIoExtension(Arm250IoExtensionRegister.Joystick1, 0xef));
+            Assert.Equal(0xf7, integrated.ReadIoExtension(Arm250IoExtensionRegister.Joystick2, 0xf7));
             io.SetIrqA(0x41, true);
-            Assert.Equal(0, integrated.ReadIoExtension(R.PrinterClear));
+            Assert.Equal(0, integrated.ReadIoExtension(Arm250IoExtensionRegister.PrinterClear));
             Assert.Equal(0x40, io.StatusA & 0x41);
             io.SetIrqA(0x01, true);
-            integrated.WriteIoExtension(R.PrinterClear, 0);
+            integrated.WriteIoExtension(Arm250IoExtensionRegister.PrinterClear, 0);
             Assert.Equal(0x40, io.StatusA & 0x41);
-            integrated.WriteIoExtension(R.VideoControl, 4);
+            integrated.WriteIoExtension(Arm250IoExtensionRegister.VideoControl, 4);
             Assert.Equal(25_175_000, integrated.VideoClockHz);
         }
         finally

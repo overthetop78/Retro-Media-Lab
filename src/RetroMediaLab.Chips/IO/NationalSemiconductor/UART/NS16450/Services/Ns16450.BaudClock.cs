@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Constants.Ns16450Constants;
+using Ns16450Constants = RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Constants.Ns16450Constants;
 
 namespace RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Services;
 
@@ -11,12 +11,12 @@ public sealed partial class Ns16450
 
     // National waveform TL/C/8401-4: /1 is symmetrical, /2 low for one source
     // cycle, /3 and larger low for two source cycles. Do not invent a 50% duty cycle.
-    private UInt128 BaudPeriod => (UInt128)(ulong)_clockPeriod * C.HalfClocksPerSourceClock;
-    private UInt128 BaudPhase => (UInt128)(ulong)_clockPhase * C.HalfClocksPerSourceClock
+    private UInt128 BaudPeriod => (UInt128)(ulong)_clockPeriod * Ns16450Constants.HalfClocksPerSourceClock;
+    private UInt128 BaudPhase => (UInt128)(ulong)_clockPhase * Ns16450Constants.HalfClocksPerSourceClock
         + (_baudHalfPhase ? (uint)1 : 0);
     private UInt128 BaudLowWidth => (UInt128)((long)_ticksPerSecond * _clockDivider)
         * (uint)(_divisor == 1 ? 1
-            : Math.Min(_divisor - 1, C.MaximumBaudLowSourceClocks) * C.HalfClocksPerSourceClock);
+            : Math.Min(_divisor - 1, Ns16450Constants.MaximumBaudLowSourceClocks) * Ns16450Constants.HalfClocksPerSourceClock);
 
     public bool BaudOutHigh => _clockPeriod == 0 || BaudPhase < BaudPeriod - BaudLowWidth;
 
@@ -29,8 +29,8 @@ public sealed partial class Ns16450
 
     private void SetBaudPhase(UInt128 phase)
     {
-        _clockPhase = (long)(phase / C.HalfClocksPerSourceClock);
-        _baudHalfPhase = phase % C.HalfClocksPerSourceClock != 0;
+        _clockPhase = (long)(phase / Ns16450Constants.HalfClocksPerSourceClock);
+        _baudHalfPhase = phase % Ns16450Constants.HalfClocksPerSourceClock != 0;
     }
 
     private void AdvanceObservedBaud(UInt128 budget)

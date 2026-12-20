@@ -1,6 +1,6 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Interfaces;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000BusConstants;
+using Acb4000BusConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000BusConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -39,9 +39,9 @@ public sealed class Acb4000Bus : IAcb4000Bus
     public bool Select => _select || _manualSelect;
     internal bool ProtocolBusy => _protocolBusy;
     public bool Request { get; private set; }
-    public bool InputOutput => IsInformationPhase && ((byte)Phase & C.InputOutputMask) != 0;
-    public bool ControlData => IsInformationPhase && ((byte)Phase & C.ControlDataMask) != 0;
-    public bool Message => IsInformationPhase && ((byte)Phase & C.MessageMask) != 0;
+    public bool InputOutput => IsInformationPhase && ((byte)Phase & Acb4000BusConstants.InputOutputMask) != 0;
+    public bool ControlData => IsInformationPhase && ((byte)Phase & Acb4000BusConstants.ControlDataMask) != 0;
+    public bool Message => IsInformationPhase && ((byte)Phase & Acb4000BusConstants.MessageMask) != 0;
     public bool Attention { get; private set; }
     public bool ResetAsserted { get; private set; }
     public bool TimedOut { get; private set; }
@@ -50,16 +50,16 @@ public sealed class Acb4000Bus : IAcb4000Bus
         ? (byte)(_manualData | (ProtocolDrivesData ? _protocolData : 0))
         : _dmaControlsData ? (byte)0 : _protocolData;
     public bool TransferCompleted { get; private set; }
-    private bool IsInformationPhase => (byte)Phase <= C.InformationPhaseMask;
+    private bool IsInformationPhase => (byte)Phase <= Acb4000BusConstants.InformationPhaseMask;
 
-    public Acb4000Bus(int ticksPerSecond, byte targetId = C.DefaultTargetId)
+    public Acb4000Bus(int ticksPerSecond, byte targetId = Acb4000BusConstants.DefaultTargetId)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerSecond);
-        if (targetId > C.MaximumTargetId) throw new ArgumentOutOfRangeException(nameof(targetId));
+        if (targetId > Acb4000BusConstants.MaximumTargetId) throw new ArgumentOutOfRangeException(nameof(targetId));
         _targetMask = (byte)(1 << targetId);
-        _settleTicks = ToTicks(C.BusSettleNanoseconds, ticksPerSecond);
-        _deskewTicks = ToTicks(C.DeskewNanoseconds, ticksPerSecond);
-        _timeoutTicks = ToTicks(C.MinimumRequestTimeoutNanoseconds, ticksPerSecond);
+        _settleTicks = ToTicks(Acb4000BusConstants.BusSettleNanoseconds, ticksPerSecond);
+        _deskewTicks = ToTicks(Acb4000BusConstants.DeskewNanoseconds, ticksPerSecond);
+        _timeoutTicks = ToTicks(Acb4000BusConstants.MinimumRequestTimeoutNanoseconds, ticksPerSecond);
     }
 
     public void SetInitiator(byte data, bool select, bool acknowledge, bool reset, bool attention = false)
@@ -210,5 +210,5 @@ public sealed class Acb4000Bus : IAcb4000Bus
     }
 
     private static int ToTicks(int nanoseconds, int ticksPerSecond) => checked((int)
-        (((long)nanoseconds * ticksPerSecond + C.NanosecondsPerSecond - 1) / C.NanosecondsPerSecond));
+        (((long)nanoseconds * ticksPerSecond + Acb4000BusConstants.NanosecondsPerSecond - 1) / Acb4000BusConstants.NanosecondsPerSecond));
 }

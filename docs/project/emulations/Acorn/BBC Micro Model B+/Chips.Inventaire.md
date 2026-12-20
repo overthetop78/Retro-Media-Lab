@@ -16,12 +16,33 @@ Montage AcornEmu. Les extensions et les variantes sont indiquées dans les ligne
 | Network | MC6854 — Motorola, extension Econet | ADLC, émission et réception. |
 | Controller | WD1770 — Western Digital, interface disquette | Séquenceur disquette et transferts. |
 
-## Corrections à effectuer
+## Appartenance matérielle
 
 Les coprocesseurs Turbo/512, lorsqu’ils sont présents, sont des puces distinctes du CPU hôte, reliées par le Tube. Le Tube ne doit pas être déplacé dans le CPU. Les périphériques intégrés du 80186 restent dans le 80186. Aucun déplacement de module externe établi ici.
 
+## Relecture des appartenances et raccordements
+
+- `BbcMicroMachine.cs` possède le CPU, les VIA et les assemblages vidéo/disquette ; les routes restent dans cette machine.
+- Les callbacks CRTC/ULA/SAA5050 se trouvent dans le montage Video de la machine, et non dans l’une des puces. Les périphériques intégrés du 80186, lorsqu’il est présent, restent dans le CPU.
+
+## Corrections effectuées
+
+- Les paramètres du signal RGB (nombre de bits, masque et délai de sortie télétexte) sont exposés explicitement par les API BbcVideoUla et TeletextSaa5050. Les cartes ne dépendent plus de leurs classes de constantes internes.
+
+- La valeur optionnelle de cadence ADLC est obtenue par Mc6854.DefaultCyclesPerByte, dans son API ; ses constantes de décodage, FIFO et trames restent internes.
+
+- La lecture du SERPROC passe par BbcSerialUla.Read ; le transport cassette conserve ses notifications de moteur et de latence. Les constantes ULA série sont internes.
+
+- Le lecteur accède au rapport de demi-horloges par le contrat public Wd177x.HalfClocksPerClock ; les classes de constantes WD177x sont internes. Les valeurs et l’arithmétique restent identiques. Aucun test ni build exécuté.
+
+- VIA6522 et CRTC6845 : les broches de contrôle, le choix du modèle CRTC et les données de sauvegarde existantes sont classés dans leurs contrats publics. Les consommateurs importent ces contrats plutôt que des namespaces d’enums internes.
+
+- La variante possède maintenant BbcMicroModelBPlusBoard et ses partials de bus, interruptions, exécution et sauvegarde. La capacité de RAM latérale est fixée par cette board ; le catalogue choisit la board correspondant à la capacité déjà configurée. Les routes mémoire B+ et le contrat de sauvegarde existant sont conservés. Le source du banc cible cette board ; aucun build ni test exécuté.
+
+- Les sept partials de BbcMicroMachine partagés sont supprimés après réaffectation des consommateurs de production et des sources de tests aux neuf boards BBC. Aucun ancien assemblage parallèle ne reste dans BbcMicro/Common/Services.
+
 ## Sources du montage
 
-- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/BbcMicroMachine.cs`
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/BbcMicro.ModelBPlus.Board.cs`
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/`
 

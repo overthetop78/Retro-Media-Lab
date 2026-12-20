@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants;
 
-public static partial class Intel8271Constants
+internal static partial class Intel8271Constants
 {
     public const byte OutputWriteEnable = 0x01;
     public const byte OutputStep = 0x02;

@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000PhysicalParameterConstants;
+using Acb4000PhysicalParameterConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000PhysicalParameterConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -9,7 +9,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 public sealed class Acb4000ParameterChannel
 {
     private readonly Acb4000ReadChannel reader;
-    private readonly byte[] flags = new byte[C.FlagCount];
+    private readonly byte[] flags = new byte[Acb4000PhysicalParameterConstants.FlagCount];
     private Acb4000DriveParameters previous;
     private bool active;
     private bool reading;
@@ -38,7 +38,7 @@ public sealed class Acb4000ParameterChannel
         previous = previousParameters;
         Parameters = previousParameters;
         active = true;
-        idCheckAttempts = C.IdCheckAttempts;
+        idCheckAttempts = Acb4000PhysicalParameterConstants.IdCheckAttempts;
     }
 
     /// <summary>INDEX réinitialise l'ordinal physique ; les paramètres déjà acquis restent dans la RAM de carte.</summary>
@@ -67,7 +67,7 @@ public sealed class Acb4000ParameterChannel
         var decodedId = reader.TryReadParameterId(out var id);
         reader.BeginIdRead();
         var ordinal = physicalOrdinal++;
-        var ordinalKnown = ordinal == 0 || unchecked(reader.FieldSequence - lastIdSequence) <= C.MaximumSyncsBetweenIds;
+        var ordinalKnown = ordinal == 0 || unchecked(reader.FieldSequence - lastIdSequence) <= Acb4000PhysicalParameterConstants.MaximumSyncsBetweenIds;
         lastIdSequence = reader.FieldSequence;
         if (!ordinalKnown)
         {
@@ -83,10 +83,10 @@ public sealed class Acb4000ParameterChannel
             return kind;
         }
         // Firmware 1576 selects physical ordinals, not LBA values or the defective-address flag.
-        idCheckAttempts = C.IdCheckAttempts;
+        idCheckAttempts = Acb4000PhysicalParameterConstants.IdCheckAttempts;
         if (count == 0) firstLogicalAddress = id.LogicalAddress;
         else if (count == 1) sequentialLayout = firstLogicalAddress == 0 && id.LogicalAddress == 1;
-        flags[count++] = (byte)(id.Flags & C.FlagMask);
+        flags[count++] = (byte)(id.Flags & Acb4000PhysicalParameterConstants.FlagMask);
         if (count != flags.Length) return kind;
         FormatValid = Acb4000PhysicalParameters.TryRead(flags, previous, out var parameters);
         Parameters = parameters;

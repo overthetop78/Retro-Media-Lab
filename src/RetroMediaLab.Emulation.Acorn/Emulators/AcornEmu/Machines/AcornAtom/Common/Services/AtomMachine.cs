@@ -1,21 +1,22 @@
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Hardware.Video.Services;
 using RetroMediaLab.Chips.CPU.Common.Interfaces;
-using RetroMediaLab.Chips.CPU.Common.Enums;
+using RetroMediaLab.Chips.CPU.Common.Contracts;
 using RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Constants.AtomConstants;
-using V = RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Constants.AtomVideoConstants;
+using AtomConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Constants.AtomConstants;
+using AtomVideoConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Hardware.Video.Constants.AtomVideoConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services;
 
 /// <summary>Carte Atom : 6502, 8255, 6522, MC6847, buzzer et extension Disc Pack.</summary>
 internal sealed partial class AtomMachine : ICpuBus, IAcornMachine
 {
-    public long? ProcessorClockHz => C.CpuClock;
-    private readonly byte[] _ram = new byte[C.AddressBytes];
+    public long? ProcessorClockHz => AtomConstants.CpuClock;
+    private readonly byte[] _ram = new byte[AtomConstants.AddressBytes];
     private readonly byte[] _basicOs;
     private readonly byte[] _floatingPoint;
     private readonly byte[] _extension;
@@ -27,12 +28,12 @@ internal sealed partial class AtomMachine : ICpuBus, IAcornMachine
     private readonly Ppi8255 _ppi = new();
     private readonly AtomKeyboard _keyboard = new();
     private readonly AtomVideo _video;
-    private readonly AnalogTape _tape = new(C.CpuClock, TapeSignalMode.DirectWaveform);
+    private readonly AnalogTape _tape = new(AtomConstants.CpuClock, TapeSignalMode.DirectWaveform);
     private bool _tapeClockRequired;
     private readonly Intel8271? _fdc;
     private readonly Intel8271Drive? _fdcDrive;
-    private readonly IEmulationDiskImage?[] _disks = new IEmulationDiskImage?[C.FloppyDrives];
-    private readonly int[] _speeds = [C.DefaultSpeedPercent, C.DefaultSpeedPercent];
+    private readonly IEmulationDiskImage?[] _disks = new IEmulationDiskImage?[AtomConstants.FloppyDrives];
+    private readonly int[] _speeds = [AtomConstants.DefaultSpeedPercent, AtomConstants.DefaultSpeedPercent];
     private readonly List<short> _samples = [];
     private int _videoPhase;
     private int _audioPhase;
@@ -48,13 +49,13 @@ internal sealed partial class AtomMachine : ICpuBus, IAcornMachine
         int textRamBytes, int videoRamBytes, ReadOnlySpan<byte> floatingPoint = default,
         ReadOnlySpan<byte> extension = default, ReadOnlySpan<byte> dos = default)
     {
-        if (basicOs.Length != C.CombinedBasicOsBytes) throw new ArgumentException(nameof(basicOs));
-        if (floatingPoint.Length != 0 && floatingPoint.Length != C.FloatingPointRomBytes) throw new ArgumentException(nameof(floatingPoint));
-        if (extension.Length != 0 && extension.Length != C.ExtensionRomBytes) throw new ArgumentException(nameof(extension));
-        if (dos.Length != 0 && dos.Length != C.DiscRomBytes) throw new ArgumentException(nameof(dos));
-        if (textRamBytes < 0 || textRamBytes > C.TextRamMaximumBytes || textRamBytes % C.RamBlockBytes != 0)
+        if (basicOs.Length != AtomConstants.CombinedBasicOsBytes) throw new ArgumentException(nameof(basicOs));
+        if (floatingPoint.Length != 0 && floatingPoint.Length != AtomConstants.FloatingPointRomBytes) throw new ArgumentException(nameof(floatingPoint));
+        if (extension.Length != 0 && extension.Length != AtomConstants.ExtensionRomBytes) throw new ArgumentException(nameof(extension));
+        if (dos.Length != 0 && dos.Length != AtomConstants.DiscRomBytes) throw new ArgumentException(nameof(dos));
+        if (textRamBytes < 0 || textRamBytes > AtomConstants.TextRamMaximumBytes || textRamBytes % AtomConstants.RamBlockBytes != 0)
             throw new ArgumentOutOfRangeException(nameof(textRamBytes));
-        if (videoRamBytes < C.RamBlockBytes || videoRamBytes > C.VideoRamMaximumBytes || videoRamBytes % C.RamBlockBytes != 0)
+        if (videoRamBytes < AtomConstants.RamBlockBytes || videoRamBytes > AtomConstants.VideoRamMaximumBytes || videoRamBytes % AtomConstants.RamBlockBytes != 0)
             throw new ArgumentOutOfRangeException(nameof(videoRamBytes));
         _basicOs = basicOs.ToArray();
         _floatingPoint = floatingPoint.ToArray();
@@ -62,19 +63,19 @@ internal sealed partial class AtomMachine : ICpuBus, IAcornMachine
         _dos = dos.ToArray();
         _textRamBytes = textRamBytes;
         _videoRamBytes = videoRamBytes;
-        _video = new AtomVideo(address => address < _videoRamBytes ? _ram[C.VideoRamStart + address] : (byte)0, characters);
+        _video = new AtomVideo(address => address < _videoRamBytes ? _ram[AtomConstants.VideoRamStart + address] : (byte)0, characters);
         _ppi.PortADriveChanged = (value, _) => SetPpiPortA(value);
         _ppi.ReadPortB = _keyboard.Read;
-        _video.FrameSyncChanged = level => SetPpiInput(C.VideoFrameSync, level);
-        _tape.InputSignalChanged = level => SetPpiInput(C.TapeInput, level);
+        _video.FrameSyncChanged = level => SetPpiInput(AtomConstants.VideoFrameSync, level);
+        _tape.InputSignalChanged = level => SetPpiInput(AtomConstants.TapeInput, level);
         _tape.ActivityChanged += () => _tapeClockRequired = _tape.TapeActive;
         _ppi.PortCDriveChanged = (value, _) => SetPpiPortC(value);
         if (_dos.Length != 0)
         {
-            _fdc = new Intel8271(C.CpuClock);
-            _fdcDrive = new(_fdc, index => _disks[index], C.CpuClock);
+            _fdc = new Intel8271(AtomConstants.CpuClock);
+            _fdcDrive = new(_fdc, index => _disks[index], AtomConstants.CpuClock);
         }
-        _cpu = new Cpu6502(this, C.CpuClock);
+        _cpu = new Cpu6502(this, AtomConstants.CpuClock);
         WireCpuClock();
         WireDiskClock();
         _cpu.SetIrq(_via.Irq);
@@ -110,20 +111,20 @@ internal sealed partial class AtomMachine : ICpuBus, IAcornMachine
     {
         if (_cpu.Cycles >= _nextKeyboardInputClock) _keyboardInputClock?.Invoke(_cpu.Cycles);
         ClockDisk();
-        if (++_tapePhase >= C.TapeHalfPeriod)
+        if (++_tapePhase >= AtomConstants.TapeHalfPeriod)
         {
             _tapePhase = 0;
             _tapeClock = !_tapeClock;
-            SetPpiInput(C.TapeClockInput, _tapeClock);
+            SetPpiInput(AtomConstants.TapeClockInput, _tapeClock);
             UpdateTapeOutput();
         }
         if (_tapeClockRequired) _tape.Tick();
         ClockVideo();
-        _audioPhase += C.AudioSampleRate;
-        if (_audioPhase < C.CpuClock) return;
-        _audioPhase -= C.CpuClock;
-        var speaker = (_outputs & C.SpeakerOutput) != 0 ? C.SpeakerAmplitude : 0;
-        _speakerFiltered = speaker - _speakerPrevious + C.SpeakerDcRetention * _speakerFiltered;
+        _audioPhase += AtomConstants.AudioSampleRate;
+        if (_audioPhase < AtomConstants.CpuClock) return;
+        _audioPhase -= AtomConstants.CpuClock;
+        var speaker = (_outputs & AtomConstants.SpeakerOutput) != 0 ? AtomConstants.SpeakerAmplitude : 0;
+        _speakerFiltered = speaker - _speakerPrevious + AtomConstants.SpeakerDcRetention * _speakerFiltered;
         _speakerPrevious = speaker;
         // PC2 drives the speaker; CAS IN reaches PC5, with no audio mixing wire.
         // Tape transport mechanics are rendered separately by the common host.
@@ -149,21 +150,21 @@ internal sealed partial class AtomMachine : ICpuBus, IAcornMachine
     private void SetPpiPortC(byte value)
     {
         _outputs = value;
-        _video.SetColorSet((value & V.ColorSetSelect) != 0);
+        _video.SetColorSet((value & AtomVideoConstants.ColorSetSelect) != 0);
         UpdateTapeOutput();
     }
 
     private void UpdateTapeOutput()
     {
-        var negative = (_outputs & C.TapeOutputZero) != 0
-            && !((_outputs & C.TapeOutputOne) != 0 && !_tapeClock);
+        var negative = (_outputs & AtomConstants.TapeOutputZero) != 0
+            && !((_outputs & AtomConstants.TapeOutputOne) != 0 && !_tapeClock);
         _tape.SetOutputLevel(!negative);
     }
 
     public void SetInput(EmulationInputSnapshot snapshot)
     {
         _keyboard.SetInput(snapshot);
-        SetPpiInput(C.KeyboardRepeat, !_keyboard.Repeat);
+        SetPpiInput(AtomConstants.KeyboardRepeat, !_keyboard.Repeat);
         if (_keyboard.Break && !_break) Reset(false);
         _break = _keyboard.Break;
     }
@@ -188,10 +189,10 @@ internal sealed partial class AtomMachine : ICpuBus, IAcornMachine
         // les niveaux hauts, même si aucun changement de masque n'est publié.
         SetPpiPortA(byte.MaxValue);
         SetPpiPortC(byte.MaxValue);
-        _inputPins = (byte)((_tapeClock ? C.TapeClockInput : 0)
-            | (_tape.InputHigh ? C.TapeInput : 0)
-            | (_keyboard.Repeat ? 0 : C.KeyboardRepeat)
-            | (_video.FrameSync ? C.VideoFrameSync : 0));
+        _inputPins = (byte)((_tapeClock ? AtomConstants.TapeClockInput : 0)
+            | (_tape.InputHigh ? AtomConstants.TapeInput : 0)
+            | (_keyboard.Repeat ? 0 : AtomConstants.KeyboardRepeat)
+            | (_video.FrameSync ? AtomConstants.VideoFrameSync : 0));
         _ppi.SetPortCInput(_inputPins);
         _fdc?.Reset();
         _fdcDrive?.Reset();

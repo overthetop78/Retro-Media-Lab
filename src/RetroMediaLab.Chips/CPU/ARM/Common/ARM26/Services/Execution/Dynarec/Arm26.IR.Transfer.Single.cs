@@ -1,7 +1,8 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
-using N = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26JitConstants;
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26JitConstants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26JitConstants;
+using JitApi = RetroMediaLab.Chips.Common.Dynarec.Jit;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -9,107 +10,107 @@ public sealed partial class CpuArm26
 {
     private sealed unsafe partial class PortableFrontend
     {
-        private static J.Value EqualZero(J.Builder builder, J.Value value)
-            => builder.Binary(J.IrOp.Equal, value, builder.Constant(0u), J.IrType.I32);
+        private static JitApi.Value EqualZero(JitApi.Builder builder, JitApi.Value value)
+            => builder.Binary(JitApi.IrOp.Equal, value, builder.Constant(0u), JitApi.IrType.I32);
 
-        private static J.Value BusUser(J.Builder builder)
-            => builder.Binary(J.IrOp.Equal,
-                builder.Binary(J.IrOp.And,
-                    builder.LoadState(N.StatusOffset, J.IrType.I32),
-                    builder.Constant(C.ModeMask), J.IrType.I32),
-                builder.Constant((uint)Arm26Mode.User), J.IrType.I32);
+        private static JitApi.Value BusUser(JitApi.Builder builder)
+            => builder.Binary(JitApi.IrOp.Equal,
+                builder.Binary(JitApi.IrOp.And,
+                    builder.LoadState(Arm26JitConstants.StatusOffset, JitApi.IrType.I32),
+                    builder.Constant(Arm26Constants.ModeMask), JitApi.IrType.I32),
+                builder.Constant((uint)Arm26Mode.User), JitApi.IrType.I32);
 
-        private static void GuardFault(J.Builder builder,
-            J.Value condition, uint kind, uint cycles)
+        private static void GuardFault(JitApi.Builder builder,
+            JitApi.Value condition, uint kind, uint cycles)
         {
-            builder.StoreState(N.FaultOffset, builder.Constant(kind));
-            builder.Guard(condition, LoadDestination(builder), J.Exit.Fault, cycles);
+            builder.StoreState(Arm26JitConstants.FaultOffset, builder.Constant(kind));
+            builder.Guard(condition, LoadDestination(builder), JitApi.Exit.Fault, cycles);
         }
 
-        private static void GuardAddress(J.Builder builder, J.Value address, uint cycles)
+        private static void GuardAddress(JitApi.Builder builder, JitApi.Value address, uint cycles)
         {
-            J.Value outside = builder.Binary(J.IrOp.And, address,
-                builder.Constant(~C.AddressByteMask), J.IrType.I32);
-            J.Value invalid = builder.Binary(J.IrOp.Xor,
-                EqualZero(builder, outside), builder.Constant(1u), J.IrType.I32);
-            GuardFault(builder, invalid, N.AddressFault, cycles);
+            JitApi.Value outside = builder.Binary(JitApi.IrOp.And, address,
+                builder.Constant(~Arm26Constants.AddressByteMask), JitApi.IrType.I32);
+            JitApi.Value invalid = builder.Binary(JitApi.IrOp.Xor,
+                EqualZero(builder, outside), builder.Constant(1u), JitApi.IrType.I32);
+            GuardFault(builder, invalid, Arm26JitConstants.AddressFault, cycles);
         }
 
-        private static J.Value ReadSuccess(J.Builder builder, J.Value encoded)
-            => builder.Unary(J.IrOp.Truncate,
-                builder.Binary(J.IrOp.ShiftRight, encoded,
-                    builder.Constant((uint)C.WordBits), J.IrType.I64), J.IrType.I32);
+        private static JitApi.Value ReadSuccess(JitApi.Builder builder, JitApi.Value encoded)
+            => builder.Unary(JitApi.IrOp.Truncate,
+                builder.Binary(JitApi.IrOp.ShiftRight, encoded,
+                    builder.Constant((uint)Arm26Constants.WordBits), JitApi.IrType.I64), JitApi.IrType.I32);
 
-        private static J.Value RotateLoadedWord(J.Builder builder, J.Value value, J.Value address)
+        private static JitApi.Value RotateLoadedWord(JitApi.Builder builder, JitApi.Value value, JitApi.Value address)
         {
-            J.Value shift = builder.Binary(J.IrOp.Multiply,
-                builder.Binary(J.IrOp.And, address,
-                    builder.Constant(C.WordAlignmentMask), J.IrType.I32),
-                builder.Constant((uint)C.ByteBits), J.IrType.I32);
-            return builder.Binary(J.IrOp.RotateRight, value, shift, J.IrType.I32);
+            JitApi.Value shift = builder.Binary(JitApi.IrOp.Multiply,
+                builder.Binary(JitApi.IrOp.And, address,
+                    builder.Constant(Arm26Constants.WordAlignmentMask), JitApi.IrType.I32),
+                builder.Constant((uint)Arm26Constants.ByteBits), JitApi.IrType.I32);
+            return builder.Binary(JitApi.IrOp.RotateRight, value, shift, JitApi.IrType.I32);
         }
 
-        private static void EmitSingleTransfer(J.Builder builder,
+        private static void EmitSingleTransfer(JitApi.Builder builder,
             uint instruction, ref uint prefix)
         {
-            uint baseRegister = (instruction >> C.BaseRegisterShift) & C.RegisterMask;
-            uint destination = (instruction >> C.DestinationRegisterShift) & C.RegisterMask;
-            bool preIndex = (instruction & C.PreIndex) != 0;
-            bool writeBack = !preIndex || (instruction & C.WriteBack) != 0;
-            bool octet = (instruction & C.ByteTransfer) != 0;
-            bool load = (instruction & C.Load) != 0;
-            J.Value user = !preIndex && (instruction & C.WriteBack) != 0
+            uint baseRegister = (instruction >> Arm26Constants.BaseRegisterShift) & Arm26Constants.RegisterMask;
+            uint destination = (instruction >> Arm26Constants.DestinationRegisterShift) & Arm26Constants.RegisterMask;
+            bool preIndex = (instruction & Arm26Constants.PreIndex) != 0;
+            bool writeBack = !preIndex || (instruction & Arm26Constants.WriteBack) != 0;
+            bool octet = (instruction & Arm26Constants.ByteTransfer) != 0;
+            bool load = (instruction & Arm26Constants.Load) != 0;
+            JitApi.Value user = !preIndex && (instruction & Arm26Constants.WriteBack) != 0
                 ? builder.Constant(1u) : BusUser(builder);
-            J.Value offset;
-            if ((instruction & C.ImmediateOperand) == 0)
+            JitApi.Value offset;
+            if ((instruction & Arm26Constants.ImmediateOperand) == 0)
             {
-                offset = builder.Constant(instruction & C.TransferOffsetMask);
+                offset = builder.Constant(instruction & Arm26Constants.TransferOffsetMask);
             }
             else
             {
-                J.Value status = builder.LoadState(N.StatusOffset, J.IrType.I32);
+                JitApi.Value status = builder.LoadState(Arm26JitConstants.StatusOffset, JitApi.IrType.I32);
                 offset = Arm26Ir.ShiftImmediate(builder,
-                    Operand(builder, instruction & C.RegisterMask),
-                    (ArmShiftType)((instruction >> C.ShiftTypeShift) & C.ShiftTypeMask),
-                    (int)((instruction >> C.ImmediateShiftShift) & C.ImmediateShiftMask),
+                    Operand(builder, instruction & Arm26Constants.RegisterMask),
+                    (ArmShiftType)((instruction >> Arm26Constants.ShiftTypeShift) & Arm26Constants.ShiftTypeMask),
+                    (int)((instruction >> Arm26Constants.ImmediateShiftShift) & Arm26Constants.ImmediateShiftMask),
                     Carry(builder, status), flags: false).Result;
             }
-            J.Value original = Operand(builder, baseRegister, includeStatus: false);
-            J.Value updated = builder.Binary((instruction & C.AddOffset) != 0
-                ? J.IrOp.Add : J.IrOp.Subtract, original, offset, J.IrType.I32);
-            J.Value address = preIndex ? updated : original;
+            JitApi.Value original = Operand(builder, baseRegister, includeStatus: false);
+            JitApi.Value updated = builder.Binary((instruction & Arm26Constants.AddOffset) != 0
+                ? JitApi.IrOp.Add : JitApi.IrOp.Subtract, original, offset, JitApi.IrType.I32);
+            JitApi.Value address = preIndex ? updated : original;
             GuardAddress(builder, address, prefix);
-            J.Value value;
+            JitApi.Value value;
             if (load)
             {
-                J.Value encoded = builder.Call(N.ReadBusHelper, J.IrType.I64,
+                JitApi.Value encoded = builder.Call(Arm26JitConstants.ReadBusHelper, JitApi.IrType.I64,
                     [address, builder.Constant(0u), user, builder.Constant(octet ? 1u : 0u)],
                     cyclesBeforeCall: 1);
                 GuardFault(builder, EqualZero(builder, ReadSuccess(builder, encoded)),
-                    N.DataFault, prefix);
-                value = builder.Unary(J.IrOp.Truncate, encoded, J.IrType.I32);
+                    Arm26JitConstants.DataFault, prefix);
+                value = builder.Unary(JitApi.IrOp.Truncate, encoded, JitApi.IrType.I32);
                 if (!octet)
                     value = RotateLoadedWord(builder, value, address);
             }
             else
             {
-                value = Operand(builder, destination, pcOffset: C.StoredPcOffset);
-                J.Value success = builder.Call(N.WriteBusHelper, J.IrType.I32,
+                value = Operand(builder, destination, pcOffset: Arm26Constants.StoredPcOffset);
+                JitApi.Value success = builder.Call(Arm26JitConstants.WriteBusHelper, JitApi.IrType.I32,
                     [address, value, builder.Constant(0u), user, builder.Constant(octet ? 1u : 0u)],
                     cyclesBeforeCall: 1);
-                GuardFault(builder, EqualZero(builder, success), N.DataFault, prefix);
+                GuardFault(builder, EqualZero(builder, success), Arm26JitConstants.DataFault, prefix);
             }
-            if (writeBack && baseRegister != C.ProgramCounter)
-                builder.StoreState(checked((int)baseRegister * C.WordBytes), updated);
+            if (writeBack && baseRegister != Arm26Constants.ProgramCounter)
+                builder.StoreState(checked((int)baseRegister * Arm26Constants.WordBytes), updated);
             if (!load)
                 return;
-            builder.Call(N.MergeCycleHelper, null, [], cyclesBeforeCall: 1);
+            builder.Call(Arm26JitConstants.MergeCycleHelper, null, [], cyclesBeforeCall: 1);
             prefix = checked(prefix + 1);
-            if (destination == C.ProgramCounter)
-                builder.Call(N.ProgramCounterHelper, null,
+            if (destination == Arm26Constants.ProgramCounter)
+                builder.Call(Arm26JitConstants.ProgramCounterHelper, null,
                     [value, builder.Constant(0u)], cyclesBeforeCall: 2);
             else
-                builder.StoreState(checked((int)destination * C.WordBytes), value);
+                builder.StoreState(checked((int)destination * Arm26Constants.WordBytes), value);
         }
     }
 }

@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.UserPortPointerConstants;
+using UserPortPointerConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.UserPortPointerConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 
@@ -12,7 +12,7 @@ internal sealed partial class UserPortPointer
     private readonly Action<bool> _setCb1, _setCb2;
     private Motion _x, _y;
     private long _lastInputTime;
-    private long _sampleCycles = C.InitialHostSampleCycles;
+    private long _sampleCycles = UserPortPointerConstants.InitialHostSampleCycles;
     private bool _hasInputTime;
     private bool _phaseX, _phaseY;
     private long _nextSignal = long.MaxValue;
@@ -25,8 +25,8 @@ internal sealed partial class UserPortPointer
     internal UserPortPointer(bool acornPinout, Action<bool> setCb1, Action<bool> setCb2)
     {
         (_xMask, _yMask, _leftMask, _middleMask, _rightMask) = acornPinout
-            ? (C.CompactX, C.CompactY, C.CompactLeft, C.CompactMiddle, C.CompactRight)
-            : (C.UserX, C.UserY, C.UserLeft, C.UserMiddle, C.UserRight);
+            ? (UserPortPointerConstants.CompactX, UserPortPointerConstants.CompactY, UserPortPointerConstants.CompactLeft, UserPortPointerConstants.CompactMiddle, UserPortPointerConstants.CompactRight)
+            : (UserPortPointerConstants.UserX, UserPortPointerConstants.UserY, UserPortPointerConstants.UserLeft, UserPortPointerConstants.UserMiddle, UserPortPointerConstants.UserRight);
         _setCb1 = setCb1;
         _setCb2 = setCb2;
     }

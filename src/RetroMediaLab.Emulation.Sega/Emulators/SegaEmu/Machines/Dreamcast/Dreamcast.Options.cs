@@ -1,6 +1,7 @@
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
@@ -66,16 +67,16 @@ internal static class DreamcastOptions
     internal static readonly Option<bool> AutoSaveState = new(false);
     internal static readonly Option<int> SavestateSlot = new(0);
     internal static readonly Option<bool> ForceFreePlay = new(true);
-    internal static readonly Option<bool> RenderToTextureBuffer = new(false, value => PvrConfiguration.RenderToTextureBuffer = value);
-    internal static readonly Option<bool> TranslucentPolygonDepthMask = new(false, value => PvrConfiguration.TranslucentPolygonDepthMask = value);
-    internal static readonly Option<float> ExtraDepthScale = new(1f, value => PvrConfiguration.ExtraDepthScale = value);
-    internal static readonly Option<int> ScreenStretching = new(100, value => PvrConfiguration.ScreenStretching = value);
+    internal static readonly Option<bool> RenderToTextureBuffer = new(false, value => HollyChip.GraphicsRenderToTextureBuffer = value);
+    internal static readonly Option<bool> TranslucentPolygonDepthMask = new(false, value => HollyChip.GraphicsTranslucentPolygonDepthMask = value);
+    internal static readonly Option<float> ExtraDepthScale = new(1f, value => HollyChip.GraphicsExtraDepthScale = value);
+    internal static readonly Option<int> ScreenStretching = new(100, value => HollyChip.GraphicsScreenStretching = value);
     internal static readonly Option<bool> WidescreenGameHacks = new(false);
-    internal static readonly Option<bool> ThreadedRendering = new(true, value => PvrConfiguration.ThreadedRendering = value);
-    internal static readonly Option<bool> VblankPacing = new(false, value => PvrConfiguration.VblankPacing = value);
-    internal static readonly Option<int> PerPixelLayers = new(32, value => PvrConfiguration.PerPixelLayers = value);
-    internal static readonly Option<bool> NativeDepthInterpolation = new(false, value => PvrConfiguration.NativeDepthInterpolation = value);
-    internal static readonly Option<bool> EmulateFramebuffer = new(false, value => PvrConfiguration.EmulateFramebuffer = value);
+    internal static readonly Option<bool> ThreadedRendering = new(true, value => HollyChip.GraphicsThreadedRendering = value);
+    internal static readonly Option<bool> VblankPacing = new(false, value => HollyChip.GraphicsVblankPacing = value);
+    internal static readonly Option<int> PerPixelLayers = new(32, value => HollyChip.GraphicsPerPixelLayers = value);
+    internal static readonly Option<bool> NativeDepthInterpolation = new(false, value => HollyChip.GraphicsNativeDepthInterpolation = value);
+    internal static readonly Option<bool> EmulateFramebuffer = new(false, value => HollyChip.GraphicsEmulateFramebuffer = value);
     internal static readonly Option<bool> GDB = new(false);
     internal static readonly Option<bool> GDBWaitForConnection = new(false);
     internal static readonly Option<bool> UseReios = new(false);

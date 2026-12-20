@@ -1,11 +1,11 @@
-using I = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Interrupt80186Constants;
-using P = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Peripheral80186Constants;
+using Interrupt80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Interrupt80186Constants;
+using Peripheral80186Constants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Peripheral80186Constants;
 
 namespace RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
 
 public sealed partial class Cpu80186
 {
-    private readonly ushort[] _interruptControls = new ushort[I.SourceCount];
+    private readonly ushort[] _interruptControls = new ushort[Interrupt80186Constants.SourceCount];
     private ushort _interruptRequest;
     private ushort _interruptStatus;
     private ushort _interruptInService;
@@ -15,13 +15,13 @@ public sealed partial class Cpu80186
     private byte _externalInterruptLevels;
     public Func<int, byte>? CascadeAcknowledge { get; set; }
     public Func<byte>? ExternalInterruptAcknowledge { get; set; }
-    private bool SlaveInterruptMode => (_peripheralRelocation & P.SlaveInterruptMode) != 0;
+    private bool SlaveInterruptMode => (_peripheralRelocation & Peripheral80186Constants.SlaveInterruptMode) != 0;
 
     private void ResetInterruptController()
     {
-        Array.Fill(_interruptControls, I.ControlBits);
+        Array.Fill(_interruptControls, Interrupt80186Constants.ControlBits);
         _interruptRequest = _interruptStatus = _interruptInService = 0;
-        _interruptPriorityMask = I.PriorityBits;
+        _interruptPriorityMask = Interrupt80186Constants.PriorityBits;
         _interruptVectorBase = _lastPollVector = _externalInterruptLevels = 0;
     }
 
@@ -31,59 +31,59 @@ public sealed partial class Cpu80186
         var previous = (_externalInterruptLevels & level) != 0;
         _externalInterruptLevels = (byte)(asserted ? _externalInterruptLevels | level : _externalInterruptLevels & ~level);
         if (SlaveInterruptMode || previous == asserted) return;
-        var mask = I.FirstExternalRequest << pin;
+        var mask = Interrupt80186Constants.FirstExternalRequest << pin;
         if (asserted) _interruptRequest |= (ushort)mask;
         else _interruptRequest &= (ushort)~mask;
     }
 
     private int InterruptSourceAt(int ordinal) => SlaveInterruptMode
-        ? ordinal switch { 0 => I.TimerSource, 1 => I.FirstExternalSource, 2 => I.FirstExternalSource + 1, _ => ordinal - 2 }
+        ? ordinal switch { 0 => Interrupt80186Constants.TimerSource, 1 => Interrupt80186Constants.FirstExternalSource, 2 => Interrupt80186Constants.FirstExternalSource + 1, _ => ordinal - 2 }
         : ordinal;
 
-    private int InterruptSourceCount => SlaveInterruptMode ? I.SlaveSourceCount : I.SourceCount;
+    private int InterruptSourceCount => SlaveInterruptMode ? Interrupt80186Constants.SlaveSourceCount : Interrupt80186Constants.SourceCount;
 
-    private ushort InterruptSourceMask(int source) => source == I.TimerSource ? I.TimerRequest
-        : source < I.FirstExternalSource ? (ushort)(I.FirstDmaRequest << (SlaveInterruptMode ? 2 - source : source - I.FirstDmaSource))
-        : (ushort)(I.FirstExternalRequest << (source - I.FirstExternalSource));
+    private ushort InterruptSourceMask(int source) => source == Interrupt80186Constants.TimerSource ? Interrupt80186Constants.TimerRequest
+        : source < Interrupt80186Constants.FirstExternalSource ? (ushort)(Interrupt80186Constants.FirstDmaRequest << (SlaveInterruptMode ? 2 - source : source - Interrupt80186Constants.FirstDmaSource))
+        : (ushort)(Interrupt80186Constants.FirstExternalRequest << (source - Interrupt80186Constants.FirstExternalSource));
 
-    private int InterruptTimer(int source) => source == I.TimerSource ? 0 : source - I.FirstExternalSource + 1;
+    private int InterruptTimer(int source) => source == Interrupt80186Constants.TimerSource ? 0 : source - Interrupt80186Constants.FirstExternalSource + 1;
 
-    private bool IsTimerInterruptSource(int source) => source == I.TimerSource || SlaveInterruptMode && source >= I.FirstExternalSource;
+    private bool IsTimerInterruptSource(int source) => source == Interrupt80186Constants.TimerSource || SlaveInterruptMode && source >= Interrupt80186Constants.FirstExternalSource;
 
     private bool InterruptSourceRequested(int source)
     {
-        if (IsTimerInterruptSource(source)) return (_interruptStatus & (SlaveInterruptMode ? 1 << InterruptTimer(source) : I.TimerStatusBits)) != 0;
+        if (IsTimerInterruptSource(source)) return (_interruptStatus & (SlaveInterruptMode ? 1 << InterruptTimer(source) : Interrupt80186Constants.TimerStatusBits)) != 0;
         return (_interruptRequest & InterruptSourceMask(source)) != 0;
     }
 
     private byte SourceVector(int source, int priority)
     {
         if (SlaveInterruptMode) return (byte)(_interruptVectorBase | priority);
-        if (source == I.TimerSource) return (_interruptStatus & 1) != 0 ? I.Timer0Vector
-            : (_interruptStatus & 2) != 0 ? I.Timer1Vector : I.Timer2Vector;
-        return source < I.FirstExternalSource ? (byte)(I.FirstDmaVector + source - I.FirstDmaSource)
-            : (byte)(I.FirstExternalVector + source - I.FirstExternalSource);
+        if (source == Interrupt80186Constants.TimerSource) return (_interruptStatus & 1) != 0 ? Interrupt80186Constants.Timer0Vector
+            : (_interruptStatus & 2) != 0 ? Interrupt80186Constants.Timer1Vector : Interrupt80186Constants.Timer2Vector;
+        return source < Interrupt80186Constants.FirstExternalSource ? (byte)(Interrupt80186Constants.FirstDmaVector + source - Interrupt80186Constants.FirstDmaSource)
+            : (byte)(Interrupt80186Constants.FirstExternalVector + source - Interrupt80186Constants.FirstExternalSource);
     }
 
     private int SelectIntegratedInterrupt(out byte vector)
     {
         vector = _lastPollVector;
-        if ((_interruptRequest | (_interruptStatus & I.TimerStatusBits) | _interruptInService) == 0) return -1;
+        if ((_interruptRequest | (_interruptStatus & Interrupt80186Constants.TimerStatusBits) | _interruptInService) == 0) return -1;
         for (var priority = 0; priority <= _interruptPriorityMask; priority++)
         {
             for (var ordinal = 0; ordinal < InterruptSourceCount; ordinal++)
             {
                 var source = InterruptSourceAt(ordinal);
                 var control = _interruptControls[source];
-                if ((control & I.ControlBits) != priority) continue;
+                if ((control & Interrupt80186Constants.ControlBits) != priority) continue;
                 var servicing = (_interruptInService & InterruptSourceMask(source)) != 0;
-                var nestedCascade = !SlaveInterruptMode && source >= I.FirstExternalSource && (control & I.SpecialFullyNested) != 0;
+                var nestedCascade = !SlaveInterruptMode && source >= Interrupt80186Constants.FirstExternalSource && (control & Interrupt80186Constants.SpecialFullyNested) != 0;
                 if (servicing && !nestedCascade) return -1;
                 if (InterruptSourceRequested(source))
                 {
-                    var external = source - I.FirstExternalSource;
-                    if (!SlaveInterruptMode && external >= I.CascadeCount &&
-                        (_interruptControls[source - I.CascadeCount] & I.Cascade) != 0) continue;
+                    var external = source - Interrupt80186Constants.FirstExternalSource;
+                    if (!SlaveInterruptMode && external >= Interrupt80186Constants.CascadeCount &&
+                        (_interruptControls[source - Interrupt80186Constants.CascadeCount] & Interrupt80186Constants.Cascade) != 0) continue;
                     vector = SourceVector(source, priority);
                     return source;
                 }
@@ -99,15 +99,15 @@ public sealed partial class Cpu80186
         _interruptInService |= mask;
         if (IsTimerInterruptSource(source))
         {
-            var timer = SlaveInterruptMode ? InterruptTimer(source) : vector == I.Timer0Vector ? 0 : vector == I.Timer1Vector ? 1 : 2;
+            var timer = SlaveInterruptMode ? InterruptTimer(source) : vector == Interrupt80186Constants.Timer0Vector ? 0 : vector == Interrupt80186Constants.Timer1Vector ? 1 : 2;
             _interruptStatus &= (ushort)~(1 << timer);
         }
-        else if (source < I.FirstExternalSource || (_interruptControls[source] & I.LevelTriggered) == 0)
+        else if (source < Interrupt80186Constants.FirstExternalSource || (_interruptControls[source] & Interrupt80186Constants.LevelTriggered) == 0)
             _interruptRequest &= (ushort)~mask;
         _lastPollVector = vector;
-        if (!SlaveInterruptMode && source >= I.FirstExternalSource &&
-            (_interruptControls[source] & I.Cascade) != 0)
-            return CascadeAcknowledge?.Invoke(source - I.FirstExternalSource) ?? byte.MaxValue;
+        if (!SlaveInterruptMode && source >= Interrupt80186Constants.FirstExternalSource &&
+            (_interruptControls[source] & Interrupt80186Constants.Cascade) != 0)
+            return CascadeAcknowledge?.Invoke(source - Interrupt80186Constants.FirstExternalSource) ?? byte.MaxValue;
         return vector;
     }
 
@@ -130,19 +130,19 @@ public sealed partial class Cpu80186
 
     private void IntegratedEndOfInterrupt(ushort value)
     {
-        var specific = !SlaveInterruptMode && (value & I.NonSpecificEoi) == 0;
-        for (var priority = 0; priority <= I.PriorityBits; priority++)
+        var specific = !SlaveInterruptMode && (value & Interrupt80186Constants.NonSpecificEoi) == 0;
+        for (var priority = 0; priority <= Interrupt80186Constants.PriorityBits; priority++)
         {
             for (var ordinal = 0; ordinal < InterruptSourceCount; ordinal++)
             {
                 var source = InterruptSourceAt(ordinal);
-                if ((_interruptControls[source] & I.PriorityBits) != priority || (_interruptInService & InterruptSourceMask(source)) == 0) continue;
-                if (SlaveInterruptMode && priority != (value & I.PriorityBits)) continue;
+                if ((_interruptControls[source] & Interrupt80186Constants.PriorityBits) != priority || (_interruptInService & InterruptSourceMask(source)) == 0) continue;
+                if (SlaveInterruptMode && priority != (value & Interrupt80186Constants.PriorityBits)) continue;
                 if (specific)
                 {
-                    var requestedVector = value & I.EoiVectorMask;
-                    var matches = source == I.TimerSource
-                        ? requestedVector is I.Timer0Vector or I.Timer1Vector or I.Timer2Vector
+                    var requestedVector = value & Interrupt80186Constants.EoiVectorMask;
+                    var matches = source == Interrupt80186Constants.TimerSource
+                        ? requestedVector is Interrupt80186Constants.Timer0Vector or Interrupt80186Constants.Timer1Vector or Interrupt80186Constants.Timer2Vector
                         : requestedVector == SourceVector(source, priority);
                     if (!matches) continue;
                 }
@@ -154,61 +154,61 @@ public sealed partial class Cpu80186
 
     private ushort ReadInterruptRegister(int offset)
     {
-        if (offset >= I.TimerControl)
+        if (offset >= Interrupt80186Constants.TimerControl)
         {
-            var source = (offset - I.TimerControl) / I.RegisterStride;
-            return SlaveInterruptMode && source >= I.FirstExternalSource + I.CascadeCount ? (ushort)0 : _interruptControls[source];
+            var source = (offset - Interrupt80186Constants.TimerControl) / Interrupt80186Constants.RegisterStride;
+            return SlaveInterruptMode && source >= Interrupt80186Constants.FirstExternalSource + Interrupt80186Constants.CascadeCount ? (ushort)0 : _interruptControls[source];
         }
         switch (offset)
         {
-            case I.Vector: return _interruptVectorBase;
-            case I.Poll:
-            case I.PollStatus:
+            case Interrupt80186Constants.Vector: return _interruptVectorBase;
+            case Interrupt80186Constants.Poll:
+            case Interrupt80186Constants.PollStatus:
                 var source = SelectIntegratedInterrupt(out var vector);
-                var result = source < 0 ? vector : (ushort)(I.PollPending | vector);
-                if (source >= 0 && offset == I.Poll) AcknowledgeIntegratedInterrupt(source, vector);
+                var result = source < 0 ? vector : (ushort)(Interrupt80186Constants.PollPending | vector);
+                if (source >= 0 && offset == Interrupt80186Constants.Poll) AcknowledgeIntegratedInterrupt(source, vector);
                 return result;
-            case I.Mask:
+            case Interrupt80186Constants.Mask:
                 ushort mask = 0;
                 for (var ordinal = 0; ordinal < InterruptSourceCount; ordinal++)
                 {
                     var index = InterruptSourceAt(ordinal);
-                    if ((_interruptControls[index] & I.MaskBit) != 0) mask |= InterruptSourceMask(index);
+                    if ((_interruptControls[index] & Interrupt80186Constants.MaskBit) != 0) mask |= InterruptSourceMask(index);
                 }
                 return mask;
-            case I.PriorityMask: return _interruptPriorityMask;
-            case I.InService: return _interruptInService;
-            case I.Request: return (ushort)(_interruptRequest | ((_interruptStatus & I.TimerStatusBits) != 0 ? I.TimerRequest : 0));
-            case I.Status: return _interruptStatus;
+            case Interrupt80186Constants.PriorityMask: return _interruptPriorityMask;
+            case Interrupt80186Constants.InService: return _interruptInService;
+            case Interrupt80186Constants.Request: return (ushort)(_interruptRequest | ((_interruptStatus & Interrupt80186Constants.TimerStatusBits) != 0 ? Interrupt80186Constants.TimerRequest : 0));
+            case Interrupt80186Constants.Status: return _interruptStatus;
             default: return 0;
         }
     }
 
     private void WriteInterruptRegister(int offset, ushort value)
     {
-        if (offset >= I.TimerControl)
+        if (offset >= Interrupt80186Constants.TimerControl)
         {
-            var source = (offset - I.TimerControl) / I.RegisterStride;
-            if (SlaveInterruptMode && source >= I.FirstExternalSource + I.CascadeCount) return;
-            _interruptControls[source] = (ushort)(value & (SlaveInterruptMode || source < I.FirstExternalSource ? I.ControlBits
-                : source < I.FirstExternalSource + I.CascadeCount ? I.CascadedControlBits : I.ExternalControlBits));
+            var source = (offset - Interrupt80186Constants.TimerControl) / Interrupt80186Constants.RegisterStride;
+            if (SlaveInterruptMode && source >= Interrupt80186Constants.FirstExternalSource + Interrupt80186Constants.CascadeCount) return;
+            _interruptControls[source] = (ushort)(value & (SlaveInterruptMode || source < Interrupt80186Constants.FirstExternalSource ? Interrupt80186Constants.ControlBits
+                : source < Interrupt80186Constants.FirstExternalSource + Interrupt80186Constants.CascadeCount ? Interrupt80186Constants.CascadedControlBits : Interrupt80186Constants.ExternalControlBits));
             return;
         }
         switch (offset)
         {
-            case I.Vector: _interruptVectorBase = (byte)(value & I.VectorBaseMask); break;
-            case I.EndOfInterrupt: IntegratedEndOfInterrupt(value); break;
-            case I.Mask:
+            case Interrupt80186Constants.Vector: _interruptVectorBase = (byte)(value & Interrupt80186Constants.VectorBaseMask); break;
+            case Interrupt80186Constants.EndOfInterrupt: IntegratedEndOfInterrupt(value); break;
+            case Interrupt80186Constants.Mask:
                 for (var ordinal = 0; ordinal < InterruptSourceCount; ordinal++)
                 {
                     var source = InterruptSourceAt(ordinal);
-                    _interruptControls[source] = (ushort)((_interruptControls[source] & ~I.MaskBit) | ((value & InterruptSourceMask(source)) != 0 ? I.MaskBit : 0));
+                    _interruptControls[source] = (ushort)((_interruptControls[source] & ~Interrupt80186Constants.MaskBit) | ((value & InterruptSourceMask(source)) != 0 ? Interrupt80186Constants.MaskBit : 0));
                 }
                 break;
-            case I.PriorityMask: _interruptPriorityMask = (ushort)(value & I.PriorityBits); break;
-            case I.InService: _interruptInService = (ushort)(value & I.SourceBits); break;
-            case I.Request: _interruptRequest = (ushort)((_interruptRequest & ~I.DmaRequests) | (value & I.DmaRequests)); break;
-            case I.Status: _interruptStatus = (ushort)((_interruptStatus & ~I.WritableStatus) | (value & I.WritableStatus)); break;
+            case Interrupt80186Constants.PriorityMask: _interruptPriorityMask = (ushort)(value & Interrupt80186Constants.PriorityBits); break;
+            case Interrupt80186Constants.InService: _interruptInService = (ushort)(value & Interrupt80186Constants.SourceBits); break;
+            case Interrupt80186Constants.Request: _interruptRequest = (ushort)((_interruptRequest & ~Interrupt80186Constants.DmaRequests) | (value & Interrupt80186Constants.DmaRequests)); break;
+            case Interrupt80186Constants.Status: _interruptStatus = (ushort)((_interruptStatus & ~Interrupt80186Constants.WritableStatus) | (value & Interrupt80186Constants.WritableStatus)); break;
         }
     }
 }

@@ -1,8 +1,9 @@
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Diagnostics;
 using System.IO;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using SegaEmuFirmware = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants.FirmwareConstants;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
@@ -26,7 +27,7 @@ internal static class DreamcastHostStorage
         _saveDirectory = saveDirectory;
         Sh4Machine.SetUserDataDirectory(saveDirectory);
         MapleMachine.ConfigureStorage(GetMapleArcadeFlashPath);
-        PvrMachineLink.ConfigureAssetStorage(systemDirectory, contentDirectory);
+        HollyChip.GraphicsConfigureAssetStorage(systemDirectory, contentDirectory);
     }
 
     private const string VmuA1Suffix = "_vmu_save_A1.bin";

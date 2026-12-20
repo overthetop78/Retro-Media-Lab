@@ -1,5 +1,6 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 using A3 = RetroMediaLab.Chips.CPU.ARM.ARM3.Constants.Arm3Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;

@@ -1,9 +1,9 @@
 using RetroMediaLab.Emulation.HardDisks;
-using S = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
+using EmulationMechanicalSoundConstants = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
 using System.IO;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Functions;
 using NativeStorage = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions.StorageFunctions;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
+using StorageConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Dictionaries;
 
@@ -30,10 +30,10 @@ internal sealed partial class EmulatorCore
         {
             _hardDiskConnected[unit] = NativeStorage.HardDiskConnected(configuration, unit);
             if (!_hardDiskConnected[unit]) continue;
-            _hardDiskMechanics[unit] ??= RetroMediaLab.Emulation.Acorn.Common.Functions.CoreHostFunctions.MediaProcessing.CreateDriveMechanics(S.HardDisk, hostAudio: true);
+            _hardDiskMechanics[unit] ??= RetroMediaLab.Emulation.Acorn.Common.Functions.CoreHostFunctions.MediaProcessing.CreateDriveMechanics(EmulationMechanicalSoundConstants.HardDisk, hostAudio: true);
             var settings = _hardDiskSettings[unit] = NativeStorage.HardDiskSettings(configuration, unit);
-            _hardDiskSoundEnabled[unit] = bool.Parse(configuration.Options.GetValueOrDefault(C.HardDiskKey(unit, C.MechanicalSoundOption), bool.TrueString));
-            _hardDiskSoundVolume[unit] = EmulationMechanicalSoundSettings.ReadVolume(configuration.Options, C.HardDiskKey(unit, C.SoundVolumeOption));
+            _hardDiskSoundEnabled[unit] = bool.Parse(configuration.Options.GetValueOrDefault(StorageConstants.HardDiskKey(unit, StorageConstants.MechanicalSoundOption), bool.TrueString));
+            _hardDiskSoundVolume[unit] = EmulationMechanicalSoundSettings.ReadVolume(configuration.Options, StorageConstants.HardDiskKey(unit, StorageConstants.SoundVolumeOption));
             ConfigureHardDiskSound(unit, allowSound: false);
             _machine!.ConfigureHardDisk(unit, settings.ReadLatency, settings.Speed, settings.WriteLatency);
         }
@@ -42,7 +42,7 @@ internal sealed partial class EmulatorCore
     private void InsertHardDisk(MediaConfiguration media)
     {
         var unit = media.Slot.Index;
-        if (media.Category != MediaCategory.HardDisk || unit < 0 || unit >= _hardDisks.Length || !_hardDiskConnected[unit] || !(Arm26MachineFunctions.IsIntegrated(_definition.Model)?RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Constants.ArchimedesDriveConstants.IdeExtensions:C.HardDiskExtensions).Contains(Path.GetExtension(media.Path), StringComparer.OrdinalIgnoreCase)) throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(media));
+        if (media.Category != MediaCategory.HardDisk || unit < 0 || unit >= _hardDisks.Length || !_hardDiskConnected[unit] || !(Arm26MachineFunctions.IsIntegrated(_definition.Model)?RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Constants.ArchimedesDriveConstants.IdeExtensions:StorageConstants.HardDiskExtensions).Contains(Path.GetExtension(media.Path), StringComparer.OrdinalIgnoreCase)) throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(media));
         var settings = _hardDiskSettings[unit];
         var image = AcornDiskFunctions.Open(media.Path, !media.IsReadOnly && !settings.Protected, mechanics: _hardDiskMechanics[unit]);
         var transferred = false;

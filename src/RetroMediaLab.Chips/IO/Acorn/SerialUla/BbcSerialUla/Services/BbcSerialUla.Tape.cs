@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Constants.BbcSerialUlaConstants;
+using BbcSerialUlaConstants = RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Constants.BbcSerialUlaConstants;
 
 namespace RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Services;
 
@@ -60,8 +60,8 @@ public sealed partial class BbcSerialUla
                     if (!_tapeData) _carrierEdges = 0;
                     else
                     {
-                        if (_carrierEdges < C.CarrierHalfWaves) ++_carrierEdges;
-                        if (_carrierEdges == C.CarrierHalfWaves)
+                        if (_carrierEdges < BbcSerialUlaConstants.CarrierHalfWaves) ++_carrierEdges;
+                        if (_carrierEdges == BbcSerialUlaConstants.CarrierHalfWaves)
                         {
                             if (_carrierPulse == 0) pinsChanged = true;
                             _carrierPulse = _carrierPulseTicks;
@@ -89,13 +89,13 @@ public sealed partial class BbcSerialUla
 
     private void TickSynthesis(bool transmitData, bool disabled)
     {
-        var period = _clockDenominator * (transmitData ? C.HighToneDivider : C.LowToneDivider);
-        _synthesisPhase += (long)C.MasterClock * C.SynthesisSteps;
+        var period = _clockDenominator * (transmitData ? BbcSerialUlaConstants.HighToneDivider : BbcSerialUlaConstants.LowToneDivider);
+        _synthesisPhase += (long)BbcSerialUlaConstants.MasterClock * BbcSerialUlaConstants.SynthesisSteps;
         while (_synthesisPhase >= period)
         {
             _synthesisPhase -= period;
-            _synthesisStep = (_synthesisStep + 1) % C.SynthesisSteps;
+            _synthesisStep = (_synthesisStep + 1) % BbcSerialUlaConstants.SynthesisSteps;
         }
-        _tapeOutput = disabled ? (short)0 : C.Sine[_synthesisStep];
+        _tapeOutput = disabled ? (short)0 : BbcSerialUlaConstants.Sine[_synthesisStep];
     }
 }

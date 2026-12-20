@@ -1,6 +1,6 @@
 using System.Buffers;
-using N = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502JitConstants;
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Cpu6502JitConstants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502JitConstants;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Jit;
 using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
 
 namespace RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
@@ -21,26 +21,26 @@ public partial class Cpu6502
         private readonly HashSet<ushort> _preciseReadAddresses = [];
         private bool _directReadUnavailable;
 
-        private void AttachDirectReads(J.MemoryContext context)
+        private void AttachDirectReads(Dynarec.MemoryContext context)
         {
             if (!_cpu.bus.SupportsDeferredReadCycles) return;
             try
             {
-                for (int address = 0; address <= ushort.MaxValue; address += N.DirectPageBytes)
+                for (int address = 0; address <= ushort.MaxValue; address += Cpu6502JitConstants.DirectPageBytes)
                 {
                     if (!_cpu.bus.TryGetDirectReadPage((ushort)address, out var bytes, out ushort physical))
                         continue;
-                    if (bytes.Length != N.DirectPageBytes)
-                        throw new InvalidOperationException(N.MemoryError);
+                    if (bytes.Length != Cpu6502JitConstants.DirectPageBytes)
+                        throw new InvalidOperationException(Cpu6502JitConstants.MemoryError);
                     MemoryHandle pin = bytes.Pin();
                     try { _directReadPins.Add(pin); }
                     catch { pin.Dispose(); throw; }
-                    context.Map(N.DirectReadSpace, checked((ulong)address), new J.FastPage
+                    context.Map(Cpu6502JitConstants.DirectReadSpace, checked((ulong)address), new Dynarec.FastPage
                     {
                         Host = (nint)pin.Pointer,
-                        Flags = J.PageFlags.Read,
-                        ValidBytes = N.DirectPageBytes,
-                        PhysicalSpace = N.DirectReadSpace,
+                        Flags = Dynarec.PageFlags.Read,
+                        ValidBytes = Cpu6502JitConstants.DirectPageBytes,
+                        PhysicalSpace = Cpu6502JitConstants.DirectReadSpace,
                         PhysicalAddress = physical
                     });
                 }
@@ -58,14 +58,14 @@ public partial class Cpu6502
             _directReadPins.Clear();
         }
 
-        private J.CallbackEffect CommitReadCycles(ReadOnlySpan<J.Slot> arguments, out J.Slot result)
+        private Dynarec.CallbackEffect CommitReadCycles(ReadOnlySpan<Dynarec.Slot> arguments, out Dynarec.Slot result)
         {
             RequireArguments(arguments, 2);
-            uint baseCycles = checked((uint)arguments[0].Low) & N.ByteMask;
-            uint extraCycles = checked((uint)arguments[0].Low) >> N.ReadExtraCyclesShift;
+            uint baseCycles = checked((uint)arguments[0].Low) & Cpu6502JitConstants.ByteMask;
+            uint extraCycles = checked((uint)arguments[0].Low) >> Cpu6502JitConstants.ReadExtraCyclesShift;
             uint cycles = baseCycles + extraCycles;
-            if (baseCycles is < N.ImmediateReadCycles or > N.IndexedIndirectReadCycles || extraCycles > 1)
-                throw new InvalidOperationException(N.ClockError);
+            if (baseCycles is < Cpu6502JitConstants.ImmediateReadCycles or > Cpu6502JitConstants.IndexedIndirectReadCycles || extraCycles > 1)
+                throw new InvalidOperationException(Cpu6502JitConstants.ClockError);
             for (uint cycle = 0; cycle < cycles; cycle++)
             {
                 _cpu.SetNmosSync(cycle == 0);
@@ -80,13 +80,13 @@ public partial class Cpu6502
             _cpu._nmiAccepted = _cpu._nmiPrevious;
             _cpu._clockPhaseAdvanced = true;
             result = default;
-            if (_canContinue?.Invoke() != true) result.Low |= N.ReadBudgetReached;
-            if (_cpu._irqPending || _cpu._nmiAccepted) result.Low |= N.ReadInterruptPending;
-            else if (!_cpu.CanDeferReadCycles) result.Low |= N.ReadCapabilityChanged;
+            if (_canContinue?.Invoke() != true) result.Low |= Cpu6502JitConstants.ReadBudgetReached;
+            if (_cpu._irqPending || _cpu._nmiAccepted) result.Low |= Cpu6502JitConstants.ReadInterruptPending;
+            else if (!_cpu.CanDeferReadCycles) result.Low |= Cpu6502JitConstants.ReadCapabilityChanged;
 #if RML_DYNAREC_DIAGNOSTICS
             _diagnosticNativeInstructions++;
 #endif
-            return new(J.CallbackResult.Completed, extraCycles, baseCycles, true);
+            return new(Dynarec.CallbackResult.Completed, extraCycles, baseCycles, true);
         }
     }
 }

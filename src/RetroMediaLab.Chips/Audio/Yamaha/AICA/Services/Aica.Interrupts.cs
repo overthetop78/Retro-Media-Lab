@@ -1,7 +1,6 @@
 using RetroMediaLab.Chips.Common.Registers;
 using System.Numerics;
-using RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI;
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 using static RetroMediaLab.Chips.Audio.Yamaha.AICA.AicaMemory;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;

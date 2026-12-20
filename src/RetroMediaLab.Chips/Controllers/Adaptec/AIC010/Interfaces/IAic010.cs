@@ -1,11 +1,39 @@
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 public interface IAic010
 {
     const int SystemClockEdgesPerCycle = Constants.Aic010ClockConstants.EdgesPerCycle;
-    Aic010Ecc Ecc { get; }
-    Aic010Sequencer Sequencer { get; }
-    Aic010Clocks Clocks { get; }
+    byte SequencerState { get; }
+    bool SequencerStopped { get; }
+    bool SequencerReadGate { get; }
+    bool SequencerWriteGate { get; }
+    bool SequencerNrzOutput { get; }
+    bool SequencerReadFieldCompleted { get; }
+    bool SequencerReadFieldEccValid { get; }
+    ulong SequencerTransferByteCount { get; }
+    uint SequencerFieldDataByteCount { get; }
+    bool SequencerTransferEnabled { get; }
+    bool SequencerCarryInhibited { get; }
+    byte SequencerReadOperation();
+    void SequencerWriteOperation(byte value);
+    void SequencerWriteBranch(byte value);
+    void SequencerStart(byte address);
+    void SequencerSetIndex(bool active);
+    void SequencerClockBit(bool nrzInput);
+    void SequencerPollBufferTransfers();
+    bool SequencerTryWriteProgram(byte address, byte value);
+    bool SequencerTryPop(out byte value);
+    bool ClockTransferPending { get; }
+    bool? ClockB { get; }
+    event Action? BufferClockFell;
+    void SelectReferenceClock(bool selected);
+    void SetBufferClockRequired(bool required, bool peripheralStrobe);
+    void AdvanceSystemHalfCycles(long count);
+    bool EccShiftPending { get; }
+    bool EccResetAsserted { get; }
+    uint EccPolynomial { get; }
+    event Action<bool>? EccResetChanged;
+    bool TryClockEccReference(bool readGate, bool writeGate);
+    void ConfigureErrorCheck(uint polynomial, byte control);
     byte WriteAddressMarkControl { get; }
     byte DetectAddressMarkControl { get; }
     byte ClockControl { get; }

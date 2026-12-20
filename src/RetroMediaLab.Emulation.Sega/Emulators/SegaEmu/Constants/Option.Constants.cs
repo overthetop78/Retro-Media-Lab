@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Modem;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using RetroMediaLab.Emulation.Constants;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;

@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Interfaces;
 /// <summary>Contrat matériel du composant CpuArm26 ; aucune ressource hôte n'est possédée par ce contrat.</summary>

@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Constants.BbcSerialUlaConstants;
+using BbcSerialUlaConstants = RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Constants.BbcSerialUlaConstants;
 
 namespace RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Services;
 
@@ -42,12 +42,12 @@ public sealed partial class BbcSerialUla
     private int NextClockDistance()
     {
         var transmit = _transmitDivider - (_dividerCounter & (_transmitDivider - 1));
-        var divider = _rs423Selected ? _receiveDivider : C.TapeClockDivider;
+        var divider = _rs423Selected ? _receiveDivider : BbcSerialUlaConstants.TapeClockDivider;
         var receive = divider - (_dividerCounter & (divider - 1));
         var edges = transmit < receive ? transmit : receive;
-        var clocks = (edges * _clockDenominator - _sourcePhase + C.MasterClock - 1) / C.MasterClock;
-        var increment = (long)C.MasterClock * C.SynthesisSteps;
-        var period = _clockDenominator * (_transmitInput ? C.HighToneDivider : C.LowToneDivider);
+        var clocks = (edges * _clockDenominator - _sourcePhase + BbcSerialUlaConstants.MasterClock - 1) / BbcSerialUlaConstants.MasterClock;
+        var increment = (long)BbcSerialUlaConstants.MasterClock * BbcSerialUlaConstants.SynthesisSteps;
+        var period = _clockDenominator * (_transmitInput ? BbcSerialUlaConstants.HighToneDivider : BbcSerialUlaConstants.LowToneDivider);
         var synthesis = (period - _synthesisPhase + increment - 1) / increment;
         return (int)(clocks < synthesis ? clocks : synthesis);
     }
@@ -57,10 +57,10 @@ public sealed partial class BbcSerialUla
         if (_pendingClockTicks == 0) return;
         // L'intervalle s'arrête AVANT le premier front TxC/RxC ou pas de
         // synthèse. Seuls les diviseurs libres et leurs résidus ont avancé.
-        var phase = _sourcePhase + (long)_pendingClockTicks * C.MasterClock;
-        _dividerCounter = (int)((_dividerCounter + phase / _clockDenominator) & C.DividerCounterMask);
+        var phase = _sourcePhase + (long)_pendingClockTicks * BbcSerialUlaConstants.MasterClock;
+        _dividerCounter = (int)((_dividerCounter + phase / _clockDenominator) & BbcSerialUlaConstants.DividerCounterMask);
         _sourcePhase = phase % _clockDenominator;
-        _synthesisPhase += (long)_pendingClockTicks * C.MasterClock * C.SynthesisSteps;
+        _synthesisPhase += (long)_pendingClockTicks * BbcSerialUlaConstants.MasterClock * BbcSerialUlaConstants.SynthesisSteps;
         if (_separatorActive)
         {
             if (_edgeTicks <= _silenceTicks)

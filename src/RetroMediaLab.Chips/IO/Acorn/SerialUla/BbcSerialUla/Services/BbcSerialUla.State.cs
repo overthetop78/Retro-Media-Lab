@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Contracts;
-using C = RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Constants.BbcSerialUlaConstants;
+using BbcSerialUlaConstants = RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Constants.BbcSerialUlaConstants;
 
 namespace RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Services;
 
@@ -8,7 +8,7 @@ public sealed partial class BbcSerialUla
     /// <summary>Copie sans vider les intervalles différés ni produire de signal.</summary>
     public BbcSerialUlaState CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = BbcSerialUlaConstants.StateFormatVersion,
         ClockDenominator = _clockDenominator,
         Control = Control,
         TapeInput = _tapeInput,
@@ -49,7 +49,7 @@ public sealed partial class BbcSerialUla
     public void RestoreState(BbcSerialUlaState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.FormatVersion != C.StateFormatVersion || state.ClockDenominator != _clockDenominator)
+        if (state.FormatVersion != BbcSerialUlaConstants.StateFormatVersion || state.ClockDenominator != _clockDenominator)
             throw new ArgumentException(nameof(state));
         Control = state.Control;
         _tapeInput = state.TapeInput;

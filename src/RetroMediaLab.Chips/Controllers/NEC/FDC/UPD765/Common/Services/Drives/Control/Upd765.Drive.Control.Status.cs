@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -14,7 +14,7 @@ public sealed partial class Upd765DriveControl
     public void SenseDriveStatus(byte unitHead)
     {
         _sensePending = true;
-        _senseUnitHead = (byte)(unitHead & C.UnitHeadMask);
+        _senseUnitHead = (byte)(unitHead & Upd765Constants.UnitHeadMask);
         if (ReadyScanBusy)
         {
             _pollPending = true;
@@ -24,13 +24,13 @@ public sealed partial class Upd765DriveControl
         if (!SignalsBusy) StartDueDrive();
     }
 
-    private bool Ready(int unit) => (_statusPins(unit) & C.ReadyPin) != 0;
-    private bool TrackZero(int unit) => (_statusPins(unit) & C.TrackZeroPin) != 0;
+    private bool Ready(int unit) => (_statusPins(unit) & Upd765Constants.ReadyPin) != 0;
+    private bool TrackZero(int unit) => (_statusPins(unit) & Upd765Constants.TrackZeroPin) != 0;
 
     private static int CheckedUnit(int unit)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(unit);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(unit, C.DriveCount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(unit, Upd765Constants.DriveCount);
         return unit;
     }
 }

@@ -1,11 +1,11 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Constants.ArchimedesBoardConstants;
+using ArchimedesBoardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Constants.ArchimedesBoardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Services;
 
 internal partial class ArchimedesBoard
 {
     private readonly List<short> _audio = [];
-    private readonly double _speakerFilter = 1 - Math.Exp(-2 * Math.PI * C.SpeakerFilterHz / C.AudioSampleRate);
+    private readonly double _speakerFilter = 1 - Math.Exp(-2 * Math.PI * ArchimedesBoardConstants.SpeakerFilterHz / ArchimedesBoardConstants.AudioSampleRate);
     private int _audioPhase;
     private double _speakerLeft;
     private double _speakerRight;
@@ -20,9 +20,9 @@ internal partial class ArchimedesBoard
 
     private void AdvanceAudio(int masterTicks)
     {
-        _audioPhase += masterTicks * C.AudioSampleRate;
-        if (_audioPhase < C.MasterClockHz) return;
-        _audioPhase -= C.MasterClockHz;
+        _audioPhase += masterTicks * ArchimedesBoardConstants.AudioSampleRate;
+        if (_audioPhase < ArchimedesBoardConstants.MasterClockHz) return;
+        _audioPhase -= ArchimedesBoardConstants.MasterClockHz;
         var (left, right) = _vidc.TakeAudioSample();
         _speakerLeft += _speakerFilter * (left - _speakerLeft);
         _speakerRight += _speakerFilter * (right - _speakerRight);

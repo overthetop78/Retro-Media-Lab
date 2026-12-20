@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
-using N = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502JitConstants;
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Cpu6502JitConstants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502JitConstants;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Jit;
 using Op = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502Operation;
 using Mode = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502AddressMode;
 using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
@@ -22,16 +22,16 @@ public partial class Cpu6502
             ushort Address, byte Opcode, uint Descriptor, ushort Next, bool EndsBlock,
             bool DirectReadCandidate);
 
-        private J.IrBlock CaptureInstructions(J.Key key)
+        private Dynarec.IrBlock CaptureInstructions(Dynarec.Key key)
         {
-            if (((key.Mode >> N.PhaseKeyShift) & N.ByteMask) != (uint)Phase.Opcode ||
-                (key.Variant & (N.SinglePhaseVariant | N.PresentOnlyVariant)) != 0)
+            if (((key.Mode >> Cpu6502JitConstants.PhaseKeyShift) & Cpu6502JitConstants.ByteMask) != (uint)Phase.Opcode ||
+                (key.Variant & (Cpu6502JitConstants.SinglePhaseVariant | Cpu6502JitConstants.PresentOnlyVariant)) != 0)
                 return CompilePhase(key);
             CompilationOpcode[] compilation = ReferenceEquals(_metadata, PortableDecode.Cmos)
                 ? PortableDecode.CmosCompilation : PortableDecode.NmosCompilation;
-            var instructions = new List<CapturedInstruction>(N.MaximumBlockInstructions);
+            var instructions = new List<CapturedInstruction>(Cpu6502JitConstants.MaximumBlockInstructions);
             ushort address = checked((ushort)key.Pc);
-            while (instructions.Count < N.MaximumBlockInstructions && _cpu.bus.TryReadCode(address, out byte opcode))
+            while (instructions.Count < Cpu6502JitConstants.MaximumBlockInstructions && _cpu.bus.TryReadCode(address, out byte opcode))
             {
                 if (instructions.Count != 0 && _instructionBlockStarts.Contains(address))
                     break;
@@ -47,15 +47,15 @@ public partial class Cpu6502
             if (instructions.Count == 0)
                 return CompilePhase(key);
             _instructionBlockStarts.Add(checked((ushort)key.Pc));
-            byte[] snapshot = new byte[instructions.Count * N.CapturedInstructionBytes];
+            byte[] snapshot = new byte[instructions.Count * Cpu6502JitConstants.CapturedInstructionBytes];
             int offset = 0;
             foreach (var instruction in instructions)
             {
                 snapshot[offset++] = (byte)instruction.Address;
-                snapshot[offset++] = (byte)(instruction.Address >> N.MetadataModeShift);
+                snapshot[offset++] = (byte)(instruction.Address >> Cpu6502JitConstants.MetadataModeShift);
                 snapshot[offset++] = instruction.Opcode;
             }
-            bool directReads = (key.Variant & (N.AtomicReadVariant | N.PreciseReadVariant)) == N.AtomicReadVariant
+            bool directReads = (key.Variant & (Cpu6502JitConstants.AtomicReadVariant | Cpu6502JitConstants.PreciseReadVariant)) == Cpu6502JitConstants.AtomicReadVariant
                 && _cpu.CanDeferReadCycles && !_preciseReadAddresses.Contains(checked((ushort)key.Pc))
                 && CanCompileDirectRead(instructions[0]);
             if (directReads)
@@ -69,10 +69,10 @@ public partial class Cpu6502
                 }
                 if (count < instructions.Count)
                     instructions.RemoveRange(count, instructions.Count - count);
-                snapshot = snapshot[..(count * N.CapturedInstructionBytes)];
+                snapshot = snapshot[..(count * Cpu6502JitConstants.CapturedInstructionBytes)];
             }
             var emitter = new PhaseEmitter(key, instructions.ToArray(), _cpu._samplesReset);
-            J.IrBlock block = directReads ? emitter.CompileDirectReads(snapshot) : emitter.Compile(snapshot);
+            Dynarec.IrBlock block = directReads ? emitter.CompileDirectReads(snapshot) : emitter.Compile(snapshot);
 #if RML_DYNAREC_DIAGNOSTICS
             _diagnosticCapturedBlocks++;
             _diagnosticCapturedInstructions += emitter.EmittedInstructions;

@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants;
+using Adc7002Constants = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants;
 using RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Interfaces;
 using RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Enums;
 
@@ -7,12 +7,14 @@ namespace RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Services;
 /// <summary>Interface numérique du convertisseur intégrateur µPD7002 ; EOC actif bas.</summary>
 public sealed partial class Adc7002 : IAdc7002
 {
+    public const int RegisterAddressMask = Adc7002Constants.RegisterMask;
+
     private readonly Action<bool> _endOfConversion;
     private readonly long _eightBitTicks;
     private readonly long _twelveBitTicks;
     private readonly long _longIntegrationTicks;
     private readonly bool _externalClock;
-    private readonly ushort[] _channels = new ushort[C.ChannelCount];
+    private readonly ushort[] _channels = new ushort[Adc7002Constants.ChannelCount];
     private long _remaining;
     private ushort _sample;
     private ushort _result;
@@ -21,8 +23,8 @@ public sealed partial class Adc7002 : IAdc7002
 
     /// <param name="clockHz">Fréquence de l'appelant Tick/Advance, indépendante de celle du convertisseur.</param>
     /// <param name="conversionClockHz">Horloge X0/X1 ; zéro permet de la fournir explicitement avec Clock.</param>
-    public Adc7002(Action<bool> endOfConversion, int clockHz = C.DefaultClockHz,
-        int conversionClockHz = C.DefaultConversionClockHz)
+    public Adc7002(Action<bool> endOfConversion, int clockHz = Adc7002Constants.DefaultClockHz,
+        int conversionClockHz = Adc7002Constants.DefaultConversionClockHz)
     {
         ArgumentNullException.ThrowIfNull(endOfConversion);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clockHz);
@@ -31,13 +33,13 @@ public sealed partial class Adc7002 : IAdc7002
         InputClockFrequency = clockHz;
         ConversionClockFrequency = conversionClockHz;
         _externalClock = conversionClockHz == 0;
-        _eightBitTicks = ConversionTicks(C.EightBitConversionClocks, clockHz, conversionClockHz);
-        _twelveBitTicks = ConversionTicks(C.TwelveBitConversionClocks, clockHz, conversionClockHz);
-        _longIntegrationTicks = ConversionTicks(C.LongIntegrationClocks, clockHz, conversionClockHz);
+        _eightBitTicks = ConversionTicks(Adc7002Constants.EightBitConversionClocks, clockHz, conversionClockHz);
+        _twelveBitTicks = ConversionTicks(Adc7002Constants.TwelveBitConversionClocks, clockHz, conversionClockHz);
+        _longIntegrationTicks = ConversionTicks(Adc7002Constants.LongIntegrationClocks, clockHz, conversionClockHz);
     }
 
-    public bool EndOfConversionHigh => (_status & C.Busy) != 0;
-    public bool Flag => (_status & C.FlagMask) != 0;
+    public bool EndOfConversionHigh => (_status & Adc7002Constants.Busy) != 0;
+    public bool Flag => (_status & Adc7002Constants.FlagMask) != 0;
     public bool Converting => _remaining != 0;
     public bool TestMode { get; private set; }
 
@@ -58,29 +60,29 @@ public sealed partial class Adc7002 : IAdc7002
     public void SetChannel(int channel, ushort value)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(channel);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(channel, C.ChannelCount);
-        if (channel == (_command & C.ChannelMask) && _phase == Adc7002Phase.Integration)
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(channel, Adc7002Constants.ChannelCount);
+        if (channel == (_command & Adc7002Constants.ChannelMask) && _phase == Adc7002Phase.Integration)
             AccumulateInput();
         _channels[channel] = value;
     }
 
-    public byte Read(int register) => (register & C.RegisterMask) switch
+    public byte Read(int register) => (register & Adc7002Constants.RegisterMask) switch
     {
-        C.StatusRegister => _status,
-        C.HighRegister => ReadHigh(),
-        _ => (byte)(_result & C.LowMask)
+        Adc7002Constants.StatusRegister => _status,
+        Adc7002Constants.HighRegister => ReadHigh(),
+        _ => (byte)(_result & Adc7002Constants.LowMask)
     };
 
     public void Write(int register, byte value)
     {
-        register &= C.RegisterMask;
-        if (register == C.TestRegister)
+        register &= Adc7002Constants.RegisterMask;
+        if (register == Adc7002Constants.TestRegister)
         {
             // NEC ne spécifie pas les données de conversion après cet accès de fabrication.
             TestMode = true;
             return;
         }
-        if (register != C.StatusRegister) return;
+        if (register != Adc7002Constants.StatusRegister) return;
         TestMode = false;
         var previousEoc = EndOfConversionHigh;
         PrepareCommand(value);
@@ -124,16 +126,16 @@ public sealed partial class Adc7002 : IAdc7002
     {
         _phase = Adc7002Phase.Idle;
         _result = _sample;
-        _status = (byte)(_command | C.Complete | ((_result & C.ResultStatusMask) >> C.ResultStatusShift));
+        _status = (byte)(_command | Adc7002Constants.Complete | ((_result & Adc7002Constants.ResultStatusMask) >> Adc7002Constants.ResultStatusShift));
         _endOfConversion(false);
     }
 
     private byte ReadHigh()
     {
-        var value = (byte)(_result >> C.HighShift);
+        var value = (byte)(_result >> Adc7002Constants.HighShift);
         if (!EndOfConversionHigh)
         {
-            _status |= C.Busy;
+            _status |= Adc7002Constants.Busy;
             _endOfConversion(true);
         }
         return value;
@@ -144,8 +146,8 @@ public sealed partial class Adc7002 : IAdc7002
         _remaining = 0;
         _phase = Adc7002Phase.Idle;
         _charge = _integratedTicks = 0;
-        _command = (byte)(value & C.CommandMask);
-        _status = (byte)((_status & C.PreviousConversionStatusMask) | C.Busy);
+        _command = (byte)(value & Adc7002Constants.CommandMask);
+        _status = (byte)((_status & Adc7002Constants.PreviousConversionStatusMask) | Adc7002Constants.Busy);
         TestMode = false;
     }
 

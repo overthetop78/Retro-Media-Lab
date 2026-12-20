@@ -1,5 +1,5 @@
-using C = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
-using N = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502JitConstants;
+using Cpu6502Constants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
+using Cpu6502JitConstants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502JitConstants;
 using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
 
 namespace RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
@@ -15,7 +15,7 @@ public partial class Cpu6502
         if (_portableSinglePhase)
             return;
         if (_portableClockOpen)
-            throw new InvalidOperationException(N.ClockError);
+            throw new InvalidOperationException(Cpu6502JitConstants.ClockError);
         RequireCycleBoundary();
         _portableClockOpen = true;
         _portableClockPublishes = HasClockReceiver;
@@ -42,7 +42,7 @@ public partial class Cpu6502
         _clockPhaseAdvanced = false;
         _clockCyclePrepared = true;
         _portableClockRaised = true;
-        if (_clockDivider == C.DirectClockDivider)
+        if (_clockDivider == Cpu6502Constants.DirectClockDivider)
         {
             if (_samplesOverflow)
             {
@@ -50,13 +50,13 @@ public partial class Cpu6502
                 _clockOverflowSampled = true;
             }
             PublishDirectClock(true);
-            _inputClockPhase = C.DirectClockDivider;
+            _inputClockPhase = Cpu6502Constants.DirectClockDivider;
         }
         else
         {
             while (++_inputClockPhase < _clockDivider)
             {
-                if (_inputClockPhase == C.AdvancedPhase2Start && _samplesOverflow)
+                if (_inputClockPhase == Cpu6502Constants.AdvancedPhase2Start && _samplesOverflow)
                 {
                     SampleOverflow();
                     _clockOverflowSampled = true;
@@ -104,7 +104,7 @@ public partial class Cpu6502
                 _clockCyclePrepared = false;
                 if (_portableClockRaised)
                 {
-                    if (_clockDivider == C.DirectClockDivider)
+                    if (_clockDivider == Cpu6502Constants.DirectClockDivider)
                         PublishDirectClock(false);
                     else
                         AdvancedClockOutputsChanged?.Invoke(AdvancedPhase2High, AdvancedPhase4High);

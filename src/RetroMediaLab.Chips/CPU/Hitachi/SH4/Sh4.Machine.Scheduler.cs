@@ -24,7 +24,8 @@ public static partial class Sh4Machine
     public static bool IsPeripheralEventScheduled(int id) => Scheduler.IsScheduled(id);
     public static void CapturePeripheralEvent(BinaryWriter writer, int id) => Scheduler.Serialize(writer, id);
     public static void RestorePeripheralEvent(BinaryReader reader, int id) => Scheduler.Deserialize(reader, id);
-    public static int AudioSampleEventId => Sh4DreamcastAudioClock.SampleSchedulerId;
-    public static int AudioRtcEventId => Sh4DreamcastAudioClock.RtcSchedulerId;
+#if DC_PROFILER
+    public static void AdvanceProfilingPeriod() => Sh4DreamcastProfiler.Periodical();
+#endif
     public static void BindExternalClockSlots(Func<Sh4SchedulerSaveSlots> provider) => Scheduler.BindExternalSaveSlots(provider);
 }

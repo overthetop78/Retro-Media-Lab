@@ -1,8 +1,8 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using B = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000BusConstants;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000PositioningConstants;
-using P = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
-using S = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
+using Acb4000BusConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000BusConstants;
+using Acb4000PositioningConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000PositioningConstants;
+using Acb4000ParameterConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
+using Acb4000Constants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -27,7 +27,7 @@ public sealed class Acb4000Positioning
 
     public Acb4000Positioning(int ticksPerSecond)
     {
-        if ((long)ticksPerSecond * P.FastBufferedStepNanoseconds < B.NanosecondsPerSecond)
+        if ((long)ticksPerSecond * Acb4000ParameterConstants.FastBufferedStepNanoseconds < Acb4000BusConstants.NanosecondsPerSecond)
             throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));
         clockRate = ticksPerSecond;
     }
@@ -48,9 +48,9 @@ public sealed class Acb4000Positioning
         if (Busy) throw new InvalidOperationException();
         var nanoseconds = stepCode switch
         {
-            P.NonBufferedStepCode => P.NonBufferedStepNanoseconds,
-            P.BufferedStepCode => P.BufferedStepNanoseconds,
-            P.FastBufferedStepCode => P.FastBufferedStepNanoseconds,
+            Acb4000ParameterConstants.NonBufferedStepCode => Acb4000ParameterConstants.NonBufferedStepNanoseconds,
+            Acb4000ParameterConstants.BufferedStepCode => Acb4000ParameterConstants.BufferedStepNanoseconds,
+            Acb4000ParameterConstants.FastBufferedStepCode => Acb4000ParameterConstants.FastBufferedStepNanoseconds,
             _ => throw new ArgumentOutOfRangeException(nameof(stepCode))
         };
         Reset();
@@ -63,8 +63,8 @@ public sealed class Acb4000Positioning
     {
         StepIssued = false;
         if (!Busy) return;
-        if (delay > 0) delay -= B.NanosecondsPerSecond;
-        if (!ready) { Finish(S.NotReady); return; }
+        if (delay > 0) delay -= Acb4000BusConstants.NanosecondsPerSecond;
+        if (!ready) { Finish(Acb4000Constants.NotReady); return; }
         if (Phase == Acb4000PositioningPhase.InitialCheck)
         {
             if (!seekComplete) return;
@@ -72,7 +72,7 @@ public sealed class Acb4000Positioning
             else if (trackZero)
             {
                 DirectionIn = true;
-                remaining = C.CalibrationExcursion;
+                remaining = Acb4000PositioningConstants.CalibrationExcursion;
                 Phase = Acb4000PositioningPhase.LeaveTrackZero;
             }
             else StartZeroSearch();
@@ -80,14 +80,14 @@ public sealed class Acb4000Positioning
         if (Phase == Acb4000PositioningPhase.WaitForExcursion)
         {
             if (!seekComplete) return;
-            if (trackZero) { Finish(C.NoTrackZero); return; }
+            if (trackZero) { Finish(Acb4000PositioningConstants.NoTrackZero); return; }
             StartZeroSearch();
         }
         else if (Phase == Acb4000PositioningPhase.WaitForTrackZeroStep)
         {
             if (!seekComplete) return;
             if (trackZero) { Finish(); return; }
-            if (remaining == 0) { Finish(C.NoTrackZero); return; }
+            if (remaining == 0) { Finish(Acb4000PositioningConstants.NoTrackZero); return; }
             Phase = Acb4000PositioningPhase.SearchTrackZero;
         }
         if (Phase is not (Acb4000PositioningPhase.SeekSteps or Acb4000PositioningPhase.LeaveTrackZero
@@ -111,7 +111,7 @@ public sealed class Acb4000Positioning
     private void StartZeroSearch()
     {
         DirectionIn = false;
-        remaining = C.MaximumCalibrationSteps;
+        remaining = Acb4000PositioningConstants.MaximumCalibrationSteps;
         Phase = Acb4000PositioningPhase.SearchTrackZero;
     }
 
@@ -121,11 +121,11 @@ public sealed class Acb4000Positioning
         if (Busy)
         {
             StepIssued = false;
-            Finish(C.NoSeekComplete);
+            Finish(Acb4000PositioningConstants.NoSeekComplete);
         }
     }
 
-    private void Finish(byte error = S.NoSense)
+    private void Finish(byte error = Acb4000Constants.NoSense)
     {
         Error = error;
         Phase = Acb4000PositioningPhase.Complete;
@@ -136,6 +136,6 @@ public sealed class Acb4000Positioning
         Phase = Acb4000PositioningPhase.Idle;
         period = delay = remaining = IssuedSteps = 0;
         calibrating = StepIssued = DirectionIn = false;
-        Error = S.NoSense;
+        Error = Acb4000Constants.NoSense;
     }
 }

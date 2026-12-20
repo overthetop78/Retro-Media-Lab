@@ -2,7 +2,7 @@ using System.Reflection;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Input;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
+
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
@@ -191,9 +191,9 @@ public sealed class PointerSensitivityTests
     private static short Read(ManagedCore core, uint device, uint id, uint port = 0) =>
         (short)typeof(ManagedCore).GetMethod("ReadHostInput", Private)!.Invoke(core, [port, device, 0u, id])!;
 
-    private static void WithCore(byte device, Action<ManagedCore, SegaBoard> test)
+    private static void WithCore(byte device, Action<ManagedCore, ISegaMachine> test)
     {
-        ManagedCore? core = null; SegaBoard? board = null; bool transferred = false;
+        ManagedCore? core = null; ISegaMachine? board = null; bool transferred = false;
         try
         {
             core = new();

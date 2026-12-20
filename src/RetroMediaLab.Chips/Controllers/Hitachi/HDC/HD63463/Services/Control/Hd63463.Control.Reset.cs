@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
@@ -21,15 +21,15 @@ public sealed partial class Hd63463
         Array.Clear(_specification);
         Array.Clear(_specified);
         Array.Clear(_tracks);
-        Array.Fill(_recordLengths, C.SectorBytes);
+        Array.Fill(_recordLengths, Hd63463Constants.SectorBytes);
         ResetRecord();
         ResetErrorCode();
         Array.Clear(_seekDelays);
         _validUnits = _completedSeeks = 0;
         foreach (var buffer in _buffers) Array.Clear(buffer);
         _phase = Phase.Resetting;
-        _status = C.Busy;
-        _delay = ControllerCycles(C.ResetCycles);
+        _status = Hd63463Constants.Busy;
+        _delay = ControllerCycles(Hd63463Constants.ResetCycles);
         SetDrq(false);
         UpdateInterrupt();
     }

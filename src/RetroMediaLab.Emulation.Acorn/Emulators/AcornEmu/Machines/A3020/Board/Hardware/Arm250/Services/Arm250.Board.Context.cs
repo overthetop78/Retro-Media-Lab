@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Hardware.Arm250.Constants.Arm250BoardConstants;
+using Arm250BoardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3020.Board.Hardware.Arm250.Constants.Arm250BoardConstants;
 using System.IO;
 using RetroMediaLab.Emulation.Interfaces;
 
@@ -19,10 +19,10 @@ internal sealed partial class Arm250Board
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
-        writer.Write(ContextSignature); writer.Write(0); writer.Write(C.ContextModel);
-        writer.Write(_parallelData); writer.Write(_parallelControl); writer.Write(Joystick1); writer.Write(Joystick2);
+        writer.Write(ContextSignature); writer.Write(0); writer.Write(Arm250BoardConstants.ContextModel);
+        writer.Write(SuperIo.ParallelDataLatch); writer.Write(SuperIo.ParallelControlLatch); writer.Write(Joystick1); writer.Write(Joystick2);
         WritePart(writer, Floppy.SaveContext());
-        WritePart(writer, Serial.SaveContext());
+        WritePart(writer, SuperIo.SaveSerialContext());
         WritePart(writer, Ide?.SaveContext() ?? []);
         var image = Ide is null ? null : _hardDiskImages(0);
         writer.Write(image is not null);
@@ -58,7 +58,7 @@ internal sealed partial class Arm250Board
     {
         using var stream = new MemoryStream(context.ToArray(), writable: false);
         using var reader = new BinaryReader(stream);
-        if (reader.ReadUInt32() != ContextSignature || reader.ReadInt32() != context.Length || reader.ReadByte() != C.ContextModel)
+        if (reader.ReadUInt32() != ContextSignature || reader.ReadInt32() != context.Length || reader.ReadByte() != Arm250BoardConstants.ContextModel)
             throw new InvalidDataException("Incompatible ARM250 board context.");
         var state = new ContextState
         {
@@ -66,7 +66,7 @@ internal sealed partial class Arm250Board
             Joystick1 = reader.ReadByte(), Joystick2 = reader.ReadByte(),
             Floppy = ReadPart(reader), Serial = ReadPart(reader), Ide = ReadPart(reader)
         };
-        if (state.ParallelControl > 0x3f || !Floppy.CanLoadContext(state.Floppy) || !Serial.CanLoadContext(state.Serial) ||
+        if (state.ParallelControl > 0x3f || !Floppy.CanLoadContext(state.Floppy) || !SuperIo.CanLoadSerialContext(state.Serial) ||
             (Ide is null ? state.Ide.Length != 0 : !Ide.CanLoadContext(state.Ide)))
             throw new InvalidDataException("Invalid ARM250 peripheral context.");
         byte present = reader.ReadByte();
@@ -107,9 +107,9 @@ internal sealed partial class Arm250Board
                     image.WriteSector(sector, data);
             }
         Floppy.LoadContext(state.Floppy);
-        Serial.LoadContext(state.Serial);
+        SuperIo.LoadSerialContext(state.Serial);
         if (Ide is not null) Ide.LoadContext(state.Ide);
-        _parallelData = state.ParallelData; _parallelControl = state.ParallelControl;
+        SuperIo.RestoreParallelContext(state.ParallelData, state.ParallelControl);
         Joystick1 = state.Joystick1; Joystick2 = state.Joystick2;
     }
 

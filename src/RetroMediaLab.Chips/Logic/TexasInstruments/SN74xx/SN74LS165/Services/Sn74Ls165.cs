@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS165.Interfaces;
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS165.Constants.Sn74Ls165Constants;
+using Sn74Ls165Constants = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS165.Constants.Sn74Ls165Constants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS165.Services;
 
@@ -31,8 +31,8 @@ public sealed partial class Sn74Ls165 : ISn74Ls165
         ClockFrequency = clockFrequency;
         _register = initialData.GetValueOrDefault();
         _knownBits = initialData.HasValue ? byte.MaxValue : (byte)0;
-        _publishedOutput = (byte)((_knownBits & C.LastStageMask)
-            | ((_register & _knownBits & C.LastStageMask) >> 1));
+        _publishedOutput = (byte)((_knownBits & Sn74Ls165Constants.LastStageMask)
+            | ((_register & _knownBits & Sn74Ls165Constants.LastStageMask) >> 1));
     }
 
     public long ClockFrequency { get; }
@@ -47,8 +47,8 @@ public sealed partial class Sn74Ls165 : ISn74Ls165
     public bool? SerialInput => _serialInput;
     public byte? StoredData => _knownBits == byte.MaxValue ? _register : null;
     public byte KnownBits => _knownBits;
-    public bool? SerialOutput => (_knownBits & C.LastStageMask) != 0
-        ? (_register & C.LastStageMask) != 0 : null;
+    public bool? SerialOutput => (_knownBits & Sn74Ls165Constants.LastStageMask) != 0
+        ? (_register & Sn74Ls165Constants.LastStageMask) != 0 : null;
     public bool? ComplementaryOutput => !SerialOutput;
     public Action<bool?, bool?>? OutputsChanged { get; set; }
 
@@ -179,11 +179,11 @@ public sealed partial class Sn74Ls165 : ISn74Ls165
     private void PublishOutputs()
     {
         if (_clockPending) return;
-        var pins = (byte)((_knownBits & C.LastStageMask)
-            | ((_register & _knownBits & C.LastStageMask) >> 1));
+        var pins = (byte)((_knownBits & Sn74Ls165Constants.LastStageMask)
+            | ((_register & _knownBits & Sn74Ls165Constants.LastStageMask) >> 1));
         if (_publishedOutput == pins) return;
         _publishedOutput = pins;
-        bool? high = (pins & C.LastStageMask) != 0 ? (pins & (C.LastStageMask >> 1)) != 0 : null;
+        bool? high = (pins & Sn74Ls165Constants.LastStageMask) != 0 ? (pins & (Sn74Ls165Constants.LastStageMask >> 1)) != 0 : null;
         OutputsChanged?.Invoke(high, !high);
     }
 

@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants;
 
-public static partial class Wd177xConstants
+internal static partial class Wd177xConstants
 {
     public const byte InitialSector = 1;
     public const byte RecordType = 0x20;

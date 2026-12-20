@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Enums;
-using C = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
+using Mc6854Constants = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
 
 namespace RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Services;
 
@@ -14,19 +14,19 @@ public sealed partial class Mc6854
     /// <summary>Convertit une trame délimitée en bits de ligne ; FIFO, FCS et temps passent par le récepteur réel.</summary>
     public bool ReceiveFrame(ReadOnlySpan<byte> frame, bool validFcs = true)
     {
-        if (frame.Length is 0 or > C.MaximumFrameBytes || !_clockPresent || !_carrierPresent || _dcdRaised ||
-            (_control1 & C.ReceiveReset) != 0 || Receiving || (_receiveStatus & C.ReceiveErrors) != 0)
+        if (frame.Length is 0 or > Mc6854Constants.MaximumFrameBytes || !_clockPresent || !_carrierPresent || _dcdRaised ||
+            (_control1 & Mc6854Constants.ReceiveReset) != 0 || Receiving || (_receiveStatus & Mc6854Constants.ReceiveErrors) != 0)
             return false;
-        var maximumData = frame.Length * C.BitsPerOctet + C.FcsBits;
-        var bits = new bool[maximumData + maximumData / C.StuffingOnes + C.FcsBits + 1];
+        var maximumData = frame.Length * Mc6854Constants.BitsPerOctet + Mc6854Constants.FcsBits;
+        var bits = new bool[maximumData + maximumData / Mc6854Constants.StuffingOnes + Mc6854Constants.FcsBits + 1];
         var length = 0;
-        AppendRaw(bits, ref length, C.Flag, C.BitsPerOctet);
-        var crc = C.CrcInitial;
+        AppendRaw(bits, ref length, Mc6854Constants.Flag, Mc6854Constants.BitsPerOctet);
+        var crc = Mc6854Constants.CrcInitial;
         var ones = 0;
         var field = AdlcFrameField.Address;
         foreach (var value in frame)
         {
-            var width = FieldLength(field, C.ReceiveWordLengthShift);
+            var width = FieldLength(field, Mc6854Constants.ReceiveWordLengthShift);
             crc = CrcWord(crc, value, width);
             for (var bit = 0; bit < width; bit++)
             {
@@ -38,10 +38,10 @@ public sealed partial class Mc6854
         var fcs = (ushort)~crc;
         if (!validFcs)
             fcs ^= 1;
-        for (var bit = 0; bit < C.FcsBits; bit++)
+        for (var bit = 0; bit < Mc6854Constants.FcsBits; bit++)
             AppendStuffed(bits, ref length, ((fcs >> bit) & 1) != 0, ref ones);
-        AppendRaw(bits, ref length, C.Flag, C.BitsPerOctet);
-        if ((_control4 & C.Nrzi) != 0)
+        AppendRaw(bits, ref length, Mc6854Constants.Flag, Mc6854Constants.BitsPerOctet);
+        if ((_control4 & Mc6854Constants.Nrzi) != 0)
         {
             var level = _rxLastLevel;
             for (var index = 0; index < length; index++)
@@ -67,9 +67,9 @@ public sealed partial class Mc6854
                 _packetBits = null;
             return _packetLineLevel;
         }
-        var bit = _lineIdle || ((C.Flag >> _fillBit) & 1) != 0;
-        _fillBit = (_fillBit + 1) & (C.BitsPerOctet - 1);
-        if ((_control4 & C.Nrzi) == 0)
+        var bit = _lineIdle || ((Mc6854Constants.Flag >> _fillBit) & 1) != 0;
+        _fillBit = (_fillBit + 1) & (Mc6854Constants.BitsPerOctet - 1);
+        if ((_control4 & Mc6854Constants.Nrzi) == 0)
             return bit;
         if (!bit)
             _packetLineLevel = !_packetLineLevel;
@@ -86,7 +86,7 @@ public sealed partial class Mc6854
     {
         bits[length++] = bit;
         ones = bit ? ones + 1 : 0;
-        if (ones == C.StuffingOnes)
+        if (ones == Mc6854Constants.StuffingOnes)
         {
             bits[length++] = false;
             ones = 0;

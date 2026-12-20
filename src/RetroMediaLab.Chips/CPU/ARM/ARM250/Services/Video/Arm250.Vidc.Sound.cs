@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.CPU.ARM.ARM250.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250VidcConstants;
+using Arm250VidcConstants = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250VidcConstants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
@@ -9,7 +9,7 @@ public sealed partial class Arm250
     private sealed partial class VideoController
     {
         private static readonly short[] SoundDac = CreateSoundDac();
-        private readonly byte[] _stereo = new byte[C.StereoChannels];
+        private readonly byte[] _stereo = new byte[Arm250VidcConstants.StereoChannels];
         private uint _soundWord;
         private int _soundWordBytes;
         private byte _soundHeld;
@@ -21,7 +21,7 @@ public sealed partial class Arm250
         private long _audioRightArea;
         private long _audioClocks;
 
-        private int SoundPeriod => ((int)(Register(Arm250VidcRegister.SoundFrequency) & C.SoundFrequencyMask) + C.SoundPeriodOffset) * C.SoundClockDivider;
+        private int SoundPeriod => ((int)(Register(Arm250VidcRegister.SoundFrequency) & Arm250VidcConstants.SoundFrequencyMask) + Arm250VidcConstants.SoundPeriodOffset) * Arm250VidcConstants.SoundClockDivider;
 
         private void ResetSound()
         {
@@ -55,15 +55,15 @@ public sealed partial class Arm250
             if (_soundWordBytes > 0)
             {
                 _soundHeld = (byte)_soundWord;
-                _soundWord >>= C.ByteBits;
+                _soundWord >>= Arm250VidcConstants.ByteBits;
                 _soundWordBytes--;
             }
             if (_soundFifo.Count == 0) SoundDmaRequest = true;
             var sample = SoundDac[_soundHeld];
             var position = _stereo[_soundChannel];
-            _soundLeft = sample * C.LeftStereoWeights[position] * C.SoundDeglitchNumerator / (C.StereoDivisor * C.SoundDeglitchDivisor);
-            _soundRight = sample * C.RightStereoWeights[position] * C.SoundDeglitchNumerator / (C.StereoDivisor * C.SoundDeglitchDivisor);
-            _soundChannel = (_soundChannel + 1) & (C.StereoChannels - 1);
+            _soundLeft = sample * Arm250VidcConstants.LeftStereoWeights[position] * Arm250VidcConstants.SoundDeglitchNumerator / (Arm250VidcConstants.StereoDivisor * Arm250VidcConstants.SoundDeglitchDivisor);
+            _soundRight = sample * Arm250VidcConstants.RightStereoWeights[position] * Arm250VidcConstants.SoundDeglitchNumerator / (Arm250VidcConstants.StereoDivisor * Arm250VidcConstants.SoundDeglitchDivisor);
+            _soundChannel = (_soundChannel + 1) & (Arm250VidcConstants.StereoChannels - 1);
         }
 
         /// <summary>Intègre les créneaux multiplexés, plutôt que d'échantillonner une seule voie.</summary>
@@ -80,10 +80,10 @@ public sealed partial class Arm250
             var table = new short[byte.MaxValue + 1];
             for (var code = 0; code < table.Length; code++)
             {
-                var point = (code >> C.SoundPointShift) & C.SoundPointMask;
-                var chord = code >> C.SoundChordShift;
-                var magnitude = (1 << (chord + C.SoundChordBase)) - (1 << C.SoundChordBase) + (point << chord);
-                table[code] = (short)(magnitude * C.SoundPcmGain * ((code & C.SoundSignMask) != 0 ? -1 : 1));
+                var point = (code >> Arm250VidcConstants.SoundPointShift) & Arm250VidcConstants.SoundPointMask;
+                var chord = code >> Arm250VidcConstants.SoundChordShift;
+                var magnitude = (1 << (chord + Arm250VidcConstants.SoundChordBase)) - (1 << Arm250VidcConstants.SoundChordBase) + (point << chord);
+                table[code] = (short)(magnitude * Arm250VidcConstants.SoundPcmGain * ((code & Arm250VidcConstants.SoundSignMask) != 0 ? -1 : 1));
             }
             return table;
         }

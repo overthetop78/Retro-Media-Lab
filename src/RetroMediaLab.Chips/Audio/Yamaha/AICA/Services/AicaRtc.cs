@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
@@ -13,7 +12,7 @@ internal static unsafe partial class AicaRtc
     internal static uint GetRtcNow()
     {
         const int epoch = (20 * 365 + 5) * 24 * 60 * 60;
-        if (Sh4Configuration.RollbackEnabled)
+        if (AicaConfiguration.Host.RollbackEnabled())
             return epoch;
 
         long rawTime = NativeTime(null);

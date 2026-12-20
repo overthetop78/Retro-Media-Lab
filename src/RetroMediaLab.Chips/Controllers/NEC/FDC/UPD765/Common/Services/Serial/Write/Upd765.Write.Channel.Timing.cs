@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -14,14 +14,14 @@ internal sealed partial class Upd765WriteChannel
             if (!_outputPending && !_fallPending) return long.MaxValue;
             var next = _outputPending ? _outputAt : _fallAt;
             if (_fallPending) next = Math.Min(next, _fallAt);
-            return Math.Max(1, (long)(next - _halfClocks + C.HalfClocksPerClock - 1) / C.HalfClocksPerClock);
+            return Math.Max(1, (long)(next - _halfClocks + Upd765Constants.HalfClocksPerClock - 1) / Upd765Constants.HalfClocksPerClock);
         }
     }
 
     internal void Advance(int clocks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(clocks);
-        AdvanceHalfClocks((long)clocks * C.HalfClocksPerClock);
+        AdvanceHalfClocks((long)clocks * Upd765Constants.HalfClocksPerClock);
     }
 
     internal void AdvanceHalfClocks(long halfClocks)

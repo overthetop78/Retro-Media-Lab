@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS74A.Interfaces;
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS74A.Constants.Sn74Ls74Constants;
+using Sn74Ls74Constants = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS74A.Constants.Sn74Ls74Constants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS74A.Services;
 
@@ -19,7 +19,7 @@ public sealed class Sn74Ls74 : ISn74Ls74
         internal bool ClearHigh = true;
         // Canonical levels and their knowledge, including PR=CLR=low (both high).
         internal byte Outputs = initialQ.HasValue
-            ? initialQ.Value ? C.HighOutputs : C.LowOutputs : C.UnknownOutputs;
+            ? initialQ.Value ? Sn74Ls74Constants.HighOutputs : Sn74Ls74Constants.LowOutputs : Sn74Ls74Constants.UnknownOutputs;
     }
 
     private readonly Channel[] _channels;
@@ -36,8 +36,8 @@ public sealed class Sn74Ls74 : ISn74Ls74
     public long GetClockFrequency(int channel) => Get(channel).Frequency;
     public long GetInputClockCount(int channel) => Get(channel).Clocks;
     public bool GetClock(int channel) => Get(channel).ClockHigh;
-    public bool? GetQ(int channel) => DecodeOutput(Get(channel).Outputs, C.QMask);
-    public bool? GetNotQ(int channel) => DecodeOutput(Get(channel).Outputs, C.NotQMask);
+    public bool? GetQ(int channel) => DecodeOutput(Get(channel).Outputs, Sn74Ls74Constants.QMask);
+    public bool? GetNotQ(int channel) => DecodeOutput(Get(channel).Outputs, Sn74Ls74Constants.NotQMask);
     public void SetData(int channel, bool high) => Get(channel).Data = high;
 
     public void SetClock(int channel, bool high)
@@ -62,7 +62,7 @@ public sealed class Sn74Ls74 : ISn74Ls74
         if (!high) return false;
         state.Clocks = checked(state.Clocks + 1);
         if (!state.PresetHigh || !state.ClearHigh) return false;
-        var outputs = state.Data ? C.HighOutputs : C.LowOutputs;
+        var outputs = state.Data ? Sn74Ls74Constants.HighOutputs : Sn74Ls74Constants.LowOutputs;
         if (state.Outputs == outputs) return false;
         state.Outputs = outputs;
         return true;
@@ -90,8 +90,8 @@ public sealed class Sn74Ls74 : ISn74Ls74
         state.PresetHigh = presetHigh;
         state.ClearHigh = clearHigh;
         var outputs = !presetHigh || !clearHigh
-            ? (byte)(C.KnownMask | (!presetHigh ? C.QMask : 0) | (!clearHigh ? C.NotQMask : 0))
-            : forbidden ? C.UnknownOutputs : state.Outputs;
+            ? (byte)(Sn74Ls74Constants.KnownMask | (!presetHigh ? Sn74Ls74Constants.QMask : 0) | (!clearHigh ? Sn74Ls74Constants.NotQMask : 0))
+            : forbidden ? Sn74Ls74Constants.UnknownOutputs : state.Outputs;
         if (state.Outputs == outputs) return;
         state.Outputs = outputs;
         Notify(channel, state);
@@ -114,9 +114,9 @@ public sealed class Sn74Ls74 : ISn74Ls74
         while (clocks > 0)
         {
             var outputs = state.PresetHigh && state.ClearHigh
-                ? state.Data ? C.HighOutputs : C.LowOutputs
-                : (byte)(C.KnownMask | (!state.PresetHigh ? C.QMask : 0)
-                    | (!state.ClearHigh ? C.NotQMask : 0));
+                ? state.Data ? Sn74Ls74Constants.HighOutputs : Sn74Ls74Constants.LowOutputs
+                : (byte)(Sn74Ls74Constants.KnownMask | (!state.PresetHigh ? Sn74Ls74Constants.QMask : 0)
+                    | (!state.ClearHigh ? Sn74Ls74Constants.NotQMask : 0));
             var observed = channel == 0 ? FirstOutputsChanged : SecondOutputsChanged;
             if (observed is null || state.Outputs == outputs)
             {
@@ -135,17 +135,17 @@ public sealed class Sn74Ls74 : ISn74Ls74
 
     private Channel Get(int channel)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)channel, (uint)C.Channels);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)channel, (uint)Sn74Ls74Constants.Channels);
         return _channels[channel];
     }
 
     private static bool? DecodeOutput(byte outputs, byte mask) =>
-        (outputs & C.KnownMask) != 0 ? (outputs & mask) != 0 : null;
+        (outputs & Sn74Ls74Constants.KnownMask) != 0 ? (outputs & mask) != 0 : null;
 
     private void Notify(int channel, Channel state)
     {
         var receiver = channel == 0 ? FirstOutputsChanged : SecondOutputsChanged;
         if (receiver is null) return;
-        receiver(DecodeOutput(state.Outputs, C.QMask), DecodeOutput(state.Outputs, C.NotQMask));
+        receiver(DecodeOutput(state.Outputs, Sn74Ls74Constants.QMask), DecodeOutput(state.Outputs, Sn74Ls74Constants.NotQMask));
     }
 }

@@ -1,5 +1,5 @@
 using System.IO;
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
@@ -16,7 +16,7 @@ public sealed partial class Hd63463
         var index = Math.DivRem(
             address, sectorSize, out var offset);
 
-        if (sectorSize == C.SectorBytes)
+        if (sectorSize == Hd63463Constants.SectorBytes)
         {
             image.WriteSector(index, data);
             return;
@@ -32,7 +32,7 @@ public sealed partial class Hd63463
 
         var original = _writeSectorBuffer.AsSpan(0, sectorSize);
         sector.Data.Span.CopyTo(original);
-        data.CopyTo(original.Slice((int)offset, C.SectorBytes));
+        data.CopyTo(original.Slice((int)offset, Hd63463Constants.SectorBytes));
         image.WriteSector(index, original);
     }
 }

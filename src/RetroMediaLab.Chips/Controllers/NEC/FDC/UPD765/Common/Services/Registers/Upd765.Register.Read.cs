@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -10,7 +10,7 @@ public abstract partial class Upd765 : IUpd765
 
     public byte ReadFifo()
     {
-        if (_resetAsserted || PowerClockStopped) return C.OpenBus;
+        if (_resetAsserted || PowerClockStopped) return Upd765Constants.OpenBus;
         if (_phase == Upd765Phase.Result && _delay == 0)
         {
             _resultInterrupt = false;
@@ -24,6 +24,6 @@ public abstract partial class Upd765 : IUpd765
             UpdateInterrupt();
             return result;
         }
-        return _drives.NonDma ? ConsumeRead() : C.OpenBus;
+        return _drives.NonDma ? ConsumeRead() : Upd765Constants.OpenBus;
     }
 }

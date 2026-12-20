@@ -1,9 +1,9 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
-using P = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
-using R = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000PhysicalParameterConstants;
+using Acb4000Constants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
+using Acb4000FormatConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
+using Acb4000ParameterConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
+using Acb4000PhysicalParameterConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000PhysicalParameterConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -20,15 +20,15 @@ public sealed partial class Acb4000
 
     private void BeginFormat()
     {
-        if (!_hasFormat[Unit] && !_modeSelected[Unit]) { Complete(C.BlownFormat); return; }
-        if (Drive!.IsReadOnly || _driveWriteFault) { Complete(C.WriteFault); return; }
+        if (!_hasFormat[Unit] && !_modeSelected[Unit]) { Complete(Acb4000Constants.BlownFormat); return; }
+        if (Drive!.IsReadOnly || _driveWriteFault) { Complete(Acb4000Constants.WriteFault); return; }
         _formatParameters = _modeParameters[Unit];
         if (!Acb4000FormatRequest.TryDecode(_command.AsSpan(0, _commandLength), _formatParameters,
             out _formatRequest, ExpandedCommandsEnabled))
-        { Complete(C.BadArgument); return; }
+        { Complete(Acb4000Constants.BadArgument); return; }
         _formatHeaderReceived = false;
         _formatDefectLength = 0;
-        if (_formatRequest.HasDefectList) Receive(F.DefectHeaderLength);
+        if (_formatRequest.HasDefectList) Receive(Acb4000FormatConstants.DefectHeaderLength);
         else PrepareFormat();
     }
 
@@ -37,9 +37,9 @@ public sealed partial class Acb4000
         if (!_formatHeaderReceived)
         {
             if (!Acb4000FormatDefects.TryReadLength(_buffer.AsSpan(0, _length), out var total))
-            { Complete(C.BadArgument); return; }
+            { Complete(Acb4000Constants.BadArgument); return; }
             _formatHeaderReceived = true;
-            if (total > F.DefectHeaderLength)
+            if (total > Acb4000FormatConstants.DefectHeaderLength)
             {
                 _length = total;
                 Request(Acb4000BusPhase.DataOut);
@@ -47,7 +47,7 @@ public sealed partial class Acb4000
             }
         }
         if (!Acb4000FormatDefects.TryDecode(_buffer.AsSpan(0, _length), _formatParameters, out var defects))
-        { Complete(C.BadArgument); return; }
+        { Complete(Acb4000Constants.BadArgument); return; }
         _formatDefectLength = _length;
         PrepareFormat();
     }
@@ -55,7 +55,7 @@ public sealed partial class Acb4000
     private void PrepareFormat()
     {
         var drive = Drive!;
-        if (!TryValidateFormatTracks(out var logicalBlocks)) { Complete(C.BadArgument); return; }
+        if (!TryValidateFormatTracks(out var logicalBlocks)) { Complete(Acb4000Constants.BadArgument); return; }
         try
         {
             drive.PrepareFormat(_formatParameters.Cylinders, _formatParameters.Heads,
@@ -72,29 +72,29 @@ public sealed partial class Acb4000
             _formatTrackPending = true;
             SetStage(Acb4000Stage.Format);
         }
-        catch (Exception error) when (StorageFailure(error)) { Complete(C.WriteFault); }
+        catch (Exception error) when (StorageFailure(error)) { Complete(Acb4000Constants.WriteFault); }
     }
 
     private void TickFormat()
     {
-        if (!ReferenceEquals(Drive, _formatDrive)) { Complete(C.NotReady); return; }
-        if (_driveWriteFault) { Complete(C.WriteFault, true); return; }
+        if (!ReferenceEquals(Drive, _formatDrive)) { Complete(Acb4000Constants.NotReady); return; }
+        if (_driveWriteFault) { Complete(Acb4000Constants.WriteFault, true); return; }
         if (!_formatTrackPending) return;
         try
         {
             var defects = FormatDefects();
             var geometry = _formatRequest.Geometry;
             if (!Acb4000TrackLayout.TryBuild(_formatParameters, geometry, FormatCylinder, FormatHead,
-                defects, _formatMap, out _formatTrackLogicalBlocks)) { Complete(C.BadArgument); return; }
+                defects, _formatMap, out _formatTrackLogicalBlocks)) { Complete(Acb4000Constants.BadArgument); return; }
             var physicalBlock = ((long)FormatCylinder * _formatParameters.Heads + FormatHead) * geometry.SectorsPerTrack;
             BeginPositioning(physicalBlock * BlockSize, Acb4000PositioningPurpose.Format);
         }
-        catch (Exception error) when (StorageFailure(error)) { Complete(C.WriteFault, true); }
+        catch (Exception error) when (StorageFailure(error)) { Complete(Acb4000Constants.WriteFault, true); }
     }
 
     private void StartFormatTrack()
     {
-        Span<byte> physicalParameters = stackalloc byte[R.FlagCount];
+        Span<byte> physicalParameters = stackalloc byte[Acb4000PhysicalParameterConstants.FlagCount];
         var firstTrack = FormatCylinder == 0 && FormatHead == 0;
         if (firstTrack) Acb4000PhysicalParameters.Write(physicalParameters, _formatParameters);
         _formatChannel.BeginTrack(_formatMap.AsSpan(0, _formatRequest.Geometry.SectorsPerTrack), _address, BlockSize,
@@ -110,7 +110,7 @@ public sealed partial class Acb4000
     {
         if (_stage == Acb4000Stage.Write && _bus.Busy) return ClockBlockWrite();
         if (_stage != Acb4000Stage.Format || _formatTrackPending || !_bus.Busy) return false;
-        if (_driveWriteFault) { Complete(C.WriteFault, true); return false; }
+        if (_driveWriteFault) { Complete(Acb4000Constants.WriteFault, true); return false; }
         var cell = _formatChannel.ClockCell(index);
         if (_formatChannel.Complete) FinishFormatTrack();
         return cell;
@@ -134,19 +134,19 @@ public sealed partial class Acb4000
         }
         try
         {
-            Span<byte> parameters = stackalloc byte[P.DriveParameterLength];
+            Span<byte> parameters = stackalloc byte[Acb4000ParameterConstants.DriveParameterLength];
             _formatParameters.Write(parameters);
             _formatDrive!.WriteParameters(parameters);
             _activeParameters[Unit] = _modeParameters[Unit] = _formatParameters;
             _modeSelected[Unit] = false;
             _hasFormat[Unit] = true;
             _parametersLoaded[Unit] = true;
-            _sequentialLayout[Unit] = _formatRequest.Geometry.Interleave == F.SequentialInterleave;
+            _sequentialLayout[Unit] = _formatRequest.Geometry.Interleave == Acb4000FormatConstants.SequentialInterleave;
             _invalidFormatStorage[Unit] = null;
             _formatDrive = null;
             Complete();
         }
-        catch (Exception error) when (StorageFailure(error)) { Complete(C.WriteFault, true); }
+        catch (Exception error) when (StorageFailure(error)) { Complete(Acb4000Constants.WriteFault, true); }
     }
 
     private Acb4000FormatDefects FormatDefects()

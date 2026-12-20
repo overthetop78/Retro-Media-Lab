@@ -10,7 +10,7 @@ using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Functions;
 using RetroMediaLab.Emulation.Sega.Common.Services;
 using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Enums;
 using RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Functions;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
+
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories;
 
@@ -24,12 +24,12 @@ public sealed class MachineIntegrationTests
     [InlineData(ModelConstants.MegaDrive)]
     public void NativeZ80MappingCachePreservesDelegateEqualityAndMappingChanges(string model)
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create(model, Resources());
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            var type = typeof(SegaBoard);
+            var type = global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board);
             var readField = type.GetField("z80_readmem", flags)!;
             var writeField = type.GetField("z80_writemem", flags)!;
             var ramRead = (Func<uint, byte>)type.GetField("_nativeZ80RamRead", flags)!.GetValue(board)!;
@@ -82,7 +82,7 @@ public sealed class MachineIntegrationTests
         { ModelConstants.MarkIII, "MarkIIIMachine", 0x10, ".sms" },
         { ModelConstants.MasterSystem, "MasterSystemMachine", 0x20, ".sms" },
         { ModelConstants.MasterSystem, "MasterSystemMachine", 0x20, ".mv" },
-        { ModelConstants.MasterSystemII, "MasterSystemMachine", 0x21, ".sms" },
+        { ModelConstants.MasterSystemII, "MasterSystemIIMachine", 0x21, ".sms" },
         { ModelConstants.GameGear, "GameGearMachine", 0x40, ".gg" },
         { ModelConstants.MegaDrive, "MegaDriveMachine", 0x80, ".md" },
         { ModelConstants.Pico, "PicoMachine", 0x82, ".md" },
@@ -103,7 +103,7 @@ public sealed class MachineIntegrationTests
         Assert.DoesNotContain(settings.ControllerPorts.Skip(1).SelectMany(other => other.Bindings.Definitions),
             binding => binding.Id is "ConsolePause" or "ConsoleReset");
 
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create(model, Resources());
@@ -172,7 +172,8 @@ public sealed class MachineIntegrationTests
                     yield return [.. machine, native];
             foreach (string model in new[] { ModelConstants.MegaDriveII, ModelConstants.MegaCd, ModelConstants.MegaCdSecond })
                 foreach (bool native in new[] { false, true })
-                    yield return [model, model == ModelConstants.MegaDriveII ? "MegaDriveMachine" : "MegaCdMachine",
+                    yield return [model, model == ModelConstants.MegaDriveII ? "MegaDriveIIMachine"
+                        : model == ModelConstants.MegaCdSecond ? "MegaCdIIMachine" : "MegaCdMachine",
                         (byte)(model == ModelConstants.MegaDriveII ? 0x80 : 0x84), ".md", native];
         }
     }
@@ -180,7 +181,7 @@ public sealed class MachineIntegrationTests
     [Theory, MemberData(nameof(MachineCpuModes))]
     public void MachineRunsAndRestoresItsInMemoryProgram(string model, string type, byte hardware, string extension, bool native)
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             var resources = Resources() with { UseDynamicCpuBlocks = native, UseNative68000Blocks = native };
@@ -216,7 +217,7 @@ public sealed class MachineIntegrationTests
             if (hardware < 0x80)
             {
                 foreach (string field in new[] { "_mainCpuComponent", "_mdComponent", "_cdComponent", "_cdCartridgeComponent", "_megaSdComponent", "_yx5200Component" })
-                    Assert.Null(typeof(SegaBoard).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board));
+                    Assert.Null(global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic));
             }
         }
         finally { board?.Dispose(); }
@@ -249,7 +250,7 @@ public sealed class MachineIntegrationTests
         var device = StorageSettingsFunctions.Describe(machine).AvailableDevices.Single(device => device.Slot == EmulationMediaSlot.Cartridge0);
         Assert.Equal(has32X, device.AcceptedExtensions.Contains(".32x"));
 
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create(model, Resources());
@@ -401,7 +402,7 @@ public sealed class MachineIntegrationTests
         };
         resources.Configuration.Enable32X = enable32X;
         resources.Configuration.Cartridge.CheatAdapters = genieFirst ? [(byte)1, (byte)2] : [(byte)2, (byte)1];
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create(ModelConstants.MegaDrive, resources);
@@ -410,7 +411,7 @@ public sealed class MachineIntegrationTests
             Assert.True(board.Load("stack.md", game));
             Assert.Equal(enable32X, board.Has32X);
             var buses = (RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Cartridge.CartridgeAddressSpace)
-                typeof(SegaBoard).GetField("_addresses", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
+                global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetField("_addresses", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
             Assert.Equal(genieFirst ? 0x11 : 0x22, buses.Main[0].Data.Span[0x301]);
             if (genieFirst)
             {
@@ -437,7 +438,7 @@ public sealed class MachineIntegrationTests
         resources.Configuration.region_detect = region;
         var rom = Program(SystemHardware.MegaDrive);
         rom[0x1f0] = (byte)'J';
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create(ModelConstants.MegaDrive, resources);
@@ -467,7 +468,7 @@ public sealed class MachineIntegrationTests
 
         var resources = Resources();
         resources.Configuration.bios = tmss ? (byte)1 : (byte)0;
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create(ModelConstants.MegaDrive, resources);
@@ -493,7 +494,7 @@ public sealed class MachineIntegrationTests
             }
         };
         resources.Configuration.region_detect = region;
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create(model, resources);
@@ -512,7 +513,7 @@ public sealed class MachineIntegrationTests
     {
         var resources = Resources();
         resources.Configuration.HasExtensionPort = present;
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create(ModelConstants.MegaDrive, resources);
@@ -581,7 +582,7 @@ public sealed class MachineIntegrationTests
     [Fact]
     public void MegaCdHasItsOwnBoardWithoutOpeningAnImage()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try { board = BoardFactory.Create(ModelConstants.MegaCd, Resources()); Assert.Equal("MegaCdMachine", board.GetType().Name); Assert.Equal(0x84, board.Hardware); }
         finally { board?.Dispose(); }
     }
@@ -589,7 +590,7 @@ public sealed class MachineIntegrationTests
     [Fact]
     public void InvalidSavedStateDoesNotMutateOrCloseTheRunningMachine()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create(ModelConstants.Sg1000, Resources());
@@ -609,13 +610,13 @@ public sealed class MachineIntegrationTests
     [Fact]
     public void MasterSystemJoypadReachesTheHardwarePort()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create(ModelConstants.MasterSystem, Resources());
             Assert.True(board.Load("synthetic.sms", Program(0x20)));
             board.ConfigureInputPort(0, 1, 2);
-            ICpuZ80Bus bus = board;
+            ICpuZ80Bus bus = (ICpuZ80Bus)board;
             board.Input.DigitalInputs[0] = 0;
             byte released = bus.ReadPort(0xdc);
             board.Input.DigitalInputs[0] = 16;
@@ -651,12 +652,12 @@ public sealed class MachineIntegrationTests
         var resources = Resources();
         resources.Configuration.system = configuration.HasSg1000RamExtension ? SystemHardware.Sg1000IIExtendedRam
             : configuration.IsSg1000II ? SystemHardware.Sg1000II : SystemHardware.Sg1000;
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             board = BoardFactory.Create(ModelConstants.Sg1000, resources);
             Assert.True(board.Load("synthetic.sg", Program(resources.Configuration.system)));
-            ICpuZ80Bus bus = board;
+            ICpuZ80Bus bus = (ICpuZ80Bus)board;
             bus.WriteMemory(0xc000, 0x21);
             bus.WriteMemory(0xc400, 0x7e);
             Assert.Equal(extensionBytes == 0 ? (byte)0x7e : (byte)0x21, bus.ReadMemory(0xc000));

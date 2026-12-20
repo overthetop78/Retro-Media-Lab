@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 using System.Buffers.Binary;
 
@@ -10,9 +10,9 @@ public sealed partial class Hd63463
     {
         if (_phase == Phase.OpenReadBuffer) return ReadBufferWord();
         if (_phase == Phase.OpenWriteBuffer) return ushort.MaxValue;
-        if (_parameterRead > C.ParameterBytes - C.ParameterWordBytes) return ushort.MaxValue;
+        if (_parameterRead > Hd63463Constants.ParameterBytes - Hd63463Constants.ParameterWordBytes) return ushort.MaxValue;
         var value = BinaryPrimitives.ReadUInt16BigEndian(_parameters.AsSpan(_parameterRead));
-        _parameterRead += C.ParameterWordBytes;
+        _parameterRead += Hd63463Constants.ParameterWordBytes;
         return value;
     }
 }

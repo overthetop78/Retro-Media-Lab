@@ -1,6 +1,6 @@
 using System.IO;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -88,7 +88,7 @@ internal sealed partial class Upd765WriteChannel
         state.WriteEnable = reader.ReadBoolean();
         if (!Enum.IsDefined(state._queuedKind)
             || !Enum.IsDefined(state.Precompensation)
-            || (uint)state._cells > C.EncodedCellsPerByte
+            || (uint)state._cells > Upd765Constants.EncodedCellsPerByte
             || state._outputPending && state._outputAt < state._halfClocks
             || state._fallPending && state._fallAt < state._halfClocks)
             throw new InvalidDataException("Invalid Upd765WriteChannel context.");

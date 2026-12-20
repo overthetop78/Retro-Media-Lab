@@ -1,4 +1,4 @@
-using S = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
+using EmulationMechanicalSoundConstants = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -8,18 +8,18 @@ internal sealed partial class EmulatorCore
     {
         _tapeMechanics?.Configure(null, _tapeSettings.MechanicalVolumePercent,
             _tapeSettings.MechanicalSound && _tapeSettings.Mode == EmulationTapePlaybackMode.RealTime);
-        _tapeSoundOperation = S.None;
+        _tapeSoundOperation = EmulationMechanicalSoundConstants.None;
         OnTapeActivityChanged();
     }
 
     private void OnTapeActivityChanged()
     {
-        var operation = (TapeActive ? TapeOperation?.ToString() : null) ?? S.None;
+        var operation = (TapeActive ? TapeOperation?.ToString() : null) ?? EmulationMechanicalSoundConstants.None;
         if (operation != _tapeSoundOperation)
         {
             var previous = _tapeSoundOperation;
             _tapeSoundOperation = operation;
-            _tapeMechanics?.SetTapeOperation(operation == S.None && previous != S.None ? S.Stop : operation);
+            _tapeMechanics?.SetTapeOperation(operation == EmulationMechanicalSoundConstants.None && previous != EmulationMechanicalSoundConstants.None ? EmulationMechanicalSoundConstants.Stop : operation);
         }
         ActivityChanged?.Invoke();
     }
@@ -30,7 +30,7 @@ internal sealed partial class EmulatorCore
     private void ResetMechanicalAudio()
     {
         _tapeMechanics?.Reset();
-        _tapeSoundOperation = S.None;
+        _tapeSoundOperation = EmulationMechanicalSoundConstants.None;
         foreach (var mechanics in _floppyMechanics) mechanics?.Reset();
         foreach (var mechanics in _hardDiskMechanics) mechanics?.Reset();
     }

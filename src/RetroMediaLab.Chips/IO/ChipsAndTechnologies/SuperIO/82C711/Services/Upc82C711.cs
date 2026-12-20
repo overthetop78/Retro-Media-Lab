@@ -1,5 +1,7 @@
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.UPD72065B.Services;
-using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Enums;
+using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Modules.Floppy.Services;
+using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Modules.Floppy.Enums;
+using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Modules.Floppy.Constants;
+using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Contracts;
 using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Services.Configuration;
 
 namespace RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Services;
@@ -26,14 +28,15 @@ public sealed partial class Upc82C711
         _step = step;
         _driveTypeHigh = driveTypeHigh;
         AlternatePrecompensation = alternatePrecompensation;
-        Floppy = new Upd72065B(_ => _driveStatus(SelectedDrive), (_, direction) => _step(SelectedDrive, direction));
+        Floppy = new FloppyController(_ => _driveStatus(SelectedDrive), (_, direction) => _step(SelectedDrive, direction),
+            FloppyControllerConstants.ReferenceClockHz, FloppyControllerModel.Upd72065B);
         Floppy.InterruptChanged = _ => UpdateFloppyOutputs();
         Floppy.DataRequestChanged = _ => UpdateFloppyOutputs();
         PowerOn();
     }
 
-    public Upc82C711Configuration Configuration { get; } = new();
-    public Upd72065B Floppy { get; }
+    internal Upc82C711Configuration Configuration { get; } = new();
+    internal FloppyController Floppy { get; }
     public Func<UpcPeripheral, int, byte>? ReadPeripheral { get; set; }
     public Action<UpcPeripheral, int, byte>? WritePeripheral { get; set; }
     /// <summary>Logical disk-change state, already normalized from the active-low drive pin.</summary>

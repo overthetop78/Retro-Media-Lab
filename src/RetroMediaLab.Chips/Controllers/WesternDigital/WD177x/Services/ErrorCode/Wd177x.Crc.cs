@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
+using Wd177xConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
 
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
 
@@ -10,23 +10,23 @@ internal static class Wd177xCrc
 {
     internal static ushort AddBit(ushort crc, bool data)
     {
-        var feedback = ((crc & C.CrcHighBit) != 0) != data;
+        var feedback = ((crc & Wd177xConstants.CrcHighBit) != 0) != data;
 
         return unchecked((ushort)(
             (crc << 1) ^
-            (feedback ? C.CrcPolynomial : 0)));
+            (feedback ? Wd177xConstants.CrcPolynomial : 0)));
     }
 
     internal static ushort Add(ushort crc, byte value)
     {
-        var folded = (crc >> C.BitsPerByte) ^ value;
+        var folded = (crc >> Wd177xConstants.BitsPerByte) ^ value;
 
-        folded ^= folded >> C.CrcFoldShift;
+        folded ^= folded >> Wd177xConstants.CrcFoldShift;
 
         return unchecked((ushort)(
-            (crc << C.BitsPerByte)
-            ^ (folded << C.CrcUpperShift)
-            ^ (folded << C.CrcMiddleShift)
+            (crc << Wd177xConstants.BitsPerByte)
+            ^ (folded << Wd177xConstants.CrcUpperShift)
+            ^ (folded << Wd177xConstants.CrcMiddleShift)
             ^ folded));
     }
 }

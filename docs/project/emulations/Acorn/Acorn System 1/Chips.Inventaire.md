@@ -18,13 +18,22 @@ Montage AcornEmu. Les variantes et extensions sont indiquées dans les lignes co
 | Logic | SN74LS93 — Texas Instruments dans le modèle, selon carte installée | Compteur. |
 | Logic | SN74S163 — Texas Instruments dans le modèle, selon carte installée | Compteur synchrone. |
 
-## Corrections à effectuer
+## Appartenance matérielle
 
-Ne pas déplacer les composants des cartes Eurocard dans le CPU : les cartes assemblent des circuits distincts. La carte CPU Motorola 6809 est une variante configurable du montage, pas un module contenu dans le 6502. Les fonctions de RamIo8154 appartiennent à un même INS8154.
+Ne pas déplacer les composants des cartes Eurocard dans le CPU : les cartes assemblent des circuits distincts. La variante System 3 avec CPU Motorola 6809 possède sa propre board ; ce CPU ne constitue pas un module du 6502. Les fonctions de RamIo8154 appartiennent à un même INS8154.
+
+## Relecture des appartenances et raccordements
+
+- Les assemblages et callbacks de carte restent dans le dossier machine cité ci-dessous. Les portes logiques, contrôleurs et périphériques représentés comme composants de carte ne doivent pas être absorbés dans le CPU.
+
+- Le montage est porté dans AcornSystem1Board, sans paramètre de sélection CPU. La fabrique sélectionne la board du modèle ; les horloges, fréquences et routes du montage existant sont conservées. Les niveaux de l’afficheur passent par le contrat IAcornMachine, sans cast vers un assemblage commun. Aucun build ni test exécuté.
+
+- Les cinq partials AcornSystemMachine et le SystemFastCpuBus partagés sont supprimés après réaffectation des consommateurs et des sources de tests. Le bus rapide restant est propre au System 5.
 
 ## Sources du montage
 
-- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/Common/Services/AcornSystemMachine.cs`
-- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/Common/Services/SystemVideo.cs`
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/Acorn.System1.Board.cs`
 - `src/RetroMediaLab.Emulation.Acorn/Common/Machines/AcornSystem/Dictionaries/ModelCatalog.cs`
 
+
+- Le System 1 conserve son afficheur à segments. Le champ vidéo toujours nul et les routes inaccessibles vers l’ancien SystemVideo sont retirés ; le même intervalle de présentation reste utilisé.

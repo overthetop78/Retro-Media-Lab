@@ -7,7 +7,7 @@ internal sealed partial class Bba
     private void Init()
     {
         _device = new Rtl8139(_macAddress ?? [0x0c, 0x0a, 0x0f, 0x0e, 0, 0], this);
-        _gaps.Attach(_device);
+        _gaps.Attach(this);
         _gaps.Reset();
         ClearReceive();
         _rxSchedulerId = _host.Register(0, DeliverReceive);

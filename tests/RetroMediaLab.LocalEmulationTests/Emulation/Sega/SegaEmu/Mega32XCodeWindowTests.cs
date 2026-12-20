@@ -1,7 +1,8 @@
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 using System.Buffers.Binary;
 using System.Reflection;
 using RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
+
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Buses;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Cartridge;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories;
@@ -38,7 +39,7 @@ public sealed class Mega32XCodeWindowTests
     [InlineData(0x400000)]
     public void RomViewsMatchDataAcrossBanksMirrorsAndBoundaries(int length)
     {
-        SegaBoard? board=null;
+        ISegaMachine? board=null;
         try
         {
             byte[] rom=Mega32XIntegrationTests.Program();Array.Resize(ref rom,length);
@@ -69,7 +70,7 @@ public sealed class Mega32XCodeWindowTests
     [Fact]
     public void BankActivationAndRestorationInvalidateBorrowedWindows()
     {
-        SegaBoard? board=null;
+        ISegaMachine? board=null;
         try
         {
             byte[] rom=Mega32XIntegrationTests.Program();Array.Resize(ref rom,0x400000);
@@ -89,7 +90,7 @@ public sealed class Mega32XCodeWindowTests
     [Fact]
     public void RomFetchDefersSynchronizationWhileDataReadStillAdvancesTheAdapter()
     {
-        SegaBoard? board=null;
+        ISegaMachine? board=null;
         try
         {
             board=BoardFactory.Create("ThirtyTwoX",MachineIntegrationTests.Resources());Assert.True(board.Load("sync.32x",Mega32XIntegrationTests.Program()));
@@ -107,7 +108,7 @@ public sealed class Mega32XCodeWindowTests
     [Fact]
     public void NativeBankSwitchLeavesTheOldRomBlockBeforeExecutingItsTail()
     {
-        SegaBoard? board=null;
+        ISegaMachine? board=null;
         try
         {
             byte[] rom=Mega32XIntegrationTests.Program();Array.Resize(ref rom,0x400000);
@@ -132,7 +133,7 @@ public sealed class Mega32XCodeWindowTests
     [InlineData(true, true)]
     public void ObservedNativeFetchKeepsInterpreterClockTransitions(bool registers, bool extensions)
     {
-        var boards=new List<SegaBoard>();
+        var boards=new List<ISegaMachine>();
         var clocks=new[]{new List<int>(),new List<int>()};
         try
         {
@@ -187,8 +188,8 @@ public sealed class Mega32XCodeWindowTests
         }
         finally{for(int i=boards.Count-1;i>=0;i--)boards[i].Dispose();}
     }
-    private static object Cpu(SegaBoard b)=>Field(b,"_mainCpuComponent")!;
-    private static ICpu68000Bus Bus(SegaBoard b)=>(ICpu68000Bus)Field(Cpu(b),"_bus")!;
+    private static object Cpu(ISegaMachine b)=>Field(b,"_mainCpuComponent")!;
+    private static ICpu68000Bus Bus(ISegaMachine b)=>(ICpu68000Bus)Field(Cpu(b),"_bus")!;
     private static object? Field(object o,string name)
     {for(Type? t=o.GetType();t!=null;t=t.BaseType)if(t.GetField(name,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly)is{}f)return f.GetValue(o);return null;}
     private sealed class TestBus(CartridgeMemoryBank[] banks):MappedCpuBus(banks)

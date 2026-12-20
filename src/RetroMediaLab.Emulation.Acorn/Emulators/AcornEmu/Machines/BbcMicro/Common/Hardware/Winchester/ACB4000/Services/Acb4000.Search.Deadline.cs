@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000SearchTimingConstants;
+using Acb4000SearchTimingConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000SearchTimingConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -24,9 +24,9 @@ public sealed class Acb4000SearchDeadline
         sequencerClock = sequencerTStatesPerSecond;
     }
 
-    public void BeginIndexWait(int setupTStates = 0) => Begin(Acb4000SearchWait.Index, C.IndexWaitTStates, setupTStates);
-    public void BeginFirstFieldWait(int setupTStates = 0) => Begin(Acb4000SearchWait.Field, C.FirstFieldWaitTStates, setupTStates);
-    public void BeginFollowingFieldWait() => Begin(Acb4000SearchWait.Field, C.FollowingFieldWaitTStates);
+    public void BeginIndexWait(int setupTStates = 0) => Begin(Acb4000SearchWait.Index, Acb4000SearchTimingConstants.IndexWaitTStates, setupTStates);
+    public void BeginFirstFieldWait(int setupTStates = 0) => Begin(Acb4000SearchWait.Field, Acb4000SearchTimingConstants.FirstFieldWaitTStates, setupTStates);
+    public void BeginFollowingFieldWait() => Begin(Acb4000SearchWait.Field, Acb4000SearchTimingConstants.FollowingFieldWaitTStates);
 
     private void Begin(Acb4000SearchWait wait, int tStates, int setupTStates = 0)
     {
@@ -41,7 +41,7 @@ public sealed class Acb4000SearchDeadline
     {
         if (Wait != Acb4000SearchWait.None || expired != Acb4000SearchWait.Field)
             throw new InvalidOperationException();
-        remaining += (long)C.FollowingFieldWaitTStates * ownerClock;
+        remaining += (long)Acb4000SearchTimingConstants.FollowingFieldWaitTStates * ownerClock;
         Wait = Acb4000SearchWait.Field;
         expired = Acb4000SearchWait.None;
     }

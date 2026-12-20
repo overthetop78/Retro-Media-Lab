@@ -1,5 +1,5 @@
-using RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Enums;
-using C = RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Constants.Mc6847Constants;
+using RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Contracts;
+using Mc6847Constants = RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Constants.Mc6847Constants;
 
 namespace RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services;
 
@@ -17,21 +17,21 @@ public sealed partial class Mc6847
     {
         _pendingValid = _addressPresented = _displayValid = false;
         _fetchCount = _cellDot = 0;
-        _nextFetchHalfClock = C.ActiveHalfClockStart - C.AddressPreparationCells * Mc6847DataPath.GetPixelCount(_mode);
+        _nextFetchHalfClock = Mc6847Constants.ActiveHalfClockStart - Mc6847Constants.AddressPreparationCells * Mc6847DataPath.GetPixelCount(_mode);
     }
 
     private void ClockMemory()
     {
         if (!_timing.ActiveLine || _timing.HalfClock != _nextFetchHalfClock) return;
         var dots = Mc6847DataPath.GetPixelCount(_mode);
-        var accesses = dots == C.LongCellDots ? C.LongLineAccesses : C.ShortLineAccesses;
+        var accesses = dots == Mc6847Constants.LongCellDots ? Mc6847Constants.LongLineAccesses : Mc6847Constants.ShortLineAccesses;
         if (_fetchCount >= accesses) return;
 
         if (_pendingValid)
         {
             _displayData = _pendingData;
             _displayRow = _pendingRow;
-            _displayPins = (_pendingPins & C.LatchedModeMask) | (_mode & C.LiveModeMask);
+            _displayPins = (_pendingPins & Mc6847Constants.LatchedModeMask) | (_mode & Mc6847Constants.LiveModeMask);
             _pixels.Load(_displayData, _displayRow, _displayPins);
             _cellDot = 0;
             _displayValid = true;

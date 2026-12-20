@@ -1,0 +1,45 @@
+using Io = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.BbcMicroIoConstants;
+
+namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.ModelB;
+
+internal sealed partial class BbcMicroModelBBoard
+{
+    public bool TryReadCode(ushort address, out byte value)
+    {
+        // The base BBC mapping below has side-effect-free RAM/ROM reads.
+        if (address is >= Io.IoWindowStart and < Io.IoWindowEnd)
+        {
+            value = 0;
+            return false;
+        }
+        value = ReadBus(address);
+        return true;
+    }
+    private readonly bool _deferredReadCycles;
+
+    public bool SupportsDeferredReadCycles => _deferredReadCycles;
+
+    public bool TryGetDirectReadPage(ushort address, out ReadOnlyMemory<byte> bytes, out ushort physicalAddress)
+    {
+        bytes = default;
+        physicalAddress = 0;
+        if (!_deferredReadCycles || (address & (Io.DirectReadPageBytes - 1)) != 0)
+            return false;
+        if (address < Io.DirectRamEnd)
+        {
+            int offset = address & (_ram.Length - 1);
+            bytes = _ram.AsMemory(offset, Io.DirectReadPageBytes);
+            physicalAddress = checked((ushort)offset);
+            return true;
+        }
+        if (address >= Io.MosStart && (address < Io.IoWindowStart || address >= Io.IoWindowEnd))
+        {
+            bytes = _mos.AsMemory(address & Io.MosMask, Io.DirectReadPageBytes);
+            physicalAddress = address;
+            return true;
+        }
+        return false;
+    }
+
+    public void CompleteDirectReadCycle() => CompleteViaBusCycle();
+}

@@ -135,11 +135,11 @@ Référence : [SegaBoard.State.cs](../../../../src/RetroMediaLab.Emulation.Sega/
 
 **Constat.** `CartridgeState` réserve 10 Mio de ROM pour chaque machine. La base crée des tampons audio pour plusieurs sources. `SoundUnit` réserve son tampon FM et instancie un YM2413 même lorsque la FM n'est pas activée. L'instanciation différée existe déjà pour le 68000 et des composants Mega-CD ; elle reste partielle.
 
-Références : [CartridgeAddressSpace.cs](../../../../src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Cartridge/CartridgeAddressSpace.cs), [SegaBoard.cs](../../../../src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Boards/SegaBoard.cs) et [SoundUnit.cs](../../../../src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Audio/SoundUnit.cs).
+Références : [CartridgeAddressSpace.cs](../../../../src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Cartridge/CartridgeAddressSpace.cs), [SegaBoard.cs](../../../../src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Boards/SegaBoard.cs) et [Sound.Unit.cs](../../../../src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Audio/Sound.Unit.cs).
 
 **Solutions à faire en première approche :**
 
-- [ ] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Common/Audio/SoundUnit.cs` et ses fichiers `SoundUnit.Context.cs` et `SoundUnit.Output.cs` : ne créer la FM et ses buffers que pour une configuration qui les utilise ; adapter explicitement réinitialisation et sauvegardes au chemin sans FM.
+- [ ] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Common/Audio/Sound.Unit.cs` et ses fichiers `Sound.Unit.Context.cs` et `Sound.Unit.Output.cs` : ne créer la FM et ses buffers que pour une configuration qui les utilise ; adapter explicitement réinitialisation et sauvegardes au chemin sans FM.
 - [ ] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Common/SegaBoard.cs` et `SegaBoard.Media.cs` : créer les buffers des sources CD et cartouche audio lors de leur utilisation, sans ajouter de tests répétitifs par échantillon.
 - [ ] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Cartridge/CartridgeAddressSpace.cs` et `Common/LoadRom.cs` : étudier une capacité ROM adaptée à la famille, en conservant les zones nécessaires aux BIOS, banques, mappers et cartouches spéciales ; ne pas réduire le tableau sans cet inventaire.
 

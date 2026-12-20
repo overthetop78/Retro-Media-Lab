@@ -1,7 +1,7 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
+using Acb4000FormatConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
 using Field = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
+using Acb4000Constants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -12,11 +12,11 @@ public sealed partial class Acb4000
         if (!ReadGate || !_bus.Busy) return;
         if (_stage == Acb4000Stage.Parameters)
         {
-            if (!ReferenceEquals(Drive, _parameterStorage[Unit])) { _parameterChannel.Reset(); Complete(C.NotReady); return; }
+            if (!ReferenceEquals(Drive, _parameterStorage[Unit])) { _parameterChannel.Reset(); Complete(Acb4000Constants.NotReady); return; }
             var parametersRead = _parameterChannel.ParametersRead;
             var field = _parameterChannel.ClockCell(cell);
             if (_parameterChannel.ParametersRead != parametersRead)
-                _searchBudget.Begin(F.SmallBlockSequentialSectors);
+                _searchBudget.Begin(Acb4000FormatConstants.SmallBlockSequentialSectors);
             if (field != Acb4000FieldKind.None)
             {
                 if (_parameterChannel.WaitingForIndex) BeginIndexSearch();
@@ -91,7 +91,7 @@ public sealed partial class Acb4000
         if (_verifying)
         {
             // OEM 6.3.2.4: VERIFY checks ECC, without retrying/correcting the data.
-            if (!valid) { Complete(C.VerifyDataCheck, true); return; }
+            if (!valid) { Complete(Acb4000Constants.VerifyDataCheck, true); return; }
             if (--RemainingBlocks == 0) { Complete(); return; }
             if (AdvanceAddress()) SetStage(Acb4000Stage.Verify);
             return;
@@ -103,10 +103,10 @@ public sealed partial class Acb4000
         var policy = ReadErrorMode;
         if (!valid && (policy & Acb4000ReadErrorMode.DisableRetryAndCorrection) != 0)
         {
-            Complete(C.DataCheckReported, true);
+            Complete(Acb4000Constants.DataCheckReported, true);
             return;
         }
-        if (!valid && ++_readAttempts < C.DataReadAttempts)
+        if (!valid && ++_readAttempts < Acb4000Constants.DataReadAttempts)
         {
             // Firmware 1906 calls 15D1 for each reread, rearming the ID search.
             _searchBudget.Begin(Drive!.SectorsPerTrack);
@@ -117,11 +117,11 @@ public sealed partial class Acb4000
         if (!valid && transferComplete)
         {
             Acb4000FieldCodec.TryReadData(_readChannel.Field, _buffer.AsSpan(0, BlockSize),
-                correctErrors: true, out valid, out _, _eccRegisters.Polynomial);
+                correctErrors: true, out valid, out _, _aic.EccPolynomial);
             corrected = valid;
         }
-        _readError = !valid ? C.UncorrectableData
-            : corrected && (policy & Acb4000ReadErrorMode.ReportCorrections) != 0 ? C.DataCheckReported : C.NoSense;
+        _readError = !valid ? Acb4000Constants.UncorrectableData
+            : corrected && (policy & Acb4000ReadErrorMode.ReportCorrections) != 0 ? Acb4000Constants.DataCheckReported : Acb4000Constants.NoSense;
         // OEM 6.3.1.5: even an uncorrectable block precedes CHECK/11 on the host bus.
         Reply(BlockSize);
     }

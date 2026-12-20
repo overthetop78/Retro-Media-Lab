@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.Controllers.Sega.SVP;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Input;
 using RetroMediaLab.Chips.Common.Memory;
 

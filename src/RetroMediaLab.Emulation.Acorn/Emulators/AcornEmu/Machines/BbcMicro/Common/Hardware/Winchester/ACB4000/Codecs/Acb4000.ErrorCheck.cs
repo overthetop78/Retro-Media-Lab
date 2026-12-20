@@ -1,7 +1,7 @@
 using RetroMediaLab.Chips.Common.Checksums;
 using System.Buffers.Binary;
 using System.Numerics;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ErrorCheckConstants;
+using Acb4000ErrorCheckConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ErrorCheckConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -10,10 +10,10 @@ public static class Acb4000ErrorCheck
 {
     private static readonly uint[] Table = CreateTable();
 
-    public static uint Compute(ReadOnlySpan<byte> bytes, uint polynomial = C.Polynomial)
+    public static uint Compute(ReadOnlySpan<byte> bytes, uint polynomial = Acb4000ErrorCheckConstants.Polynomial)
     {
-        var residue = C.InitialValue;
-        if (polynomial == C.Polynomial)
+        var residue = Acb4000ErrorCheckConstants.InitialValue;
+        if (polynomial == Acb4000ErrorCheckConstants.Polynomial)
         {
             foreach (var value in bytes) residue = Crc32Msb.AdvanceByte(residue, value, Table);
         }
@@ -25,30 +25,30 @@ public static class Acb4000ErrorCheck
     }
 
     /// <summary>Complète les quatre derniers octets réservés au contrôle, fort d'abord.</summary>
-    public static void Write(Span<byte> record, uint polynomial = C.Polynomial)
+    public static void Write(Span<byte> record, uint polynomial = Acb4000ErrorCheckConstants.Polynomial)
     {
-        if (record.Length < C.CheckByteCount) throw new ArgumentException(nameof(record));
-        BinaryPrimitives.WriteUInt32BigEndian(record[^C.CheckByteCount..], Compute(record[..^C.CheckByteCount], polynomial));
+        if (record.Length < Acb4000ErrorCheckConstants.CheckByteCount) throw new ArgumentException(nameof(record));
+        BinaryPrimitives.WriteUInt32BigEndian(record[^Acb4000ErrorCheckConstants.CheckByteCount..], Compute(record[..^Acb4000ErrorCheckConstants.CheckByteCount], polynomial));
     }
 
     /// <summary>Vrai pour un champ intact ou corrigé ; un échec conserve exactement les octets reçus.</summary>
-    public static bool TryCorrect(Span<byte> record, out Acb4000ErrorCorrection correction, uint polynomial = C.Polynomial)
+    public static bool TryCorrect(Span<byte> record, out Acb4000ErrorCorrection correction, uint polynomial = Acb4000ErrorCheckConstants.Polynomial)
     {
-        if (record.Length < C.CheckByteCount || record.Length > C.MaximumRecordLength)
+        if (record.Length < Acb4000ErrorCheckConstants.CheckByteCount || record.Length > Acb4000ErrorCheckConstants.MaximumRecordLength)
             throw new ArgumentOutOfRangeException(nameof(record));
         correction = default;
         var residue = Compute(record, polynomial);
-        if (residue == C.InitialValue) return true;
+        if (residue == Acb4000ErrorCheckConstants.InitialValue) return true;
         // Compute inclut les 32 décalages de l'augmentation du message par le contrôle.
         var shifted = residue;
-        for (var bit = 0; bit < C.CheckBitCount; bit++) shifted = ReverseShift(shifted, polynomial);
-        var recordBits = record.Length * C.BitsPerByte;
+        for (var bit = 0; bit < Acb4000ErrorCheckConstants.CheckBitCount; bit++) shifted = ReverseShift(shifted, polynomial);
+        var recordBits = record.Length * Acb4000ErrorCheckConstants.BitsPerByte;
         var found = false;
         var foundTail = 0;
         uint foundPattern = 0;
         for (var tail = 0; tail < recordBits; tail++)
         {
-            if (shifted is > 0 and <= C.BurstMask)
+            if (shifted is > 0 and <= Acb4000ErrorCheckConstants.BurstMask)
             {
                 var trailing = BitOperations.TrailingZeroCount(shifted);
                 var pattern = shifted >> trailing;
@@ -66,7 +66,7 @@ public static class Acb4000ErrorCheck
         }
         if (!found) return false;
         Apply(record, foundTail, foundPattern);
-        if (Compute(record, polynomial) != C.InitialValue)
+        if (Compute(record, polynomial) != Acb4000ErrorCheckConstants.InitialValue)
         {
             Apply(record, foundTail, foundPattern);
             return false;
@@ -77,22 +77,22 @@ public static class Acb4000ErrorCheck
     }
 
     private static uint ReverseShift(uint value, uint polynomial) => (value & 1) == 0 ? value >> 1
-        : ((value ^ polynomial) >> 1) | C.HighBit;
+        : ((value ^ polynomial) >> 1) | Acb4000ErrorCheckConstants.HighBit;
 
     private static void Apply(Span<byte> record, int tail, uint pattern)
     {
-        for (var bit = 0; bit < C.MaximumBurstBits; bit++)
+        for (var bit = 0; bit < Acb4000ErrorCheckConstants.MaximumBurstBits; bit++)
         {
             if ((pattern & (1U << bit)) == 0) continue;
-            var position = record.Length * C.BitsPerByte - 1 - tail - bit;
-            record[position / C.BitsPerByte] ^= (byte)(1 << (C.BitsPerByte - 1 - position % C.BitsPerByte));
+            var position = record.Length * Acb4000ErrorCheckConstants.BitsPerByte - 1 - tail - bit;
+            record[position / Acb4000ErrorCheckConstants.BitsPerByte] ^= (byte)(1 << (Acb4000ErrorCheckConstants.BitsPerByte - 1 - position % Acb4000ErrorCheckConstants.BitsPerByte));
         }
     }
 
     private static uint[] CreateTable()
     {
-        var table = new uint[1 << C.BitsPerByte];
-        Crc32Msb.FillTable(table, C.Polynomial);
+        var table = new uint[1 << Acb4000ErrorCheckConstants.BitsPerByte];
+        Crc32Msb.FillTable(table, Acb4000ErrorCheckConstants.Polynomial);
         return table;
     }
 }

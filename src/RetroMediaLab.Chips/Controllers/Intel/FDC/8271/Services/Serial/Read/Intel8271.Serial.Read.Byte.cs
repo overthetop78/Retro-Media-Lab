@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 using SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase;
 
@@ -13,17 +13,17 @@ public sealed partial class Intel8271
         switch (_serialPhase)
         {
             case SerialPhase.Header:
-                if (_serialFieldOffset < C.FormatIdSize)
+                if (_serialFieldOffset < Intel8271Constants.FormatIdSize)
                 {
                     _serialHeader[_serialFieldOffset] = value;
-                    if (_command == C.ReadId && !SerialRequest(value)) return;
+                    if (_command == Intel8271Constants.ReadId && !SerialRequest(value)) return;
                 }
-                if (!SerialReading || ++_serialFieldOffset != C.FormatIdSize + C.CrcByteCount) return;
-                if (_serialCrc != 0) { Complete(C.IdCrc); return; }
-                if (_command == C.ReadId) { SerialNextSector(); return; }
+                if (!SerialReading || ++_serialFieldOffset != Intel8271Constants.FormatIdSize + Intel8271Constants.CrcByteCount) return;
+                if (_serialCrc != 0) { Complete(Intel8271Constants.IdCrc); return; }
+                if (_command == Intel8271Constants.ReadId) { SerialNextSector(); return; }
                 if (_serialHeader[0] != _parameters[0])
                 {
-                    if (_seekRetryCount == C.MaximumTrackRetries) { Complete(C.NotFound); return; }
+                    if (_seekRetryCount == Intel8271Constants.MaximumTrackRetries) { Complete(Intel8271Constants.NotFound); return; }
                     _seekRetryCount++;
                     StopSerialRead();
                     BeginPositioning();
@@ -37,7 +37,7 @@ public sealed partial class Intel8271
                 }
                 if (IsWriteCommand)
                 {
-                    _writeGapBits = C.Gap2Bytes * C.BitsPerByte;
+                    _writeGapBits = Intel8271Constants.Gap2Bytes * Intel8271Constants.BitsPerByte;
                     _serialPhase = SerialPhase.WriteGap;
                     _inSync = false;
                 }
@@ -70,9 +70,9 @@ public sealed partial class Intel8271
                 return;
             }
             case SerialPhase.DataCrc:
-                if (++_serialFieldOffset != C.CrcByteCount) return;
-                if (_serialCrc != 0 && !_serialSkipData) { Complete((byte)(C.DataCrc | _deletedResult)); return; }
-                if (_scanResult != 0 && _command is C.ScanData or C.ScanIncludingDeleted)
+                if (++_serialFieldOffset != Intel8271Constants.CrcByteCount) return;
+                if (_serialCrc != 0 && !_serialSkipData) { Complete((byte)(Intel8271Constants.DataCrc | _deletedResult)); return; }
+                if (_scanResult != 0 && _command is Intel8271Constants.ScanData or Intel8271Constants.ScanIncludingDeleted)
                     Complete((byte)(_scanResult | _deletedResult));
                 else SerialNextSector();
                 return;

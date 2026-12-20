@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Constants.Mos6551Constants;
+using Mos6551Constants = RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Constants.Mos6551Constants;
 
 namespace RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Services;
 
@@ -18,8 +18,8 @@ public sealed partial class Mos6551
     public void Advance(int ticks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(ticks);
-        if (_resetHeld || (!_enabled && _receiveStep == C.IdleReceive) || _crystalClock == 0) return;
-        _clockPhase += (long)ticks * _crystalClock * C.ClockEdgesPerPeriod;
+        if (_resetHeld || (!_enabled && _receiveStep == Mos6551Constants.IdleReceive) || _crystalClock == 0) return;
+        _clockPhase += (long)ticks * _crystalClock * Mos6551Constants.ClockEdgesPerPeriod;
         if (_clockPhase >= _clockPeriod) AdvanceClocks();
     }
 
@@ -56,11 +56,11 @@ public sealed partial class Mos6551
     public void AdvanceReceiveClock(int transitions)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(transitions);
-        var rising = transitions / C.ClockEdgesPerPeriod
-            + ((transitions & C.LeastSignificantBit) != 0 && !_externalReceiveClock ? C.LeastSignificantBit : 0);
-        if (!_internalReceiveClock && !_resetHeld && (_enabled || _receiveStep != C.IdleReceive))
+        var rising = transitions / Mos6551Constants.ClockEdgesPerPeriod
+            + ((transitions & Mos6551Constants.LeastSignificantBit) != 0 && !_externalReceiveClock ? Mos6551Constants.LeastSignificantBit : 0);
+        if (!_internalReceiveClock && !_resetHeld && (_enabled || _receiveStep != Mos6551Constants.IdleReceive))
             for (var edge = 0; edge < rising; edge++) ReceiveClock();
-        if ((transitions & C.LeastSignificantBit) != 0) _externalReceiveClock = !_externalReceiveClock;
+        if ((transitions & Mos6551Constants.LeastSignificantBit) != 0) _externalReceiveClock = !_externalReceiveClock;
     }
 
     private void InternalClock(bool high)

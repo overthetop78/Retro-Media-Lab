@@ -1,7 +1,7 @@
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
 
 /// <summary>Décodage interne AIC-010, manuel constructeur Rev B pages 11–25.</summary>
-public static class Aic010RegisterConstants
+internal static class Aic010RegisterConstants
 {
     public const byte EccControl = 0x71;
     public const byte MiddleSyndrome = 0x72;

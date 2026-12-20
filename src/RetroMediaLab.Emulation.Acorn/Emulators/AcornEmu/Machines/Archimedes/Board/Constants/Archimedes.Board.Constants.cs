@@ -54,6 +54,7 @@ internal static class ArchimedesBoardConstants
     internal const int FloppyBank = 1;
     internal const int SerialBank = 3;
     internal const int SerialRegisterMask = 3;
+    internal const byte SoundInterrupt = 0x02;
     internal const byte SerialInterrupt = 0x04;
     internal const byte HardDiskInterrupt = 0x08;
     internal const int HardDiskDrives = 2;

@@ -1,17 +1,17 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Contracts;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.UserPortPointerConstants;
+using UserPortPointerConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.UserPortPointerConstants;
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 
 internal sealed partial class UserPortPointer
 {
-    internal UserPortPointerState CaptureState() => new(C.StateVersion, _xMask, _yMask, _leftMask,
+    internal UserPortPointerState CaptureState() => new(UserPortPointerConstants.StateVersion, _xMask, _yMask, _leftMask,
         _middleMask, _rightMask, _x.CaptureState(), _y.CaptureState(), _lastInputTime, _sampleCycles,
         _hasInputTime, _phaseX, _phaseY, PortB, Time);
 
     internal void RestoreState(UserPortPointerState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.Version != C.StateVersion || state.XMask != _xMask || state.YMask != _yMask
+        if (state.Version != UserPortPointerConstants.StateVersion || state.XMask != _xMask || state.YMask != _yMask
             || state.LeftMask != _leftMask || state.MiddleMask != _middleMask || state.RightMask != _rightMask
             || state.Time < 0 || state.LastInputTime < 0 || state.SampleCycles <= 0)
             throw new ArgumentException(nameof(state));

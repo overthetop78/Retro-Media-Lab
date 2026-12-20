@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
+using Wd1770DriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Contracts;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
@@ -113,7 +113,7 @@ internal sealed partial class Wd1770Drive
         {
             var period = state.RevolutionPeriods is { } values
                 ? values[drive]
-                : C.RevolutionNanoseconds;
+                : Wd1770DriveConstants.RevolutionNanoseconds;
 
             if (period == 0
                 || state.Rotation[drive] >= period
@@ -196,7 +196,7 @@ internal sealed partial class Wd1770Drive
         if (state.WritingImageDrive is not null)
         {
             var period = state.WritePeriod == 0
-                ? C.RevolutionNanoseconds
+                ? Wd1770DriveConstants.RevolutionNanoseconds
                 : state.WritePeriod;
 
             if (!state.Chip.Writer.Gate
@@ -312,7 +312,7 @@ internal sealed partial class Wd1770Drive
         {
             Array.Fill(
                 _revolutionPeriods,
-                C.RevolutionNanoseconds);
+                Wd1770DriveConstants.RevolutionNanoseconds);
         }
 
         _cachedDrive = state.CachedDrive >= 0
@@ -335,7 +335,7 @@ internal sealed partial class Wd1770Drive
 
         _writePeriod = state.WritePeriod != 0
             ? state.WritePeriod
-            : C.RevolutionNanoseconds;
+            : Wd1770DriveConstants.RevolutionNanoseconds;
     }
 
     private int? FindStateImage(IEmulationDiskImage? image)

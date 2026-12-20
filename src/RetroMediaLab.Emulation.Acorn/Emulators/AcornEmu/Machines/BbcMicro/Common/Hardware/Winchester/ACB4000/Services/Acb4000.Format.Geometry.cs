@@ -1,5 +1,5 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
-using P = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
+using Acb4000FormatConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
+using Acb4000ParameterConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -23,14 +23,14 @@ public readonly record struct Acb4000FormatGeometry
         out Acb4000FormatGeometry geometry)
     {
         geometry = default;
-        if (!parameters.IsValid || interleaveHigh != C.RequiredInterleaveHighByte) return false;
-        var interleave = interleaveLow == 0 ? C.DefaultInterleave : interleaveLow;
-        var sequential = interleave == C.SequentialInterleave;
+        if (!parameters.IsValid || interleaveHigh != Acb4000FormatConstants.RequiredInterleaveHighByte) return false;
+        var interleave = interleaveLow == 0 ? Acb4000FormatConstants.DefaultInterleave : interleaveLow;
+        var sequential = interleave == Acb4000FormatConstants.SequentialInterleave;
         var sectors = parameters.BlockSize switch
         {
-            P.MinimumBlockSize => sequential ? C.SmallBlockSequentialSectors : C.SmallBlockInterleavedSectors,
-            P.MediumBlockSize => sequential ? C.MediumBlockSequentialSectors : C.MediumBlockInterleavedSectors,
-            P.MaximumBlockSize => C.LargeBlockSectors,
+            Acb4000ParameterConstants.MinimumBlockSize => sequential ? Acb4000FormatConstants.SmallBlockSequentialSectors : Acb4000FormatConstants.SmallBlockInterleavedSectors,
+            Acb4000ParameterConstants.MediumBlockSize => sequential ? Acb4000FormatConstants.MediumBlockSequentialSectors : Acb4000FormatConstants.MediumBlockInterleavedSectors,
+            Acb4000ParameterConstants.MaximumBlockSize => Acb4000FormatConstants.LargeBlockSectors,
             _ => 0
         };
         if (interleave >= sectors) return false;

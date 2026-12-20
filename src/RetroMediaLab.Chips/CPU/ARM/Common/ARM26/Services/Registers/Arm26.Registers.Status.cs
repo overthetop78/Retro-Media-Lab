@@ -1,5 +1,6 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -8,15 +9,15 @@ public sealed partial class CpuArm26
     private void SetStatus(uint value, bool deferBankReads = false)
     {
         var previous = Mode;
-        var allowed = previous == Arm26Mode.User ? C.FlagsMask : C.StatusMask;
+        var allowed = previous == Arm26Mode.User ? Arm26Constants.FlagsMask : Arm26Constants.StatusMask;
         var next = (_status & ~allowed) | (value & allowed);
-        if ((next & C.ModeMask) != (_status & C.ModeMask))
+        if ((next & Arm26Constants.ModeMask) != (_status & Arm26Constants.ModeMask))
         {
-            for (var register = C.FiqFirstBankedRegister; register < C.ProgramCounter; register++)
-                _banks[(int)PhysicalBank(register, previous), register - C.FiqFirstBankedRegister] = _registers[register];
+            for (var register = Arm26Constants.FiqFirstBankedRegister; register < Arm26Constants.ProgramCounter; register++)
+                _banks[(int)PhysicalBank(register, previous), register - Arm26Constants.FiqFirstBankedRegister] = _registers[register];
             _status = next;
-            for (var register = C.FiqFirstBankedRegister; register < C.ProgramCounter; register++)
-                _registers[register] = _banks[(int)PhysicalBank(register, Mode), register - C.FiqFirstBankedRegister];
+            for (var register = Arm26Constants.FiqFirstBankedRegister; register < Arm26Constants.ProgramCounter; register++)
+                _registers[register] = _banks[(int)PhysicalBank(register, Mode), register - Arm26Constants.FiqFirstBankedRegister];
             if (deferBankReads && model == Arm26Model.Arm2) _deferredOperandMode = previous;
         }
         else _status = next;
@@ -27,31 +28,31 @@ public sealed partial class CpuArm26
         // Une exception peut changer de mode depuis User, indépendamment des droits du programme.
         var previous = Mode;
         if (previous == mode) return;
-        for (var register = C.FiqFirstBankedRegister; register < C.ProgramCounter; register++)
-            _banks[(int)PhysicalBank(register, previous), register - C.FiqFirstBankedRegister] = _registers[register];
-        _status = (_status & ~C.ModeMask) | (uint)mode;
-        for (var register = C.FiqFirstBankedRegister; register < C.ProgramCounter; register++)
-            _registers[register] = _banks[(int)PhysicalBank(register, mode), register - C.FiqFirstBankedRegister];
+        for (var register = Arm26Constants.FiqFirstBankedRegister; register < Arm26Constants.ProgramCounter; register++)
+            _banks[(int)PhysicalBank(register, previous), register - Arm26Constants.FiqFirstBankedRegister] = _registers[register];
+        _status = (_status & ~Arm26Constants.ModeMask) | (uint)mode;
+        for (var register = Arm26Constants.FiqFirstBankedRegister; register < Arm26Constants.ProgramCounter; register++)
+            _registers[register] = _banks[(int)PhysicalBank(register, mode), register - Arm26Constants.FiqFirstBankedRegister];
     }
 
     private void SetNz(uint result)
     {
-        _status = (_status & ~(C.Negative | C.Zero)) | (result & C.Negative) | (result == 0 ? C.Zero : 0);
+        _status = (_status & ~(Arm26Constants.Negative | Arm26Constants.Zero)) | (result & Arm26Constants.Negative) | (result == 0 ? Arm26Constants.Zero : 0);
     }
 
     private void SetLogicalFlags(uint result, bool carry)
     {
-        _status = (_status & ~(C.Negative | C.Zero | C.Carry)) |
-            (result & C.Negative) | (result == 0 ? C.Zero : 0u) | (carry ? C.Carry : 0u);
+        _status = (_status & ~(Arm26Constants.Negative | Arm26Constants.Zero | Arm26Constants.Carry)) |
+            (result & Arm26Constants.Negative) | (result == 0 ? Arm26Constants.Zero : 0u) | (carry ? Arm26Constants.Carry : 0u);
     }
 
     private void SetArithmeticFlags(uint result, bool carry, bool overflow)
     {
-        _status = (_status & ~C.FlagsMask) | (result & C.Negative) |
-            (result == 0 ? C.Zero : 0u) | (carry ? C.Carry : 0u) | (overflow ? C.Overflow : 0u);
+        _status = (_status & ~Arm26Constants.FlagsMask) | (result & Arm26Constants.Negative) |
+            (result == 0 ? Arm26Constants.Zero : 0u) | (carry ? Arm26Constants.Carry : 0u) | (overflow ? Arm26Constants.Overflow : 0u);
     }
 
-    private void SetCarry(bool value) => _status = value ? _status | C.Carry : _status & ~C.Carry;
+    private void SetCarry(bool value) => _status = value ? _status | Arm26Constants.Carry : _status & ~Arm26Constants.Carry;
 
-    private void SetOverflow(bool value) => _status = value ? _status | C.Overflow : _status & ~C.Overflow;
+    private void SetOverflow(bool value) => _status = value ? _status | Arm26Constants.Overflow : _status & ~Arm26Constants.Overflow;
 }

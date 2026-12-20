@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 
@@ -16,11 +16,11 @@ public sealed partial class Intel8271
         switch (register)
         {
             case 0:
-                if ((_status & C.Busy) != 0) return; // Une commande pendant Busy est illégale selon Intel.
+                if ((_status & Intel8271Constants.Busy) != 0) return; // Une commande pendant Busy est illégale selon Intel.
                 if (!_parameterPending) _registerClockFraction = 0;
                 _bufferedCommand = value;
                 _commandPending = true;
-                SetStatus(C.Busy);
+                SetStatus(Intel8271Constants.Busy);
                 break;
             case 1:
                 if (!_commandPending && !_parameterPending) _registerClockFraction = 0;

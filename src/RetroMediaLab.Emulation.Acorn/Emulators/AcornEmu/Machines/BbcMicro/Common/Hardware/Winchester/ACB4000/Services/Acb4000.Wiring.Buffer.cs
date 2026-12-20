@@ -6,7 +6,6 @@ public sealed partial class Acb4000
     private readonly Aic250 _aic250;
     private readonly Acb4000WriteWiring _writeWiring;
     private readonly Aic300 _sequencerBuffer;
-    private Aic010Ecc _eccRegisters => _aic.Ecc;
     internal Aic010 Aic => _aic;
     internal Aic300 BufferController => _sequencerBuffer;
 
@@ -24,7 +23,7 @@ public sealed partial class Acb4000
         _sequencerBuffer.HostCycleChanged += ReceiveHostCycle;
         ReceivePeripheralCycle(_sequencerBuffer.PeripheralCyclePending, _sequencerBuffer.PeripheralCycleEpoch);
         ReceiveHostCycle(_sequencerBuffer.HostCyclePending, _sequencerBuffer.HostCycleEpoch);
-        _aic.Clocks.BufferClockFell += BufferClockFell;
+        _aic.BufferClockFell += BufferClockFell;
     }
 
     private void ReceivePeripheralCycle(bool pending, uint epoch)
@@ -43,7 +42,7 @@ public sealed partial class Acb4000
         UpdateBufferClockRequest();
     }
 
-    private void UpdateBufferClockRequest() => _aic.Clocks.SetBufferClockRequired(
+    private void UpdateBufferClockRequest() => _aic.SetBufferClockRequired(
         clockedTransfers && (peripheralAddressSampled || hostAddressSampled || peripheralCyclePending || hostCyclePending),
         clockedTransfers && peripheralCyclePending && !peripheralAddressSampled);
 
@@ -63,7 +62,7 @@ public sealed partial class Acb4000
         if (peripheralAddressSampled)
         {
             _sequencerBuffer.CompletePeripheralCycle();
-            _aic.Sequencer.PollBufferTransfers();
+            _aic.SequencerPollBufferTransfers();
             peripheralAddressSampled = false;
         }
         else if (hostAddressSampled)
@@ -73,7 +72,7 @@ public sealed partial class Acb4000
         }
         // The first edge samples the address, the next granted edge completes RAM.
         // Synchronous A retains priority over host B at this same edge.
-        if (_aic.Clocks.ClockB == false && peripheralCyclePending) peripheralAddressSampled = true;
+        if (_aic.ClockB == false && peripheralCyclePending) peripheralAddressSampled = true;
         else if (hostCyclePending) hostAddressSampled = true;
         UpdateBufferClockRequest();
     }

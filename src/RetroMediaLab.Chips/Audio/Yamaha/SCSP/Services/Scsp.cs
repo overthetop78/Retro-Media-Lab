@@ -1,5 +1,3 @@
-using RetroMediaLab.Chips.CPU.Motorola.M68000;
-
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
 public sealed partial class Scsp : IDisposable
@@ -10,16 +8,8 @@ public sealed partial class Scsp : IDisposable
     private readonly Scsp.Accurate? _accurate;
     public ScspEngine Engine { get; }
     public bool UseDspDynarec { get => _dsp.UseDynarec; set => _dsp.UseDynarec = value; }
-    public bool UseSoundCpuDynarec
-    {
-        get => _soundCpu.UseDynarec;
-        set => _soundCpu.UseDynarec = value;
-    }
     private readonly byte[] _soundRam = new byte[0x80000];
     private readonly Scsp.Dsp _dsp;
-    private readonly C68kInterface _soundCpu = new();
-    private bool _soundCpuRunning;
-    private int _savedSoundCpuCycles;
 
     private int _legacyNewCycles;
 

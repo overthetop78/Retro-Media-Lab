@@ -1,7 +1,7 @@
 using System.Numerics;
 using RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4020B.Interfaces;
-using RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4020B.Models;
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4020B.Constants.Cd4020BConstants;
+using RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4020B.Contracts;
+using Cd4020BConstants = RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4020B.Constants.Cd4020BConstants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4020B.Services;
 
@@ -10,7 +10,7 @@ namespace RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4020B.Services;
 /// Analogue/metastable behaviour outside the input timing constraints is not invented.</remarks>
 public sealed class Cd4020B : ICd4020B
 {
-    private readonly long[] _due = new long[C.Stages];
+    private readonly long[] _due = new long[Cd4020BConstants.Stages];
     private readonly long _firstStageDelay;
     private readonly long _stageDelay;
     private readonly long _resetDelay;
@@ -23,7 +23,7 @@ public sealed class Cd4020B : ICd4020B
     private ushort _targets;
     private ushort _resetting;
     private ushort _pending;
-    private ushort _observed = C.ExposedMask;
+    private ushort _observed = Cd4020BConstants.ExposedMask;
     private ushort _effectiveObserved;
     private long _next;
     private long _publishedNext;
@@ -36,7 +36,7 @@ public sealed class Cd4020B : ICd4020B
         ArgumentNullException.ThrowIfNull(timing);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clockFrequency);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(clockFrequency, timing.MaximumClockFrequency);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(initialStages, C.CounterMask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(initialStages, Cd4020BConstants.CounterMask);
         ClockFrequency = clockFrequency;
         Timing = timing;
         _levels = initialStages;
@@ -53,7 +53,7 @@ public sealed class Cd4020B : ICd4020B
     public bool ClockHigh => _clockHigh;
     public bool ResetHigh => _resetHigh;
     public ushort StageLevels => _levels;
-    public ushort OutputLevels => (ushort)(_levels & C.ExposedMask);
+    public ushort OutputLevels => (ushort)(_levels & Cd4020BConstants.ExposedMask);
     public long? NextEventNanoseconds => _next == 0 ? null : _next;
     public Action<long?>? NextEventNanosecondsChanged { get => _nextChanged; set => _nextChanged = value; }
     public Action<ushort, ushort>? OutputsChanged
@@ -64,7 +64,7 @@ public sealed class Cd4020B : ICd4020B
 
     public void SetObservedOutputs(ushort mask)
     {
-        if ((mask & ~C.ExposedMask) != 0) throw new ArgumentOutOfRangeException(nameof(mask));
+        if ((mask & ~Cd4020BConstants.ExposedMask) != 0) throw new ArgumentOutOfRangeException(nameof(mask));
         _observed = mask;
         _effectiveObserved = _outputsChanged is null ? (ushort)0 : mask;
     }
@@ -93,7 +93,7 @@ public sealed class Cd4020B : ICd4020B
         if (high)
         {
             // Cancel every counting transition; reset each actual stage independently.
-            for (var stage = 0; stage < C.Stages; stage++)
+            for (var stage = 0; stage < Cd4020BConstants.Stages; stage++)
                 _due[stage] = (_levels & (1 << stage)) != 0 ? due : 0;
             _pending = _levels;
             _resetting = _levels;
@@ -122,7 +122,7 @@ public sealed class Cd4020B : ICd4020B
                 Resolve(_next);
                 _next = FindDeadline();
                 var changed = (ushort)((previous ^ _levels) & _effectiveObserved);
-                if (changed != 0) _outputsChanged?.Invoke((ushort)(_levels & C.ExposedMask), changed);
+                if (changed != 0) _outputsChanged?.Invoke((ushort)(_levels & Cd4020BConstants.ExposedMask), changed);
             }
             _time = nanoseconds;
         }
@@ -145,7 +145,7 @@ public sealed class Cd4020B : ICd4020B
             var reset = (_resetting & mask) != 0;
             _resetting &= (ushort)~mask;
             _levels = (ushort)((_levels & ~mask) | (high ? mask : 0));
-            if (wasHigh && !high && !reset && !_resetHigh && stage + 1 < C.Stages)
+            if (wasHigh && !high && !reset && !_resetHigh && stage + 1 < Cd4020BConstants.Stages)
                 ScheduleToggle(stage + 1);
         }
     }
@@ -166,9 +166,9 @@ public sealed class Cd4020B : ICd4020B
     {
         ArgumentOutOfRangeException.ThrowIfNegative(clocks);
         if (_resolving || _clockHigh) throw new InvalidOperationException("Periods require CLK low outside a callback.");
-        if (C.NanosecondsPerSecond % ClockFrequency != 0)
+        if (Cd4020BConstants.NanosecondsPerSecond % ClockFrequency != 0)
             throw new InvalidOperationException("Use timed clock levels for fractional-nanosecond periods.");
-        var period = C.NanosecondsPerSecond / ClockFrequency;
+        var period = Cd4020BConstants.NanosecondsPerSecond / ClockFrequency;
         var half = period / 2;
         _ = checked(_time + checked(period * clocks));
         _ = checked(_clocks + clocks);
@@ -186,7 +186,7 @@ public sealed class Cd4020B : ICd4020B
                 if (stable > 0)
                 {
                     _clocks += stable;
-                    if (!_resetHigh) _levels = (ushort)((_levels + (stable & C.CounterMask)) & C.CounterMask);
+                    if (!_resetHigh) _levels = (ushort)((_levels + (stable & Cd4020BConstants.CounterMask)) & Cd4020BConstants.CounterMask);
                     _time = checked(_time + stable * period);
                     clocks -= stable;
                     continue;

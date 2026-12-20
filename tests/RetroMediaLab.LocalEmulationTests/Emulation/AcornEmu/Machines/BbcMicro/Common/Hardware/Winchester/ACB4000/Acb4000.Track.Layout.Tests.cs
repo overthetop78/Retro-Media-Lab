@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Contracts;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;

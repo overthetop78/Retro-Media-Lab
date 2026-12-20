@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS165.Constants.Sn74Ls165Constants;
+using Sn74Ls165Constants = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS165.Constants.Sn74Ls165Constants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS165.Services;
 
@@ -64,7 +64,7 @@ public sealed partial class Sn74Ls165
         if (periods == 0) return 0;
         var inputClocks = checked(_inputClockCount + periods);
         var shiftClocks = checked(_shiftClockCount + periods);
-        if (periods >= C.RegisterBits)
+        if (periods >= Sn74Ls165Constants.RegisterBits)
         {
             _register = _serialInput == true ? byte.MaxValue : (byte)0;
             _knownBits = _serialInput.HasValue ? byte.MaxValue : (byte)0;
@@ -85,25 +85,25 @@ public sealed partial class Sn74Ls165
     private void UpdateStableShiftDeadline()
     {
         _stableDeadlineValid = true;
-        var known = (_knownBits & C.LastStageMask) != 0;
-        var high = (_register & C.LastStageMask) != 0;
+        var known = (_knownBits & Sn74Ls165Constants.LastStageMask) != 0;
+        var high = (_register & Sn74Ls165Constants.LastStageMask) != 0;
         // Stages differing from QH: known stages differ from an unknown output;
         // otherwise either unknown stages or the opposite level cause a transition.
         var different = !known ? _knownBits
             : high ? ~_knownBits | ~_register : ~_knownBits | _register;
-        var prefix = StablePrefixDecoder[different & (C.LastStageMask - 1)];
-        if (prefix != C.RegisterBits - 1) { _stableShifts = prefix; return; }
+        var prefix = StablePrefixDecoder[different & (Sn74Ls165Constants.LastStageMask - 1)];
+        if (prefix != Sn74Ls165Constants.RegisterBits - 1) { _stableShifts = prefix; return; }
         _stableShifts = known == _serialInput.HasValue
             && (!known || high == _serialInput.GetValueOrDefault()) ? int.MaxValue : prefix;
     }
 
     private static byte[] CreateStablePrefixDecoder()
     {
-        var decoder = new byte[C.LastStageMask];
-        decoder[0] = C.RegisterBits - 1;
-        for (var bit = 0; bit < C.RegisterBits - 1; bit++)
+        var decoder = new byte[Sn74Ls165Constants.LastStageMask];
+        decoder[0] = Sn74Ls165Constants.RegisterBits - 1;
+        for (var bit = 0; bit < Sn74Ls165Constants.RegisterBits - 1; bit++)
             for (var mask = 1 << bit; mask < 1 << (bit + 1); mask++)
-                decoder[mask] = (byte)(C.RegisterBits - 2 - bit);
+                decoder[mask] = (byte)(Sn74Ls165Constants.RegisterBits - 2 - bit);
         return decoder;
     }
 }

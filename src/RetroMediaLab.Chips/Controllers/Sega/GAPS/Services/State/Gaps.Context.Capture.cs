@@ -1,5 +1,4 @@
 using System.IO;
-using RetroMediaLab.Chips.Network.Realtek.RTL8139;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.GAPS;
 

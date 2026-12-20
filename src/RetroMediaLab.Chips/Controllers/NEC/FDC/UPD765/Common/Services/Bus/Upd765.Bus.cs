@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -24,7 +24,7 @@ public abstract partial class Upd765
     /// Cette API reçoit true lorsqu'elles sont actives. Les accès aux registres sont
     /// acquittés à la fin du strobe, sans dupliquer l'opération si celui-ci est étiré.</remarks>
     public void SetBus(bool selected, bool read, bool write, bool dataRegister,
-        bool dmaAcknowledge = false, byte value = C.OpenBus)
+        bool dmaAcknowledge = false, byte value = Upd765Constants.OpenBus)
     {
         if (_resetAsserted) { ResetBus(); return; }
         uint generation = _generation;
@@ -90,7 +90,7 @@ public abstract partial class Upd765
 
     private void BeginBusRead()
     {
-        _busReadValue = C.OpenBus;
+        _busReadValue = Upd765Constants.OpenBus;
         _busReadAccess = Upd765BusAccess.None;
         if (!_busDataRegister) { _busReadAccess = Upd765BusAccess.Status; return; }
         if (PowerClockStopped) return;
@@ -120,7 +120,7 @@ public abstract partial class Upd765
     {
         _busReading = _busWriting = _busDma = _busDataRegister = false;
         _busReadAccess = Upd765BusAccess.None;
-        _busReadValue = _busWriteValue = C.OpenBus;
+        _busReadValue = _busWriteValue = Upd765Constants.OpenBus;
         _busReadOffset = 0;
     }
 }

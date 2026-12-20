@@ -1,5 +1,4 @@
-using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using RetroMediaLab.Chips.CPU.ARM.ARM250.Modules.VLSI.MEMC.Common.Enums;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Interfaces;
 using RetroMediaLab.Emulation.HardDisks;
 using ArchimedesFunctions = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Functions.ArchimedesMachineFunctions;
@@ -107,7 +106,7 @@ internal static partial class Arm26MachineFunctions
         _ => throw new ArgumentOutOfRangeException(nameof(configuration))
     };
 
-    internal static Arm26Model Processor(MachineConfiguration configuration) => configuration.Model switch
+    internal static HardwareCpu Processor(MachineConfiguration configuration) => configuration.Model switch
     {
         MachineModel.AcornArchimedes => ArchimedesFunctions.Processor(configuration),
         MachineModel.AcornA3000 => A3000Functions.Processor(configuration),

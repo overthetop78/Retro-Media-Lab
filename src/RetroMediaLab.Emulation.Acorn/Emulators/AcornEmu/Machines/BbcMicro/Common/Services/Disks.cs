@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.DiskConstants;
+using DiskConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.DiskConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 
@@ -9,7 +9,7 @@ internal sealed partial class Disks
 {
     private readonly bool _enabled;
     private readonly bool _wd1770;
-    private readonly IEmulationDiskImage?[] _images = new IEmulationDiskImage?[C.DriveCount];
+    private readonly IEmulationDiskImage?[] _images = new IEmulationDiskImage?[DiskConstants.DriveCount];
     private readonly int[] _speeds = [100, 100];
     private readonly Intel8271? _controller;
     private readonly Intel8271Drive? _intelDrive;
@@ -31,9 +31,9 @@ internal sealed partial class Disks
         }
         else
         {
-            _controller = new(C.IntelOwnerClock, C.IntelChipClock);
-            _intelDrive = new(_controller, index => _images[index], C.IntelOwnerClock, C.IntelChipClock,
-                static output => (output & C.IntelSideSelect) != 0 ? 1 : 0);
+            _controller = new(DiskConstants.IntelOwnerClock, DiskConstants.IntelChipClock);
+            _intelDrive = new(_controller, index => _images[index], DiskConstants.IntelOwnerClock, DiskConstants.IntelChipClock,
+                static output => (output & DiskConstants.IntelSideSelect) != 0 ? 1 : 0);
             _controller.NmiChanged = SetNmi;
             SetNmi(_controller.Nmi);
         }
@@ -87,13 +87,13 @@ internal sealed partial class Disks
     internal long WrittenBytes(int drive) => !_enabled ? 0 : _wd1770 ? _wd!.WrittenBytes(drive) : _controller!.WrittenBytes(drive);
     internal void SetSpeed(int drive, int percent)
     {
-        if (drive is < 0 or >= C.DriveCount || percent < 0) throw new ArgumentOutOfRangeException(nameof(drive));
+        if (drive is < 0 or >= DiskConstants.DriveCount || percent < 0) throw new ArgumentOutOfRangeException(nameof(drive));
         _speeds[drive] = percent;
     }
     internal bool Writing(int drive) => _enabled && (_wd1770 ? _wd!.Selected && _wd.Drive == drive && _wd.Writing : _controller!.ActiveDrive == drive && _controller.Writing);
     internal void Attach(int drive, IEmulationDiskImage? image)
     {
-        if (drive < 0 || drive >= C.DriveCount) throw new ArgumentOutOfRangeException(nameof(drive));
+        if (drive < 0 || drive >= DiskConstants.DriveCount) throw new ArgumentOutOfRangeException(nameof(drive));
         if (!_enabled && image is not null) throw new InvalidOperationException("The disk interface is not installed.");
         if (_enabled)
         {

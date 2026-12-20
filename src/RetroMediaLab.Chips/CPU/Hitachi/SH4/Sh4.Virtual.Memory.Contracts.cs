@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-public static partial class Sh4VirtualMemory
+internal static partial class Sh4VirtualMemory
 {
     private const nuint CodeCacheAlignment = 4096;
 
@@ -28,18 +28,6 @@ public static partial class Sh4VirtualMemory
         throw new PlatformNotSupportedException("Unknown platform for dynarec code cache declaration.");
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct Mapping
-    {
-        public ulong StartAddress;
-        public ulong EndAddress;
-        public ulong MemoryOffset;
-        public ulong MemorySize;
-
-        [MarshalAs(UnmanagedType.U1)]
-        public bool AllowWrites;
-    }
-
     public static bool Initialize(ref nuint virtualMemoryBase, ref nuint controlBlock, nuint ramSize) =>
         OperatingSystem.IsWindows()
             ? InitializeWindows(ref virtualMemoryBase, ref controlBlock, ramSize)
@@ -61,7 +49,7 @@ public static partial class Sh4VirtualMemory
             AllocateOnDemandPagePosix(address, size);
     }
 
-    public static void CreateMappings(ReadOnlySpan<Mapping> mappings)
+    public static void CreateMappings(ReadOnlySpan<Sh4Machine.MemoryMapping> mappings)
     {
         if (OperatingSystem.IsWindows())
             CreateMappingsWindows(mappings);

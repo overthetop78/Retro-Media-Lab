@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Contracts;
-using C = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
+using Cpu6502Constants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
 
 namespace RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 
@@ -8,7 +8,7 @@ public partial class Cpu6502
     /// <summary>Capture aussi les instructions suspendues, fronts en attente et phases de l'oscillateur.</summary>
     public Cpu6502State CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = Cpu6502Constants.StateFormatVersion,
         Variant = Variant,
         ClockFrequency = ClockFrequency,
         SamplesDataEnable = _samplesDataEnable,
@@ -99,7 +99,7 @@ public partial class Cpu6502
     public void RestoreState(Cpu6502State state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.FormatVersion != C.StateFormatVersion || state.Variant != Variant || state.ClockFrequency != ClockFrequency
+        if (state.FormatVersion != Cpu6502Constants.StateFormatVersion || state.Variant != Variant || state.ClockFrequency != ClockFrequency
             || state.SamplesDataEnable != _samplesDataEnable || state.PublishesSync != _publishesSync)
             throw new ArgumentException(nameof(state));
         InvalidatePortable6502();

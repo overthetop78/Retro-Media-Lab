@@ -12,7 +12,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="RetroMediaLab.Chips.Tests" />
     <InternalsVisibleTo Include="RetroMediaLab.LocalEmulationTests" />
-    <InternalsVisibleTo Include="retromedialab.emulation.acorn" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Glslang.NET" Version="1.2.0" />

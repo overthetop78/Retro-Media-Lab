@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums;
 
-public enum Hd63463Command : byte
+internal enum Hd63463Command : byte
 {
     Recall = 0x08,
     Polling = 0x10,

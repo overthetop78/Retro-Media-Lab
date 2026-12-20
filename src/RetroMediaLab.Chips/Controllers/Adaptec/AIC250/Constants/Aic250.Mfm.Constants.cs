@@ -1,5 +1,5 @@
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
-public static class Aic250MfmConstants
+internal static class Aic250MfmConstants
 {
     public const int BitsPerByte = 8;
     public const int CellsPerBit = 2;

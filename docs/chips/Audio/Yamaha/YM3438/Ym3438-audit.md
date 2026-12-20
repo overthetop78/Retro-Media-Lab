@@ -1,4 +1,4 @@
-﻿# **Audit YM3438 — RML C#**
+# **Audit YM3438 — RML C#**
 
 **Branche :** `osd-support`\
 **Sources :** [RetroMediaLab.Chips/Audio/Yamaha/YM3438](https://github.com/overthetop78/Retro-Media-Lab/tree/osd-support/src/RetroMediaLab.Chips/Audio/Yamaha/YM3438?utm_source=chatgpt.com)
@@ -83,7 +83,7 @@ Dans `SoundUnit.EnsureFm()`, supprimer ensuite le reset d'initialisation redonda
 
 ### **2.2. Réinitialisation de l'accumulateur SegaEmu**
 
-**Fichier :** `SoundUnit.cs`\
+**Fichier :** `Sound.Unit.cs`\
 **Méthode :** `ResetFm()`
 
 Comme précédemment avec le YM2413 Cycle, le reset du circuit ne réinitialise pas l'accumulateur externe.
@@ -259,7 +259,7 @@ Appliquer dans les deux branches concernées.
 
 ### **3.7. Optimiser l'accumulation stéréo dans SegaEmu**
 
-**Fichier :** `SoundUnit.cs`\
+**Fichier :** `Sound.Unit.cs`\
 **Méthode :** `UpdateYm3438()`
 
 Le code actuel stocke 48 valeurs, puis les reparcourt toutes les 24 étapes.
@@ -301,7 +301,7 @@ private void UpdateYm3438(Span<int> buffer, int length)
 }
 ```
 
-Adapter le reset et `SoundUnit.Context.cs` en conservant la taille historique des contextes.
+Adapter le reset et `Sound.Unit.Context.cs` en conservant la taille historique des contextes.
 
 À la restauration, reconstruire les deux sommes depuis les échantillons correspondant aux cycles déjà accumulés. À la sauvegarde, répartir les sommes dans les anciens emplacements `short`, sans troncature.
 

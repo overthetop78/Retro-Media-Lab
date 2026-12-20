@@ -1,12 +1,12 @@
 using System.Buffers.Binary;
 using System.IO;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
 public abstract partial class Upd765
 {
-    public int ContextSize => checked(C.ContextFixedSize + _drives.ContextInterruptBytes);
+    public int ContextSize => checked(Upd765Constants.ContextFixedSize + _drives.ContextInterruptBytes);
 
     public byte[] SaveContext()
     {
@@ -20,14 +20,14 @@ public abstract partial class Upd765
         if (destination.Length < ContextSize)
             throw new ArgumentException("The destination is too small for the UPD765 context.", nameof(destination));
         var writer = new Upd765ContextWriter(destination);
-        writer.Write(C.ContextSignature);
+        writer.Write(Upd765Constants.ContextSignature);
         WriteContext(ref writer);
     }
 
     public bool CanLoadContext(ReadOnlySpan<byte> context)
     {
-        if (context.Length < C.ContextFixedSize ||
-            BinaryPrimitives.ReadUInt32LittleEndian(context) != C.ContextSignature)
+        if (context.Length < Upd765Constants.ContextFixedSize ||
+            BinaryPrimitives.ReadUInt32LittleEndian(context) != Upd765Constants.ContextSignature)
             return false;
         try { ParseContext(context); return true; }
         catch (InvalidDataException) { return false; }
@@ -46,7 +46,7 @@ public abstract partial class Upd765
     private ContextState ParseContext(ReadOnlySpan<byte> context)
     {
         var reader = new Upd765ContextReader(context);
-        if (reader.ReadUInt32() != C.ContextSignature)
+        if (reader.ReadUInt32() != Upd765Constants.ContextSignature)
             throw new InvalidDataException("Unsupported UPD765 context format.");
         var state = ReadContext(ref reader);
         if (reader.Remaining != 0)

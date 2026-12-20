@@ -1,5 +1,6 @@
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Constants.AtomConstants;
-using V = RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Constants.AtomVideoConstants;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Hardware.Video.Services;
+using AtomConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Constants.AtomConstants;
+using AtomVideoConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Hardware.Video.Constants.AtomVideoConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services;
 
@@ -73,9 +74,9 @@ internal sealed partial class AtomMachine
     {
         // Tick précède le transfert CPU : la RAM et les entrées de contrôle restent
         // stables pendant ces CLK fournis, avec les vraies prises DD/FS du récepteur.
-        _videoPhase += V.CharacterClock;
-        var clocks = _videoPhase / C.CpuClock;
-        _videoPhase -= clocks * C.CpuClock;
+        _videoPhase += AtomVideoConstants.CharacterClock;
+        var clocks = _videoPhase / AtomConstants.CpuClock;
+        _videoPhase -= clocks * AtomConstants.CpuClock;
         if (GroupVideoClocks) _video.AdvanceClocks(clocks);
         else for (var clock = 0; clock < clocks; clock++) _video.Tick();
     }

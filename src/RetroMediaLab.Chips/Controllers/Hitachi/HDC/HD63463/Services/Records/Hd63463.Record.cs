@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Stage = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463RecordStage;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
@@ -6,7 +6,7 @@ namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 /// <summary>Le champ DATA traverse deux RAM de 256 octets, indépendamment de sa longueur RL.</summary>
 public sealed partial class Hd63463
 {
-    private readonly bool[] _readyBuffers = new bool[C.BufferCount];
+    private readonly bool[] _readyBuffers = new bool[Hd63463Constants.BufferCount];
 
     private int _recordOffset;
 
@@ -47,10 +47,10 @@ public sealed partial class Hd63463
     private void BeginRecordCommand()
     {
         _recordStage = Stage.Preparing;
-        _status |= C.Busy;
-        _activity = Math.Max(1, _clock / C.MillisecondsPerSecond * C.ActivityMilliseconds);
+        _status |= Hd63463Constants.Busy;
+        _activity = Math.Max(1, _clock / Hd63463Constants.MillisecondsPerSecond * Hd63463Constants.ActivityMilliseconds);
         var latency = Writing ? _writeLatencies[_unit] : _latencies[_unit];
-        _delay = Delay(latency * C.MillisecondsPerSecond);
+        _delay = Delay(latency * Hd63463Constants.MillisecondsPerSecond);
         UpdateInterrupt();
     }
 }

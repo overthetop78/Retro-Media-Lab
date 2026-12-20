@@ -1,4 +1,4 @@
-using N = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186JitConstants;
+using Cpu80186JitConstants = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186JitConstants;
 using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
 
 namespace RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
@@ -17,7 +17,7 @@ public sealed partial class Cpu80186 : IDisposable
             ObjectDisposedException.ThrowIf(_portable80186Disposed, this);
             _portable80186Frontend?.AssertCanDispose();
             if (value && !Native.Platform.IsSupported)
-                throw new PlatformNotSupportedException(N.StateError);
+                throw new PlatformNotSupportedException(Cpu80186JitConstants.StateError);
             _portable80186Enabled = value;
             AbandonPortable80186();
         }

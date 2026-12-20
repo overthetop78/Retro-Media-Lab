@@ -6,13 +6,13 @@ public sealed partial class Scsp
 {
     public Span<byte> DmaSoundRam => _soundRam;
 
-    public void NotifyDmaSoundRamWrite(uint address, uint length) => _soundCpu.WriteNotify(address, length);
+    public void NotifyDmaSoundRamWrite(uint address, uint length) => NotifySoundMemoryWrite(address, length);
 
     public byte SoundRamReadByte(uint address)
     {
         if (_useScsp2)
         {
-            address &= SoundCpuRamMask;
+            address &= SoundRamMask;
             return ReadByteWordSwapped(_soundRam, address);
         }
 
@@ -30,9 +30,9 @@ public sealed partial class Scsp
     {
         if (_useScsp2)
         {
-            address &= SoundCpuRamMask;
+            address &= SoundRamMask;
             WriteByteWordSwapped(_soundRam, address, value);
-            _soundCpu.WriteNotify(address, 1);
+            NotifySoundMemoryWrite(address, 1);
             return;
         }
 
@@ -44,14 +44,14 @@ public sealed partial class Scsp
             return;
 
         WriteByteWordSwapped(_soundRam, address, value);
-        _soundCpu.WriteNotify(address, 1);
+        NotifySoundMemoryWrite(address, 1);
     }
 
     public ushort SoundRamReadWord(uint address)
     {
         if (_useScsp2)
         {
-            address &= SoundCpuRamMask;
+            address &= SoundRamMask;
             return ReadWordWordSwapped(_soundRam, address);
         }
 
@@ -69,9 +69,9 @@ public sealed partial class Scsp
     {
         if (_useScsp2)
         {
-            address &= SoundCpuRamMask;
+            address &= SoundRamMask;
             WriteWordWordSwapped(_soundRam, address, value);
-            _soundCpu.WriteNotify(address, 2);
+            NotifySoundMemoryWrite(address, 2);
             return;
         }
 
@@ -83,14 +83,14 @@ public sealed partial class Scsp
             return;
 
         WriteWordWordSwapped(_soundRam, address, value);
-        _soundCpu.WriteNotify(address, 2);
+        NotifySoundMemoryWrite(address, 2);
     }
 
     public uint SoundRamReadLong(uint address)
     {
         if (_useScsp2)
         {
-            address &= SoundCpuRamMask;
+            address &= SoundRamMask;
             return ReadLongWordSwapped(_soundRam, address);
         }
 
@@ -108,9 +108,9 @@ public sealed partial class Scsp
     {
         if (_useScsp2)
         {
-            address &= SoundCpuRamMask;
+            address &= SoundRamMask;
             WriteLongWordSwapped(_soundRam, address, value);
-            _soundCpu.WriteNotify(address, 4);
+            NotifySoundMemoryWrite(address, 4);
             return;
         }
 
@@ -122,7 +122,7 @@ public sealed partial class Scsp
             return;
 
         WriteLongWordSwapped(_soundRam, address, value);
-        _soundCpu.WriteNotify(address, 4);
+        NotifySoundMemoryWrite(address, 4);
     }
 
 }

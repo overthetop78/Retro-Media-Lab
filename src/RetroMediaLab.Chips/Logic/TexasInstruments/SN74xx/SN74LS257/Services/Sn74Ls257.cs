@@ -3,7 +3,7 @@ using RetroMediaLab.Chips.Logic.Common.Enums;
 using RetroMediaLab.Chips.Logic.Common.Services;
 using RetroMediaLab.Chips.Logic.Common.Interfaces;
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS257.Interfaces;
-using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS257.Models;
+using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS257.Contracts;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS257.Services;
 

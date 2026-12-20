@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using Port = RetroMediaLab.Chips.CPU.ARM.ARM250.Interfaces.IArm250Memory;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;

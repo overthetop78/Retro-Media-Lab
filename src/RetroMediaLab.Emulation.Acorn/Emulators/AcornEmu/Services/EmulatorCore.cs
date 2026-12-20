@@ -1,7 +1,6 @@
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Common.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
-using S = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
+using EmulationMechanicalSoundConstants = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
 using System.IO;
 using CommonCoreHostFunctions = RetroMediaLab.Emulation.Acorn.Common.Functions.CoreHostFunctions;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
@@ -50,7 +49,7 @@ internal sealed partial class EmulatorCore : IEmulatorCore, IEmulatorTapeTranspo
     private IReadOnlyDictionary<string, string>? _mountedTapeParameters;
     private Dictionary<string, string> _runtimeOptions = new(StringComparer.Ordinal);
     private IEmulationDriveMechanics? _tapeMechanics;
-    private string _tapeSoundOperation = S.None;
+    private string _tapeSoundOperation = EmulationMechanicalSoundConstants.None;
     public Emulator Emulator => Emulator.AcornEmu;
     public string CoreName => EmulatorConstants.Name;
     public string CoreVersion => EmulatorConstants.Version;
@@ -102,8 +101,8 @@ internal sealed partial class EmulatorCore : IEmulatorCore, IEmulatorTapeTranspo
         var transport = machine.TapeTransport ?? throw new NotSupportedException();
         if (command != EmulationTapeCommand.Record) SaveMediaChanges(EmulationMediaSlot.Tape0);
         transport.ExecuteTape(command);
-        if (command == EmulationTapeCommand.Stop) SetTapeSoundEvent(S.Stop);
-        else if (command == EmulationTapeCommand.Pause) SetTapeSoundEvent(S.Pause);
+        if (command == EmulationTapeCommand.Stop) SetTapeSoundEvent(EmulationMechanicalSoundConstants.Stop);
+        else if (command == EmulationTapeCommand.Pause) SetTapeSoundEvent(EmulationMechanicalSoundConstants.Pause);
     }
 
     private string? _nonvolatilePath;
@@ -131,7 +130,7 @@ internal sealed partial class EmulatorCore : IEmulatorCore, IEmulatorTapeTranspo
         _runtimeOptions = new(configuration.Options, StringComparer.Ordinal);
         _tapePcm = EmulationTapePcmSettings.Read(configuration.Options);
         _machine.ConfigureTape(_tapeSettings);
-        _tapeMechanics = CommonCoreHostFunctions.MediaProcessing.CreateDriveMechanics(S.Tape, hostAudio: true);
+        _tapeMechanics = CommonCoreHostFunctions.MediaProcessing.CreateDriveMechanics(EmulationMechanicalSoundConstants.Tape, hostAudio: true);
         _tapeMechanics.Configure(null, _tapeSettings.MechanicalVolumePercent, false);
         if (_machine.TapeTransport is { } transport) transport.ActivityChanged += OnTapeActivityChanged;
         ConfigureDisks(configuration);
@@ -169,7 +168,7 @@ internal sealed partial class EmulatorCore : IEmulatorCore, IEmulatorTapeTranspo
         LatestVideoFrame = new VideoFrame(image, width, height, width * _definition.BytesPerPixel, _definition.PixelFormat, _definition.AspectRatio, ++_sequence, TimeSpan.FromSeconds(_videoTimeSeconds))
         {
             ScanMode = machine.VideoScanMode,
-            SegmentLevels = (machine as AcornSystemMachine)?.SegmentLevels
+            SegmentLevels = machine.SegmentLevels
         };
         var samples = machine.DrainAudio();
         var layout = machine.AudioChannelLayout;
@@ -226,7 +225,7 @@ internal sealed partial class EmulatorCore : IEmulatorCore, IEmulatorTapeTranspo
         (_machine ?? throw new InvalidOperationException()).InsertTape(signal, !media.IsReadOnly && BbcMicroTapeFunctions.RecordingExtensions.Contains(Path.GetExtension(media.Path), StringComparer.OrdinalIgnoreCase));
         _tapePath = media.Path;
         _mountedTapeParameters = parameters;
-        SetTapeSoundEvent(S.Insert);
+        SetTapeSoundEvent(EmulationMechanicalSoundConstants.Insert);
     }
     public void EjectMedia(EmulationMediaSlot slot)
     {
@@ -234,7 +233,7 @@ internal sealed partial class EmulatorCore : IEmulatorCore, IEmulatorTapeTranspo
         if (slot.Category == EmulationMediaCategory.HardDisk) { EjectHardDisk(slot.Index); return; }
         if (slot != EmulationMediaSlot.Tape0) throw new ArgumentOutOfRangeException(nameof(slot));
         SaveMediaChanges(slot);
-        _machine?.EjectTape(); _tapePath = null; SetTapeSoundEvent(S.Eject);
+        _machine?.EjectTape(); _tapePath = null; SetTapeSoundEvent(EmulationMechanicalSoundConstants.Eject);
     }
     public void SelectDisk(int index) => throw new NotSupportedException();
     public void SetOption(string key, string value)

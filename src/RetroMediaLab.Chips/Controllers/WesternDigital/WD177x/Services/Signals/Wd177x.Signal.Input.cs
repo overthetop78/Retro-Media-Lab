@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums;
 using Phase = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums.Wd177xPhase;
-using C = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
+using Wd177xConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
 
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
 
@@ -28,7 +28,7 @@ public sealed partial class Wd177x
             return;
 
         if (_phase >= Phase.SearchId && CommandWrites)
-            Complete(C.WriteProtected);
+            Complete(Wd177xConstants.WriteProtected);
     }
     public void SetReset(bool active)
     {
@@ -41,10 +41,10 @@ public sealed partial class Wd177x
         _index = active;
         if (!rising || _reset) return;
         if (_forceIndex) SetInterrupts(true, _drq);
-        if (_motor && ++_motorIndexes >= C.SpinUpIndexes) _spinComplete = true;
+        if (_motor && ++_motorIndexes >= Wd177xConstants.SpinUpIndexes) _spinComplete = true;
         if (_phase == Phase.Idle)
         {
-            if (_motor && ++_idleIndexes >= C.MotorOffIndexes)
+            if (_motor && ++_idleIndexes >= Wd177xConstants.MotorOffIndexes)
             {
                 _motor = false;
                 PublishDriveSignals();
@@ -53,7 +53,7 @@ public sealed partial class Wd177x
         }
         if (_phase == Phase.SpinUp)
         {
-            if (++_spinIndexes == C.SpinUpIndexes) Dispatch();
+            if (++_spinIndexes == Wd177xConstants.SpinUpIndexes) Dispatch();
             return;
         }
         if (_phase == Phase.WaitReadTrack) { _reader.Reset(readTrack: true); _phase = Phase.ReadTrack; return; }
@@ -68,6 +68,6 @@ public sealed partial class Wd177x
         }
         if (_phase == Phase.WriteTrack) { Complete(); return; }
         if (_phase is Phase.SearchId or Phase.ReadId or Phase.SearchData)
-            if (++_searchIndexes >= (_verify ? C.VerifyIndexes : C.SearchIndexes)) Complete(C.NotFound);
+            if (++_searchIndexes >= (_verify ? Wd177xConstants.VerifyIndexes : Wd177xConstants.SearchIndexes)) Complete(Wd177xConstants.NotFound);
     }
 }

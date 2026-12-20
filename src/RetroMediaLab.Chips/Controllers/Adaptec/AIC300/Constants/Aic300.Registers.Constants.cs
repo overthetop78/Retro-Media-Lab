@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants;
 
-public static class Aic300RegisterConstants
+internal static class Aic300RegisterConstants
 {
     public const byte HostData = 0x50;
     public const byte HostInterfaceControl = 0x52;

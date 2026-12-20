@@ -1,5 +1,6 @@
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDeviceType;
 
 
@@ -7,7 +8,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
 internal static partial class MapleSettings
 {
-    static MapleSettings() => PvrMachineLink.BindPointingInput(
+    static MapleSettings() => HollyChip.GraphicsBindPointingInput(
         static port => MainDevices[port] == MapleDeviceType.LightGun,
         static port => (MapleConfiguration.InputState[port].AbsolutePosition.X,
             MapleConfiguration.InputState[port].AbsolutePosition.Y),

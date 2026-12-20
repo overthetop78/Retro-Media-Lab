@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Enums;
-using RetroMediaLab.Chips.CPU.Common.Enums;
+using RetroMediaLab.Chips.CPU.Common.Contracts;
 using RetroMediaLab.Chips.CPU.Common.Interfaces;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 using BbcKeyboard = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services.Keyboard;

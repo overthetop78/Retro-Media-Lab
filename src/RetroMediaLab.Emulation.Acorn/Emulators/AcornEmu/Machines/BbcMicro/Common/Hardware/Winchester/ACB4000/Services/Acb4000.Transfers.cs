@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
+using Acb4000Constants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -11,13 +11,13 @@ public sealed partial class Acb4000
 
     private void BeginPhysicalRead(bool verify)
     {
-        if (!AddressAvailable()) { Complete(C.IllegalAddress, true); return; }
+        if (!AddressAvailable()) { Complete(Acb4000Constants.IllegalAddress, true); return; }
         try
         {
             var offset = (long)_address * BlockSize;
             BeginPositioning(offset, verify ? Acb4000PositioningPurpose.Verify : Acb4000PositioningPurpose.Read);
         }
-        catch (Exception error) when (StorageFailure(error)) { Complete(C.UncorrectableData, true); }
+        catch (Exception error) when (StorageFailure(error)) { Complete(Acb4000Constants.UncorrectableData, true); }
     }
 
     private void StartReadChannel(bool verify)
@@ -28,7 +28,7 @@ public sealed partial class Acb4000
         _readAttempts = 0;
         _matchingReadId = false;
         _verifying = verify;
-        _readError = C.NoSense;
+        _readError = Acb4000Constants.NoSense;
         SetStage(Acb4000Stage.Read);
         if (_translating) BeginTranslationRead();
         else _searchDeadline.BeginFollowingFieldWait();
@@ -37,7 +37,7 @@ public sealed partial class Acb4000
     private void EndReadTransfer()
     {
         if (!_readingDisk) { Complete(); return; }
-        if (_readError != C.NoSense) { Complete(_readError, true); return; }
+        if (_readError != Acb4000Constants.NoSense) { Complete(_readError, true); return; }
         if (--RemainingBlocks == 0) { Complete(); return; }
         if (!AdvanceAddress()) return;
         ReadBlock();
@@ -51,7 +51,7 @@ public sealed partial class Acb4000
         if (_code == Acb4000CommandCode.ModeSelect) { EndModeSelect(); return; }
         if (_code == Acb4000CommandCode.Format) { ContinueFormatDefects(); return; }
         if (!_writingDisk) { Complete(); return; }
-        if (_driveWriteFault) { Complete(C.WriteFault, true); return; }
+        if (_driveWriteFault) { Complete(Acb4000Constants.WriteFault, true); return; }
         BeginPositioning((long)_address * BlockSize, Acb4000PositioningPurpose.Write);
     }
 
@@ -74,9 +74,9 @@ public sealed partial class Acb4000
     private bool CheckWriteDrive()
     {
         if (!ReferenceEquals(Drive, _writeDrive) || !_driveReady[Unit])
-        { _writeChannel.Reset(); Complete(C.NotReady); return false; }
+        { _writeChannel.Reset(); Complete(Acb4000Constants.NotReady); return false; }
         if (_driveWriteFault || _writeDrive!.IsReadOnly)
-        { _writeChannel.Reset(); Complete(C.WriteFault, true); return false; }
+        { _writeChannel.Reset(); Complete(Acb4000Constants.WriteFault, true); return false; }
         return true;
     }
 
@@ -100,7 +100,7 @@ public sealed partial class Acb4000
             return false;
         }
         if (!AdvanceAddress()) return false;
-        if (!AddressAvailable()) { Complete(C.IllegalAddress, true); return false; }
+        if (!AddressAvailable()) { Complete(Acb4000Constants.IllegalAddress, true); return false; }
         Receive(BlockSize);
         return false;
     }
@@ -109,7 +109,7 @@ public sealed partial class Acb4000
 
     private bool AdvanceAddress()
     {
-        if (_address == uint.MaxValue) { Complete(C.IllegalAddress); return false; }
+        if (_address == uint.MaxValue) { Complete(Acb4000Constants.IllegalAddress); return false; }
         _address++;
         return true;
     }

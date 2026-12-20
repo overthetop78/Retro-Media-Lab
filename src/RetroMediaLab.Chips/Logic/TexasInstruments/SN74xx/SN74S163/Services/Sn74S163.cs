@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74S163.Interfaces;
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74S163.Constants.Sn74S163Constants;
+using Sn74S163Constants = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74S163.Constants.Sn74S163Constants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74S163.Services;
 
@@ -31,19 +31,19 @@ public sealed partial class Sn74S163 : ISn74S163
     public Sn74S163(long clockFrequency, byte initialCount = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clockFrequency);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(initialCount, C.CounterMask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(initialCount, Sn74S163Constants.CounterMask);
         ClockFrequency = clockFrequency;
         _count = _publishedOutputs = initialCount;
     }
 
     public void SetClear(bool high) => _clearHigh = high;
     public void SetLoad(bool high) => _loadHigh = high;
-    public void SetData(byte data) => _data = (byte)(data & C.CounterMask);
+    public void SetData(byte data) => _data = (byte)(data & Sn74S163Constants.CounterMask);
 
     public void SetEnable(bool p, bool t)
     {
         _enableP = p;
-        _enableTMask = t ? C.CarryMask : (byte)0;
+        _enableTMask = t ? Sn74S163Constants.CarryMask : (byte)0;
         // ENT qualifies RCO combinationally, even if ENP inhibits counting.
         if (!_clockPending) ResolveClock();
     }
@@ -71,7 +71,7 @@ public sealed partial class Sn74S163 : ISn74S163
         _clockHigh = true;
         _inputClockCount = checked(_inputClockCount + 1);
         _capturedCount = !_clearHigh ? (byte)0 : !_loadHigh ? _data
-            : _enableP && _enableTMask != 0 ? (byte)((_count + 1) & C.CounterMask) : _count;
+            : _enableP && _enableTMask != 0 ? (byte)((_count + 1) & Sn74S163Constants.CounterMask) : _count;
         _clockPending = true;
     }
 
@@ -91,7 +91,7 @@ public sealed partial class Sn74S163 : ISn74S163
         var outputs = (byte)(_count | ((_count + 1) & _enableTMask));
         if (_publishedOutputs == outputs) return;
         _publishedOutputs = outputs;
-        _outputsChanged?.Invoke(_count, (outputs & C.CarryMask) != 0);
+        _outputsChanged?.Invoke(_count, (outputs & Sn74S163Constants.CarryMask) != 0);
     }
 
     /// <summary>One complete CLK period starting and ending low.</summary>
@@ -113,7 +113,7 @@ public sealed partial class Sn74S163 : ISn74S163
             {
                 _inputClockCount = checked(_inputClockCount + clocks);
                 _count = !_clearHigh ? (byte)0 : !_loadHigh ? _data
-                    : _enableP && _enableTMask != 0 ? (byte)((_count + (clocks & C.CounterMask)) & C.CounterMask) : _count;
+                    : _enableP && _enableTMask != 0 ? (byte)((_count + (clocks & Sn74S163Constants.CounterMask)) & Sn74S163Constants.CounterMask) : _count;
                 ResolveClock();
                 return;
             }
@@ -130,7 +130,7 @@ public sealed partial class Sn74S163 : ISn74S163
     }
 
     private byte NextCount() => !_clearHigh ? (byte)0 : !_loadHigh ? _data
-        : _enableP && _enableTMask != 0 ? (byte)((_count + 1) & C.CounterMask) : _count;
+        : _enableP && _enableTMask != 0 ? (byte)((_count + 1) & Sn74S163Constants.CounterMask) : _count;
 
     private void RequireLowClock()
     {

@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 
@@ -27,6 +27,6 @@ public sealed partial class Intel8271
         }
 
         if (selected)
-            BufferBusWrite(register & C.RegisterMask, value);
+            BufferBusWrite(register & Intel8271Constants.RegisterMask, value);
     }
 }

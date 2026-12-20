@@ -30,7 +30,7 @@ public sealed partial class Scsp
                     if (memoryAddress < _soundRam.Length)
                     {
                         WriteWordWordSwapped(_soundRam, memoryAddress, value);
-                        _soundCpu.WriteNotify(memoryAddress, 2);
+                        NotifySoundMemoryWrite(memoryAddress, 2);
                     }
                 }
                 else
@@ -64,7 +64,7 @@ public sealed partial class Scsp
         if (_dmaActive)
             return;
 
-        uint memoryAddress = (uint)_dmaMemoryAddress & SoundCpuRamMask;
+        uint memoryAddress = (uint)_dmaMemoryAddress & SoundRamMask;
         _dmaActive = true;
         try
         {
@@ -91,7 +91,7 @@ public sealed partial class Scsp
                     for (int i = 0; i < length; i += 2)
                         WriteWordWordSwapped(_soundRam, memoryAddress + (uint)i, ReadWord((uint)(_dmaRegisterAddress + i)));
                 }
-                _soundCpu.WriteNotify(memoryAddress, (uint)length);
+                NotifySoundMemoryWrite(memoryAddress, (uint)length);
             }
         }
         finally

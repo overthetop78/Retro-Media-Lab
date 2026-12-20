@@ -4,13 +4,13 @@ using RetroMediaLab.Emulation.Acorn.Common.Exceptions;
 using System.Globalization;
 using System.IO;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Contracts;
-using E = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.EmulatorConstants;
-using S = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.FloppyExtensionConstants;
-using N = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.NetworkConstants;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.SidewaysExpansionConstants;
-using D = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.DiskConstants;
-using M = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.MemoryExtensionConstants;
+using EmulatorConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.EmulatorConstants;
+using StorageConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
+using FloppyExtensionConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.FloppyExtensionConstants;
+using NetworkConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.NetworkConstants;
+using SidewaysExpansionConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.SidewaysExpansionConstants;
+using DiskConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.DiskConstants;
+using MemoryExtensionConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.MemoryExtensionConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
 
@@ -20,30 +20,30 @@ internal static class SidewaysExpansionFunctions
     /// <summary>Décode exclusivement les montages de un à quatre modules réellement décrits.</summary>
     internal static SidewaysExpansionSettings Read(MachineConfiguration configuration)
     {
-        var value = configuration.Options.GetValueOrDefault(C.Option, C.None);
-        if (value == C.None) return new();
-        if (C.AriesModels.TryGetValue(value, out var ariesRam))
+        var value = configuration.Options.GetValueOrDefault(SidewaysExpansionConstants.Option, SidewaysExpansionConstants.None);
+        if (value == SidewaysExpansionConstants.None) return new();
+        if (SidewaysExpansionConstants.AriesModels.TryGetValue(value, out var ariesRam))
         {
-            if (BbcMicroMemoryFunctions.MainBytes(configuration) != BbcMicroModelConstants.ThirtyTwoKibibytes) throw new ArgumentException(ExceptionText.Get(M.RequiresMainRam), nameof(configuration));
+            if (BbcMicroMemoryFunctions.MainBytes(configuration) != BbcMicroModelConstants.ThirtyTwoKibibytes) throw new ArgumentException(ExceptionText.Get(MemoryExtensionConstants.RequiresMainRam), nameof(configuration));
             return new(AriesB12: true, AriesRamBytes: ariesRam);
         }
         foreach (var ramRom in new[] { true, false })
         {
-            var prefix = ramRom ? C.RamRomPrefix : C.EpromPrefix;
-            if (value.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(value.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count is >= 1 and <= C.SocketCount && value == prefix + count.ToString(CultureInfo.InvariantCulture))
+            var prefix = ramRom ? SidewaysExpansionConstants.RamRomPrefix : SidewaysExpansionConstants.EpromPrefix;
+            if (value.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(value.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count is >= 1 and <= SidewaysExpansionConstants.SocketCount && value == prefix + count.ToString(CultureInfo.InvariantCulture))
                 return new(count, ramRom);
         }
         throw new ArgumentException(nameof(configuration));
     }
 
     /// <summary>Identifiant persistant d'une puce de support physique.</summary>
-    internal static string ChipField(int socket) => C.ChipPrefix + socket.ToString(CultureInfo.InvariantCulture);
+    internal static string ChipField(int socket) => SidewaysExpansionConstants.ChipPrefix + socket.ToString(CultureInfo.InvariantCulture);
 
     private static string ChipField(SidewaysExpansionSettings settings, int socket) =>
-        (settings.AriesB12 ? C.AriesChipPrefix : C.ChipPrefix) + socket.ToString(CultureInfo.InvariantCulture);
+        (settings.AriesB12 ? SidewaysExpansionConstants.AriesChipPrefix : SidewaysExpansionConstants.ChipPrefix) + socket.ToString(CultureInfo.InvariantCulture);
 
     private static string ChipLabel(SidewaysExpansionSettings settings, int socket) =>
-        settings.AriesB12 ? C.AriesSocketLabels[socket] : C.SocketLabels[socket];
+        settings.AriesB12 ? SidewaysExpansionConstants.AriesSocketLabels[socket] : SidewaysExpansionConstants.SocketLabels[socket];
 
     /// <summary>Banque physique d'un rôle installé avant l'extension.</summary>
     internal static int NativeBank(MachineConfiguration configuration, int bank) => ModelBPlusFunctions.Bank(configuration, Read(configuration).MapNativeBank(bank));
@@ -52,26 +52,26 @@ internal static class SidewaysExpansionFunctions
     internal static EmulationSettingsBlock Describe(MachineConfiguration configuration)
     {
         _ = Read(configuration);
-        var choices = new List<EmulationSettingsChoice> { new(C.None, M.NoneLabel, NumericValue: 0) };
+        var choices = new List<EmulationSettingsChoice> { new(SidewaysExpansionConstants.None, MemoryExtensionConstants.NoneLabel, NumericValue: 0) };
         foreach (var ramRom in new[] { true, false })
-            for (var count = 1; count <= C.SocketCount; count++)
-                choices.Add(new((ramRom ? C.RamRomPrefix : C.EpromPrefix) + count.ToString(CultureInfo.InvariantCulture), string.Empty,
-                    string.Format(CultureInfo.InvariantCulture, C.AssemblyDisplayFormat, ramRom ? C.RamRomName : C.EpromName, count), ramRom ? count * C.RamBytesPerModule : 0));
+            for (var count = 1; count <= SidewaysExpansionConstants.SocketCount; count++)
+                choices.Add(new((ramRom ? SidewaysExpansionConstants.RamRomPrefix : SidewaysExpansionConstants.EpromPrefix) + count.ToString(CultureInfo.InvariantCulture), string.Empty,
+                    string.Format(CultureInfo.InvariantCulture, SidewaysExpansionConstants.AssemblyDisplayFormat, ramRom ? SidewaysExpansionConstants.RamRomName : SidewaysExpansionConstants.EpromName, count), ramRom ? count * SidewaysExpansionConstants.RamBytesPerModule : 0));
         if (BbcMicroMemoryFunctions.MainBytes(configuration) == BbcMicroModelConstants.ThirtyTwoKibibytes)
-            foreach (var model in C.AriesModels)
-                choices.Add(new(model.Key, string.Empty, string.Format(CultureInfo.InvariantCulture, C.AriesDisplayFormat, model.Value / SettingsConstants.Kibibyte), model.Value));
-        return new(C.ExtensionGroup, EmulationMachineTab.Extensions, C.ExtensionGroup,
-            [new(C.Option, EmulationMachineTab.Extensions, C.ExtensionGroup, C.CardLabel, EmulationSettingsEditor.Selection, configuration.Options.GetValueOrDefault(C.Option, C.None), choices, ExplanationResourceKey: C.Help, RequiresRestart: true, RefreshSettingsOnChange: true),
+            foreach (var model in SidewaysExpansionConstants.AriesModels)
+                choices.Add(new(model.Key, string.Empty, string.Format(CultureInfo.InvariantCulture, SidewaysExpansionConstants.AriesDisplayFormat, model.Value / SettingsConstants.Kibibyte), model.Value));
+        return new(SidewaysExpansionConstants.ExtensionGroup, EmulationMachineTab.Extensions, SidewaysExpansionConstants.ExtensionGroup,
+            [new(SidewaysExpansionConstants.Option, EmulationMachineTab.Extensions, SidewaysExpansionConstants.ExtensionGroup, SidewaysExpansionConstants.CardLabel, EmulationSettingsEditor.Selection, configuration.Options.GetValueOrDefault(SidewaysExpansionConstants.Option, SidewaysExpansionConstants.None), choices, ExplanationResourceKey: SidewaysExpansionConstants.Help, RequiresRestart: true, RefreshSettingsOnChange: true),
              .. DescribeRoms(configuration).Fields.Where(_ => !ModelBPlusFunctions.IsModel(configuration))
-                 .Select(field => field with { Tab = EmulationMachineTab.Extensions, BlockId = C.ExtensionGroup })]);
+                 .Select(field => field with { Tab = EmulationMachineTab.Extensions, BlockId = SidewaysExpansionConstants.ExtensionGroup })]);
     }
 
     /// <summary>La RAM physique ajoutée est comptée une seule fois, dans l'onglet RAM.</summary>
     internal static EmulationSettingsBlock DescribeRam(MachineConfiguration configuration)
     {
         var settings = Read(configuration);
-        return new(C.Group, EmulationMachineTab.Ram, C.Group,
-            [new(C.RamCapacity, EmulationMachineTab.Ram, C.Group, C.RamCapacity, EmulationSettingsEditor.Information,
+        return new(SidewaysExpansionConstants.Group, EmulationMachineTab.Ram, SidewaysExpansionConstants.Group,
+            [new(SidewaysExpansionConstants.RamCapacity, EmulationMachineTab.Ram, SidewaysExpansionConstants.Group, SidewaysExpansionConstants.RamCapacity, EmulationSettingsEditor.Information,
                 string.Create(CultureInfo.InvariantCulture, $"{settings.RamBytes / SettingsConstants.Kibibyte} KiB"), NumericValue: settings.RamBytes)],
             IsVisible: settings.Modules > 0 || settings.AriesB12);
     }
@@ -81,8 +81,8 @@ internal static class SidewaysExpansionFunctions
     {
         if (ModelBPlusFunctions.IsModel(configuration)) return ModelBPlusFunctions.DescribeRoms(configuration);
         var settings = Read(configuration);
-        return new(C.RomGroup, EmulationMachineTab.Rom, C.RomGroup,
-            Enumerable.Range(0, settings.RomSocketCount).Select(socket => new EmulationSettingsField(ChipField(settings, socket), EmulationMachineTab.Rom, C.RomGroup,
+        return new(SidewaysExpansionConstants.RomGroup, EmulationMachineTab.Rom, SidewaysExpansionConstants.RomGroup,
+            Enumerable.Range(0, settings.RomSocketCount).Select(socket => new EmulationSettingsField(ChipField(settings, socket), EmulationMachineTab.Rom, SidewaysExpansionConstants.RomGroup,
                 ChipLabel(settings, socket), EmulationSettingsEditor.Path, configuration.Options.GetValueOrDefault(ChipField(settings, socket)), DefaultFolderCategory: EmulationDefaultFolderCategory.Firmware, RequiresRestart: true)).ToArray(), IsVisible: settings.RomSocketCount > 0);
     }
 
@@ -112,18 +112,18 @@ internal static class SidewaysExpansionFunctions
     private static byte[] ExtractBank(ReadOnlySpan<byte> bytes, int bank, SidewaysExpansionSettings settings)
     {
         var group = settings.ChipGroup(bank);
-        var result = new byte[C.BankBytes];
-        for (var offset = 0; offset < result.Length; offset++) result[offset] = bytes[(group * C.BankBytes + offset) % bytes.Length];
+        var result = new byte[SidewaysExpansionConstants.BankBytes];
+        for (var offset = 0; offset < result.Length; offset++) result[offset] = bytes[(group * SidewaysExpansionConstants.BankBytes + offset) % bytes.Length];
         return result;
     }
 
     private static InvalidDataException InvalidSize(SidewaysExpansionSettings settings, string path) =>
-        new(ExceptionText.Get(C.InvalidImageSize, path, settings.AriesB12 ? C.AriesImageSizes : settings.RamRom ? C.RamRomImageSizes : C.EpromImageSizes));
+        new(ExceptionText.Get(SidewaysExpansionConstants.InvalidImageSize, path, settings.AriesB12 ? SidewaysExpansionConstants.AriesImageSizes : settings.RamRom ? SidewaysExpansionConstants.RamRomImageSizes : SidewaysExpansionConstants.EpromImageSizes));
 
     /// <summary>Capacités documentées des puces compatibles avec chaque adaptateur.</summary>
-    internal static bool AcceptsLength(SidewaysExpansionSettings settings, long length) => settings.AriesB12 ? length is C.MinimumRamRomImageBytes or C.BankBytes : settings.RamRom
-        ? length is C.MinimumRamRomImageBytes or C.BankBytes or C.RamBytesPerModule
-        : length is C.RamBytesPerModule or C.EpromBytes;
+    internal static bool AcceptsLength(SidewaysExpansionSettings settings, long length) => settings.AriesB12 ? length is SidewaysExpansionConstants.MinimumRamRomImageBytes or SidewaysExpansionConstants.BankBytes : settings.RamRom
+        ? length is SidewaysExpansionConstants.MinimumRamRomImageBytes or SidewaysExpansionConstants.BankBytes or SidewaysExpansionConstants.RamBytesPerModule
+        : length is SidewaysExpansionConstants.RamBytesPerModule or SidewaysExpansionConstants.EpromBytes;
 
     /// <summary>Charge toutes les banques définies par une puce ; l'appelant ajoute les rôles non remplacés.</summary>
     internal static IReadOnlyDictionary<int, byte[]> ChipBanks(MachineConfiguration configuration)
@@ -145,10 +145,10 @@ internal static class SidewaysExpansionFunctions
     /// <summary>Rôle de firmware existant remplacé par le contenu d'une puce explicitement choisie.</summary>
     internal static int? RoleBank(MachineConfiguration configuration, string field) => field switch
     {
-        E.BasicFirmware => NativeBank(configuration, D.BasicBank),
-        S.DfsFirmware or F.IntelRom or F.WdRom => NativeBank(configuration, D.DfsBank),
-        N.Firmware => NativeBank(configuration, D.NetworkBank),
-        M.Firmware => NativeBank(configuration, M.FirmwareBank),
+        EmulatorConstants.BasicFirmware => NativeBank(configuration, DiskConstants.BasicBank),
+        StorageConstants.DfsFirmware or FloppyExtensionConstants.IntelRom or FloppyExtensionConstants.WdRom => NativeBank(configuration, DiskConstants.DfsBank),
+        NetworkConstants.Firmware => NativeBank(configuration, DiskConstants.NetworkBank),
+        MemoryExtensionConstants.Firmware => NativeBank(configuration, MemoryExtensionConstants.FirmwareBank),
         _ => null
     };
 }

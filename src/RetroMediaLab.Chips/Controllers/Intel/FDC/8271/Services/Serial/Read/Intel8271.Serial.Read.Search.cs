@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 using SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase;
 
@@ -20,7 +20,7 @@ public sealed partial class Intel8271
             _serialPhase = SerialPhase.SearchId;
             _serialIndexCount = 0;
         }
-        else if (_serialPhase is SerialPhase.SearchId or SerialPhase.SearchData && ++_serialIndexCount >= C.SectorSearchIndexLimit) Complete(C.NotFound);
+        else if (_serialPhase is SerialPhase.SearchId or SerialPhase.SearchData && ++_serialIndexCount >= Intel8271Constants.SectorSearchIndexLimit) Complete(Intel8271Constants.NotFound);
     }
 
     private void SearchSerial(SerialPhase phase)
@@ -36,7 +36,7 @@ public sealed partial class Intel8271
     private void SerialNextSector()
     {
         if (--_remaining == 0) { Complete(_deletedResult); return; }
-        var step = _command is C.ScanData or C.ScanIncludingDeleted ? _parameters[3] & C.ScanStepMask : 1;
+        var step = _command is Intel8271Constants.ScanData or Intel8271Constants.ScanIncludingDeleted ? _parameters[3] & Intel8271Constants.ScanStepMask : 1;
         _sector = (_sector + step) & byte.MaxValue;
         _serialIndexCount = 0;
         SearchSerial(SerialPhase.SearchId);

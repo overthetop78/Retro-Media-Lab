@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Contracts;
-using C = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
+using Mc6854Constants = RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants.Mc6854Constants;
 
 namespace RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Services;
 
@@ -7,7 +7,7 @@ public sealed partial class Mc6854
 {
     public Mc6854State CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = Mc6854Constants.StateFormatVersion,
         CyclesPerByte = _cyclesPerByte,
         Receive = Array.ConvertAll(_receive, value => new Mc6854ReceiveByteState(value.Value, value.Address, value.Last, value.Valid)),
         Transmit = Array.ConvertAll(_transmit, value => new Mc6854TransmitByteState(value.Value, value.Last)),
@@ -102,7 +102,7 @@ public sealed partial class Mc6854
     public void RestoreState(Mc6854State state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.FormatVersion != C.StateFormatVersion || state.CyclesPerByte != _cyclesPerByte
+        if (state.FormatVersion != Mc6854Constants.StateFormatVersion || state.CyclesPerByte != _cyclesPerByte
             || state.Receive?.Length != _receive.Length || state.Transmit?.Length != _transmit.Length || state.Outgoing is null)
             throw new ArgumentException(nameof(state));
         for (var index = 0; index < _receive.Length; index++)

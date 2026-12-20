@@ -57,7 +57,9 @@ public sealed class Sh2IdleTests
         ushort[] words = [opcode, slot, 0x0009, 0x0009, 0x2202];
         Sh2Core core = new(bypassIdle, false);
         Sh2Bus bus = new(core, static (_, _) => { });
-        bus.Initialize(bus, static (_, _) => false);
+        bus.Initialize(new RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts.Sh2ExternalBusConnections(
+            address => bus.ReadCacheRefill(address),
+            (address, data, read, size) => bus.DmaAccess(address, data, read, size)), static (_, _) => false);
         bus.InstructionFetchList = Enumerable.Repeat<Func<Sh2Bus, uint, ushort>>(
             (_, address) => words[(address - 0x100) / 2], 256).ToArray();
         core.State.PC = 0x100;

@@ -1,5 +1,5 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
-using E = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463ErrorCodeConstants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463ErrorCodeConstants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463ErrorCodeConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
@@ -43,7 +43,7 @@ public sealed partial class Hd63463
             return 1;
 
         var numerator = (long)bytes * _clock;
-        var denominator = (long)C.ByteAngleDivisor * speed;
+        var denominator = (long)Hd63463Constants.ByteAngleDivisor * speed;
 
         var ticks = Math.DivRem(
             numerator, denominator, out var remainder);
@@ -58,14 +58,14 @@ public sealed partial class Hd63463
     private void ScheduleIdentifier()
     {
         var end = Gap1Bytes + (long)_sector * RecordSpanBytes + SyncBytes
-            + C.AddressMarkBytes + C.IdentifierBytes + E.CrcBytes;
+            + Hd63463Constants.AddressMarkBytes + Hd63463Constants.IdentifierBytes + Hd63463ErrorCodeConstants.CrcBytes;
         _delay = TicksToByte(end);
     }
 
     private void ScheduleDataFragment()
     {
-        var end = DataStartByte + _recordOffset + C.SectorBytes;
-        if (_recordOffset + C.SectorBytes == RecordBytes) end += ErrorCodeBytes + PadBytes;
+        var end = DataStartByte + _recordOffset + Hd63463Constants.SectorBytes;
+        if (_recordOffset + Hd63463Constants.SectorBytes == RecordBytes) end += ErrorCodeBytes + PadBytes;
         _delay = TicksToByte(end);
     }
 }

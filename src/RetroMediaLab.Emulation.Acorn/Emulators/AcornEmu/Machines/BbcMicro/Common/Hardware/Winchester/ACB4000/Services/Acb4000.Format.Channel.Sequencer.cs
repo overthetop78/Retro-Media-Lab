@@ -1,8 +1,7 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatSequencerConstants;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
-using L = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
-using S = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
+using Acb4000FormatSequencerConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatSequencerConstants;
+using Acb4000FieldConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
+using Acb4000FormatConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -29,32 +28,32 @@ public sealed partial class Acb4000FormatChannel
     private void BeginNativeTrack(byte fill)
     {
         ResetNativeOutput();
-        var sequencer = aic.Sequencer;
-        sequencer.TryWriteProgram((byte)(S.RamBase + C.IdEccState), C.IdContinuationState);
-        sequencer.TryWriteProgram((byte)(S.RamBase + C.DataEccState), C.DataContinuation);
-        sequencer.TryWriteProgram((byte)(S.RamBase + C.TailGapState), C.TailContinuation);
-        sequencer.TryWriteProgram((byte)(S.RamBase + S.ColumnStride + C.DataState), C.DataControl);
-        sequencer.TryWriteProgram((byte)(S.RamBase + S.CountColumn * S.ColumnStride + C.GapState), C.GapCount);
-        sequencer.TryWriteProgram((byte)(S.RamBase + S.DataColumn * S.ColumnStride + C.DataState), fill);
+        var controller = aic;
+        controller.SequencerTryWriteProgram((byte)(Aic010MicroprogramLayout.AddressBase + Acb4000FormatSequencerConstants.IdEccState), Acb4000FormatSequencerConstants.IdContinuationState);
+        controller.SequencerTryWriteProgram((byte)(Aic010MicroprogramLayout.AddressBase + Acb4000FormatSequencerConstants.DataEccState), Acb4000FormatSequencerConstants.DataContinuation);
+        controller.SequencerTryWriteProgram((byte)(Aic010MicroprogramLayout.AddressBase + Acb4000FormatSequencerConstants.TailGapState), Acb4000FormatSequencerConstants.TailContinuation);
+        controller.SequencerTryWriteProgram((byte)(Aic010MicroprogramLayout.AddressBase + Aic010MicroprogramLayout.ColumnStride + Acb4000FormatSequencerConstants.DataState), Acb4000FormatSequencerConstants.DataControl);
+        controller.SequencerTryWriteProgram((byte)(Aic010MicroprogramLayout.AddressBase + Aic010MicroprogramLayout.CountColumn * Aic010MicroprogramLayout.ColumnStride + Acb4000FormatSequencerConstants.GapState), Acb4000FormatSequencerConstants.GapCount);
+        controller.SequencerTryWriteProgram((byte)(Aic010MicroprogramLayout.AddressBase + Aic010MicroprogramLayout.DataColumn * Aic010MicroprogramLayout.ColumnStride + Acb4000FormatSequencerConstants.DataState), fill);
         ProgramNativeId();
-        sequencer.WriteOperation(S.SuppressTransfer);
-        sequencer.WriteBranch(C.GapState);
-        sequencer.Start(C.WaitForIndexState);
+        controller.SequencerWriteOperation((byte)Aic010OperationControl.SuppressTransfer);
+        controller.SequencerWriteBranch(Acb4000FormatSequencerConstants.GapState);
+        controller.SequencerStart(Acb4000FormatSequencerConstants.WaitForIndexState);
     }
 
     private void ProgramNativeId()
     {
         var entry = map[slot];
-        var defective = entry == L.DefectiveSlot;
+        var defective = entry == Acb4000FormatConstants.DefectiveSlot;
         if (defective) defectCount++;
         var lowFlags = slot < parameterFlagCount ? parameterFlags[slot] : defectCount;
-        var flags = (byte)(lowFlags | ((entry & L.LastLogicalSectorMask) != 0 ? F.LastSectorMask : 0));
-        var address = firstAddress + (uint)(entry & L.LogicalSectorMask);
-        if (defective) address |= F.DefectiveAddressMask;
-        for (var index = 0; index < F.AddressByteCount; index++)
-            aic.Sequencer.TryWriteProgram((byte)(S.RamBase + S.DataColumn * S.ColumnStride + index),
-                (byte)(address >> ((F.AddressByteCount - 1 - index) * S.BitsPerByte)));
-        aic.Sequencer.TryWriteProgram((byte)(S.RamBase + S.DataColumn * S.ColumnStride + F.AddressByteCount), flags);
+        var flags = (byte)(lowFlags | ((entry & Acb4000FormatConstants.LastLogicalSectorMask) != 0 ? Acb4000FieldConstants.LastSectorMask : 0));
+        var address = firstAddress + (uint)(entry & Acb4000FormatConstants.LogicalSectorMask);
+        if (defective) address |= Acb4000FieldConstants.DefectiveAddressMask;
+        for (var index = 0; index < Acb4000FieldConstants.AddressByteCount; index++)
+            aic.SequencerTryWriteProgram((byte)(Aic010MicroprogramLayout.AddressBase + Aic010MicroprogramLayout.DataColumn * Aic010MicroprogramLayout.ColumnStride + index),
+                (byte)(address >> ((Acb4000FieldConstants.AddressByteCount - 1 - index) * Acb4000ErrorCheckConstants.BitsPerByte)));
+        aic.SequencerTryWriteProgram((byte)(Aic010MicroprogramLayout.AddressBase + Aic010MicroprogramLayout.DataColumn * Aic010MicroprogramLayout.ColumnStride + Acb4000FieldConstants.AddressByteCount), flags);
     }
 
     /// <summary>La cellule retournee reste soumise a WG ; INDEX peut fermer WG entre CLOCK et DATA.</summary>
@@ -62,13 +61,13 @@ public sealed partial class Acb4000FormatChannel
     {
         if (Complete || phase == Acb4000FormatChannelPhase.Idle) return false;
         var clockBit = output.BeginCell(out var data);
-        var sequencer = aic.Sequencer;
-        sequencer.SetIndex(index);
-        if (phase == Acb4000FormatChannelPhase.WaitForIndex && sequencer.State == C.GapState)
+        var controller = aic;
+        controller.SequencerSetIndex(index);
+        if (phase == Acb4000FormatChannelPhase.WaitForIndex && controller.SequencerState == Acb4000FormatSequencerConstants.GapState)
         {
             // Firmware 14B7 changes the branch register after the initial INDEX.
             // Subsequent DATA fields pass through state 12's two postamble bytes.
-            sequencer.WriteBranch(C.PostDataState);
+            controller.SequencerWriteBranch(Acb4000FormatSequencerConstants.PostDataState);
             phase = Acb4000FormatChannelPhase.Gap;
         }
         if (!clockBit)
@@ -77,14 +76,14 @@ public sealed partial class Acb4000FormatChannel
             return data;
         }
         var cell = output.ClockBit(out var started, out _);
-        if (nativeData && sequencer.State != C.DataState)
+        if (nativeData && controller.SequencerState != Acb4000FormatSequencerConstants.DataState)
         {
             nativeData = false;
-            if (++slot == slots) sequencer.WriteBranch(C.TailState);
+            if (++slot == slots) controller.SequencerWriteBranch(Acb4000FormatSequencerConstants.TailState);
             else ProgramNativeId();
         }
-        if (sequencer.State == C.DataState) nativeData = true;
-        if (started && sequencer.Stopped)
+        if (controller.SequencerState == Acb4000FormatSequencerConstants.DataState) nativeData = true;
+        if (started && controller.SequencerStopped)
         {
             output.EndOutput();
             phase = Acb4000FormatChannelPhase.Complete;

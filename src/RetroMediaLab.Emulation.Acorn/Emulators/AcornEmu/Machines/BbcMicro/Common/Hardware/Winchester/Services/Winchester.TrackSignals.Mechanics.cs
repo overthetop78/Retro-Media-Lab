@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants.WinchesterDriveConstants;
+using WinchesterDriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants.WinchesterDriveConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Services;
 
@@ -13,7 +13,7 @@ internal sealed partial class WinchesterTrackSignals
     internal void RefreshDrives()
     {
         refreshDrives = false;
-        for (var unit = 0; unit < C.DriveCount; unit++) RefreshDrive(unit);
+        for (var unit = 0; unit < WinchesterDriveConstants.DriveCount; unit++) RefreshDrive(unit);
     }
 
     private void RefreshDrive(int unit)
@@ -45,12 +45,12 @@ internal sealed partial class WinchesterTrackSignals
         if (refreshDrives) RefreshDrives();
         if (!mechanicsPending) return;
         mechanicsPending = false;
-        for (var unit = 0; unit < C.DriveCount; unit++)
+        for (var unit = 0; unit < WinchesterDriveConstants.DriveCount; unit++)
         {
             var drive = drives[unit];
             if (drive.Settle > 0)
             {
-                drive.Settle = drive.Settle > C.NanosecondsPerSecond ? drive.Settle - C.NanosecondsPerSecond : 0;
+                drive.Settle = drive.Settle > WinchesterDriveConstants.NanosecondsPerSecond ? drive.Settle - WinchesterDriveConstants.NanosecondsPerSecond : 0;
                 if (drive.Settle == 0) drive.InputsChanged = true;
                 else mechanicsPending = true;
             }
@@ -78,7 +78,7 @@ internal sealed partial class WinchesterTrackSignals
     {
         if (!stepsPending) return;
         stepsPending = false;
-        for (var unit = 0; unit < C.DriveCount; unit++)
+        for (var unit = 0; unit < WinchesterDriveConstants.DriveCount; unit++)
         {
             var drive = drives[unit];
             if (!drive.StepPending) continue;
@@ -87,7 +87,7 @@ internal sealed partial class WinchesterTrackSignals
             // Consume STEP after the controller's edge, before returning to its caller.
             // The physical displacement survives RESET; feedback is sampled next owner edge.
             drive.Storage.Step(drive.DirectionIn);
-            drive.Settle = (ulong)C.SeekSettleNanoseconds * ownerClock;
+            drive.Settle = (ulong)WinchesterDriveConstants.SeekSettleNanoseconds * ownerClock;
             drive.InputsChanged = true;
             mechanicsPending = true;
         }
@@ -97,7 +97,7 @@ internal sealed partial class WinchesterTrackSignals
     {
         if (!activityChanged) return;
         activityChanged = false;
-        for (var unit = 0; unit < C.DriveCount; unit++)
+        for (var unit = 0; unit < WinchesterDriveConstants.DriveCount; unit++)
         {
             var drive = drives[unit];
             var reading = selectedUnit == unit && readGate;

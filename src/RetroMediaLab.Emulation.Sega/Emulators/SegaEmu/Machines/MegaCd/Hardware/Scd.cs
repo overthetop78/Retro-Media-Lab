@@ -18,7 +18,13 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardwar
 
 internal interface IScdHost
 {
-    ref Cpu68000State MainState { get; }
+    int MainCycles { get; set; }
+    int MainRefreshDeadline { get; set; }
+    uint MainRunDeadline { get; set; }
+    uint MainSuspensionMask { get; set; }
+    uint MainPollingProgramCounter { get; set; }
+    uint MainPollingDeadline { get; set; }
+    uint MainPollingFlags { get; set; }
     double MasterClock { get; }
     void RunMain(uint cycles);
     uint ReadMainBus8(uint address);
@@ -58,8 +64,6 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     private uint cycles_per_line;
     private uint cd_cycles { get => _mce.ElapsedCycles; set => _mce.ElapsedCycles = value; }
     private byte hardware_type, cd_boot;
-    private ref Cpu68000State main => ref _host.MainState;
-    private ref Cpu68000State sub => ref _cpu.State;
     private double system_clock => _host.MasterClock;
     private ArrayPointer<int> cdc_cycles => new(_cdc.CycleCounters);
     private Action<uint>? cdc_dma { get => _cdc.ActiveDma; set => _cdc.ActiveDma = value; }
@@ -132,11 +136,11 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     private byte pcm_read(uint address, uint cycles) => _pcm.Read(address, cycles);
     private void pcm_write(uint address, byte data, uint cycles) => _pcm.Write(address, data, cycles);
     private void ClearBackupRam() => Array.Clear(bram);
-    private void ClearMainPolling() { main.poll_pc = main.poll_cycle = main.poll_detected = 0; }
-    private void ClearSubPolling() { sub.poll_pc = sub.poll_cycle = sub.poll_detected = 0; }
+    private void ClearMainPolling() { MainPollingProgramCounter = MainPollingDeadline = MainPollingFlags = 0; }
+    private void ClearSubPolling() { SubPollingProgramCounter = SubPollingDeadline = SubPollingFlags = 0; }
 
-    public int SubCycles { get => sub.cycles; set => sub.cycles = value; }
-    public uint SubStopped { get => sub.stopped; set => sub.stopped = value; }
+    public int SubCycles { get => SubCycles; set => SubCycles = value; }
+    public uint SubStopped { get => SubSuspensionMask; set => SubSuspensionMask = value; }
     public void UpdateSubIrq(uint mask) => _cpu.SetIrq(mask == 0 ? 0u : (uint)(32 - System.Numerics.BitOperations.LeadingZeroCount(mask & 63)));
     public void DmaPcm(uint length)
     {
@@ -168,7 +172,7 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
         try { _cdd.Dispose(); }
         finally
         {
-            _cpu.Halt(); sub.cycle_end = 0;
+            _cpu.Halt(); SubRunDeadline = 0;
             try { _cpu.Dispose(); }
             finally
             {

@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Enums;
+using RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Contracts;
 namespace RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Contracts;
 
 public sealed record Hd146818State

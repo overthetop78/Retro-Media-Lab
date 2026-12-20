@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Constants;
 
-public static class Upc82C711Constants
+internal static class Upc82C711Constants
 {
     public const int ConfigurationAddress = 0x3f0;
     public const int ConfigurationDataAddress = 0x3f1;

@@ -1,15 +1,15 @@
 using System.Numerics;
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS138.Enums;
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS138.Interfaces;
-using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS138.Models;
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS138.Constants.Sn74Ls138Constants;
+using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS138.Contracts;
+using Sn74Ls138Constants = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS138.Constants.Sn74Ls138Constants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS138.Services;
 
 /// <summary>Clockless 3-to-8 decoder with six locally retained inputs and physical path delays.</summary>
 public sealed partial class Sn74Ls138 : ISn74Ls138
 {
-    private readonly long[] _due = new long[C.Outputs];
+    private readonly long[] _due = new long[Sn74Ls138Constants.Outputs];
     // Rows: unknown, high, low. Columns: select-2, select-3, enable-2, enable-3.
     private readonly long[][] _delays;
     private byte _inputs, _inputKnown, _levels, _known, _targets, _targetKnown;
@@ -42,7 +42,7 @@ public sealed partial class Sn74Ls138 : ISn74Ls138
 
     public bool? GetOutput(int output)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)output, (uint)C.Outputs);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)output, (uint)Sn74Ls138Constants.Outputs);
         var mask = 1 << output;
         return (_known & mask) == 0 ? null : (_levels & mask) != 0;
     }
@@ -64,8 +64,8 @@ public sealed partial class Sn74Ls138 : ISn74Ls138
 
     public void SetInputs(byte levels, byte known)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(levels, C.InputMask);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(known, C.InputMask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(levels, Sn74Ls138Constants.InputMask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(known, Sn74Ls138Constants.InputMask);
         ApplyInputs((byte)(levels & known), known);
     }
 
@@ -80,7 +80,7 @@ public sealed partial class Sn74Ls138 : ISn74Ls138
         // enables also share one physical path class; retain the general resolver
         // for mixtures of select and enable paths.
         var fixedPath = causes == 8 ? 3 : (causes & 15) == 0 ? 2 : -1;
-        var singleSelect = (causes & C.SelectMask) != 0 && (causes & (causes - 1)) == 0;
+        var singleSelect = (causes & Sn74Ls138Constants.SelectMask) != 0 && (causes & (causes - 1)) == 0;
         // Validate a complete input front before any mutation at the time representation limit.
         if (changes != 0 && _time > long.MaxValue - Timing.Maximum)
         {
@@ -150,14 +150,14 @@ public sealed partial class Sn74Ls138 : ISn74Ls138
 
     private static void Resolve(byte inputs, byte known, out byte levels, out byte outputKnown)
     {
-        if (((inputs ^ C.EnabledLevels) & known & C.EnableMask) != 0)
+        if (((inputs ^ Sn74Ls138Constants.EnabledLevels) & known & Sn74Ls138Constants.EnableMask) != 0)
         {
             levels = byte.MaxValue; outputKnown = byte.MaxValue;
             return;
         }
-        var selectKnown = known & C.SelectMask;
+        var selectKnown = known & Sn74Ls138Constants.SelectMask;
         byte candidates;
-        if (selectKnown == C.SelectMask) candidates = (byte)(1 << (inputs & C.SelectMask));
+        if (selectKnown == Sn74Ls138Constants.SelectMask) candidates = (byte)(1 << (inputs & Sn74Ls138Constants.SelectMask));
         else
         {
             candidates = byte.MaxValue;
@@ -166,7 +166,7 @@ public sealed partial class Sn74Ls138 : ISn74Ls138
             if ((selectKnown & 4) != 0) candidates &= (byte)((inputs & 4) != 0 ? 0xf0 : 0x0f);
         }
         levels = (byte)~candidates;
-        outputKnown = selectKnown == C.SelectMask && (known & C.EnableMask) == C.EnableMask
+        outputKnown = selectKnown == Sn74Ls138Constants.SelectMask && (known & Sn74Ls138Constants.EnableMask) == Sn74Ls138Constants.EnableMask
             ? byte.MaxValue : levels;
     }
 
@@ -179,8 +179,8 @@ public sealed partial class Sn74Ls138 : ISn74Ls138
         {
             // Y is the NAND of its six matching terms. The first known blocker
             // releases Y; a changed input matching its required level cannot cause that rise.
-            causes &= (byte)((inputState ^ (output | C.EnabledLevels)) & (inputState >> 6));
-            var select = causes & C.SelectMask;
+            causes &= (byte)((inputState ^ (output | Sn74Ls138Constants.EnabledLevels)) & (inputState >> 6));
+            var select = causes & Sn74Ls138Constants.SelectMask;
             var first = long.MaxValue;
             if ((select & ~output) != 0) first = delays[0];
             if ((select & output) != 0) first = Math.Min(first, delays[1]);
@@ -190,7 +190,7 @@ public sealed partial class Sn74Ls138 : ISn74Ls138
         }
         // Selection needs all required terms; preserve the last changed path.
         // An indeterminate target uses the conservative delay of both directions.
-        var selects = causes & C.SelectMask;
+        var selects = causes & Sn74Ls138Constants.SelectMask;
         long last = 0;
         if ((selects & ~output) != 0) last = delays[0];
         if ((selects & output) != 0) last = Math.Max(last, delays[1]);

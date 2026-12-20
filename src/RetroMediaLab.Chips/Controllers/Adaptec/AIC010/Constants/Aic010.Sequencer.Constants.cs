@@ -1,7 +1,7 @@
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
 
 /// <summary>Format du microprogramme AIC-010 et registres de commande, manuel Rev B.</summary>
-public static class Aic010SequencerConstants
+internal static class Aic010SequencerConstants
 {
     public const int StateCount = 24;
     public const int ColumnCount = 4;

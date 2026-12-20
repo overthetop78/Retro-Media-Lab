@@ -13,19 +13,10 @@ public sealed partial class Scsp
         _useNewScsp = engine != ScspEngine.Legacy;
         _useScsp2 = engine == ScspEngine.Scsp2;
 
+        _dsp = new Scsp.Dsp(_soundRam);
         bool initialized = false;
         try
         {
-            if (_soundCpu.Initialize() != 0)
-                throw new InvalidOperationException("Failed to initialize the SCSP sound CPU.");
-
-            _soundCpu.SetReadByte(SoundCpuReadByte);
-            _soundCpu.SetReadWord(SoundCpuReadWord);
-            _soundCpu.SetWriteByte(SoundCpuWriteByte);
-            _soundCpu.SetWriteWord(SoundCpuWriteWord);
-            UpdateSoundCpuFetch();
-
-            _dsp = new Scsp.Dsp(_soundRam);
             if (engine == ScspEngine.Accurate)
                 _accurate = new Scsp.Accurate(_soundRam, _dsp);
             if (_useScsp2)
@@ -38,18 +29,13 @@ public sealed partial class Scsp
         finally
         {
             if (!initialized)
-                _soundCpu.Deinitialize();
+                _dsp.Dispose();
         }
     }
 
     public void Dispose()
     {
-        try { _soundCpuRunning = false; }
-        finally
-        {
-            try { _dsp.Dispose(); }
-            finally { _soundCpu.Deinitialize(); }
-        }
+        _dsp.Dispose();
     }
 
     public void Reset()
@@ -80,7 +66,7 @@ public sealed partial class Scsp
         _soundInterruptLevel0 = 0;
         _soundInterruptLevel1 = 0;
         _soundInterruptLevel2 = 0;
-        _soundCpu.SetInterruptLevel(0);
+        SetSoundInterrupt(0);
 
         if (_accurate is null)
         {
@@ -110,7 +96,6 @@ public sealed partial class Scsp
         {
             ResetScsp2Slots();
             _scspSampleTimer = 0;
-            _soundCpuRunning = false;
         }
         else if (_useNewScsp)
             ResetNewScsp();

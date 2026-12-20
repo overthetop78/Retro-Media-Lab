@@ -1,5 +1,5 @@
 using System.IO;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Factories;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;

@@ -452,7 +452,7 @@ Ce fichier contient le suivi des modifications réellement appliquées et les co
     - [x] Créer `src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Services/Dynarec/Arm7Di.Jit.Callbacks.cs` avec le contenu et les changements du point 86.
     - [x] Créer `src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Services/Dynarec/Arm7Di.Jit.Frontend.cs` avec le contenu et les changements du point 86.
     - [x] Créer `src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Services/Dynarec/Arm7Di.Jit.Execution.cs` avec le contenu et les changements du point 86.
-    - [x] Modifier `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/AicaMachine.cs` avec le contenu et les changements du point 86.
+    - [x] Modifier `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Aica.Machine.cs` avec le contenu et les changements du point 86.
     - [x] Supprimer `src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.Recompiler.cs` avec le contenu et les changements du point 86.
     - [x] Supprimer `src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.Recompiler.Contracts.cs` avec le contenu et les changements du point 86.
     - [x] Supprimer `src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.X64Recompiler.cs` avec le contenu et les changements du point 86.
@@ -513,7 +513,7 @@ Ce fichier contient le suivi des modifications réellement appliquées et les co
     - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Virtual.Memory.Windows.cs` avec le contenu et les changements du point 88.
     - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Virtual.Memory.Posix.cs` avec le contenu et les changements du point 88.
     - [x] Supprimer `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Memory/AddressSpace/Sh4.Address.Space.Compilation.cs` avec le contenu et les changements du point 88.
-    - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4Execution.cs` avec le contenu et les changements du point 88.
+    - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Execution.cs` avec le contenu et les changements du point 88.
     - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Fault.Handler.Windows.cs` avec le contenu et les changements du point 88.
     - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Host.Runtime.Posix.cs` avec le contenu et les changements du point 88.
     - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Mmu.Contracts.cs` avec le contenu et les changements du point 88.
@@ -641,7 +641,7 @@ Ce fichier contient le suivi des modifications réellement appliquées et les co
     - [x] Créer `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Constants/Aica.Dsp.Portable.Constants.cs` avec le contenu et les changements du point 95.
     - [x] Créer `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Dsp/Aica.Dsp.IR.Compiler.cs` avec le contenu et les changements du point 95.
     - [x] Créer `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Dsp/Aica.Dsp.Jit.Frontend.cs` avec le contenu et les changements du point 95.
-    - [x] Modifier `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/AicaMachine.cs` avec le contenu et les changements du point 95.
+    - [x] Modifier `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Aica.Machine.cs` avec le contenu et les changements du point 95.
     - [x] Supprimer `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Dsp/AicaDsp.X64.cs` avec le contenu et les changements du point 95.
     - [x] Supprimer `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Services/Dsp/AicaDsp.X86.cs` avec le contenu et les changements du point 95.
     - [x] Renommer `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Contracts/AicaDspInstruction.cs` vers `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Contracts/Aica.Dsp.Instruction.cs` et appliquer le contenu du point 95.

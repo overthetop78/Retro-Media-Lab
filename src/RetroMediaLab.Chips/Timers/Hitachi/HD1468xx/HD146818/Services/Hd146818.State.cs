@@ -1,12 +1,12 @@
 using RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Contracts;
-using R = RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Constants.Hd146818Constants;
+using Hd146818Constants = RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Constants.Hd146818Constants;
 namespace RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Services;
 
 public sealed partial class Hd146818
 {
     public Hd146818State CaptureState() => new()
     {
-        Version = R.StateVersion,
+        Version = Hd146818Constants.StateVersion,
         ReferenceFrequency = ReferenceFrequency,
         ClockFrequency = ClockFrequency,
         Variant = Variant,
@@ -41,11 +41,11 @@ public sealed partial class Hd146818
     public void RestoreState(Hd146818State state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.Version != R.StateVersion || state.ReferenceFrequency != ReferenceFrequency
+        if (state.Version != Hd146818Constants.StateVersion || state.ReferenceFrequency != ReferenceFrequency
             || state.ClockFrequency != ClockFrequency || state.Variant != Variant
             || state.Registers?.Length != _registers.Length || state.HalfClocks < 0
             || state.ReferenceClock < 0 || state.DividerOrigin < 0 || state.DividerOrigin > state.HalfClocks
-            || state.NextUip < 0 || state.UpdateEnd < 0 || (uint)state.BusAddress > R.AddressMask
+            || state.NextUip < 0 || state.UpdateEnd < 0 || (uint)state.BusAddress > Hd146818Constants.AddressMask
             || state.InitialMonthLength is < 28 or > 31)
             throw new ArgumentException(nameof(state));
         bool oldIrq = _irq, oldSquareWave = _squareWave, oldClockOut = _clockOut;

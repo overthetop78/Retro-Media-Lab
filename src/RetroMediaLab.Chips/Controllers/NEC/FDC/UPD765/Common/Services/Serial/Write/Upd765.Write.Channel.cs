@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -50,6 +50,6 @@ internal sealed partial class Upd765WriteChannel
     internal bool WriteEnable { get; private set; }
     internal bool WriteData { get; private set; }
     internal bool CrcEnabled { get; set; } = true;
-    internal ushort Crc { get; private set; } = C.CrcInitial;
+    internal ushort Crc { get; private set; } = Upd765Constants.CrcInitial;
     internal ulong HalfClocks => _halfClocks;
 }

@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
@@ -19,7 +19,7 @@ internal static partial class Sh2GenericJitConstants
     internal const int ReadPageShift = Sh2ReadPageMap.PageShift, ReadPageBytes = Sh2ReadPageMap.PageSize;
     internal const int ReadPageCount = Sh2ReadPageMap.PageCount;
     internal const int PointerTableBits = 20;
-    internal const int CacheBytes = C.CacheBytes, CacheLines = C.CacheLines, CacheSets = C.CacheSets;
+    internal const int CacheBytes = Sh7095Constants.CacheBytes, CacheLines = Sh7095Constants.CacheLines, CacheSets = Sh7095Constants.CacheSets;
     internal const int CacheWays = CacheLines / CacheSets, CacheLineBytes = CacheBytes / CacheLines;
     internal const int CacheLineShift = 4, CacheSetBits = 6, CacheTagShift = CacheLineShift + CacheSetBits;
     internal const int CacheRamAreaShift = 29;

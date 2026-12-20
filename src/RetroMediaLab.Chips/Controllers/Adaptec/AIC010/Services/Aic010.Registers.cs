@@ -1,20 +1,20 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
-using S = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
+using Aic010RegisterConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
+using Aic010SequencerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 
 public sealed partial class Aic010
 {
-    public bool CanRead(byte register) => register is C.MiddleSyndrome or C.HighSyndrome
-        or C.Branch or C.StartStatus or C.Operation or C.Gpio
-        || register == C.ClockStack && Sequencer.StackHasData || IsProgramRegister(register);
+    public bool CanRead(byte register) => register is Aic010RegisterConstants.MiddleSyndrome or Aic010RegisterConstants.HighSyndrome
+        or Aic010RegisterConstants.Branch or Aic010RegisterConstants.StartStatus or Aic010RegisterConstants.Operation or Aic010RegisterConstants.Gpio
+        || register == Aic010RegisterConstants.ClockStack && Sequencer.StackHasData || IsProgramRegister(register);
 
-    public bool CanWrite(byte register) => register is >= C.EccControl and <= C.ClockStack || IsProgramRegister(register);
+    public bool CanWrite(byte register) => register is >= Aic010RegisterConstants.EccControl and <= Aic010RegisterConstants.ClockStack || IsProgramRegister(register);
 
-    private static bool IsProgramRegister(byte register) => register >= S.RamBase && (register & S.StateMask) < S.StateCount;
+    private static bool IsProgramRegister(byte register) => register >= Aic010SequencerConstants.RamBase && (register & Aic010SequencerConstants.StateMask) < Aic010SequencerConstants.StateCount;
 
-    public void SetGpioInputs(byte levels) => gpioInputs = (byte)(levels & C.GpioMask);
+    public void SetGpioInputs(byte levels) => gpioInputs = (byte)(levels & Aic010RegisterConstants.GpioMask);
 
     public void SetBranchInput(bool level)
     {
@@ -36,13 +36,13 @@ public sealed partial class Aic010
     {
         var pin = register switch
         {
-            C.External6E => writing ? C.Write6EPin : C.Read6EPin,
-            C.External6F => writing ? C.Write6FPin : C.Read6FPin,
+            Aic010RegisterConstants.External6E => writing ? Aic010RegisterConstants.Write6EPin : Aic010RegisterConstants.Read6EPin,
+            Aic010RegisterConstants.External6F => writing ? Aic010RegisterConstants.Write6FPin : Aic010RegisterConstants.Read6FPin,
             _ => -1
         };
         if (pin < 0) return 0;
         var selected = 1 << pin;
-        return (byte)((gpioControl & (gpioControl >> C.DecodeShift)) & selected);
+        return (byte)((gpioControl & (gpioControl >> Aic010RegisterConstants.DecodeShift)) & selected);
     }
 
     public void BeginExternalCycle(byte register, bool writing) => externalDecode = DecodeExternalCycle(register, writing);
@@ -52,43 +52,43 @@ public sealed partial class Aic010
     {
         switch (register)
         {
-            case C.MiddleSyndrome: value = Ecc.ReadMiddleSyndrome(); return true;
-            case C.HighSyndrome: value = Ecc.ReadHighSyndrome(); return true;
-            case C.Branch: value = Sequencer.ReadBranch(); return true;
-            case C.StartStatus: value = Sequencer.ReadStatus(); return true;
-            case C.Operation: value = Sequencer.ReadOperation(); return true;
-            case C.Gpio:
+            case Aic010RegisterConstants.MiddleSyndrome: value = Ecc.ReadMiddleSyndrome(); return true;
+            case Aic010RegisterConstants.HighSyndrome: value = Ecc.ReadHighSyndrome(); return true;
+            case Aic010RegisterConstants.Branch: value = Sequencer.ReadBranch(); return true;
+            case Aic010RegisterConstants.StartStatus: value = Sequencer.ReadStatus(); return true;
+            case Aic010RegisterConstants.Operation: value = Sequencer.ReadOperation(); return true;
+            case Aic010RegisterConstants.Gpio:
                 value = (byte)(((gpioInputs & ~PinOutputEnable) | PinOutputLevels)
-                    | (branchInput ? C.BranchInputMask : 0)
-                    | (Sequencer.Output ? C.SequencerOutputMask : 0));
+                    | (branchInput ? Aic010RegisterConstants.BranchInputMask : 0)
+                    | (Sequencer.Output ? Aic010RegisterConstants.SequencerOutputMask : 0));
                 return true;
-            case C.ClockStack: return Sequencer.TryPop(out value);
+            case Aic010RegisterConstants.ClockStack: return Sequencer.TryPop(out value);
             default: return Sequencer.TryReadProgram(register, out value);
         }
     }
 
     public bool TryWrite(byte register, byte value)
     {
-        if (Ecc.ResetAsserted && register is >= C.Branch and <= C.Gpio) return true;
+        if (Ecc.ResetAsserted && register is >= Aic010RegisterConstants.Branch and <= Aic010RegisterConstants.Gpio) return true;
         switch (register)
         {
-            case C.EccControl:
+            case Aic010RegisterConstants.EccControl:
                 Ecc.WriteControl(value);
                 if (Ecc.ResetAsserted) ResetRegisters();
                 return true;
-            case C.MiddleSyndrome:
-            case C.HighSyndrome: return true; // Read-only decoding: no write effect.
-            case >= C.FirstPolynomial and <= C.LastPolynomial:
+            case Aic010RegisterConstants.MiddleSyndrome:
+            case Aic010RegisterConstants.HighSyndrome: return true; // Read-only decoding: no write effect.
+            case >= Aic010RegisterConstants.FirstPolynomial and <= Aic010RegisterConstants.LastPolynomial:
                 Ecc.WritePolynomial(register, value);
                 return true;
-            case C.Branch: Sequencer.WriteBranch(value); return true;
-            case C.StartStatus: Sequencer.Start(value); return true;
-            case C.Operation: Sequencer.WriteOperation(value); return true;
-            case C.WriteAddressMark: WriteAddressMarkControl = value; return true;
-            case C.DetectAddressMark: DetectAddressMarkControl = value; return true;
-            case C.GpioControl: gpioControl = value; return true;
-            case C.Gpio: gpioOutput = (byte)(value & C.GpioMask); return true;
-            case C.ClockStack: Clocks.WriteControl(value); return true;
+            case Aic010RegisterConstants.Branch: Sequencer.WriteBranch(value); return true;
+            case Aic010RegisterConstants.StartStatus: Sequencer.Start(value); return true;
+            case Aic010RegisterConstants.Operation: Sequencer.WriteOperation(value); return true;
+            case Aic010RegisterConstants.WriteAddressMark: WriteAddressMarkControl = value; return true;
+            case Aic010RegisterConstants.DetectAddressMark: DetectAddressMarkControl = value; return true;
+            case Aic010RegisterConstants.GpioControl: gpioControl = value; return true;
+            case Aic010RegisterConstants.Gpio: gpioOutput = (byte)(value & Aic010RegisterConstants.GpioMask); return true;
+            case Aic010RegisterConstants.ClockStack: Clocks.WriteControl(value); return true;
             default: return Sequencer.TryWriteProgram(register, value);
         }
     }

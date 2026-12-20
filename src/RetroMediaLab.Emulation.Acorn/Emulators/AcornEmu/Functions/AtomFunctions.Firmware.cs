@@ -1,7 +1,7 @@
 using System.IO;
 using System.Security.Cryptography;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
-using C = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornAtom.Constants.AtomModelConstants;
+using AtomModelConstants = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornAtom.Constants.AtomModelConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
 
@@ -12,11 +12,11 @@ internal static partial class AtomFunctions
         var models = new HashSet<string>(StringComparer.Ordinal) { configuration.MachineId };
         return
         [
-            new(EmulatorConstants.SystemFirmware, string.Empty, C.SystemRomLabel, IsRequired: true, MachineIds: models),
-            new(EmulatorConstants.CharacterFirmware, string.Empty, C.CharacterLabel, IsRequired: true, MachineIds: models),
-            new(C.FloatingPointFirmware, string.Empty, C.FloatingPointLabel, IsRequired: false, MachineIds: models),
-            new(C.UtilityFirmware, string.Empty, C.UtilityLabel, IsRequired: false, MachineIds: models),
-            new(StorageConstants.DfsFirmware, string.Empty, C.DosLabel, IsRequired: HasDiscPack(configuration), MachineIds: models)
+            new(EmulatorConstants.SystemFirmware, string.Empty, AtomModelConstants.SystemRomLabel, IsRequired: true, MachineIds: models),
+            new(EmulatorConstants.CharacterFirmware, string.Empty, AtomModelConstants.CharacterLabel, IsRequired: true, MachineIds: models),
+            new(AtomModelConstants.FloatingPointFirmware, string.Empty, AtomModelConstants.FloatingPointLabel, IsRequired: false, MachineIds: models),
+            new(AtomModelConstants.UtilityFirmware, string.Empty, AtomModelConstants.UtilityLabel, IsRequired: false, MachineIds: models),
+            new(StorageConstants.DfsFirmware, string.Empty, AtomModelConstants.DosLabel, IsRequired: HasDiscPack(configuration), MachineIds: models)
         ];
     }
 
@@ -24,8 +24,8 @@ internal static partial class AtomFunctions
     {
         EmulatorConstants.SystemFirmware => FirmwareCategory.OperatingSystem,
         EmulatorConstants.CharacterFirmware => FirmwareCategory.CharacterGenerator,
-        C.FloatingPointFirmware => FirmwareCategory.Basic,
-        C.UtilityFirmware => FirmwareCategory.Application,
+        AtomModelConstants.FloatingPointFirmware => FirmwareCategory.Basic,
+        AtomModelConstants.UtilityFirmware => FirmwareCategory.Application,
         StorageConstants.DfsFirmware => FirmwareCategory.DiscFilingSystem,
         _ => throw new ArgumentOutOfRangeException(nameof(field))
     };
@@ -35,7 +35,7 @@ internal static partial class AtomFunctions
         var data = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
         var hash = Convert.ToHexString(SHA1.HashData(data));
         AcornFirmware.BySha1.TryGetValue(hash, out var identity);
-        return Slots(configuration).Select(slot => new EmulationFirmwareCandidate(hash + C.IdentitySeparator + slot.FieldId, path,
+        return Slots(configuration).Select(slot => new EmulationFirmwareCandidate(hash + AtomModelConstants.IdentitySeparator + slot.FieldId, path,
             identity?.Name ?? Path.GetFileName(path), identity?.Version, AcornAtomModel.Get(hash, ImageRole(slot.FieldId)), slot.FieldId)).ToArray();
     }
 
@@ -48,8 +48,8 @@ internal static partial class AtomFunctions
             throw new EmulationException(ErrorCategory.Firmware, ErrorCode.FirmwareMissing,
                 ExceptionText.Get(CoreErrorResourceKeys.NamedFirmwareMissing, ExceptionText.Get(slot.LabelResourceKey)), isLocalized: true);
         var bytes = File.ReadAllBytes(path);
-        var size = field == EmulatorConstants.SystemFirmware ? C.SystemRomBytes
-            : field == EmulatorConstants.CharacterFirmware ? C.CharacterRomBytes : C.OptionRomBytes;
+        var size = field == EmulatorConstants.SystemFirmware ? AtomModelConstants.SystemRomBytes
+            : field == EmulatorConstants.CharacterFirmware ? AtomModelConstants.CharacterRomBytes : AtomModelConstants.OptionRomBytes;
         if (bytes.Length != size || AcornAtomModel.Get(Convert.ToHexString(SHA1.HashData(bytes)), ImageRole(field)) == EmulationFirmwareCompatibility.Incompatible)
             throw new EmulationException(ErrorCategory.Firmware, ErrorCode.FirmwareInvalid, ExceptionText.Get(CoreErrorResourceKeys.FirmwareInvalid), isLocalized: true);
         return bytes;

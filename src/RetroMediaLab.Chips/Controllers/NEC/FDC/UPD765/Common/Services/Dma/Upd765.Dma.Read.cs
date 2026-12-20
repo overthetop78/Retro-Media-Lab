@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -14,7 +14,7 @@ public abstract partial class Upd765 : IUpd765
             PowerClockStopped ||
             _drives.NonDma)
         {
-            return C.OpenBus;
+            return Upd765Constants.OpenBus;
         }
 
         uint generation = _generation;
@@ -24,7 +24,7 @@ public abstract partial class Upd765 : IUpd765
         if (generation != _generation ||
             _resetAsserted)
         {
-            return C.OpenBus;
+            return Upd765Constants.OpenBus;
         }
 
         return _phase == Upd765Phase.Result

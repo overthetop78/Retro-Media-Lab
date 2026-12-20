@@ -18,6 +18,7 @@ internal interface IAcornMachine
     int? VideoWidth => null;
     int? VideoHeight => null;
     EmulationVideoScanMode VideoScanMode => EmulationVideoScanMode.Progressive;
+    VideoSegmentLevels? SegmentLevels => null;
     /// <summary>Cadence programmable ; null conserve celle du catalogue.</summary>
     double? VideoFramesPerSecond => null;
     /// <summary>Durée réellement exécutée par le dernier RunFrame, pour les cartes à balayage programmable.</summary>

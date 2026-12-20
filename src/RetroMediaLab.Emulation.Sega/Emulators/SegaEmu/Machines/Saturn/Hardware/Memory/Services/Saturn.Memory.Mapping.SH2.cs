@@ -24,18 +24,25 @@ public sealed partial class SaturnMemory
         peripherals.Scu.DmaMemory = CreateScuDmaMemory(peripherals);
         MapSh2(master, masterContext);
         MapSh2(slave, slaveContext);
-        master.DmaSlaveCore = slave.Core;
+        master.CaptureDmaSlave = () => slave.InputCaptureWriteWord(0, 0);
+        master.ReadDivisionInterruptPriority = () => master.Core.DivisionInterruptPriority;
+        slave.ReadDivisionInterruptPriority = () => master.Core.DivisionInterruptPriority;
         Func<uint, int, bool> checkABusWait = peripherals.Ygr is SaturnYgrBus activeYgr
             ? activeYgr.CheckABusWait
             : static (_, _) => false;
-        master.Initialize(master, checkABusWait, 0x0FF00000, 0x05800000);
-        slave.Initialize(master, checkABusWait, 0x0FF00000, 0x05800000);
+        var externalBus = new Sh2ExternalBusConnections(
+            address => master.ReadCacheRefill(address),
+            (address, data, read, size) => master.DmaAccess(address, data, read, size),
+            0x0FF00000, 0x05800000);
+        master.Initialize(externalBus, checkABusWait, 0x0FF00000, 0x05800000);
+        slave.Initialize(externalBus, checkABusWait, 0x0FF00000, 0x05800000);
 
         if (peripherals.Ygr is not null)
         {
+            sh1!.ReadDivisionInterruptPriority = () => master.Core.DivisionInterruptPriority;
             sh1!.InstructionFetchList = InitializeFetchList(true);
             sh1.FillMemoryArea(0x000, 0xFFF, Unhandled);
-            sh1.Initialize(master, checkABusWait, 0x0FF00000, 0x05800000);
+            sh1.Initialize(externalBus, checkABusWait, 0x0FF00000, 0x05800000);
         }
 
         void MapSh2(Sh2Bus space, TSh2 sh)

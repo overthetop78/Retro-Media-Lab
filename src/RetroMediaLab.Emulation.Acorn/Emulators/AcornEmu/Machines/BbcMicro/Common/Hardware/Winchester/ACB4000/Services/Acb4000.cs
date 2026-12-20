@@ -1,10 +1,10 @@
 using System.IO;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
-using T = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000SearchTimingConstants;
-using D = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000DiagnosticConstants;
+using Acb4000Constants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000Constants;
+using Acb4000FormatConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
+using Acb4000SearchTimingConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000SearchTimingConstants;
+using Acb4000DiagnosticConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000DiagnosticConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -25,21 +25,21 @@ public sealed partial class Acb4000 : IAcb4000
     private readonly Acb4000SearchDeadline _searchDeadline;
     private readonly IAcb4000RegisterBus? _registerBus;
     private IAcb4000Storage? _writeDrive;
-    private readonly byte[] _formatMap = new byte[F.SmallBlockInterleavedSectors];
-    private readonly byte[] _command = new byte[C.LongCdbLength];
-    private readonly byte[] _buffer = new byte[C.BufferSize];
-    private readonly byte[] _sense = new byte[C.AddressableUnitCount];
-    private readonly uint[] _senseAddress = new uint[C.AddressableUnitCount];
-    private readonly bool[] _senseAddressValid = new bool[C.AddressableUnitCount];
-    private readonly int[] _blockSizes = [C.DefaultBlockSize, C.DefaultBlockSize];
-    private readonly IAcb4000Storage?[] _parameterStorage = new IAcb4000Storage?[C.DriveCount];
-    private readonly bool[] _parametersLoaded = new bool[C.DriveCount];
-    private readonly bool[] _hasFormat = new bool[C.DriveCount];
-    private readonly bool[] _modeSelected = new bool[C.DriveCount];
-    private readonly bool[] _sequentialLayout = new bool[C.DriveCount];
-    private readonly IAcb4000Storage?[] _invalidFormatStorage = new IAcb4000Storage?[C.DriveCount];
-    private readonly Acb4000DriveParameters[] _activeParameters = new Acb4000DriveParameters[C.DriveCount];
-    private readonly Acb4000DriveParameters[] _modeParameters = new Acb4000DriveParameters[C.DriveCount];
+    private readonly byte[] _formatMap = new byte[Acb4000FormatConstants.SmallBlockInterleavedSectors];
+    private readonly byte[] _command = new byte[Acb4000Constants.LongCdbLength];
+    private readonly byte[] _buffer = new byte[Acb4000Constants.BufferSize];
+    private readonly byte[] _sense = new byte[Acb4000Constants.AddressableUnitCount];
+    private readonly uint[] _senseAddress = new uint[Acb4000Constants.AddressableUnitCount];
+    private readonly bool[] _senseAddressValid = new bool[Acb4000Constants.AddressableUnitCount];
+    private readonly int[] _blockSizes = [Acb4000Constants.DefaultBlockSize, Acb4000Constants.DefaultBlockSize];
+    private readonly IAcb4000Storage?[] _parameterStorage = new IAcb4000Storage?[Acb4000Constants.DriveCount];
+    private readonly bool[] _parametersLoaded = new bool[Acb4000Constants.DriveCount];
+    private readonly bool[] _hasFormat = new bool[Acb4000Constants.DriveCount];
+    private readonly bool[] _modeSelected = new bool[Acb4000Constants.DriveCount];
+    private readonly bool[] _sequentialLayout = new bool[Acb4000Constants.DriveCount];
+    private readonly IAcb4000Storage?[] _invalidFormatStorage = new IAcb4000Storage?[Acb4000Constants.DriveCount];
+    private readonly Acb4000DriveParameters[] _activeParameters = new Acb4000DriveParameters[Acb4000Constants.DriveCount];
+    private readonly Acb4000DriveParameters[] _modeParameters = new Acb4000DriveParameters[Acb4000Constants.DriveCount];
     private Acb4000Stage _stage;
     private Acb4000CommandCode _code;
     private int _commandCount;
@@ -62,9 +62,9 @@ public sealed partial class Acb4000 : IAcb4000
 
     public IAcb4000Bus Bus => _bus;
     public bool IsIdle => !_bus.Busy && _stage == Acb4000Stage.Idle
-        && _aic.Sequencer.Stopped && !_sequencerBuffer.HostTransferEnabled
+        && _aic.SequencerStopped && !_sequencerBuffer.HostTransferEnabled
         && !_sequencerBuffer.PeripheralCyclePending && !_sequencerBuffer.HostCyclePending
-        && !_aic.Clocks.TransferPending
+        && !_aic.ClockTransferPending
         && !_sequencerBuffer.HostArbitrationPending
         && !_driveMoving[0] && !_driveMoving[1] && !_positioners[0].Busy && !_positioners[1].Busy;
     public int RemainingBlocks { get; private set; }
@@ -80,10 +80,10 @@ public sealed partial class Acb4000 : IAcb4000
         UpdateDriveGates();
     }
     private int BlockSize => _blockSizes[Unit];
-    private IAcb4000Storage? Drive => Unit < C.DriveCount ? _drives(Unit) : null;
+    private IAcb4000Storage? Drive => Unit < Acb4000Constants.DriveCount ? _drives(Unit) : null;
 
     public Acb4000(Func<int, IAcb4000Storage?> drives, int ticksPerSecond,
-        int sequencerTStatesPerSecond = T.RevisionBSequencerClock, IAcb4000RegisterBus? registerBus = null)
+        int sequencerTStatesPerSecond = Acb4000SearchTimingConstants.RevisionBSequencerClock, IAcb4000RegisterBus? registerBus = null)
     {
         ArgumentNullException.ThrowIfNull(drives);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerSecond);
@@ -110,7 +110,7 @@ public sealed partial class Acb4000 : IAcb4000
         _sequencerBuffer.HostOutputsChanged += () => _hostInterfaceChanged = true;
         _searchDeadline = new(ticksPerSecond, sequencerTStatesPerSecond);
         _positioners = [new(ticksPerSecond), new(ticksPerSecond)];
-        _aic.Ecc.ResetChanged += _ => UpdateDriveGates();
+        _aic.EccResetChanged += _ => UpdateDriveGates();
         _writeChannel.WriteGateChanged += _ => UpdateDriveGates();
         _formatChannel.WriteGateChanged += _ => UpdateDriveGates();
         UpdateDriveGates();
@@ -161,7 +161,7 @@ public sealed partial class Acb4000 : IAcb4000
         SynchronizeHostInterface();
         CompleteHostBufferRead();
         CompleteHostBufferWrite();
-        if (_eccRegisters.ShiftPending) _eccRegisters.TryClockReference(ReadGate, WriteGate);
+        if (_aic.EccShiftPending) _aic.TryClockEccReference(ReadGate, WriteGate);
         MaintainNativeReadCounter();
         TickPositioners();
         _bus.Tick();
@@ -176,14 +176,14 @@ public sealed partial class Acb4000 : IAcb4000
         {
             if (!_bus.TryBeginTransfer(Acb4000BusPhase.Command)) return;
             _commandCount = 0;
-            _commandLength = C.ShortCdbLength;
+            _commandLength = Acb4000Constants.ShortCdbLength;
             SetStage(Acb4000Stage.Command);
             return;
         }
         if ((_stage is Acb4000Stage.Read or Acb4000Stage.Verify or Acb4000Stage.Format
             or Acb4000Stage.WriteSearch or Acb4000Stage.Write or Acb4000Stage.Parameters) && !_driveReady[Unit])
         {
-            Complete(C.NotReady);
+            Complete(Acb4000Constants.NotReady);
             return;
         }
         if (TickSearchTiming()) return;
@@ -210,7 +210,7 @@ public sealed partial class Acb4000 : IAcb4000
         }
         if (_stage == Acb4000Stage.Parameters)
         {
-            if (!ReferenceEquals(Drive, _parameterStorage[Unit])) { _parameterChannel.Reset(); Complete(C.NotReady); }
+            if (!ReferenceEquals(Drive, _parameterStorage[Unit])) { _parameterChannel.Reset(); Complete(Acb4000Constants.NotReady); }
             return;
         }
         if (_stage is Acb4000Stage.WriteSearch or Acb4000Stage.Write)
@@ -234,7 +234,7 @@ public sealed partial class Acb4000 : IAcb4000
             case Acb4000Stage.Command:
                 _command[_commandCount++] = data;
                 if (_commandCount == 1)
-                    _commandLength = (data >> C.CommandGroupShift) == C.LongCommandGroup ? C.LongCdbLength : C.ShortCdbLength;
+                    _commandLength = (data >> Acb4000Constants.CommandGroupShift) == Acb4000Constants.LongCommandGroup ? Acb4000Constants.LongCdbLength : Acb4000Constants.ShortCdbLength;
                 if (_commandCount == _commandLength) { StoreCommandMemory(); ExecuteCommand(); }
                 else Request(Acb4000BusPhase.Command);
                 break;
@@ -254,7 +254,7 @@ public sealed partial class Acb4000 : IAcb4000
                 break;
             case Acb4000Stage.Status:
                 SetStage(Acb4000Stage.Message);
-                Request(Acb4000BusPhase.MessageIn, C.CommandCompleteMessage);
+                Request(Acb4000BusPhase.MessageIn, Acb4000Constants.CommandCompleteMessage);
                 break;
             case Acb4000Stage.Message:
                 if (!_bus.TryReleaseBus()) throw new InvalidOperationException();
@@ -277,16 +277,16 @@ public sealed partial class Acb4000 : IAcb4000
         if (!_bus.TryBeginTransfer(phase, data)) throw new InvalidOperationException();
     }
 
-    private void Complete(byte error = C.NoSense, bool addressValid = false)
+    private void Complete(byte error = Acb4000Constants.NoSense, bool addressValid = false)
     {
-        if (_reinitializing && error != C.NoSense) error = D.ReinitializeFailure;
-        if (error != C.NoSense)
+        if (_reinitializing && error != Acb4000Constants.NoSense) error = Acb4000DiagnosticConstants.ReinitializeFailure;
+        if (error != Acb4000Constants.NoSense)
         {
             _sense[Unit] = error;
             _senseAddress[Unit] = _address;
-            _senseAddressValid[Unit] = addressValid && _address <= C.MaximumShortAddress;
+            _senseAddressValid[Unit] = addressValid && _address <= Acb4000Constants.MaximumShortAddress;
         }
-        CompleteStatus(error == C.NoSense ? (byte)0 : C.CheckStatus);
+        CompleteStatus(error == Acb4000Constants.NoSense ? (byte)0 : Acb4000Constants.CheckStatus);
     }
 
     private void CompleteStatus(byte status)

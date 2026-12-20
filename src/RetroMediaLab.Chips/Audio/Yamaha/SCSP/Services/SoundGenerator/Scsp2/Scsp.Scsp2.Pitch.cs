@@ -6,9 +6,9 @@ public sealed partial class Scsp
     {
         if (slot.Pcm8)
             slot.Start &= ~1u;
-        slot.Start &= SoundCpuRamMask;
+        slot.Start &= SoundRamMask;
         slot.SampleBase = slot.Start;
-        uint maxSamples = SoundCpuRamMask - slot.Start;
+        uint maxSamples = SoundRamMask - slot.Start;
         if (slot.Pcm8)
             maxSamples >>= 1;
         slot.LoopStart = Math.Min(slot.LoopStart, maxSamples);

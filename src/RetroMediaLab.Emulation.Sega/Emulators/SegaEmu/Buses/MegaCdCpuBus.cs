@@ -35,6 +35,6 @@ internal sealed class MegaCdCpuBus(CartridgeMemoryBank[] banks, IScdHost host, A
         controller.GetNativeProtectedMemory(page, out memory, out minimumOffset);
     }
     public override void AcknowledgeInterrupt(uint level) => acknowledge(level);
-    public override bool IsRefreshWindowElapsed(int cycles, int deadline) => host.MainState.cycles >= host.MainState.refresh_cycles;
+    public override bool IsRefreshWindowElapsed(int cycles, int deadline) => host.MainCycles >= host.MainRefreshDeadline;
     public override Cpu68000NativeRefreshMode NativeRefreshMode => Cpu68000NativeRefreshMode.StableDuringNativeExecution;
 }

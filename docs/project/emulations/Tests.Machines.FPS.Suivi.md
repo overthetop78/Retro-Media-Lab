@@ -1514,7 +1514,7 @@ La campagne FPS est interrompue après les deux passages Debug ; traiter ces cor
 
   - [x] Modifier le document machine puis les fichiers de contexte du pointeur utilisateur BBC si ce périphérique est installé : garder ses mouvements et échéances dans le contexte machine.
 
-  - [x] Modifier le document machine puis `BbcMicro/Common/Contracts/BbcMicroState.cs` et `Services/BbcMicroMachine.State.cs` : inclure les contextes Master et leurs échéances, valider la configuration, activer la capacité du Master de base complet.
+  - [x] Modifier le document machine puis `BbcMicro/Common/Contracts/BbcMicro.State.cs` et `Services/BbcMicroMachine.State.cs` : inclure les contextes Master et leurs échéances, valider la configuration, activer la capacité du Master de base complet.
 
   - [x] Modifier ce suivi : remplacer les nouveaux tests permanents proposés par l’enregistrement puis le rechargement réel de la partie Elite, conformément à la demande explicite ; aucun test supplémentaire créé.
 
@@ -1648,7 +1648,7 @@ Le Master 512 attend le média que l’utilisateur recherche. Master ET et Maste
 
   - [x] Créer le contexte de la carte Turbo dans `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/Tube/` et modifier `TurboBoard.cs` : RAM, CPU, mapping ROM, reset et échéance.
 
-  - [x] Modifier `BbcMicro/Common/Contracts/BbcMicroState.cs` et `Services/BbcMicroMachine.State.cs` : inclure l’ULA et la carte Turbo ; activer uniquement une sauvegarde complète.
+  - [x] Modifier `BbcMicro/Common/Contracts/BbcMicro.State.cs` et `Services/BbcMicroMachine.State.cs` : inclure l’ULA et la carte Turbo ; activer uniquement une sauvegarde complète.
 
   - [x] Modifier `artifacts/Tests_Machines/Acorn/BBC Master Turbo/Benchmarks/Bbc.Master.Turbo.Fps.Reference.cs` : enregistrer la partie, la recharger pour les mesures, conserver les résultats précédents dans le document machine.
 

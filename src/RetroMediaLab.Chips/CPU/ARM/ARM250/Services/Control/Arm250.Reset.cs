@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250Constants;
+using Arm250Constants = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
@@ -20,7 +20,7 @@ public sealed partial class Arm250
             _video.Reset();
             _videoControl = 0;
             _videoPhase = 0;
-            _videoClockHz = C.ReferenceClockHz;
+            _videoClockHz = Arm250Constants.ReferenceClockHz;
         }
     }
 }

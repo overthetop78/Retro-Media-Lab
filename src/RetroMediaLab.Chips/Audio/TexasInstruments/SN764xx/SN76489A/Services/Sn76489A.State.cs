@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Contracts;
-using C = RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Constants.Sn76489AConstants;
+using Sn76489AConstants = RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Constants.Sn76489AConstants;
 
 namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
 
@@ -8,7 +8,7 @@ public sealed partial class Sn76489A
     /// <summary>Copie indépendante ; ne produit ni horloge ni changement de sortie.</summary>
     public Sn76489AState CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = Sn76489AConstants.StateFormatVersion,
         Periods = (int[])_periods.Clone(),
         Counts = (int[])_counts.Clone(),
         Amplitudes = (int[])_amplitudes.Clone(),
@@ -38,23 +38,23 @@ public sealed partial class Sn76489A
     {
         ArgumentNullException.ThrowIfNull(state);
         if (_publishing) throw new InvalidOperationException("Cannot restore PSG during an output callback.");
-        if (state.FormatVersion != C.StateFormatVersion
-            || state.Periods?.Length != C.ToneChannels || state.Counts?.Length != C.ChannelCount
-            || state.Amplitudes?.Length != C.ChannelCount || state.Levels?.Length != C.ToneChannels)
+        if (state.FormatVersion != Sn76489AConstants.StateFormatVersion
+            || state.Periods?.Length != Sn76489AConstants.ToneChannels || state.Counts?.Length != Sn76489AConstants.ChannelCount
+            || state.Amplitudes?.Length != Sn76489AConstants.ChannelCount || state.Levels?.Length != Sn76489AConstants.ToneChannels)
             throw new ArgumentException(nameof(state));
         if (state.ReadyAssertDelayNanoseconds != _readyAssertDelay || state.TimeNanoseconds < 0
             || state.InputClockCount < 0 || state.ReadyDueNanoseconds < state.TimeNanoseconds
-            || state.Divider is < 0 or >= C.ClockDivider || state.Selected is < 0 or > 7
+            || state.Divider is < 0 or >= Sn76489AConstants.ClockDivider || state.Selected is < 0 or > 7
             || state.Noise is < 0 or > 7 || state.NoisePeriod is < 1 or > 2048
-            || state.Shift is < 0 or > 0x1ffff || state.TransferClocks is < 0 or > C.TransferClocks
+            || state.Shift is < 0 or > 0x1ffff || state.TransferClocks is < 0 or > Sn76489AConstants.TransferClocks
             || state.Periods.Any(value => value is < 0 or > 1023)
             || state.Counts.Any(value => value is < 0 or > 2048)
-            || state.Amplitudes.Any(value => !C.Amplitudes.Contains(value)))
+            || state.Amplitudes.Any(value => !Sn76489AConstants.Amplitudes.Contains(value)))
             throw new ArgumentException(nameof(state));
-        int tonePeriod = state.Periods[C.ToneChannels - 1];
-        int noisePeriod = (state.Noise & C.NoiseRateMask) == C.NoiseToneRate
-            ? C.ToneNoisePeriodMultiplier * (tonePeriod == 0 ? C.ZeroPeriod : tonePeriod)
-            : 1 << (C.FixedNoisePeriodShift + (state.Noise & C.NoiseRateMask));
+        int tonePeriod = state.Periods[Sn76489AConstants.ToneChannels - 1];
+        int noisePeriod = (state.Noise & Sn76489AConstants.NoiseRateMask) == Sn76489AConstants.NoiseToneRate
+            ? Sn76489AConstants.ToneNoisePeriodMultiplier * (tonePeriod == 0 ? Sn76489AConstants.ZeroPeriod : tonePeriod)
+            : 1 << (Sn76489AConstants.FixedNoisePeriodShift + (state.Noise & Sn76489AConstants.NoiseRateMask));
         if (state.NoisePeriod != noisePeriod)
             throw new ArgumentException(nameof(state));
         if (state.WaitingForWrite && (!state.ChipSelected || state.WriteEnabled
@@ -64,7 +64,7 @@ public sealed partial class Sn76489A
         int output = (state.Levels[0] ? state.Amplitudes[0] : 0)
             + (state.Levels[1] ? state.Amplitudes[1] : 0)
             + (state.Levels[2] ? state.Amplitudes[2] : 0)
-            + ((state.Shift & C.NoiseOutputBit) != 0 ? state.Amplitudes[3] : 0);
+            + ((state.Shift & Sn76489AConstants.NoiseOutputBit) != 0 ? state.Amplitudes[3] : 0);
         if (state.Output != output || (state.ReadyOutput && !target && state.ReadyDueNanoseconds is null)
             || (!state.ReadyOutput && target) || (state.ReadyDueNanoseconds is not null
             && (!state.ReadyOutput || target || _readyAssertDelay == 0)))

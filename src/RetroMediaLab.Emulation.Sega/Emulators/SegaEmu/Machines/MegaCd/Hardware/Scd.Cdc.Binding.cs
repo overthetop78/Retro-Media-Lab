@@ -12,7 +12,7 @@ internal sealed partial class Scd
     internal Action<uint> WordRam2MDmaCallback => _cdcTransfers[Cdc.RouteWord2M]!;
     private Action<uint> word_ram_2M_dma_callback => _cdcTransfers[Cdc.RouteWord2M]!;
 
-    int ILc8951Bus.CurrentCycle => sub.cycles;
+    int ILc8951Bus.CurrentCycle => SubCycles;
     int ILc8951Bus.ClockFrequency => (int)MasterClock;
     void ILc8951Bus.ReadSector(Span<byte> destination, Span<byte> subheader) => _cdd.ReadData(destination, subheader);
     bool ILc8951Bus.ReadRawSector(Memory<byte> destination) => _cdd.ReadRaw(destination);
@@ -36,9 +36,9 @@ internal sealed partial class Scd
     {
         ref var control = ref _mce.Registers[Cdc.ControlRegister];
         control.High = dma ? (byte)((control.High & Cdc.DestinationMask) | Cdc.TransferComplete) : (byte)(control.High | Cdc.TransferComplete);
-        if (!dma || (sub.stopped & Cdc.DmaStopped) == 0) return;
-        if (sub.cycles < cycle) sub.cycles = cycle;
-        sub.stopped = 0;
+        if (!dma || (SubSuspensionMask & Cdc.DmaStopped) == 0) return;
+        if (SubCycles < cycle) SubCycles = cycle;
+        SubSuspensionMask = 0;
     }
 
     void ILc8951Bus.StartTransfer(bool restarted)

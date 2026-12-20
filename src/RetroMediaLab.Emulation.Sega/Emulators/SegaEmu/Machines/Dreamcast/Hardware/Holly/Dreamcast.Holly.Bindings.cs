@@ -1,3 +1,4 @@
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
@@ -7,7 +8,6 @@ using RetroMediaLab.Network.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Bba;
 using RetroMediaLab.Chips.Controllers.NEC.Holly;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Holly;
 
@@ -60,7 +60,7 @@ internal sealed unsafe class DreamcastHollyHost(Action requestReset) : IHollyHos
         _vblankOut = vblankOut;
         DreamcastNetwork.PciInterruptChanged = callback is null ? null : OnPciInterrupt;
         DreamcastNetwork.ExpansionInterruptChanged = callback is null ? null : OnExpansionInterrupt;
-        PvrMachineLink.BindSignals(callback is null ? null : OnPvrInterrupt,
+        HollyChip.GraphicsBindSignals(callback is null ? null : OnPvrInterrupt,
             callback is null ? null : OnInputLatch, callback is null ? null : OnVblankOut);
     }
 
@@ -107,14 +107,4 @@ internal sealed unsafe class DreamcastHollyHost(Action requestReset) : IHollyHos
         }
         public void BindChannel2Service(ChipSchedulerCallback? service) => _port.BindChannel2Service(service);
     }
-}
-
-internal sealed unsafe class DreamcastHollyGpu : IHollyPvrDevice
-{
-    public void WriteTa(uint address, MemoryBurst32* data, uint count) => PvrMemory.TaWrite(address, data, count);
-    public void SubmitSort(MemoryBurst32* data, uint count) => PowerVr2Ta.VertexData(data, count);
-    public void WriteTexture32(uint address, uint value) => PvrMemory.Write32(address, value, internalWrite: false);
-    public void BindTextureAccessModes(uint[] registers, int firstRegister) =>
-        PvrMemory.BindTextureAccessModes(registers, firstRegister);
-    public void UnbindTextureAccessModes(uint[] registers) => PvrMemory.UnbindTextureAccessModes(registers);
 }

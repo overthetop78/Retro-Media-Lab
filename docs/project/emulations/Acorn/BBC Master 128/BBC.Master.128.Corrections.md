@@ -381,7 +381,7 @@ public sealed partial class Hd146818
 ```
 
 
-### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/Common/Constants/MasterConstants.cs`
+### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/Common/Constants/Master.Constants.cs`
 
 Code à remplacer :
 
@@ -552,7 +552,7 @@ internal sealed record MasterClockState(int Version, Hd146818State Clock,
 ```
 
 
-### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/Common/Services/MasterMemory.cs`
+### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/Common/Services/Master.Memory.cs`
 
 Code à remplacer :
 
@@ -661,7 +661,7 @@ internal sealed partial class MasterMemory
 ```
 
 
-### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/Common/Services/MasterClock.cs`
+### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/Common/Services/Master.Clock.cs`
 
 Code à remplacer :
 
@@ -1297,7 +1297,7 @@ internal sealed partial class UserPortPointer
 ```
 
 
-### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Contracts/BbcMicroState.cs`
+### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Contracts/BbcMicro.State.cs`
 
 Code à remplacer :
 

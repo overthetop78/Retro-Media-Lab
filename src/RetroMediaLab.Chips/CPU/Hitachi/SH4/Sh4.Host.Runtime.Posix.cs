@@ -1,7 +1,6 @@
 #if SH4_UNIX || SH4_APPLE || SH4_ANDROID || SH4_SWITCH || SH4_HAIKU
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
@@ -25,7 +24,7 @@ internal static unsafe class Sh4PosixHostRuntime
             return;
         if (Sh4BlockManager.HandleRamWriteAccess(address))
             return;
-        if (PvrTextureCache.VramLockedWrite((byte*)address))
+        if (Sh4DreamcastRuntime.AddressSpace.ExternalMemoryMap.HandlePeripheralWriteFault(address))
             return;
 
 #if !SH4_DYNAREC_NONE

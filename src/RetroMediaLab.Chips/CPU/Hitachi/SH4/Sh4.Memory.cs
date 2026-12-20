@@ -3,7 +3,6 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using RetroMediaLab.Chips.Memory;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
@@ -22,117 +21,13 @@ internal sealed partial class Sh4AddressSpace
     private static Action<uint, uint> _writeMemory32 = null!;
     private static Action<uint, ulong> _writeMemory64 = null!;
 
-    private static int _area1Video32;
-
-    private void InitializeArea1Map()
-    {
-        _area1Video32 = RegisterHandler(
-            PvrMemory.Read32<byte>, PvrMemory.Read32<ushort>, PvrMemory.Read32<uint>,
-            static (address, value) => PvrMemory.Write32(address, value, internalWrite: false),
-            static (address, value) => PvrMemory.Write32(address, value, internalWrite: false),
-            static (address, value) => PvrMemory.Write32(address, value, internalWrite: false));
-    }
-
-    private void MapArea1(uint region)
-    {
-        MapBlock(VideoRamBuffer, 0x04 | region, 0x04 | region, VideoRamMask);
-        MapHandler(_area1Video32, 0x05 | region, 0x05 | region);
-        MirrorMapping(0x06 | region, 0x04 | region, 0x02);
-    }
-
-    private static void InitializeArea3Map()
-    {
-    }
-
-    private unsafe void MapArea3(uint region)
-    {
-        MapBlockMirror((nuint)Unsafe.AsPointer(ref MainRam[0]), 0x0C | region, 0x0F | region, RamSize);
-    }
-
-    private static int _area4Lower;
-    private static int _area4Upper;
-
-    private void InitializeArea4Map()
-    {
-        _area4Lower = RegisterHandler(
-            address => PvrMemory.ReadArea4<byte>(address, false),
-            address => PvrMemory.ReadArea4<ushort>(address, false),
-            address => PvrMemory.ReadArea4<uint>(address, false),
-            (address, data) => PvrMemory.WriteArea4<byte>(address, data, false),
-            (address, data) => PvrMemory.WriteArea4<ushort>(address, data, false),
-            (address, data) => PvrMemory.WriteArea4<uint>(address, data, false));
-        _area4Upper = RegisterHandler(
-            address => PvrMemory.ReadArea4<byte>(address, true),
-            address => PvrMemory.ReadArea4<ushort>(address, true),
-            address => PvrMemory.ReadArea4<uint>(address, true),
-            (address, data) => PvrMemory.WriteArea4<byte>(address, data, true),
-            (address, data) => PvrMemory.WriteArea4<ushort>(address, data, true),
-            (address, data) => PvrMemory.WriteArea4<uint>(address, data, true));
-    }
-
-    private void MapArea4(uint region)
-    {
-        MapHandler(_area4Lower, 0x11 | region, 0x11 | region);
-        MapHandler(_area4Upper, 0x13 | region, 0x13 | region);
-    }
-
-    private static T ReadExternalDevice<T>(uint address) where T : unmanaged
-    {
-        Trace.TraceInformation($"Read ext. device (Area 5) undefined @ {address:x8}");
-        return default;
-    }
-
-    private static void WriteExternalDevice<T>(uint address, T data) where T : unmanaged, IBinaryInteger<T>
-    {
-        Trace.TraceInformation($"Write ext. device (Area 5) undefined @ {address:x8}: {uint.CreateTruncating(data):x}");
-    }
-
-    internal static int Area5Handler;
-
-    private void InitializeArea5Map()
-    {
-        Area5Handler = RegisterHandler(
-            ReadExternalDevice<byte>, ReadExternalDevice<ushort>, ReadExternalDevice<uint>,
-            WriteExternalDevice<byte>, WriteExternalDevice<ushort>, WriteExternalDevice<uint>);
-    }
-
-    private void MapArea5(uint region)
-    {
-        MapHandler(Area5Handler, region | 0x14, region | 0x17);
-    }
-
-    private static void InitializeArea6Map()
-    {
-    }
-
-    private static void MapArea6(uint region)
-    {
-    }
-
     internal void MapDefaultMemory()
     {
         InitializeAddressMap();
 
         ExternalMemoryMap.InitializeMap();
-        InitializeArea1Map();
-        IPvrElan? elan = PvrElan.ForPlatform;
-        elan?.InitializeMemoryMap(this);
-        InitializeArea3Map();
-        InitializeArea4Map();
-        InitializeArea5Map();
-        InitializeArea6Map();
-
-        for (uint i = 0; i < 8; i++)
-        {
-            ExternalMemoryMap.Map(i << 5);
-            MapArea1(i << 5);
-            elan?.MapMemory(this, i << 5);
-            MapArea3(i << 5);
-            MapArea4(i << 5);
-            MapArea5(i << 5);
-            MapArea6(i << 5);
-        }
-
+        for (uint region = 0; region < 8; region++)
+            ExternalMemoryMap.Map(region << 5);
         MapInternalRam();
         MapP4();
     }
@@ -145,9 +40,6 @@ internal sealed partial class Sh4AddressSpace
 
     internal void ResetMemory(bool hard)
     {
-        if (hard)
-            MainRam.Zero();
-
         ExternalMemoryMap.Reset(hard);
         ResetMemoryMappedRegisters(hard);
     }

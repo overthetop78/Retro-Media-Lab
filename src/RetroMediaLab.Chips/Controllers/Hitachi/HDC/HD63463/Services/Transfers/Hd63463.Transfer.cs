@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Command = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Command;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 using System.IO;
@@ -12,22 +12,22 @@ public sealed partial class Hd63463
     private void BeginTransfer(int length)
     {
         var physicalRead = _command == Command.ReadErroneousData;
-        if (length != (physicalRead ? C.ErroneousParameterLength : C.TransferParameterLength))
-        { Finish(C.InvalidParameter); return; }
+        if (length != (physicalRead ? Hd63463Constants.ErroneousParameterLength : Hd63463Constants.TransferParameterLength))
+        { Finish(Hd63463Constants.InvalidParameter); return; }
         if (!SelectDrive()) return;
         if (physicalRead)
         {
             _cylinder = _tracks[_unit];
-            _head = _parameters[C.PhysicalHeadParameter];
+            _head = _parameters[Hd63463Constants.PhysicalHeadParameter];
             _sector = 0; // RED selects the next physical DATA field after command preparation.
-            _remaining = ParameterWord(C.ErroneousCountParameter);
+            _remaining = ParameterWord(Hd63463Constants.ErroneousCountParameter);
         }
         else
         {
-            _cylinder = ParameterWord(C.CylinderParameter);
-            _head = _parameters[C.HeadParameter];
-            _sector = _parameters[C.SectorParameter];
-            _remaining = ParameterWord(C.CountParameter);
+            _cylinder = ParameterWord(Hd63463Constants.CylinderParameter);
+            _head = _parameters[Hd63463Constants.HeadParameter];
+            _sector = _parameters[Hd63463Constants.SectorParameter];
+            _remaining = ParameterWord(Hd63463Constants.CountParameter);
         }
         _phase = _command switch
         {
@@ -37,11 +37,11 @@ public sealed partial class Hd63463
             _ => Phase.Reading
         };
         if (!CheckAddress(requireIdentifier: false)) return;
-        if (_phase == Phase.Writing && Image!.IsReadOnly) { Finish(C.WriteProtected); return; }
+        if (_phase == Phase.Writing && Image!.IsReadOnly) { Finish(Hd63463Constants.WriteProtected); return; }
         _buffer = _bufferOffset = 0;
         ResetRecord();
         ResetErrorCode();
-        _hostChunksRemaining = _remaining * (RecordBytes / C.SectorBytes);
+        _hostChunksRemaining = _remaining * (RecordBytes / Hd63463Constants.SectorBytes);
         if (_remaining == 0) { Finish(); return; }
         BeginRecordCommand();
     }

@@ -101,8 +101,13 @@ public sealed partial class ScdCdcBindingTests
 
     private sealed class Host : IScdHost
     {
-        private Cpu68000State _state;
-        public ref Cpu68000State MainState => ref _state;
+        public int MainCycles { get; set; }
+        public int MainRefreshDeadline { get; set; }
+        public uint MainRunDeadline { get; set; }
+        public uint MainSuspensionMask { get; set; }
+        public uint MainPollingProgramCounter { get; set; }
+        public uint MainPollingDeadline { get; set; }
+        public uint MainPollingFlags { get; set; }
         public double MasterClock => 53203424;
         public void RunMain(uint cycles) { }
         public uint ReadMainBus8(uint address) => 0xff;

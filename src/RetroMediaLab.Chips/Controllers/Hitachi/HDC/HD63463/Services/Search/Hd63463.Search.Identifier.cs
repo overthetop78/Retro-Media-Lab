@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
@@ -10,7 +10,7 @@ public sealed partial class Hd63463
         var image = Image!;
         var unit = _unit;
         var track = _tracks[unit];
-        var physicalHead = _parameters[C.PhysicalHeadParameter];
+        var physicalHead = _parameters[Hd63463Constants.PhysicalHeadParameter];
 
         if (track >= image.Cylinders ||
             physicalHead >= image.Heads ||

@@ -1,16 +1,16 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
-using L = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
-using P = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
-using R = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000PhysicalParameterConstants;
+using Acb4000FieldConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
+using Acb4000FormatConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
+using Acb4000ParameterConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
+using Acb4000PhysicalParameterConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000PhysicalParameterConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
 /// <summary>Sortie FORMAT du séquenceur : une cellule par horloge fournie, aucun accès à une image.</summary>
 public sealed partial class Acb4000FormatChannel
 {
-    private readonly byte[] map = new byte[L.SmallBlockInterleavedSectors];
-    private readonly byte[] parameterFlags = new byte[R.FlagCount];
+    private readonly byte[] map = new byte[Acb4000FormatConstants.SmallBlockInterleavedSectors];
+    private readonly byte[] parameterFlags = new byte[Acb4000PhysicalParameterConstants.FlagCount];
     private int parameterFlagCount;
     private Acb4000FormatChannelPhase phase;
     private int slots;
@@ -39,11 +39,11 @@ public sealed partial class Acb4000FormatChannel
         Validate(physicalMap, firstLogicalAddress, blockSize, precedingDefects);
         if (!physicalParameters.IsEmpty)
         {
-            if (physicalParameters.Length != R.FlagCount || physicalMap.Length < R.FlagCount
+            if (physicalParameters.Length != Acb4000PhysicalParameterConstants.FlagCount || physicalMap.Length < Acb4000PhysicalParameterConstants.FlagCount
                 || firstLogicalAddress != 0 || precedingDefects != 0)
                 throw new ArgumentException(nameof(physicalParameters));
-            for (var index = 0; index < R.FlagCount; index++)
-                if (physicalParameters[index] > R.FlagMask || physicalMap[index] == L.DefectiveSlot)
+            for (var index = 0; index < Acb4000PhysicalParameterConstants.FlagCount; index++)
+                if (physicalParameters[index] > Acb4000PhysicalParameterConstants.FlagMask || physicalMap[index] == Acb4000FormatConstants.DefectiveSlot)
                     throw new ArgumentException(nameof(physicalParameters));
         }
         physicalParameters.CopyTo(parameterFlags);
@@ -70,9 +70,9 @@ public sealed partial class Acb4000FormatChannel
 
     private static void Validate(ReadOnlySpan<byte> physicalMap, uint firstAddress, int blockSize, byte precedingDefects)
     {
-        if (blockSize is not (P.MinimumBlockSize or P.MediumBlockSize or P.MaximumBlockSize))
+        if (blockSize is not (Acb4000ParameterConstants.MinimumBlockSize or Acb4000ParameterConstants.MediumBlockSize or Acb4000ParameterConstants.MaximumBlockSize))
             throw new ArgumentOutOfRangeException(nameof(blockSize));
-        if (physicalMap.IsEmpty || physicalMap.Length > L.SmallBlockInterleavedSectors)
+        if (physicalMap.IsEmpty || physicalMap.Length > Acb4000FormatConstants.SmallBlockInterleavedSectors)
             throw new ArgumentOutOfRangeException(nameof(physicalMap));
         var defects = 0;
         var count = 0;
@@ -80,11 +80,11 @@ public sealed partial class Acb4000FormatChannel
         ulong used = 0;
         foreach (var entry in physicalMap)
         {
-            if (entry == L.DefectiveSlot) { defects++; continue; }
-            var logical = entry & L.LogicalSectorMask;
-            if ((entry & L.DefectiveSlot) != 0 || logical >= physicalMap.Length || (used & (1UL << logical)) != 0)
+            if (entry == Acb4000FormatConstants.DefectiveSlot) { defects++; continue; }
+            var logical = entry & Acb4000FormatConstants.LogicalSectorMask;
+            if ((entry & Acb4000FormatConstants.DefectiveSlot) != 0 || logical >= physicalMap.Length || (used & (1UL << logical)) != 0)
                 throw new ArgumentException(nameof(physicalMap));
-            if ((entry & L.LastLogicalSectorMask) != 0)
+            if ((entry & Acb4000FormatConstants.LastLogicalSectorMask) != 0)
             {
                 if (last != -1) throw new ArgumentException(nameof(physicalMap));
                 last = logical;
@@ -94,9 +94,9 @@ public sealed partial class Acb4000FormatChannel
         }
         if (count == 0 || last != count - 1 || used != (1UL << count) - 1)
             throw new ArgumentException(nameof(physicalMap));
-        if (precedingDefects + defects > F.DefectCountMask)
+        if (precedingDefects + defects > Acb4000FieldConstants.DefectCountMask)
             throw new ArgumentOutOfRangeException(nameof(precedingDefects));
-        if (firstAddress > F.LogicalAddressMask || firstAddress + (uint)count - 1 > F.LogicalAddressMask)
+        if (firstAddress > Acb4000FieldConstants.LogicalAddressMask || firstAddress + (uint)count - 1 > Acb4000FieldConstants.LogicalAddressMask)
             throw new ArgumentOutOfRangeException(nameof(firstAddress));
     }
 }

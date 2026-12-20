@@ -1,6 +1,5 @@
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sc3000;
-
-internal partial class Sc3000Machine
+internal sealed partial class Sc3000Machine
 {
     private const int AdditionalRamStart = 8192;
     private const int AdditionalRamSize = 65536 - AdditionalRamStart;

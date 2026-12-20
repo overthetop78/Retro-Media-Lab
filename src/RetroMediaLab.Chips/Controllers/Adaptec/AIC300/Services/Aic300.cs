@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants.Aic300RegisterConstants;
+using Aic300RegisterConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants.Aic300RegisterConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Services;
 
@@ -15,10 +15,10 @@ public sealed partial class Aic300 : IAic300
     public ushort WritePointer { get; private set; }
     public ushort StopPointer { get; private set; }
     public bool ResetAsserted { get; private set; } = true;
-    public bool PeripheralReading => (dmaControl & C.ReadPeripheral) != 0;
+    public bool PeripheralReading => (dmaControl & Aic300RegisterConstants.ReadPeripheral) != 0;
     public bool HostTransferPending => hostPending;
     public bool HostTransferEnabled => !ResetAsserted && !done && !hostPending && (dmaControl &
-        (PeripheralReading ? C.ReadLatch : C.WriteLatch)) != 0;
+        (PeripheralReading ? Aic300RegisterConstants.ReadLatch : Aic300RegisterConstants.WriteLatch)) != 0;
     private ushort CpuPointer => PeripheralReading ? WritePointer : ReadPointer;
 
     public Aic300(byte[] buffer)

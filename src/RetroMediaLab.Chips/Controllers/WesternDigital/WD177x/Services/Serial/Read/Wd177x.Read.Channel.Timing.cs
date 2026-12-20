@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums;
-using C = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
+using Wd177xConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
 
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
 
@@ -15,16 +15,16 @@ internal sealed partial class Wd177xReadChannel
             if (!_sampling)
             {
                 _sampling = true;
-                _sampleCountdown = CellClocks / C.HalfCellDivisor;
+                _sampleCountdown = CellClocks / Wd177xConstants.HalfCellDivisor;
                 return;
             }
             // Un raccord d'écriture peut déphaser les cellules déjà établies. Garder
             // les fronts de frontière sans correction bloque alors le séparateur
             // dans la mauvaise phase. Les ramener progressivement vers le centre,
             // sans ajouter/supprimer immédiatement une cellule sur un seul front.
-            var quarter = CellClocks / C.QuarterCellDivisor;
+            var quarter = CellClocks / Wd177xConstants.QuarterCellDivisor;
             if (_sampleCountdown >= quarter && _sampleCountdown <= CellClocks - quarter)
-                _sampleCountdown = CellClocks / C.HalfCellDivisor;
+                _sampleCountdown = CellClocks / Wd177xConstants.HalfCellDivisor;
             else if (_sampleCountdown < quarter) _sampleCountdown++;
             else _sampleCountdown--;
         }

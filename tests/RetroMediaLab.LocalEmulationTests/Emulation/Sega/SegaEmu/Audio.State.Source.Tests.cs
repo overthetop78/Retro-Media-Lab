@@ -1,9 +1,10 @@
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 using System.Buffers.Binary;
 using System.Reflection;
 using RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardware.CD;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Audio;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
+
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardware;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Media;
@@ -20,7 +21,7 @@ public sealed class AudioStateSourceTests
     [InlineData("ADPCM")]
     public void ActiveSourceRemainsSampleExactAcrossFourSuccessiveRestores(string source)
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             var resources = MachineIntegrationTests.Resources();
@@ -36,7 +37,7 @@ public sealed class AudioStateSourceTests
             board = BoardFactory.Create(cd ? "MegaCd" : source == "ADPCM" ? "Pico" : "MegaDrive", resources);
             Assert.True(cd ? board.Load("") : board.Load("synthetic.md", MachineIntegrationTests.Program(source == "ADPCM" ? (byte)0x82 : (byte)0x80)));
             var sound = BoardField<SoundUnit>(board, "_sound");
-            object cpu = typeof(SegaBoard).GetField("_mainCpuComponent", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
+            object cpu = global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetField("_mainCpuComponent", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
             var bus = (ICpu68000Bus)cpu.GetType().GetField("_bus", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(cpu)!;
             if (source == "PSG")
             {
@@ -91,7 +92,7 @@ public sealed class AudioStateSourceTests
     [InlineData(false)] [InlineData(true)]
     public void Ym2413MachineOwnsEnableAndRestoresPartialFmState(bool cycle)
     {
-        SegaBoard? board=null;
+        ISegaMachine? board=null;
         try
         {
             var resources=MachineIntegrationTests.Resources();resources.Configuration.Sound.UseOpll=cycle;
@@ -144,7 +145,7 @@ public sealed class AudioStateSourceTests
     [Fact]
     public void Ym2413CycleReconstructsAllLegacyAccumulatorPhases()
     {
-        SegaBoard? board=null;
+        ISegaMachine? board=null;
         try
         {
             var resources=MachineIntegrationTests.Resources();resources.Configuration.Sound.UseOpll=true;resources.Configuration.Sound.Ym2413Mode=1;
@@ -182,8 +183,8 @@ public sealed class AudioStateSourceTests
 
 
 
-    private static T BoardField<T>(SegaBoard board, string name) =>
-        (T)typeof(SegaBoard).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
+    private static T BoardField<T>(ISegaMachine board, string name) =>
+        (T)global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
 
     private static void ConfigureFm(SoundUnit sound)
     {
@@ -215,7 +216,7 @@ public sealed class AudioStateSourceTests
     [Fact]
     public void Ym3438ResetClearsExternalAccumulatorAndPhase()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             var resources = MachineIntegrationTests.Resources();
@@ -239,7 +240,7 @@ public sealed class AudioStateSourceTests
     [Fact]
     public void Ym3438AccumulatorRestoresAllPhasesAndRemainsReadableByHistoricalAlgorithm()
     {
-        SegaBoard? board = null;
+        ISegaMachine? board = null;
         try
         {
             var resources = MachineIntegrationTests.Resources();

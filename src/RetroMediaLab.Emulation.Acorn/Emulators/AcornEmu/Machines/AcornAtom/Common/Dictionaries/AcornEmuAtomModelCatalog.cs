@@ -1,6 +1,7 @@
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Hardware.Video.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Contracts;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
-using C = RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Constants.AtomVideoConstants;
+using AtomVideoConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Hardware.Video.Constants.AtomVideoConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Dictionaries;
 
@@ -8,7 +9,7 @@ internal static class AcornEmuAtomModelCatalog
 {
     internal static IReadOnlyList<AcornEmuModelDefinition> All { get; } =
     [
-        new(MachineModel.AcornAtom, C.FramesPerSecond, C.Width, C.Height, C.PixelBytes,
-            EmulationPixelFormat.Xrgb8888, C.AspectRatio, EmulationVideoStandard.Ntsc, AtomFunctions.Create)
+        new(MachineModel.AcornAtom, AtomVideoConstants.FramesPerSecond, AtomVideoConstants.Width, AtomVideoConstants.Height, AtomVideoConstants.PixelBytes,
+            EmulationPixelFormat.Xrgb8888, AtomVideoConstants.AspectRatio, EmulationVideoStandard.Ntsc, AtomFunctions.Create)
     ];
 }

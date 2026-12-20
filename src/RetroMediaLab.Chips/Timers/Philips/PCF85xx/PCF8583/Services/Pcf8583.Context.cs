@@ -1,12 +1,12 @@
 using System.IO;
-using C = RetroMediaLab.Chips.Timers.Philips.PCF85xx.PCF8583.Constants.Pcf8583Constants;
-using State = RetroMediaLab.Chips.Timers.Philips.PCF85xx.PCF8583.Enums.Pcf8583BusState;
+using Pcf8583Constants = RetroMediaLab.Chips.Timers.Philips.PCF85xx.PCF8583.Constants.Pcf8583Constants;
+using Pcf8583BusState = RetroMediaLab.Chips.Timers.Philips.PCF85xx.PCF8583.Enums.Pcf8583BusState;
 
 namespace RetroMediaLab.Chips.Timers.Philips.PCF85xx.PCF8583.Services;
 
 public sealed partial class Pcf8583
 {
-    public const int ContextSize = 12 + C.MemorySize + C.ClockCounterCount + 8 + 8 + 5 + 12;
+    public const int ContextSize = 12 + Pcf8583Constants.MemorySize + Pcf8583Constants.ClockCounterCount + 8 + 8 + 5 + 12;
 
     public byte[] SaveContext()
     {
@@ -28,11 +28,11 @@ public sealed partial class Pcf8583
         return stream.ToArray();
     }
 
-    public bool CanLoadContext(ReadOnlySpan<byte> state) => ParseContext(state) is not null;
+    public bool CanLoadContext(ReadOnlySpan<byte> state) => ParseContext(Pcf8583BusState) is not null;
 
     public void LoadContext(ReadOnlySpan<byte> state)
     {
-        var parsed = ParseContext(state) ?? throw new ArgumentException("Invalid PCF8583 context.", nameof(state));
+        var parsed = ParseContext(Pcf8583BusState) ?? throw new ArgumentException("Invalid PCF8583 context.", nameof(Pcf8583BusState));
         parsed._memory.CopyTo(_memory, 0); parsed._capture.CopyTo(_capture, 0);
         _fraction = parsed._fraction;
         _state = parsed._state;
@@ -49,18 +49,18 @@ public sealed partial class Pcf8583
 
     private Pcf8583? ParseContext(ReadOnlySpan<byte> state)
     {
-        if (state.Length != ContextSize) return null;
+        if (Pcf8583BusState.Length != ContextSize) return null;
         try
         {
-            using var stream = new MemoryStream(state.ToArray(), writable: false);
+            using var stream = new MemoryStream(Pcf8583BusState.ToArray(), writable: false);
             using var reader = new BinaryReader(stream);
             if (reader.ReadUInt32() != 0x85830001u || reader.ReadInt32() != _ticksPerSecond
                 || reader.ReadInt32() != _slaveAddress) return null;
-            var parsed = new Pcf8583(_ticksPerSecond, new DateTime(2000, 1, 1), _slaveAddress != C.SlaveAddress);
+            var parsed = new Pcf8583(_ticksPerSecond, new DateTime(2000, 1, 1), _slaveAddress != Pcf8583Constants.SlaveAddress);
             stream.ReadExactly(parsed._memory); stream.ReadExactly(parsed._capture);
             parsed._fraction = reader.ReadInt64();
-            parsed._state = (State)reader.ReadInt32();
-            parsed._afterAcknowledge = (State)reader.ReadInt32();
+            parsed._state = (Pcf8583BusState)reader.ReadInt32();
+            parsed._afterAcknowledge = (Pcf8583BusState)reader.ReadInt32();
             parsed._scl = ReadContextFlag(reader);
             parsed._hostSda = ReadContextFlag(reader);
             parsed._pullSdaLow = ReadContextFlag(reader);
@@ -70,10 +70,10 @@ public sealed partial class Pcf8583
             parsed._shift = reader.ReadInt32();
             parsed._pointer = reader.ReadInt32();
             if (parsed._fraction < 0 || parsed._fraction >= _ticksPerSecond
-                || (uint)parsed._state > (uint)State.MasterAcknowledge
-                || (uint)parsed._afterAcknowledge > (uint)State.MasterAcknowledge
-                || (uint)parsed._bits > C.BitsPerByte || (uint)parsed._shift > byte.MaxValue
-                || (uint)parsed._pointer > C.AddressMask) return null;
+                || (uint)parsed._state > (uint)Pcf8583BusState.MasterAcknowledge
+                || (uint)parsed._afterAcknowledge > (uint)Pcf8583BusState.MasterAcknowledge
+                || (uint)parsed._bits > Pcf8583Constants.BitsPerByte || (uint)parsed._shift > byte.MaxValue
+                || (uint)parsed._pointer > Pcf8583Constants.AddressMask) return null;
             return parsed;
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException) { return null; }

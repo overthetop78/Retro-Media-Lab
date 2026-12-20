@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornElectron.Constants.ElectronModelConstants;
+using ElectronModelConstants = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornElectron.Constants.ElectronModelConstants;
 using Tape = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.TapeConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
@@ -11,7 +11,7 @@ internal static partial class ElectronFunctions
         available || TapeConnected(configuration)
             ? [new(EmulationMediaSlot.Tape0, EmulationMediaType.Tape, Tape.Extensions,
                 ConfigurationKind: EmulationStorageConfigurationKind.TapeDrive,
-                ConfigurationBlocks: EmulationTapeSettings.DescribeBlocks(configuration.Options, [C.TapeBaud]))] : [];
+                ConfigurationBlocks: EmulationTapeSettings.DescribeBlocks(configuration.Options, [ElectronModelConstants.TapeBaud]))] : [];
 
     internal static IReadOnlyList<EmulationStorageDeviceSettings> DeviceSettings(MachineConfiguration configuration) =>
         TapeConnected(configuration) ? [new(EmulationMediaSlot.Tape0,

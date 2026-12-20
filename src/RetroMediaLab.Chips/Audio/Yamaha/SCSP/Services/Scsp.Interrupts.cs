@@ -16,7 +16,7 @@ public sealed partial class Scsp
                       | ((_soundInterruptLevel2 & levelBit) != 0 ? 4 : 0);
             highest = Math.Max(highest, level);
         }
-        _soundCpu.SetInterruptLevel(highest);
+        SetSoundInterrupt(highest);
     }
 
     private void CheckMainInterrupts(int mask)

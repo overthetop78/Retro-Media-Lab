@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
+using Cpu6502Constants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
 using Op = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502Operation;
 using Mode = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502AddressMode;
 
@@ -31,8 +31,8 @@ public partial class Cpu6502
                 _a = Nz((byte)(masked >> 1));
                 break;
             case Op.Arr: Arr(value); break;
-            case Op.Xaa: _a = Nz((byte)((_a | C.UnstableBusMask) & _x & value)); break;
-            case Op.Lxa: _a = _x = Nz((byte)((_a | C.UnstableBusMask) & value)); break;
+            case Op.Xaa: _a = Nz((byte)((_a | Cpu6502Constants.UnstableBusMask) & _x & value)); break;
+            case Op.Lxa: _a = _x = Nz((byte)((_a | Cpu6502Constants.UnstableBusMask) & value)); break;
             case Op.Axs:
                 var difference = (_a & _x) - value;
                 Flag(Carry, difference >= 0);

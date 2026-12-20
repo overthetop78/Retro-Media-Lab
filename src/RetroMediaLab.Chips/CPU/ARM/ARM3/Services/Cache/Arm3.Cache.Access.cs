@@ -1,15 +1,15 @@
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
-using A3 = RetroMediaLab.Chips.CPU.ARM.ARM3.Constants.Arm3Constants;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm3Constants = RetroMediaLab.Chips.CPU.ARM.ARM3.Constants.Arm3Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
 public sealed partial class CpuArm26
 {
-    private uint CacheTag(uint address, bool user) => (address & ~A3.CacheLineMask) |
-        (user && (_cacheControl & A3.CacheShared) == 0 ? A3.CacheUserTag : 0);
+    private uint CacheTag(uint address, bool user) => (address & ~Arm3Constants.CacheLineMask) |
+        (user && (_cacheControl & Arm3Constants.CacheShared) == 0 ? Arm3Constants.CacheUserTag : 0);
 
-    private static uint CacheRegion(uint address) => 1u << (int)((address & C.AddressByteMask) >> A3.CacheRegionShift);
+    private static uint CacheRegion(uint address) => 1u << (int)((address & Arm26Constants.AddressByteMask) >> Arm3Constants.CacheRegionShift);
 
     private bool CachedByteAddress(uint address, bool user) =>
         (_cacheable & CacheRegion(address)) != 0 || _cacheIndex.ContainsKey(CacheTag(address, user));
@@ -19,7 +19,7 @@ public sealed partial class CpuArm26
         ref var hint = ref (instruction ? ref _instructionCacheHint : ref _dataCacheHint);
         // A replacement, flush or restore may leave a stale hint. The real
         // valid bit and tag are authoritative; no invalidation protocol is needed.
-        if (hint != A3.NoPendingCacheLine && _cacheValid[hint] && _cacheTags[hint] == tag)
+        if (hint != Arm3Constants.NoPendingCacheLine && _cacheValid[hint] && _cacheTags[hint] == tag)
         {
             line = hint;
             return true;
@@ -32,15 +32,15 @@ public sealed partial class CpuArm26
     private bool ReadCachedWord(uint address, bool user, bool instruction, bool sequential, out uint value)
     {
         var tag = CacheTag(address, user);
-        var word = (int)((address & A3.CacheLineMask) / C.WordBytes);
-        if (_cacheFillLine != A3.NoPendingCacheLine)
+        var word = (int)((address & Arm3Constants.CacheLineMask) / Arm26Constants.WordBytes);
+        if (_cacheFillLine != Arm3Constants.NoPendingCacheLine)
         {
             if (sequential && tag == _cacheFillTag)
             {
                 var pendingLine = _cacheFillLine;
                 if (word < _cacheFillNextWord) InternalCycle();
                 else ReadCacheFillThrough(word);
-                value = _cacheWords[pendingLine * A3.CacheLineWords + word];
+                value = _cacheWords[pendingLine * Arm3Constants.CacheLineWords + word];
                 return true;
             }
             CompleteCacheFill();
@@ -48,7 +48,7 @@ public sealed partial class CpuArm26
         if (TryLocateCacheLine(tag, instruction, out var line))
         {
             InternalCycle();
-            value = _cacheWords[line * A3.CacheLineWords + word];
+            value = _cacheWords[line * Arm3Constants.CacheLineWords + word];
             return true;
         }
         if ((_cacheable & CacheRegion(address)) == 0)
@@ -56,23 +56,23 @@ public sealed partial class CpuArm26
             Cycles++;
             return bus.TryReadWord(address, sequential, user, instruction, out value);
         }
-        var set = (int)((address >> A3.CacheLineShift) & (A3.CacheSets - 1));
-        line = set * A3.CacheWays + _cacheReplacement;
+        var set = (int)((address >> Arm3Constants.CacheLineShift) & (Arm3Constants.CacheSets - 1));
+        line = set * Arm3Constants.CacheWays + _cacheReplacement;
         if (_cacheValid[line]) _cacheIndex.Remove(_cacheTags[line]);
         _cacheValid[line] = false;
         _cacheFillLine = line;
         _cacheFillNextWord = 0;
         _cacheFillTag = tag;
-        _cacheFillAddress = address & ~A3.CacheLineMask;
+        _cacheFillAddress = address & ~Arm3Constants.CacheLineMask;
         _cacheFillUser = user;
         _cacheFillInstruction = instruction;
         _cacheFillAborted = false;
         // Générateur de remplacement pseudo-aléatoire à six bits de l'ARM3.
         if (((_cacheReplacement ^ (_cacheReplacement >> 1)) & 1) == 0)
-            _cacheReplacement |= A3.CacheReplacementFeedback;
+            _cacheReplacement |= Arm3Constants.CacheReplacementFeedback;
         _cacheReplacement >>= 1;
         ReadCacheFillThrough(word);
-        value = _cacheFillAborted ? 0 : _cacheWords[line * A3.CacheLineWords + word];
+        value = _cacheFillAborted ? 0 : _cacheWords[line * Arm3Constants.CacheLineWords + word];
         return !_cacheFillAborted;
     }
 
@@ -80,14 +80,14 @@ public sealed partial class CpuArm26
     {
         var region = CacheRegion(address);
         if ((_cacheDisruptive & region) != 0) { FlushCache(); return; }
-        if ((_cacheControl & A3.CacheEnable) == 0 || (_cacheUpdateable & region) == 0 ||
+        if ((_cacheControl & Arm3Constants.CacheEnable) == 0 || (_cacheUpdateable & region) == 0 ||
             !TryLocateCacheLine(CacheTag(address, user), false, out var line)) return;
-        var index = line * A3.CacheLineWords + (int)((address & A3.CacheLineMask) / C.WordBytes);
+        var index = line * Arm3Constants.CacheLineWords + (int)((address & Arm3Constants.CacheLineMask) / Arm26Constants.WordBytes);
         if (!octet) _cacheWords[index] = value;
         else
         {
-            var shift = (int)(address & C.WordAlignmentMask) * C.ByteBits;
-            _cacheWords[index] = (_cacheWords[index] & ~(C.ByteMask << shift)) | ((value & C.ByteMask) << shift);
+            var shift = (int)(address & Arm26Constants.WordAlignmentMask) * Arm26Constants.ByteBits;
+            _cacheWords[index] = (_cacheWords[index] & ~(Arm26Constants.ByteMask << shift)) | ((value & Arm26Constants.ByteMask) << shift);
         }
     }
 }

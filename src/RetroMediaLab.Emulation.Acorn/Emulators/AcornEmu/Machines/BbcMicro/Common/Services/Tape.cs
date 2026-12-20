@@ -1,6 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.TapeConstants;
-using UlaConstants = RetroMediaLab.Chips.IO.Acorn.SerialUla.BbcSerialUla.Constants.BbcSerialUlaConstants;
+using TapeConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.TapeConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 
@@ -15,7 +14,7 @@ internal sealed partial class Tape(Serial serial) : IEmulatorTapeTransport
     private bool _inputLevel;
     private bool _inputPresented;
     private int _presentedPosition = -1;
-    private int _sampleIncrement = C.RecordingSampleRate;
+    private int _sampleIncrement = TapeConstants.RecordingSampleRate;
     private List<short>? _recorded;
     private bool _writable;
     private EmulationTapeSettings _settings = new();
@@ -55,10 +54,10 @@ internal sealed partial class Tape(Serial serial) : IEmulatorTapeTransport
     }
     /// <summary>Remplace l'index après sauvegarde tout en gardant la tête et l'opération du magnétophone.</summary>
     internal void RefreshIndex(EmulationTapeSignal signal) { _signal = signal; _recorded = null; _position = Math.Min(_position, signal.Samples.Length); _presentedPosition = -1; UpdateSampleIncrement(); UpdateClockRequest(); }
-    private void UpdateSampleIncrement() => _sampleIncrement = (_signal?.SampleRate ?? C.RecordingSampleRate) * _settings.SpeedPercent / C.NormalSpeedPercent;
+    private void UpdateSampleIncrement() => _sampleIncrement = (_signal?.SampleRate ?? TapeConstants.RecordingSampleRate) * _settings.SpeedPercent / TapeConstants.NormalSpeedPercent;
     /// <summary>Reste vrai jusqu'à confirmation de l'écriture atomique ; une pause ou un moteur arrêté ne perd aucune donnée.</summary>
     internal bool HasChanges { get; private set; }
-    internal EmulationTapeSignal RecordedSignal => new(_recorded is null ? _signal?.Samples ?? ReadOnlyMemory<short>.Empty : _recorded.ToArray(), _signal?.SampleRate ?? C.RecordingSampleRate);
+    internal EmulationTapeSignal RecordedSignal => new(_recorded is null ? _signal?.Samples ?? ReadOnlyMemory<short>.Empty : _recorded.ToArray(), _signal?.SampleRate ?? TapeConstants.RecordingSampleRate);
     internal void MarkSaved() => HasChanges = false;
     private volatile EmulationTapeState _state = EmulationTapeState.Empty;
     internal int Position => _position;
@@ -66,7 +65,7 @@ internal sealed partial class Tape(Serial serial) : IEmulatorTapeTransport
     public EmulationTapeState TapeState => _state;
     public bool TapeActive => _publishedActivity.Active;
     private bool ResolveActivity() => _seekTarget is not null && _state != EmulationTapeState.Paused || Motor && !serial.Ula.Rs423Selected && _state is EmulationTapeState.Playing or EmulationTapeState.Recording;
-    public IReadOnlySet<EmulationTapeCommand> TapeCommands => _signal is null ? new HashSet<EmulationTapeCommand>() : _writable && !_settings.WriteProtected ? C.RecordingCommands : C.Commands;
+    public IReadOnlySet<EmulationTapeCommand> TapeCommands => _signal is null ? new HashSet<EmulationTapeCommand>() : _writable && !_settings.WriteProtected ? TapeConstants.RecordingCommands : TapeConstants.Commands;
 
     /// <summary>Insère le signal au début ; Play est prêt, comme sur un lecteur laissé en lecture sous contrôle moteur.</summary>
     internal void Insert(EmulationTapeSignal signal, bool writable = false)
@@ -85,11 +84,20 @@ internal sealed partial class Tape(Serial serial) : IEmulatorTapeTransport
         var starting = !Motor;
         serial.Ula.Write(value);
         starting &= Motor;
-        if (starting) _latencyTicks = (long)C.CpuClock * (_state == EmulationTapeState.Recording ? _settings.WriteLatencyMilliseconds : _settings.ReadLatencyMilliseconds) / 1000;
+        if (starting) _latencyTicks = (long)TapeConstants.CpuClock * (_state == EmulationTapeState.Recording ? _settings.WriteLatencyMilliseconds : _settings.ReadLatencyMilliseconds) / 1000;
         if (!ResolveActivity()) ResetDecoder();
         UpdateClockRequest();
     }
-    internal byte ReadUla() { WriteUla(UlaConstants.ReadControlValue); return UlaConstants.ReadBusValue; }
+    internal byte ReadUla()
+    {
+        var starting = !Motor;
+        var value = serial.Ula.Read();
+        starting &= Motor;
+        if (starting) _latencyTicks = (long)TapeConstants.CpuClock * (_state == EmulationTapeState.Recording ? _settings.WriteLatencyMilliseconds : _settings.ReadLatencyMilliseconds) / 1000;
+        if (!ResolveActivity()) ResetDecoder();
+        UpdateClockRequest();
+        return value;
+    }
     private void ResetDecoder()
     {
         serial.Ula.SetTapeInput(null);
@@ -102,8 +110,8 @@ internal sealed partial class Tape(Serial serial) : IEmulatorTapeTransport
         if (_signal is null || !TapeCommands.Contains(command)) throw new NotSupportedException(command.ToString());
         switch (command)
         {
-            case EmulationTapeCommand.Play: _seekTarget = null; _state = _position < Length ? EmulationTapeState.Playing : EmulationTapeState.EndOfTape; _latencyTicks = (long)C.CpuClock * _settings.ReadLatencyMilliseconds / 1000; break;
-            case EmulationTapeCommand.Record: _seekTarget = null; _state = EmulationTapeState.Recording; _latencyTicks = (long)C.CpuClock * _settings.WriteLatencyMilliseconds / 1000; ResetDecoder(); break;
+            case EmulationTapeCommand.Play: _seekTarget = null; _state = _position < Length ? EmulationTapeState.Playing : EmulationTapeState.EndOfTape; _latencyTicks = (long)TapeConstants.CpuClock * _settings.ReadLatencyMilliseconds / 1000; break;
+            case EmulationTapeCommand.Record: _seekTarget = null; _state = EmulationTapeState.Recording; _latencyTicks = (long)TapeConstants.CpuClock * _settings.WriteLatencyMilliseconds / 1000; ResetDecoder(); break;
             case EmulationTapeCommand.Stop: _seekTarget = null; _state = EmulationTapeState.Stopped; ResetDecoder(); break;
             case EmulationTapeCommand.Pause:
                 if (_state == EmulationTapeState.Paused) { _state = _operation == EmulationTapeCommand.Record ? EmulationTapeState.Recording : EmulationTapeState.Playing; }
@@ -135,8 +143,8 @@ internal sealed partial class Tape(Serial serial) : IEmulatorTapeTransport
         if (_seekTarget is { } target)
         {
             if (_state == EmulationTapeState.Paused) return;
-            _samplePhase += (_signal?.SampleRate ?? C.RecordingSampleRate) * _settings.WindMultiplier * _settings.SpeedPercent / 100;
-            while (_samplePhase >= C.CpuClock && _position != target) { _samplePhase -= C.CpuClock; _position += Math.Sign(target - _position); }
+            _samplePhase += (_signal?.SampleRate ?? TapeConstants.RecordingSampleRate) * _settings.WindMultiplier * _settings.SpeedPercent / 100;
+            while (_samplePhase >= TapeConstants.CpuClock && _position != target) { _samplePhase -= TapeConstants.CpuClock; _position += Math.Sign(target - _position); }
             if (_position == target) CompleteSeek();
             return;
         }
@@ -145,7 +153,7 @@ internal sealed partial class Tape(Serial serial) : IEmulatorTapeTransport
         if (_state == EmulationTapeState.Recording) { RecordTick(); return; }
         if (_position >= Length) { _state = EmulationTapeState.EndOfTape; ResetDecoder(); UpdateClockRequest(); return; }
         _samplePhase += _sampleIncrement;
-        while (_samplePhase >= C.CpuClock) { _samplePhase -= C.CpuClock; _position++; }
+        while (_samplePhase >= TapeConstants.CpuClock) { _samplePhase -= TapeConstants.CpuClock; _position++; }
     }
 
     private int Length => _recorded?.Count ?? _signal?.Samples.Length ?? 0;
@@ -188,9 +196,9 @@ internal sealed partial class Tape(Serial serial) : IEmulatorTapeTransport
     private void RecordTick()
     {
         _samplePhase += _sampleIncrement;
-        while (_samplePhase >= C.CpuClock)
+        while (_samplePhase >= TapeConstants.CpuClock)
         {
-            _samplePhase -= C.CpuClock;
+            _samplePhase -= TapeConstants.CpuClock;
             _recorded ??= _signal!.Samples.ToArray().ToList();
             var value = serial.Ula.TapeOutput;
             if (_position < _recorded.Count) _recorded[_position] = value; else _recorded.Add(value);

@@ -8,7 +8,7 @@ internal sealed partial class Scd
     {
         unchecked
         {
-            address = (sub.pc | (address & unchecked((uint)(1))));
+            address = (SubProgramCounter | (address & unchecked((uint)(1))));
             return unchecked((uint)(sub_memory_map[(int)(((address >> 16) & unchecked((uint)(255))))].@base[(int)(((address & unchecked((uint)(65535))) ^ unchecked((uint)(1))))]));
         }
     }
@@ -16,7 +16,7 @@ internal sealed partial class Scd
     {
         unchecked
         {
-            address = sub.pc;
+            address = SubProgramCounter;
             return unchecked((uint)((sub_memory_map[(int)(((address >> 16) & unchecked((uint)(255))))].@base + unchecked((int)((address & unchecked((uint)(65534)))))).Cast<ushort>()[0]));
         }
     }
@@ -286,51 +286,51 @@ internal sealed partial class Scd
     {
         unchecked
         {
-            if (((sub.poll_detected & reg_mask) != 0)) {
-            if ((unchecked((uint)(sub.cycles)) <= sub.poll_cycle)) {
-            if ((sub.pc == sub.poll_pc)) {
-            if (((sub.poll_detected & unchecked((uint)(1))) != 0)) {
-            sub.cycles = unchecked((int)(sub.cycle_end));
-            sub.stopped = reg_mask;
+            if (((SubPollingFlags & reg_mask) != 0)) {
+            if ((unchecked((uint)(SubCycles)) <= SubPollingDeadline)) {
+            if ((SubProgramCounter == SubPollingProgramCounter)) {
+            if (((SubPollingFlags & unchecked((uint)(1))) != 0)) {
+            SubCycles = unchecked((int)(SubRunDeadline));
+            SubSuspensionMask = reg_mask;
             } else {
-            sub.poll_detected |= unchecked((uint)(1));
-            sub.poll_cycle = unchecked((uint)((sub.cycles + 392)));
+            SubPollingFlags |= unchecked((uint)(1));
+            SubPollingDeadline = unchecked((uint)((SubCycles + 392)));
             }
             }
             return;
             }
             } else {
-            sub.poll_detected = reg_mask;
+            SubPollingFlags = reg_mask;
             }
-            sub.poll_cycle = unchecked((uint)((sub.cycles + 392)));
-            sub.poll_pc = sub.pc;
+            SubPollingDeadline = unchecked((uint)((SubCycles + 392)));
+            SubPollingProgramCounter = SubProgramCounter;
         }
     }
     private void s68k_poll_sync(uint reg_mask)
     {
         unchecked
         {
-            uint cycles = (unchecked((uint)((sub.cycles * 3420))) / cycles_per_line);
-            if ((!(main.stopped != 0))) {
-            if ((!(main.cycle_end != 0))) {
+            uint cycles = (unchecked((uint)((SubCycles * 3420))) / cycles_per_line);
+            if ((!(MainSuspensionMask != 0))) {
+            if ((!(MainRunDeadline != 0))) {
             m68k_run(cycles);
             }
             }
-            if (((main.stopped & reg_mask) != 0)) {
-            main.cycles = unchecked((int)(cycles));
-            main.stopped = unchecked((uint)(0));
+            if (((MainSuspensionMask & reg_mask) != 0)) {
+            MainCycles = unchecked((int)(cycles));
+            MainSuspensionMask = unchecked((uint)(0));
             }
-            sub.poll_detected &= (~reg_mask);
-            main.poll_detected &= (~reg_mask);
+            SubPollingFlags &= (~reg_mask);
+            MainPollingFlags &= (~reg_mask);
         }
     }
     private void m68k_sync()
     {
         unchecked
         {
-            if ((!(main.stopped != 0))) {
-            if ((!(main.cycle_end != 0))) {
-            uint cycles = (unchecked((uint)((sub.cycles * 3420))) / cycles_per_line);
+            if ((!(MainSuspensionMask != 0))) {
+            if ((!(MainRunDeadline != 0))) {
+            uint cycles = (unchecked((uint)((SubCycles * 3420))) / cycles_per_line);
             m68k_run(cycles);
             }
             }
@@ -519,17 +519,17 @@ internal sealed partial class Scd
             zbank_memory_map[(int)((unchecked((int)(cd_boot)) + 3))].read = null;
             zbank_memory_map[(int)((unchecked((int)(cd_boot)) + 2))].write = null;
             zbank_memory_map[(int)((unchecked((int)(cd_boot)) + 3))].write = null;
-            sub.cycles = 0;
+            SubCycles = 0;
             s68k_pulse_reset();
             s68k_pulse_halt();
             cd_cycles = unchecked((uint)(0));
             } else {
             _mce.ResetSubRegisters();
             }
-            _mce.ResetPeripheralRegisters(sub.cycles);
+            _mce.ResetPeripheralRegisters(SubCycles);
             ClearMainPolling();
             ClearSubPolling();
-            drive_cycles = ((cd_cycles - unchecked((uint)(sub.cycles))) * unchecked((uint)(3)));
+            drive_cycles = ((cd_cycles - unchecked((uint)(SubCycles))) * unchecked((uint)(3)));
             cdd_reset();
             cdc_reset();
             _mce.Reset();
@@ -569,7 +569,7 @@ internal sealed partial class Scd
             }
             _cdc.AdvanceDecoder(unchecked((int)cd_cycles));
             _mce.AdvanceTimer(s68k_run_cycles);
-            } while (((unchecked((uint)(main.cycles)) < cycles) || (sub.cycles < s68k_end_cycles)));
+            } while (((unchecked((uint)(MainCycles)) < cycles) || (SubCycles < s68k_end_cycles)));
             if ((cdc_dma != null)) {
             cdc_dma_update(cd_cycles);
             }
@@ -584,11 +584,11 @@ internal sealed partial class Scd
         {
             _mce.RebaseStopwatch(cycles);
 
-            sub.cycles -= unchecked((int)(cycles));
+            SubCycles -= unchecked((int)(cycles));
             _mce.Cycles -= cycles;
             _cdc.RebaseCycles(unchecked((int)cycles));
-            main.poll_cycle = unchecked((uint)(0));
-            sub.poll_cycle = unchecked((uint)(0));
+            MainPollingDeadline = unchecked((uint)(0));
+            SubPollingDeadline = unchecked((uint)(0));
         }
     }
 

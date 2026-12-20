@@ -1,7 +1,7 @@
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
 
 /// <summary>Sortie MFM numérique de l'ENDEC AIC-250, fiche constructeur page 5.</summary>
-public static class Aic250WriteEncoderConstants
+internal static class Aic250WriteEncoderConstants
 {
     public const int DelayBits = 3;
     public const int CellsPerBit = Aic250MfmConstants.CellsPerBit;

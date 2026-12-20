@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Command = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Command;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 
@@ -8,23 +8,23 @@ public sealed partial class Hd63463
 {
     private void BeginBufferAccess(int length)
     {
-        if (length != C.BufferParameterLength)
+        if (length != Hd63463Constants.BufferParameterLength)
         {
-            Finish(C.InvalidParameter);
+            Finish(Hd63463Constants.InvalidParameter);
             return;
         }
         var pointer = ParameterWord(0);
-        if ((pointer & C.BufferReservedMask) != 0 || (pointer & 1) != 0)
+        if ((pointer & Hd63463Constants.BufferReservedMask) != 0 || (pointer & 1) != 0)
         {
-            Finish(C.InvalidParameter);
+            Finish(Hd63463Constants.InvalidParameter);
             return;
         }
-        _buffer = (pointer & C.BufferSelect) == 0 ? 0 : 1;
-        _bufferOffset = pointer & C.BufferOffsetMask;
+        _buffer = (pointer & Hd63463Constants.BufferSelect) == 0 ? 0 : 1;
+        _bufferOffset = pointer & Hd63463Constants.BufferOffsetMask;
         _phase = Phase.OpeningBuffer;
-        _status |= C.Busy;
+        _status |= Hd63463Constants.Busy;
         var cycles = _command is Command.OpenBufferRead or Command.OpenBufferWrite
-            ? C.OpenBufferCycles : C.BufferDmaCycles;
+            ? Hd63463Constants.OpenBufferCycles : Hd63463Constants.BufferDmaCycles;
         _delay = ControllerCycles(cycles);
     }
 
@@ -39,7 +39,7 @@ public sealed partial class Hd63463
         };
         // PIO has completed its command, but DTR remains connected to the buffer
         // until Recall. DMA is completed only by the external DONE input.
-        if (_phase is Phase.OpenReadBuffer or Phase.OpenWriteBuffer) _status = C.ParameterReject;
+        if (_phase is Phase.OpenReadBuffer or Phase.OpenWriteBuffer) _status = Hd63463Constants.ParameterReject;
         else SetDrq(true);
         UpdateInterrupt();
     }

@@ -1,5 +1,5 @@
 using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
-using N = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2GenericJitConstants;
+using Sh2GenericJitConstants = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2GenericJitConstants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
@@ -11,7 +11,7 @@ public partial class Sh2<TBus> : IDisposable where TBus : Contracts.ISh2Bus
     private bool _portableDisposePending;
     private bool _portableDisposed;
     private bool _useDynarec;
-    private int _compiledBlockCacheCapacity = N.MaximumBindings;
+    private int _compiledBlockCacheCapacity = Sh2GenericJitConstants.MaximumBindings;
     public bool UseDynarec
     {
         get => _useDynarec;
@@ -20,7 +20,7 @@ public partial class Sh2<TBus> : IDisposable where TBus : Contracts.ISh2Bus
             lock (_portableGate)
             {
                 ObjectDisposedException.ThrowIf(_portableDisposed, this);
-                if (_portableExecuting) throw new InvalidOperationException(N.StateError);
+                if (_portableExecuting) throw new InvalidOperationException(Sh2GenericJitConstants.StateError);
                 _useDynarec = value;
             }
         }
@@ -34,7 +34,7 @@ public partial class Sh2<TBus> : IDisposable where TBus : Contracts.ISh2Bus
             lock (_portableGate)
             {
                 ObjectDisposedException.ThrowIf(_portableDisposed, this);
-                if (_portableExecuting) throw new InvalidOperationException(N.StateError);
+                if (_portableExecuting) throw new InvalidOperationException(Sh2GenericJitConstants.StateError);
                 if (value == _compiledBlockCacheCapacity) return;
                 try { _portableFrontend?.Dispose(); }
                 finally { _portableFrontend = null; }

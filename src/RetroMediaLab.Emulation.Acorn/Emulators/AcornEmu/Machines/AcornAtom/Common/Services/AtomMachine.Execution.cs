@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
-using M = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Mos6502ExecutionConstants;
+using Mos6502ExecutionConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Mos6502ExecutionConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services;
 
@@ -7,7 +7,7 @@ internal sealed partial class AtomMachine : IDisposable
 {
     public void SetOption(string key, string value)
     {
-        if (key != M.Option)
+        if (key != Mos6502ExecutionConstants.Option)
             throw new ArgumentOutOfRangeException(nameof(key));
         _cpu.UseDynarec = Mos6502ExecutionFunctions.ReadValue(value);
     }

@@ -1,5 +1,5 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Contracts;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.AudioConstants;
+using AudioConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.AudioConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 
@@ -7,7 +7,7 @@ internal sealed partial class Audio
 {
     internal AudioState CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = AudioConstants.StateFormatVersion,
         Chip = _chip.CaptureState(),
         Samples = _samples.ToArray(),
         Phase = _phase,
@@ -22,8 +22,8 @@ internal sealed partial class Audio
     internal void RestoreState(AudioState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.FormatVersion != C.StateFormatVersion || state.Samples is null
-            || (uint)state.Phase >= C.CpuClock || state.PendingTicks < 0 || state.ClockCountdown < 1
+        if (state.FormatVersion != AudioConstants.StateFormatVersion || state.Samples is null
+            || (uint)state.Phase >= AudioConstants.CpuClock || state.PendingTicks < 0 || state.ClockCountdown < 1
             || !double.IsFinite(state.PreviousInput) || !double.IsFinite(state.PreviousOutput))
             throw new ArgumentException(nameof(state));
         _chip.RestoreState(state.Chip);

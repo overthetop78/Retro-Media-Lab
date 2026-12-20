@@ -1,10 +1,7 @@
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
-using A = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
-using R = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ReadSequencerConstants;
-using S = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
+using Acb4000FieldConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
+using Acb4000ReadSequencerConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ReadSequencerConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -14,7 +11,6 @@ public sealed class Acb4000ReadChannel
     private readonly Aic010 aic;
     private readonly Aic250 aic250;
     private readonly Action clockReferenceCell;
-    private readonly Aic250ReadSynchronizer synchronizer;
     private readonly byte[] buffer = new byte[Acb4000ErrorCheckConstants.MaximumRecordLength];
     private ushort shift;
     private int fieldCells;
@@ -30,7 +26,6 @@ public sealed class Acb4000ReadChannel
     private bool nativeAccepted;
     private bool nativeEnabled;
     private ulong nativeTransferStart;
-    private readonly Aic250ReadPipeline readPipeline;
     private bool nativeAddressMarkDetected;
 
     internal Acb4000ReadChannel(Aic010 aic, Aic250 aic250, Action clockReferenceCell,
@@ -45,13 +40,11 @@ public sealed class Acb4000ReadChannel
         this.aic250 = aic250;
         this.clockReferenceCell = clockReferenceCell;
         this.blockSize = blockSize;
-        synchronizer = aic250.ReadSynchronizer;
-        readPipeline = aic250.ReadPipeline;
     }
 
-    public bool IntegrityValid => completedLength != 0 && (nativeAccepted && aic.Sequencer.ReadFieldCompleted && aic.Sequencer.ReadFieldEccValid);
+    public bool IntegrityValid => completedLength != 0 && (nativeAccepted && aic.SequencerReadFieldCompleted && aic.SequencerReadFieldEccValid);
     public ReadOnlySpan<byte> Field => buffer.AsSpan(0, completedLength);
-    internal ulong TransferredBytes => unchecked(aic.Sequencer.TransferByteCount - nativeTransferStart);
+    internal ulong TransferredBytes => unchecked(aic.SequencerTransferByteCount - nativeTransferStart);
     public bool FieldClockValid { get; private set; }
     /// <summary>Compteur des synchronisations, y compris les champs interrompus ou de marque inconnue.</summary>
     public uint FieldSequence { get; private set; }
@@ -83,10 +76,10 @@ public sealed class Acb4000ReadChannel
         aic250.ResetReadSynchronization();
         nativeAccepted = nativeAddressMarkDetected = false;
         nativeEnabled = true;
-        aic.TryWrite((byte)(S.RamBase + R.IdCompletionState), S.StopState);
-        aic.TryWrite((byte)(S.RamBase + R.IdEccState), R.CheckedIdNext);
-        aic.TryWrite(A.Branch, R.RetryBranch);
-        aic.TryWrite(A.StartStatus, R.ReadIdStart);
+        aic.TryWrite((byte)(Aic010MicroprogramLayout.AddressBase + Acb4000ReadSequencerConstants.IdCompletionState), Aic010MicroprogramLayout.StopState);
+        aic.TryWrite((byte)(Aic010MicroprogramLayout.AddressBase + Acb4000ReadSequencerConstants.IdEccState), Acb4000ReadSequencerConstants.CheckedIdNext);
+        aic.TryWrite((byte)Aic010Register.Branch, Acb4000ReadSequencerConstants.RetryBranch);
+        aic.TryWrite((byte)Aic010Register.StartStatus, Acb4000ReadSequencerConstants.ReadIdStart);
     }
 
     internal void BeginDataRead()
@@ -94,17 +87,17 @@ public sealed class Acb4000ReadChannel
         aic250.ResetReadSynchronization();
         nativeAccepted = nativeAddressMarkDetected = false;
         nativeEnabled = true;
-        aic.TryWrite(A.Branch, R.RetryBranch);
-        aic.TryWrite(A.StartStatus, R.ReadDataStart);
+        aic.TryWrite((byte)Aic010Register.Branch, Acb4000ReadSequencerConstants.RetryBranch);
+        aic.TryWrite((byte)Aic010Register.StartStatus, Acb4000ReadSequencerConstants.ReadDataStart);
     }
 
     internal void StopRead()
     {
-        aic250.SetReadGate(aic.Sequencer.ReadGate);
+        aic250.SetReadGate(aic.SequencerReadGate);
         nativeAccepted = nativeAddressMarkDetected = false;
         nativeEnabled = false;
-        aic.TryWrite(A.StartStatus, S.StopState);
-        aic250.SetReadGate(aic.Sequencer.ReadGate);
+        aic.TryWrite((byte)Aic010Register.StartStatus, Aic010MicroprogramLayout.StopState);
+        aic250.SetReadGate(aic.SequencerReadGate);
         active = false;
     }
 
@@ -114,13 +107,13 @@ public sealed class Acb4000ReadChannel
     private bool ReadIdFromStack(bool parameterOnly, out Acb4000IdField id)
     {
         id = default;
-        if (completedLength != F.IdRecordLength || !nativeAccepted) return false;
-        Span<byte> record = stackalloc byte[F.IdRecordLength];
+        if (completedLength != Acb4000FieldConstants.IdRecordLength || !nativeAccepted) return false;
+        Span<byte> record = stackalloc byte[Acb4000FieldConstants.IdRecordLength];
         Field.CopyTo(record);
-        var first = parameterOnly ? F.FlagsOffset : F.MarkOffset;
-        for (var index = F.FlagsOffset; index >= first; index--)
+        var first = parameterOnly ? Acb4000FieldConstants.FlagsOffset : Acb4000FieldConstants.MarkOffset;
+        for (var index = Acb4000FieldConstants.FlagsOffset; index >= first; index--)
         {
-            if (!aic.Sequencer.TryPop(out var value)) return false;
+            if (!aic.SequencerTryPop(out var value)) return false;
             record[index] = value;
         }
         return Acb4000FieldCodec.TryDecodeId(record, out id);
@@ -128,13 +121,13 @@ public sealed class Acb4000ReadChannel
 
     public Acb4000FieldKind Feed(bool cell)
     {
-        if (nativeEnabled && !active && aic.Sequencer.Stopped) BeginIdRead();
+        if (nativeEnabled && !active && aic.SequencerStopped) BeginIdRead();
         clockReferenceCell();
-        var physicalSynchronization = synchronizer.ClockCell(cell, nativeEnabled && aic.Sequencer.ReadGate);
-        cell = readPipeline.ClockCell(cell);
+        var physicalSynchronization = aic250.ClockReadSynchronization(cell, nativeEnabled && aic.SequencerReadGate);
+        cell = aic250.ClockReadPipeline(cell);
         shift = (ushort)((shift << 1) | (cell ? 1 : 0));
         var synchronization = false;
-        var syncByte = F.SyncByte;
+        var syncByte = Acb4000FieldConstants.SyncByte;
         if (nativeEnabled)
         {
             if (physicalSynchronization)
@@ -153,10 +146,10 @@ public sealed class Acb4000ReadChannel
                     if (synchronization)
                     {
                         nativeAccepted = true;
-                        nativeTransferStart = aic.Sequencer.TransferByteCount;
+                        nativeTransferStart = aic.SequencerTransferByteCount;
                     }
                 }
-                if (!synchronization) aic.Sequencer.ClockBit(cell);
+                if (!synchronization) aic.SequencerClockBit(cell);
             }
         }
         if (synchronization)
@@ -181,13 +174,13 @@ public sealed class Acb4000ReadChannel
         var value = Acb4000MfmEncoding.Decode(shift, ref previousData, out var valid);
         clocksValid &= valid;
         buffer[count++] = value;
-        if (count == F.DataOffset)
+        if (count == Acb4000FieldConstants.DataOffset)
         {
-            kind = value switch { F.IdMark => Acb4000FieldKind.Id, F.DataMark => Acb4000FieldKind.Data, _ => Acb4000FieldKind.None };
+            kind = value switch { Acb4000FieldConstants.IdMark => Acb4000FieldKind.Id, Acb4000FieldConstants.DataMark => Acb4000FieldKind.Data, _ => Acb4000FieldKind.None };
             expectedLength = kind switch
             {
-                Acb4000FieldKind.Id => F.IdRecordLength,
-                Acb4000FieldKind.Data => blockSize + F.DataOverhead,
+                Acb4000FieldKind.Id => Acb4000FieldConstants.IdRecordLength,
+                Acb4000FieldKind.Data => blockSize + Acb4000FieldConstants.DataOverhead,
                 _ => 0
             };
             if (kind == Acb4000FieldKind.None) active = false;

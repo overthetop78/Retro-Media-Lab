@@ -1,7 +1,7 @@
 using System.Numerics;
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS00.Interfaces;
-using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS00.Models;
-using C = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS00.Constants.Sn74Ls00Constants;
+using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS00.Contracts;
+using Sn74Ls00Constants = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS00.Constants.Sn74Ls00Constants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS00.Services;
 
@@ -10,12 +10,12 @@ namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS00.Services;
 /// Packed words are a software representation of independent pins, not a new physical bus.</remarks>
 public sealed class Sn74Ls00 : ISn74Ls00
 {
-    private readonly long[] _due = new long[C.Gates];
+    private readonly long[] _due = new long[Sn74Ls00Constants.Gates];
     private readonly long _rise, _fall, _unknown;
     private byte _a, _b, _outputs, _targets;
     private long _time, _next, _publishedNext;
     private byte _pending;
-    private byte _observed = C.Mask;
+    private byte _observed = Sn74Ls00Constants.Mask;
     private bool _resolving;
     private Action<long?>? _nextChanged;
     private Action<int, bool?>? _outputChanged;
@@ -38,13 +38,13 @@ public sealed class Sn74Ls00 : ISn74Ls00
 
     public void SetObservedOutputs(byte mask)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(mask, C.Mask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(mask, Sn74Ls00Constants.Mask);
         _observed = mask;
     }
 
     public void SetInputs(int gate, bool? a, bool? b) => SetOne(Shift(gate), Encode(a), Encode(b));
     public void SetInputs(int gate, bool a, bool b) =>
-        SetOne(Shift(gate), a ? C.High : C.Low, b ? C.High : C.Low);
+        SetOne(Shift(gate), a ? Sn74Ls00Constants.High : Sn74Ls00Constants.Low, b ? Sn74Ls00Constants.High : Sn74Ls00Constants.Low);
     public void SetInputA(int gate, bool? high)
     {
         var shift = Shift(gate);
@@ -52,9 +52,9 @@ public sealed class Sn74Ls00 : ISn74Ls00
     }
     public void SetInputA(int gate, bool high)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)gate, (uint)C.Gates);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)gate, (uint)Sn74Ls00Constants.Gates);
         var shift = gate << 1;
-        SetOne(shift, high ? C.High : C.Low, (byte)((_b >> shift) & 3));
+        SetOne(shift, high ? Sn74Ls00Constants.High : Sn74Ls00Constants.Low, (byte)((_b >> shift) & 3));
     }
     public void SetInputB(int gate, bool? high)
     {
@@ -63,16 +63,16 @@ public sealed class Sn74Ls00 : ISn74Ls00
     }
     public void SetInputB(int gate, bool high)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)gate, (uint)C.Gates);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)gate, (uint)Sn74Ls00Constants.Gates);
         var shift = gate << 1;
-        SetOne(shift, (byte)((_a >> shift) & 3), high ? C.High : C.Low);
+        SetOne(shift, (byte)((_a >> shift) & 3), high ? Sn74Ls00Constants.High : Sn74Ls00Constants.Low);
     }
     public void SetInputLevels(byte aLevels, byte aKnown, byte bLevels, byte bKnown)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(aLevels, C.Mask);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(aKnown, C.Mask);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(bLevels, C.Mask);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(bKnown, C.Mask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(aLevels, Sn74Ls00Constants.Mask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(aKnown, Sn74Ls00Constants.Mask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(bLevels, Sn74Ls00Constants.Mask);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(bKnown, Sn74Ls00Constants.Mask);
         var a = (byte)(Spread((byte)(aLevels & aKnown)) | (Spread(aKnown) << 1));
         var b = (byte)(Spread((byte)(bLevels & bKnown)) | (Spread(bKnown) << 1));
         SetPacked(a, b);
@@ -84,15 +84,15 @@ public sealed class Sn74Ls00 : ISn74Ls00
         var nextA = (byte)((_a & ~mask) | (a << shift));
         var nextB = (byte)((_b & ~mask) | (b << shift));
         if (nextA == _a && nextB == _b) return;
-        var target = a == C.Low || b == C.Low ? C.High
-            : a == C.High && b == C.High ? C.Low : C.Unknown;
+        var target = a == Sn74Ls00Constants.Low || b == Sn74Ls00Constants.Low ? Sn74Ls00Constants.High
+            : a == Sn74Ls00Constants.High && b == Sn74Ls00Constants.High ? Sn74Ls00Constants.Low : Sn74Ls00Constants.Unknown;
         if (((_targets >> shift) & 3) == target)
         {
             _a = nextA; _b = nextB;
             return;
         }
         var due = target == ((_outputs >> shift) & 3) ? 0
-            : checked(_time + (target == C.High ? _rise : target == C.Low ? _fall : _unknown));
+            : checked(_time + (target == Sn74Ls00Constants.High ? _rise : target == Sn74Ls00Constants.Low ? _fall : _unknown));
         _a = nextA; _b = nextB;
         _targets = (byte)((_targets & ~mask) | (target << shift));
         if (ArmOutput(shift >> 1, due, _next)) _next = FindDeadline();
@@ -102,8 +102,8 @@ public sealed class Sn74Ls00 : ISn74Ls00
     {
         if (_a == a && _b == b) return;
         // A known-low input establishes Y=high even if the other input is unknown.
-        var lows = (((a & C.PackedKnown) >> 1) & ~a) | (((b & C.PackedKnown) >> 1) & ~b);
-        var highs = a & b & C.PackedValues;
+        var lows = (((a & Sn74Ls00Constants.PackedKnown) >> 1) & ~a) | (((b & Sn74Ls00Constants.PackedKnown) >> 1) & ~b);
+        var highs = a & b & Sn74Ls00Constants.PackedValues;
         var targets = (byte)(lows | ((lows | highs) << 1));
         ApplyInputs(a, b, targets);
     }
@@ -111,7 +111,7 @@ public sealed class Sn74Ls00 : ISn74Ls00
     private void ApplyInputs(byte a, byte b, byte targets)
     {
         var changed = _targets ^ targets;
-        var changedValues = (byte)((changed | (changed >> 1)) & C.PackedValues);
+        var changedValues = (byte)((changed | (changed >> 1)) & Sn74Ls00Constants.PackedValues);
         // Normal dates need no speculative per-pin validation. Near the representation
         // limit, validate the entire shared input transaction before any mutation.
         if (changedValues != 0 && _time > long.MaxValue - _unknown)
@@ -123,7 +123,7 @@ public sealed class Sn74Ls00 : ISn74Ls00
                 check &= (byte)(check - 1);
                 var target = (targets >> shift) & 3;
                 if (target != ((_outputs >> shift) & 3))
-                    _ = checked(_time + (target == C.High ? _rise : target == C.Low ? _fall : _unknown));
+                    _ = checked(_time + (target == Sn74Ls00Constants.High ? _rise : target == Sn74Ls00Constants.Low ? _fall : _unknown));
             }
         }
         _a = a; _b = b;
@@ -138,7 +138,7 @@ public sealed class Sn74Ls00 : ISn74Ls00
             var gate = shift >> 1;
             var target = (targets >> shift) & 3;
             var due = target == ((_outputs >> shift) & 3) ? 0
-                : _time + (target == C.High ? _rise : target == C.Low ? _fall : _unknown);
+                : _time + (target == Sn74Ls00Constants.High ? _rise : target == Sn74Ls00Constants.Low ? _fall : _unknown);
             recompute |= ArmOutput(gate, due, oldNext);
         }
         if (recompute) _next = FindDeadline();
@@ -193,7 +193,7 @@ public sealed class Sn74Ls00 : ISn74Ls00
                     changed &= (byte)(changed - 1);
                     if ((_observed & (1 << gate)) == 0) continue;
                     var level = (_outputs >> (gate << 1)) & 3;
-                    bool? output = level == C.Unknown ? null : level == C.High;
+                    bool? output = level == Sn74Ls00Constants.Unknown ? null : level == Sn74Ls00Constants.High;
                     _outputChanged?.Invoke(gate, output);
                 }
             }
@@ -226,13 +226,13 @@ public sealed class Sn74Ls00 : ISn74Ls00
     private static byte Spread(byte bits)
     {
         var value = (bits | (bits << 2)) & 0x33;
-        return (byte)((value | (value << 1)) & C.PackedValues);
+        return (byte)((value | (value << 1)) & Sn74Ls00Constants.PackedValues);
     }
     private static int Shift(int gate)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)gate, (uint)C.Gates);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)gate, (uint)Sn74Ls00Constants.Gates);
         return gate << 1;
     }
-    private static byte Encode(bool? level) => level.HasValue ? level.Value ? C.High : C.Low : C.Unknown;
-    private static bool? Decode(byte level) => level == C.Unknown ? null : level == C.High;
+    private static byte Encode(bool? level) => level.HasValue ? level.Value ? Sn74Ls00Constants.High : Sn74Ls00Constants.Low : Sn74Ls00Constants.Unknown;
+    private static bool? Decode(byte level) => level == Sn74Ls00Constants.Unknown ? null : level == Sn74Ls00Constants.High;
 }

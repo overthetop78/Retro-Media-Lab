@@ -1,6 +1,7 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using System.IO;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 using A3 = RetroMediaLab.Chips.CPU.ARM.ARM3.Constants.Arm3Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
@@ -9,16 +10,16 @@ public sealed partial class CpuArm26
 {
     private CpuArm26? ParseContext(ReadOnlySpan<byte> state)
     {
-        if (state.Length != C.ContextSize) return null;
+        if (state.Length != Arm26Constants.ContextSize) return null;
         CpuArm26? parsed = null;
         bool transferred = false;
         try
         {
             using var stream = new MemoryStream(state.ToArray(), writable: false);
             using var reader = new BinaryReader(stream);
-            if (reader.ReadUInt32() != C.ContextSignature || reader.ReadInt32() != (int)model) return null;
+            if (reader.ReadUInt32() != Arm26Constants.ContextSignature || reader.ReadInt32() != (int)model) return null;
             parsed = new CpuArm26(bus, model);
-            for (int i = 0; i < C.RegisterCount; i++) parsed._registers[i] = reader.ReadUInt32();
+            for (int i = 0; i < Arm26Constants.RegisterCount; i++) parsed._registers[i] = reader.ReadUInt32();
             for (int i = 0; i < parsed._pipeline.Length; i++) parsed._pipeline[i] = reader.ReadUInt32();
             for (int i = 0; i < parsed._prefetchAborts.Length; i++) parsed._prefetchAborts[i] = ReadFlag(reader);
             if (model == Arm26Model.Arm3)
@@ -33,8 +34,8 @@ public sealed partial class CpuArm26
                     return null;
                 stream.Position += A3.CacheStateBytes;
             }
-            for (int bank = 0; bank < C.ModeCount; bank++)
-                for (int register = 0; register < C.FiqBankedRegisters; register++)
+            for (int bank = 0; bank < Arm26Constants.ModeCount; bank++)
+                for (int register = 0; register < Arm26Constants.FiqBankedRegisters; register++)
                     parsed._banks[bank, register] = reader.ReadUInt32();
             parsed._operandMode = (Arm26Mode)reader.ReadUInt32();
             int deferred = reader.ReadInt32();
@@ -60,12 +61,12 @@ public sealed partial class CpuArm26
             parsed.InstructionAddress = reader.ReadUInt32();
             parsed.Cycles = reader.ReadInt64();
             parsed.Instructions = reader.ReadInt64();
-            if (stream.Position != stream.Length || (parsed._address & ~C.AddressMask) != 0
-                || (parsed._status & ~C.StatusMask) != 0 || parsed.Cycles < 0 || parsed.Instructions < 0
+            if (stream.Position != stream.Length || (parsed._address & ~Arm26Constants.AddressMask) != 0
+                || (parsed._status & ~Arm26Constants.StatusMask) != 0 || parsed.Cycles < 0 || parsed.Instructions < 0
                 || parsed._cacheReplacement < 0 || parsed._cacheReplacement >= A3.CacheWays
                 || parsed._cacheFillLine < A3.NoPendingCacheLine || parsed._cacheFillLine >= parsed._cacheValid.Length
                 || parsed._cacheFillNextWord < 0 || parsed._cacheFillNextWord > A3.CacheLineWords) return null;
-            if ((parsed.InstructionAddress & ~C.AddressMask) != 0) return null;
+            if ((parsed.InstructionAddress & ~Arm26Constants.AddressMask) != 0) return null;
             if (model != Arm26Model.Arm3 &&
                 parsed._cacheFillLine != A3.NoPendingCacheLine)
                 return null;
@@ -78,7 +79,7 @@ public sealed partial class CpuArm26
             if (parsed._cacheFillLine != A3.NoPendingCacheLine &&
                 (parsed._cacheFillNextWord >= A3.CacheLineWords ||
                  parsed._cacheValid[parsed._cacheFillLine] || parsed._cacheFillAborted ||
-                 (parsed._cacheFillAddress & ~(C.AddressMask & ~A3.CacheLineMask)) != 0 ||
+                 (parsed._cacheFillAddress & ~(Arm26Constants.AddressMask & ~A3.CacheLineMask)) != 0 ||
                  parsed._cacheFillTag != parsed.CacheTag(parsed._cacheFillAddress, parsed._cacheFillUser) ||
                  !ValidCacheTag(parsed._cacheFillTag, parsed._cacheFillLine) ||
                  parsed._cacheIndex.ContainsKey(parsed._cacheFillTag))) return null;
@@ -94,7 +95,7 @@ public sealed partial class CpuArm26
     }
 
     private static bool ValidCacheTag(uint tag, int line) =>
-        (tag & ~((C.AddressMask & ~A3.CacheLineMask) | A3.CacheUserTag)) == 0 &&
+        (tag & ~((Arm26Constants.AddressMask & ~A3.CacheLineMask) | A3.CacheUserTag)) == 0 &&
         ((tag >> A3.CacheLineShift) & (A3.CacheSets - 1)) == (uint)(line / A3.CacheWays);
 
     private static bool ReadFlag(BinaryReader reader)

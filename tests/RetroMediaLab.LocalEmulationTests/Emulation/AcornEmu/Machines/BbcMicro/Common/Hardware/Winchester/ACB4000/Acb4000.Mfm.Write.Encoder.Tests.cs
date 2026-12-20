@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Contracts;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
@@ -48,7 +48,7 @@ public sealed class Acb4000MfmWriteEncoderTests
     public void ProgrammableWamIsLimitedToTheAddressMarkState(byte countType)
     {
         var aic = new Aic010(new Buffer());
-        var configuration = Acb4000.CreateFirmwareEcc();
+        var configuration = Acb4000FirmwareTestAccess.CreateFirmwareEcc();
         uint taps = configuration.Polynomial >> 1;
         for (int register = 0x74; register <= 0x77; register++, taps >>= 8)
             aic.Ecc.WritePolynomial(register, (byte)taps);

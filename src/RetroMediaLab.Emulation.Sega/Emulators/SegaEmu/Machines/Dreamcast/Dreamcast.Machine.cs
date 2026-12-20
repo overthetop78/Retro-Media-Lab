@@ -7,7 +7,6 @@ using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using GdRomDisc = RetroMediaLab.Emulation.Interfaces.IEmulationGdRomDisc;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Memory.Flash;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 

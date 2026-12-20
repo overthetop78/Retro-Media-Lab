@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants;
 
-public static partial class Wd177xConstants
+internal static partial class Wd177xConstants
 {
     public const byte DeletedMarkMask = 2;
     public const byte DeletedDataMark = 0xf8;

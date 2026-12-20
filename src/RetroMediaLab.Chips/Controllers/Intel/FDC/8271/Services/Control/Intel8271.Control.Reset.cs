@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
+using Intel8271Constants = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
@@ -51,19 +51,19 @@ public sealed partial class Intel8271
 
             ResetBus();
 
-            _mode = C.ModeFixed;
+            _mode = Intel8271Constants.ModeFixed;
 
             Array.Clear(_special);
 
-            _special[C.Mode] = _mode;
-            _special[C.StepRate] = C.DefaultStepRate;
-            _special[C.SettleTime] = C.DefaultSettleTime;
-            _special[C.LoadUnload] = C.DefaultLoadUnload;
+            _special[Intel8271Constants.Mode] = _mode;
+            _special[Intel8271Constants.StepRate] = Intel8271Constants.DefaultStepRate;
+            _special[Intel8271Constants.SettleTime] = Intel8271Constants.DefaultSettleTime;
+            _special[Intel8271Constants.LoadUnload] = Intel8271Constants.DefaultLoadUnload;
 
-            _special[C.BadTrack00] = byte.MaxValue;
-            _special[C.BadTrack01] = byte.MaxValue;
-            _special[C.BadTrack10] = byte.MaxValue;
-            _special[C.BadTrack11] = byte.MaxValue;
+            _special[Intel8271Constants.BadTrack00] = byte.MaxValue;
+            _special[Intel8271Constants.BadTrack01] = byte.MaxValue;
+            _special[Intel8271Constants.BadTrack10] = byte.MaxValue;
+            _special[Intel8271Constants.BadTrack11] = byte.MaxValue;
 
             _parameterCount = 0;
             _requiredParameters = 0;

@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants;
 
-public static partial class Wd177xConstants
+internal static partial class Wd177xConstants
 {
     public const int SpinUpIndexes = 6;
     public const int MotorOffIndexes = 9;

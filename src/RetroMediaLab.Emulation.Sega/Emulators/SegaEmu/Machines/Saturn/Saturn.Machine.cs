@@ -192,7 +192,16 @@ internal sealed class SaturnMachine : IDisposable
                     connections.MpegCard.ReadWord, connections.MpegCard.WriteWord);
                 _sh1Onchip = _memory.CreateSh7034(ygr, _sh1.SendInterrupt);
                 connections.MpegCard.ConnectSh1(_sh1Onchip);
-                _sh1Memory = new Sh2Bus(_sh1, connections.NotifySh2Write, _sh1Onchip);
+                _sh1Memory = new Sh2Bus(_sh1, connections.NotifySh2Write,
+                    new RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts.Sh1BusConnections(
+                        address => _sh1Onchip.Read8(address),
+                        address => _sh1Onchip.Read16(address),
+                        address => _sh1Onchip.Read32(address),
+                        (address, value) => _sh1Onchip.Write8(address, value),
+                        (address, value) => _sh1Onchip.Write16(address, value),
+                        (address, value) => _sh1Onchip.Write32(address, value),
+                        cycles => _sh1Onchip.ExecuteDma(cycles),
+                        (cycles, device) => _sh1Onchip.RunOnchipCycles(cycles, device)));
                 _cdDrive = new SaturnCdDrive(CdBlock, _sh1Onchip, _memory, ygrChip, ReceiveCdda);
             }
 
@@ -208,7 +217,7 @@ internal sealed class SaturnMachine : IDisposable
                 }, engine, useThreads);
             Scsp = _scspHost.Chip;
             Scsp.UseDspDynarec = useDspDynarec;
-            Scsp.UseSoundCpuDynarec = useSoundCpuDynarec;
+            _scspHost.UseSoundCpuDynarec = useSoundCpuDynarec;
             if (useScsp2) _scspHost.SetFrameAccurate(true);
 
             Video = new SaturnVideoSoftware();
@@ -847,13 +856,13 @@ internal sealed class SaturnMachine : IDisposable
                     cycles++;
                     _savedCenticycles -= 100;
                 }
-                Scsp.ExecuteSoundCpu((int)cycles);
+                _scspHost.ExecuteSoundCpu((int)cycles);
             }
             else if (!_useScsp2)
             {
                 _savedM68kCycles += m68kCyclesPerDeciline;
                 uint m68kIntegerPart = _savedM68kCycles >> ScspFractionalBits;
-                Scsp.ExecuteSoundCpu((int)m68kIntegerPart);
+                _scspHost.ExecuteSoundCpu((int)m68kIntegerPart);
                 _savedM68kCycles -= m68kIntegerPart << ScspFractionalBits;
 
                 _savedScspCycles += scspCyclesPerDeciline;

@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using C = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250MemcConstants;
+using Arm250MemcConstants = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250MemcConstants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
@@ -13,7 +13,7 @@ public sealed partial class Arm250
         : RetroMediaLab.Chips.CPU.ARM.ARM250.Interfaces.IArm250Memory
     {
         private readonly int[]?[] _ramHighIndexes =
-            new int[ C.MaximumPageShift - C.MinimumPageShift + 1 ][];
+            new int[ Arm250MemcConstants.MaximumPageShift - Arm250MemcConstants.MinimumPageShift + 1 ][];
 
         private int[] _ramHighIndex = null!;
 
@@ -24,11 +24,11 @@ public sealed partial class Arm250
         private readonly int _dramColumnBits;
         private readonly uint _dramColumnMask;
         private readonly uint _dramRowMask;
-        private readonly int[] _logicalSlots = new int[C.LogicalPageCount];
-        private readonly uint[] _camWords = new uint[C.PhysicalPageCount];
-        private readonly bool[] _camValid = new bool[C.PhysicalPageCount];
-        private readonly int[] _camLogical = new int[C.PhysicalPageCount];
-        private readonly uint[] _camPhysical = new uint[C.PhysicalPageCount];
+        private readonly int[] _logicalSlots = new int[Arm250MemcConstants.LogicalPageCount];
+        private readonly uint[] _camWords = new uint[Arm250MemcConstants.PhysicalPageCount];
+        private readonly bool[] _camValid = new bool[Arm250MemcConstants.PhysicalPageCount];
+        private readonly int[] _camLogical = new int[Arm250MemcConstants.PhysicalPageCount];
+        private readonly uint[] _camPhysical = new uint[Arm250MemcConstants.PhysicalPageCount];
         private bool _bootLowSeen;
         private uint _videoInit;
         private uint _videoStart;
@@ -48,18 +48,18 @@ public sealed partial class Arm250
 
         public MemoryController(int ramBytes, ReadOnlyMemory<byte> rom)
         {
-            if (ramBytes < C.MinimumRamBytes || ramBytes > C.ControllerBytes * C.MaximumControllers ||
-                (ramBytes < C.ControllerBytes ? !System.Numerics.BitOperations.IsPow2(ramBytes) : ramBytes % C.ControllerBytes != 0))
+            if (ramBytes < Arm250MemcConstants.MinimumRamBytes || ramBytes > Arm250MemcConstants.ControllerBytes * Arm250MemcConstants.MaximumControllers ||
+                (ramBytes < Arm250MemcConstants.ControllerBytes ? !System.Numerics.BitOperations.IsPow2(ramBytes) : ramBytes % Arm250MemcConstants.ControllerBytes != 0))
                 throw new ArgumentOutOfRangeException(nameof(ramBytes));
-            if (rom.IsEmpty || rom.Length % C.WordBytes != 0) throw new ArgumentException(nameof(rom));
+            if (rom.IsEmpty || rom.Length % Arm250MemcConstants.WordBytes != 0) throw new ArgumentException(nameof(rom));
             _rom = rom;
             _ram = new byte[ramBytes];
-            _controllerCount = Math.Max(1, ramBytes / C.ControllerBytes);
-            _bytesPerController = Math.Min(ramBytes, C.ControllerBytes);
-            _dramColumnBits = _bytesPerController <= C.Megabyte ? C.DramSmallColumnBits : C.DramLargeColumnBits;
+            _controllerCount = Math.Max(1, ramBytes / Arm250MemcConstants.ControllerBytes);
+            _bytesPerController = Math.Min(ramBytes, Arm250MemcConstants.ControllerBytes);
+            _dramColumnBits = _bytesPerController <= Arm250MemcConstants.Megabyte ? Arm250MemcConstants.DramSmallColumnBits : Arm250MemcConstants.DramLargeColumnBits;
             _dramColumnMask = (1u << _dramColumnBits) - 1;
-            var rowBits = _bytesPerController < C.Megabyte ? C.DramSmallRowBits :
-                _bytesPerController < C.ControllerBytes ? C.DramMediumRowBits : C.DramLargeRowBits;
+            var rowBits = _bytesPerController < Arm250MemcConstants.Megabyte ? Arm250MemcConstants.DramSmallRowBits :
+                _bytesPerController < Arm250MemcConstants.ControllerBytes ? Arm250MemcConstants.DramMediumRowBits : Arm250MemcConstants.DramLargeRowBits;
             _dramRowMask = (1u << rowBits) - 1;
             Reset(cold: true);
         }
@@ -67,9 +67,9 @@ public sealed partial class Arm250
         public uint Control { get; private set; }
         public bool BootRomMapped { get; private set; }
         public int RamBytes => _ram.Length;
-        public int PageShift => C.MinimumPageShift + (int)((Control >> C.PageSizeShift) & C.PageSizeMask);
-        public bool VideoDmaEnabled => (Control & C.VideoDmaEnable) != 0;
-        public bool SoundDmaEnabled => (Control & C.SoundDmaEnable) != 0;
+        public int PageShift => Arm250MemcConstants.MinimumPageShift + (int)((Control >> Arm250MemcConstants.PageSizeShift) & Arm250MemcConstants.PageSizeMask);
+        public bool VideoDmaEnabled => (Control & Arm250MemcConstants.VideoDmaEnable) != 0;
+        public bool SoundDmaEnabled => (Control & Arm250MemcConstants.SoundDmaEnable) != 0;
         public bool CursorEnabled { get; private set; }
         public bool SoundInterrupt => _soundInterrupt;
         public uint VideoPointer => _videoPointer;
@@ -89,7 +89,7 @@ public sealed partial class Arm250
                 CursorEnabled = false;
             }
             // RESET ne modifie pas l'autorisation vidéo/curseur, mais coupe le son et le mode OS.
-            Control &= C.VideoDmaEnable;
+            Control &= Arm250MemcConstants.VideoDmaEnable;
             _soundStartWritten = _soundEndWritten = _soundNextValid = false;
             BootRomMapped = true;
             _bootLowSeen = false;
@@ -101,8 +101,8 @@ public sealed partial class Arm250
         public void ObserveCpuAddress(uint address)
         {
             if (!BootRomMapped) return;
-            if ((address & C.BootLowAddressMask) == 0) _bootLowSeen = true;
-            else if (_bootLowSeen && (address & C.PhysicalBase) != 0) BootRomMapped = false;
+            if ((address & Arm250MemcConstants.BootLowAddressMask) == 0) _bootLowSeen = true;
+            else if (_bootLowSeen && (address & Arm250MemcConstants.PhysicalBase) != 0) BootRomMapped = false;
         }
 
         public bool TryReadLogicalWord(uint address, bool user, out uint value)
@@ -144,13 +144,13 @@ public sealed partial class Arm250
         private bool Translate(uint address, bool user, bool write, out uint physical)
         {
             physical = 0;
-            if (address >= C.LogicalLimit) return false;
+            if (address >= Arm250MemcConstants.LogicalLimit) return false;
             var slot = _logicalSlots[address >> PageShift];
-            if (slot == C.Unmapped) return false;
-            var protection = (_camWords[slot] >> C.CamProtectionShift) & C.CamProtectionMask;
+            if (slot == Arm250MemcConstants.Unmapped) return false;
+            var protection = (_camWords[slot] >> Arm250MemcConstants.CamProtectionShift) & Arm250MemcConstants.CamProtectionMask;
             if (user)
             {
-                var os = (Control & C.OsModeEnable) != 0;
+                var os = (Control & Arm250MemcConstants.OsModeEnable) != 0;
                 var allowed = protection switch
                 {
                     0 => true,
@@ -165,37 +165,37 @@ public sealed partial class Arm250
 
         private int RamIndex(uint physical)
         {
-            physical &= C.PhysicalLimit - C.PhysicalBase - 1;
+            physical &= Arm250MemcConstants.PhysicalLimit - Arm250MemcConstants.PhysicalBase - 1;
 
             var high = _ramHighIndex[
-                physical >> C.MinimumPageShift];
+                physical >> Arm250MemcConstants.MinimumPageShift];
 
-            if (high == C.Unmapped)
-                return C.Unmapped;
+            if (high == Arm250MemcConstants.Unmapped)
+                return Arm250MemcConstants.Unmapped;
 
             var lowRow =
-                (physical & C.DramAddressLowRowMask) <<
-                (_dramColumnBits + C.DramCasBits - C.DramRowShift);
+                (physical & Arm250MemcConstants.DramAddressLowRowMask) <<
+                (_dramColumnBits + Arm250MemcConstants.DramCasBits - Arm250MemcConstants.DramRowShift);
 
             return high |
                    (int)lowRow |
-                   (int)(physical & C.DramAddressLowMask);
+                   (int)(physical & Arm250MemcConstants.DramAddressLowMask);
         }
 
         private void RefreshRamAddressing()
         {
-            var size = PageShift - C.MinimumPageShift;
+            var size = PageShift - Arm250MemcConstants.MinimumPageShift;
 
             var indexes = _ramHighIndexes[size];
 
             if (indexes is null)
             {
-                indexes = new int[C.DramAddressHighCount];
+                indexes = new int[Arm250MemcConstants.DramAddressHighCount];
 
                 for (var index = 0; index < indexes.Length; index++)
                 {
                     indexes[index] = RamIndexUncached(
-                        (uint)index << C.MinimumPageShift);
+                        (uint)index << Arm250MemcConstants.MinimumPageShift);
                 }
 
                 _ramHighIndexes[size] = indexes;
@@ -206,73 +206,73 @@ public sealed partial class Arm250
 
         private int RamIndexUncached(uint physical)
         {
-            physical &= C.PhysicalLimit - C.PhysicalBase - 1;
-            var controller = (int)(physical / C.ControllerBytes);
-            if (controller >= _controllerCount) return C.Unmapped;
-            var offset = physical % C.ControllerBytes;
-            var size = PageShift - C.MinimumPageShift;
-            var row = (offset >> C.DramRowShift) & ((1u << (C.DramSmallRowBits + (size == 0 ? 0 : size == 3 ? 2 : 1))) - 1);
-            var column = (offset >> C.DramColumnLowShift) & C.DramColumnLowMask;
-            if (size == 0) column |= (offset >> C.DramColumnMiddleShift) & C.DramColumnFourKMask;
+            physical &= Arm250MemcConstants.PhysicalLimit - Arm250MemcConstants.PhysicalBase - 1;
+            var controller = (int)(physical / Arm250MemcConstants.ControllerBytes);
+            if (controller >= _controllerCount) return Arm250MemcConstants.Unmapped;
+            var offset = physical % Arm250MemcConstants.ControllerBytes;
+            var size = PageShift - Arm250MemcConstants.MinimumPageShift;
+            var row = (offset >> Arm250MemcConstants.DramRowShift) & ((1u << (Arm250MemcConstants.DramSmallRowBits + (size == 0 ? 0 : size == 3 ? 2 : 1))) - 1);
+            var column = (offset >> Arm250MemcConstants.DramColumnLowShift) & Arm250MemcConstants.DramColumnLowMask;
+            if (size == 0) column |= (offset >> Arm250MemcConstants.DramColumnMiddleShift) & Arm250MemcConstants.DramColumnFourKMask;
             else
             {
-                column |= (offset >> C.DramColumnBitTwoShift) & C.DramColumnBitTwo;
-                column |= (offset >> C.DramColumnMiddleShift) & (size == 3 ? C.DramColumnThirtyTwoKMask : C.DramColumnEightKMask);
-                if (size >= 2) column |= (offset >> C.DramColumnHighShift) & C.DramColumnBitNine;
-                if (size == 3) column |= (offset >> C.DramColumnBitThreeShift) & C.DramColumnBitThree;
+                column |= (offset >> Arm250MemcConstants.DramColumnBitTwoShift) & Arm250MemcConstants.DramColumnBitTwo;
+                column |= (offset >> Arm250MemcConstants.DramColumnMiddleShift) & (size == 3 ? Arm250MemcConstants.DramColumnThirtyTwoKMask : Arm250MemcConstants.DramColumnEightKMask);
+                if (size >= 2) column |= (offset >> Arm250MemcConstants.DramColumnHighShift) & Arm250MemcConstants.DramColumnBitNine;
+                if (size == 3) column |= (offset >> Arm250MemcConstants.DramColumnBitThreeShift) & Arm250MemcConstants.DramColumnBitThree;
             }
-            return controller * _bytesPerController + (int)(((row & _dramRowMask) << (_dramColumnBits + C.DramCasBits)) |
-                ((column & _dramColumnMask) << C.DramCasBits) | (offset & C.DramCasMask));
+            return controller * _bytesPerController + (int)(((row & _dramRowMask) << (_dramColumnBits + Arm250MemcConstants.DramCasBits)) |
+                ((column & _dramColumnMask) << Arm250MemcConstants.DramCasBits) | (offset & Arm250MemcConstants.DramCasMask));
         }
 
         public uint ReadPhysicalWord(uint physical)
         {
-            var index = RamIndex(physical & ~(uint)(C.WordBytes - 1));
-            return index == C.Unmapped ? C.OpenBusWord : BinaryPrimitives.ReadUInt32LittleEndian(_ram.AsSpan(index, C.WordBytes));
+            var index = RamIndex(physical & ~(uint)(Arm250MemcConstants.WordBytes - 1));
+            return index == Arm250MemcConstants.Unmapped ? Arm250MemcConstants.OpenBusWord : BinaryPrimitives.ReadUInt32LittleEndian(_ram.AsSpan(index, Arm250MemcConstants.WordBytes));
         }
 
         public byte ReadPhysicalByte(uint physical)
         {
             var index = RamIndex(physical);
-            return index == C.Unmapped ? C.OpenBusByte : _ram[index];
+            return index == Arm250MemcConstants.Unmapped ? Arm250MemcConstants.OpenBusByte : _ram[index];
         }
 
         public void WritePhysicalWord(uint physical, uint value)
         {
-            var index = RamIndex(physical & ~(uint)(C.WordBytes - 1));
-            if (index != C.Unmapped) BinaryPrimitives.WriteUInt32LittleEndian(_ram.AsSpan(index, C.WordBytes), value);
+            var index = RamIndex(physical & ~(uint)(Arm250MemcConstants.WordBytes - 1));
+            if (index != Arm250MemcConstants.Unmapped) BinaryPrimitives.WriteUInt32LittleEndian(_ram.AsSpan(index, Arm250MemcConstants.WordBytes), value);
         }
 
         public void WritePhysicalByte(uint physical, byte value)
         {
             var index = RamIndex(physical);
-            if (index != C.Unmapped) _ram[index] = value;
+            if (index != Arm250MemcConstants.Unmapped) _ram[index] = value;
         }
 
         public uint ReadRomWord(uint address) => BinaryPrimitives.ReadUInt32LittleEndian(
-            _rom.Span.Slice((int)((address & C.RomOffsetMask & ~(uint)(C.WordBytes - 1)) % (uint)_rom.Length), C.WordBytes));
+            _rom.Span.Slice((int)((address & Arm250MemcConstants.RomOffsetMask & ~(uint)(Arm250MemcConstants.WordBytes - 1)) % (uint)_rom.Length), Arm250MemcConstants.WordBytes));
 
-        public byte ReadRomByte(uint address) => _rom.Span[(int)((address & C.RomOffsetMask) % (uint)_rom.Length)];
+        public byte ReadRomByte(uint address) => _rom.Span[(int)((address & Arm250MemcConstants.RomOffsetMask) % (uint)_rom.Length)];
 
         public int RomCycles(uint address, bool sequential)
         {
-            var shift = address >= C.HighRomBase || BootRomMapped ? C.RomHighTimingShift : C.RomLowTimingShift;
-            return ((Control >> shift) & C.RomTimingMask) switch
+            var shift = address >= Arm250MemcConstants.HighRomBase || BootRomMapped ? Arm250MemcConstants.RomHighTimingShift : Arm250MemcConstants.RomLowTimingShift;
+            return ((Control >> shift) & Arm250MemcConstants.RomTimingMask) switch
             {
-                0 => C.RomTiming450Ns,
-                1 => C.RomTiming325Ns,
-                2 => C.RomTiming200Ns,
-                _ => sequential ? C.RomTimingNibble : C.RomTiming200Ns
+                0 => Arm250MemcConstants.RomTiming450Ns,
+                1 => Arm250MemcConstants.RomTiming325Ns,
+                2 => Arm250MemcConstants.RomTiming200Ns,
+                _ => sequential ? Arm250MemcConstants.RomTimingNibble : Arm250MemcConstants.RomTiming200Ns
             };
         }
 
         public void WriteCam(uint address)
         {
-            var controller = (int)((address >> C.CamControllerLowShift) & 1);
-            if (PageShift != C.MinimumPageShift) controller |= (int)((address >> C.CamControllerHighShift) & 1) << 1;
+            var controller = (int)((address >> Arm250MemcConstants.CamControllerLowShift) & 1);
+            if (PageShift != Arm250MemcConstants.MinimumPageShift) controller |= (int)((address >> Arm250MemcConstants.CamControllerHighShift) & 1) << 1;
             if (controller >= _controllerCount) return;
-            var slot = controller * C.PhysicalPagesPerController + (int)(address & C.CamPhysicalMask);
-            if (_camValid[slot] && _logicalSlots[_camLogical[slot]] == slot) _logicalSlots[_camLogical[slot]] = C.Unmapped;
+            var slot = controller * Arm250MemcConstants.PhysicalPagesPerController + (int)(address & Arm250MemcConstants.CamPhysicalMask);
+            if (_camValid[slot] && _logicalSlots[_camLogical[slot]] == slot) _logicalSlots[_camLogical[slot]] = Arm250MemcConstants.Unmapped;
             _camWords[slot] = address;
             _camValid[slot] = true;
             DecodeCam(slot);
@@ -281,15 +281,15 @@ public sealed partial class Arm250
         private void DecodeCam(int slot)
         {
             var word = _camWords[slot];
-            var size = PageShift - C.MinimumPageShift;
-            var page = (word & C.CamPhysicalMask) >> size;
+            var size = PageShift - Arm250MemcConstants.MinimumPageShift;
+            var page = (word & Arm250MemcConstants.CamPhysicalMask) >> size;
             if (size == 1) page |= (word & 1) << 6;
             else if (size == 2) page |= (word & 3) << 5;
             else if (size == 3) page |= ((word & 1) << 4) | ((word & 2) << 5) | ((word & 4) << 3);
-            var high = ((word >> C.CamLogicalHighShift) & C.CamLogicalHighMask) << (11 - size);
+            var high = ((word >> Arm250MemcConstants.CamLogicalHighShift) & Arm250MemcConstants.CamLogicalHighMask) << (11 - size);
             var logical = (int)(((word >> PageShift) & ((1u << (11 - size)) - 1)) | high);
             _camLogical[slot] = logical;
-            _camPhysical[slot] = (uint)(slot / C.PhysicalPagesPerController * C.ControllerBytes) + (page << PageShift);
+            _camPhysical[slot] = (uint)(slot / Arm250MemcConstants.PhysicalPagesPerController * Arm250MemcConstants.ControllerBytes) + (page << PageShift);
             _logicalSlots[logical] = slot;
         }
 
@@ -297,7 +297,7 @@ public sealed partial class Arm250
         {
             RefreshRamAddressing();
 
-            Array.Fill(_logicalSlots, C.Unmapped);
+            Array.Fill(_logicalSlots, Arm250MemcConstants.Unmapped);
 
             for (var slot = 0; slot < _camValid.Length; slot++)
             {
@@ -308,30 +308,30 @@ public sealed partial class Arm250
 
         public void WriteRegister(uint address)
         {
-            var dma = ((address >> C.DmaInputShift) & C.DmaInputMask) << C.DmaAddressShift;
-            switch ((address >> C.RegisterShift) & C.RegisterMask)
+            var dma = ((address >> Arm250MemcConstants.DmaInputShift) & Arm250MemcConstants.DmaInputMask) << Arm250MemcConstants.DmaAddressShift;
+            switch ((address >> Arm250MemcConstants.RegisterShift) & Arm250MemcConstants.RegisterMask)
             {
-                case C.VideoInitRegister: _videoInit = dma; break;
-                case C.VideoStartRegister: _videoStart = dma; break;
-                case C.VideoEndRegister: _videoEnd = dma; break;
-                case C.CursorInitRegister: _cursorInit = dma; CursorEnabled = true; break;
-                case C.SoundStartRegister:
+                case Arm250MemcConstants.VideoInitRegister: _videoInit = dma; break;
+                case Arm250MemcConstants.VideoStartRegister: _videoStart = dma; break;
+                case Arm250MemcConstants.VideoEndRegister: _videoEnd = dma; break;
+                case Arm250MemcConstants.CursorInitRegister: _cursorInit = dma; CursorEnabled = true; break;
+                case Arm250MemcConstants.SoundStartRegister:
                     _soundStart = dma;
                     _soundStartWritten = true;
                     _soundNextValid = _soundEndWritten;
                     SetSoundInterrupt(false);
                     break;
-                case C.SoundEndRegister:
+                case Arm250MemcConstants.SoundEndRegister:
                     _soundEnd = dma;
                     _soundEndWritten = true;
                     _soundNextValid = _soundStartWritten;
                     break;
-                case C.SoundPointerRegister:
+                case Arm250MemcConstants.SoundPointerRegister:
                     SwitchSoundBuffer();
                     break;
-                case C.ControlRegister:
+                case Arm250MemcConstants.ControlRegister:
                     var previousShift = PageShift;
-                    Control = address & C.ControlMask;
+                    Control = address & Arm250MemcConstants.ControlMask;
                     if (previousShift != PageShift) RebuildCam();
                     if (!VideoDmaEnabled) CursorEnabled = false;
                     break;
@@ -348,20 +348,20 @@ public sealed partial class Arm250
         public void ReadVideoBurst(Span<uint> words)
         {
             ReadDmaBurst(_videoPointer, words);
-            _videoPointer = (_videoPointer + C.DmaBurstBytes) & C.DmaAddressMask;
+            _videoPointer = (_videoPointer + Arm250MemcConstants.DmaBurstBytes) & Arm250MemcConstants.DmaAddressMask;
             if (_videoPointer > _videoEnd) _videoPointer = _videoStart;
         }
 
         public void ReadCursorBurst(Span<uint> words)
         {
             ReadDmaBurst(_cursorPointer, words);
-            _cursorPointer = (_cursorPointer + C.DmaBurstBytes) & C.DmaAddressMask;
+            _cursorPointer = (_cursorPointer + Arm250MemcConstants.DmaBurstBytes) & Arm250MemcConstants.DmaAddressMask;
         }
 
         public void ReadSoundBurst(Span<uint> words)
         {
             ReadDmaBurst(_soundPointer, words);
-            _soundPointer = (_soundPointer + C.DmaBurstBytes) & C.DmaAddressMask;
+            _soundPointer = (_soundPointer + Arm250MemcConstants.DmaBurstBytes) & Arm250MemcConstants.DmaAddressMask;
             if (_soundPointer <= _soundCurrentEnd) return;
             if (_soundNextValid) SwitchSoundBuffer();
             else { _soundPointer = _soundCurrentStart; SetSoundInterrupt(true); }
@@ -369,8 +369,8 @@ public sealed partial class Arm250
 
         private void ReadDmaBurst(uint pointer, Span<uint> words)
         {
-            if (words.Length != C.DmaBurstBytes / C.WordBytes) throw new ArgumentException(nameof(words));
-            for (var index = 0; index < words.Length; index++) words[index] = ReadPhysicalWord(pointer + (uint)(index * C.WordBytes));
+            if (words.Length != Arm250MemcConstants.DmaBurstBytes / Arm250MemcConstants.WordBytes) throw new ArgumentException(nameof(words));
+            for (var index = 0; index < words.Length; index++) words[index] = ReadPhysicalWord(pointer + (uint)(index * Arm250MemcConstants.WordBytes));
         }
 
         private void SwitchSoundBuffer()

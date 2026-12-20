@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Contracts;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
@@ -113,8 +113,8 @@ public sealed class Acb4000ReadChannelTests
     [InlineData(0xf8)]
     public void SyndromeAdvancesOnEachDataCellButNotOnClockCells(byte mark)
     {
-        var actual = Acb4000.CreateFirmwareEcc();
-        var expected = Acb4000.CreateFirmwareEcc();
+        var actual = Acb4000FirmwareTestAccess.CreateFirmwareEcc();
+        var expected = Acb4000FirmwareTestAccess.CreateFirmwareEcc();
         var channel = new Acb4000ReadChannelReference(actual);
         var results = new List<ReadEvent>();
         FeedWord(channel, 0x4489, results);

@@ -17,7 +17,7 @@ public sealed partial class Scsp
             case 0x00:
                 _mem4b = (uint)((data >> 1) & 1);
                 if (_accurate is not null) _accurate.Dac18Bit = (data & 1) != 0;
-                UpdateSoundCpuFetch();
+                NotifySoundMemoryMappingChanged();
                 return;
 
             case 0x01:
@@ -159,7 +159,7 @@ public sealed partial class Scsp
                 _mem4b = (uint)((data >> 9) & 1);
                 if (_accurate is not null) _accurate.Dac18Bit = (data & 0x100) != 0;
                 _masterVolume = data & 0xF;
-                UpdateSoundCpuFetch();
+                NotifySoundMemoryMappingChanged();
                 return;
 
             case 0x02:

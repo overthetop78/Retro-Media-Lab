@@ -192,7 +192,7 @@ Le build application seule (`--modules=0`) a été refusé par le contrôle auto
 - [x] Clarifier le champ réseau et distinguer absence de validation et incompatibilité.
   - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Resources/00-Base/Emulation.resx` : nommer le champ invariant « Econet — NFS ROM », commun à toutes les langues ; il s’agit uniquement de noms et sigles.
   - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/FirmwareCompatibilityCatalog.cs` : pour une ROM réseau reconnue mais non évaluée dans le profil, retourner Unknown plutôt que déduire Incompatible de son absence ; conserver les résultats explicitement connus.
-  - [x] Modifier `tests/RetroMediaLab.LocalEmulationTests/Emulation/AcornEmuEconetTests.cs` : vérifier cette distinction dans le contrôle existant de ROM réseau.
+  - [x] Modifier `tests/RetroMediaLab.LocalEmulationTests/Emulation/AcornEmu.Econet.Tests.cs` : vérifier cette distinction dans le contrôle existant de ROM réseau.
   - [x] Modifier le présent document : consigner l’origine du rouge, les contrôles et le build Debug avec modules.
 
 Le rouge de Torch NET provenait du résultat par défaut Incompatible appliqué aux ROM réseau reconnues mais absentes du profil du Model A. Ce résultat est remplacé par Unknown : l’identité du fichier est reconnue, sa compatibilité n’est pas établie. Les deux identités Acorn NFS 3.34 et 3.35K déjà évaluées conservent leur résultat partiellement compatible. Aucun fonctionnement de Torch NET n’est déclaré validé.

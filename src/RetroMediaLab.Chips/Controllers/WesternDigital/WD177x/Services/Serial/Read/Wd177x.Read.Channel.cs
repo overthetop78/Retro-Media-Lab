@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums;
-using C = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
+using Wd177xConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
 
 namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
 
@@ -31,7 +31,7 @@ internal sealed partial class Wd177xReadChannel
         }
     }
 
-    private int CellClocks => _doubleDensity ? C.MfmCellClocks : C.FmCellClocks;
+    private int CellClocks => _doubleDensity ? Wd177xConstants.MfmCellClocks : Wd177xConstants.FmCellClocks;
 
     internal void Reset(bool readTrack = false)
     {

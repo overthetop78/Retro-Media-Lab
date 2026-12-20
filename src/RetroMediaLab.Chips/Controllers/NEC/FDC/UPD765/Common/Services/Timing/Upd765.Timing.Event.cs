@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Interfaces;
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using Upd765Constants = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
@@ -24,7 +24,7 @@ public abstract partial class Upd765 : IUpd765
 
             bool active = Active;
 
-            for (int unit = 0; unit < C.DriveCount; unit++)
+            for (int unit = 0; unit < Upd765Constants.DriveCount; unit++)
             {
                 long unload = _unload[unit];
 

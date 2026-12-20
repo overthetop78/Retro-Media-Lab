@@ -1,4 +1,5 @@
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleProtocol;
 using System.Buffers.Binary;
 
@@ -61,7 +62,7 @@ internal static class DreamcastMapleLightGun
         if ((MapleMachine.ReadControllerInput(player).Keys & Reload) == 0)
             (x, y) = (-1, -1);
 
-        PvrMachineLink.SampleLightGunPosition(x, y);
+        HollyChip.GraphicsSampleLightGunPosition(x, y);
         return true;
     }
 }
