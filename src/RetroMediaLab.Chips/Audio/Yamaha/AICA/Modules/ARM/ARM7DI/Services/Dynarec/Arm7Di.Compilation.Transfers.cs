@@ -1,10 +1,10 @@
-using JitApi = RetroMediaLab.Chips.Common.Dynarec.Jit;
-using Arm7JitConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7JitConstants;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
+using Arm7DiCompilationConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7DiCompilationConstants;
 using Arm7Register = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7Register;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
-internal static unsafe partial class Arm7Di
+internal sealed unsafe partial class Arm7Di
 {
     private sealed partial class PortableInstructionEmitter
     {
@@ -25,18 +25,18 @@ internal static unsafe partial class Arm7Di
             int rn = (int)((_opcode >> 16) & 15);
             int rd = (int)((_opcode >> 12) & 15);
 
-            JitApi.Value offset = registerOffset
+            Dynarec.Value offset = registerOffset
                 ? ShiftImmediate(Register((int)(_opcode & 15)),
                     (int)((_opcode >> 5) & 3),
                     (int)((_opcode >> 7) & 31), CarryIn).Value
                 : U(_opcode & 0xFFF);
-            JitApi.Value original = Register(rn);
-            JitApi.Value adjusted = up ? Add(original, offset) : Sub(original, offset);
-            JitApi.Value address = pre ? adjusted : original;
+            Dynarec.Value original = Register(rn);
+            Dynarec.Value adjusted = up ? Add(original, offset) : Sub(original, offset);
+            Dynarec.Value address = pre ? adjusted : original;
 
             if (load)
             {
-                JitApi.Value value = CallValue(bytes ? Arm7JitConstants.Helper.Read8 : Arm7JitConstants.Helper.Read32, address);
+                Dynarec.Value value = CallValue(bytes ? Arm7DiCompilationConstants.Helper.Read8 : Arm7DiCompilationConstants.Helper.Read32, address);
                 Register(rd, value);
                 if (writeBack && rd != rn)
                 {
@@ -54,7 +54,7 @@ internal static unsafe partial class Arm7Di
             }
             else
             {
-                Call(bytes ? Arm7JitConstants.Helper.Write8 : Arm7JitConstants.Helper.Write32, address, Register(rd));
+                Call(bytes ? Arm7DiCompilationConstants.Helper.Write8 : Arm7DiCompilationConstants.Helper.Write32, address, Register(rd));
                 if (writeBack)
                     Register(rn, adjusted);
                 Charge(3);
@@ -72,10 +72,10 @@ internal static unsafe partial class Arm7Di
             int rn = (int)((_opcode >> 16) & 15);
             int rd = (int)((_opcode >> 12) & 15);
             int rm = (int)(_opcode & 15);
-            JitApi.Value address = Register(rn);
-            JitApi.Value value = CallValue(bytes ? Arm7JitConstants.Helper.Read8 : Arm7JitConstants.Helper.Read32, address);
+            Dynarec.Value address = Register(rn);
+            Dynarec.Value value = CallValue(bytes ? Arm7DiCompilationConstants.Helper.Read8 : Arm7DiCompilationConstants.Helper.Read32, address);
             // Preserve a bus callback's possible modification of Rm between read and write.
-            Call(bytes ? Arm7JitConstants.Helper.Write8 : Arm7JitConstants.Helper.Write32, address, Register(rm));
+            Call(bytes ? Arm7DiCompilationConstants.Helper.Write8 : Arm7DiCompilationConstants.Helper.Write32, address, Register(rm));
             Register(rd, value);
             Complete();
             return true;
@@ -95,15 +95,15 @@ internal static unsafe partial class Arm7Di
             bool writeBack = !pre || (_opcode & 0x00200000u) != 0;
             int rn = (int)((_opcode >> 16) & 15);
             int rd = (int)((_opcode >> 12) & 15);
-            JitApi.Value offset = immediate
+            Dynarec.Value offset = immediate
                 ? U((_opcode & 15) | ((_opcode >> 4) & 0xF0))
                 : Register((int)(_opcode & 15));
-            JitApi.Value original = Register(rn);
-            JitApi.Value adjusted = up ? Add(original, offset) : Sub(original, offset);
-            JitApi.Value address = pre ? adjusted : original;
+            Dynarec.Value original = Register(rn);
+            Dynarec.Value adjusted = up ? Add(original, offset) : Sub(original, offset);
+            Dynarec.Value address = pre ? adjusted : original;
             Charge(4);
-            JitApi.Value raw = CallValue(half ? Arm7JitConstants.Helper.ReadSigned16 : Arm7JitConstants.Helper.Read8, address);
-            JitApi.Value value = half ? raw :
+            Dynarec.Value raw = CallValue(half ? Arm7DiCompilationConstants.Helper.ReadSigned16 : Arm7DiCompilationConstants.Helper.Read8, address);
+            Dynarec.Value value = half ? raw :
                 ShiftArithmetic(ShiftLeft(raw, U(24)), U(24));
             Register(rd, value);
             if (writeBack && rd != rn)
@@ -136,12 +136,12 @@ internal static unsafe partial class Arm7Di
             bool pc = (list & 0x8000) != 0;
             int rn = (int)((_opcode >> 16) & 15);
             uint size = (uint)System.Numerics.BitOperations.PopCount(list) * 4;
-            JitApi.Value original = Register(rn);
-            JitApi.Value updated = up ? Add(original, U(size)) : Sub(original, U(size));
-            JitApi.Value first = up
+            Dynarec.Value original = Register(rn);
+            Dynarec.Value updated = up ? Add(original, U(size)) : Sub(original, U(size));
+            Dynarec.Value first = up
                 ? pre ? Add(original, U(4)) : original
                 : pre ? updated : Add(updated, U(4));
-            JitApi.Value address = And(first, 0xFFFFFFFC);
+            Dynarec.Value address = And(first, 0xFFFFFFFC);
             bool firstRegister = true;
             Charge(2);
 
@@ -153,14 +153,14 @@ internal static unsafe partial class Arm7Di
                     ? UserTransferRegister(register) : register;
                 if (load)
                 {
-                    Register(storage, CallValue(Arm7JitConstants.Helper.Read32, address));
+                    Register(storage, CallValue(Arm7DiCompilationConstants.Helper.Read32, address));
                     Charge(register == 15 ? 3u : 2u);
                 }
                 else
                 {
-                    JitApi.Value value = register == 15
+                    Dynarec.Value value = register == 15
                         ? Add(Register(15), U(4)) : Register(storage);
-                    Call(Arm7JitConstants.Helper.Write32, address, value);
+                    Call(Arm7DiCompilationConstants.Helper.Write32, address, value);
                     if (writeBack && (firstRegister || register == 15))
                         Register(rn, updated);
                     Charge(2);
@@ -179,7 +179,7 @@ internal static unsafe partial class Arm7Di
                 {
                     if (user)
                     {
-                        Call(Arm7JitConstants.Helper.RestoreCpsr);
+                        Call(Arm7DiCompilationConstants.Helper.RestoreCpsr);
                         Register(15, And(Register(15), 0xFFFFFFFC));
                     }
                     Register(Arm7Register.R15_ARM_NEXT, Register(15));

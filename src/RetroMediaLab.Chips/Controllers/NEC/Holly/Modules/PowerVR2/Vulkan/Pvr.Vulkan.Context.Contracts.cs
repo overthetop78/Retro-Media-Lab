@@ -10,34 +10,40 @@ internal sealed class PvrInvalidVulkanContextException() : InvalidOperationExcep
 internal readonly ref struct PvrVulkanCommandBufferDebugScope
 {
 #if VK_DEBUG
+    private readonly Silk.NET.Vulkan.Instance _instance;
     private readonly CommandBuffer _commandBuffer;
 #endif
 
-    internal PvrVulkanCommandBufferDebugScope(CommandBuffer commandBuffer, string name, ReadOnlySpan<float> color)
+    internal PvrVulkanCommandBufferDebugScope(PvrVulkanContext context, CommandBuffer commandBuffer, string name, ReadOnlySpan<float> color)
     {
 #if VK_DEBUG
+        _instance = context.InstanceHandle;
         _commandBuffer = commandBuffer;
-        PvrVk.BeginDebugUtilsLabel(_commandBuffer, name, color);
+        PvrVk.BeginDebugUtilsLabel(_instance, _commandBuffer, name, color);
 #endif
     }
 
     internal void Insert(string name, ReadOnlySpan<float> color)
     {
 #if VK_DEBUG
-        PvrVk.InsertDebugUtilsLabel(_commandBuffer, name, color);
+        PvrVk.InsertDebugUtilsLabel(_instance, _commandBuffer, name, color);
 #endif
     }
 
     public void Dispose()
     {
 #if VK_DEBUG
-        PvrVk.EndDebugUtilsLabel(_commandBuffer);
+        PvrVk.EndDebugUtilsLabel(_instance, _commandBuffer);
 #endif
     }
 }
 
 internal sealed unsafe partial class PvrVulkanContext : PvrGraphicsContext, IPvrVulkanFlightManager
 {
+#if VK_DEBUG
+    internal Silk.NET.Vulkan.Instance InstanceHandle => _instance!.Handle;
+#endif
+
     internal Instance GetInstance() => _instance!.Handle;
     internal uint GetGraphicsQueueFamilyIndex() => _graphicsQueueIndex;
     internal override void Resize() => _resized = true;
@@ -49,7 +55,7 @@ internal sealed unsafe partial class PvrVulkanContext : PvrGraphicsContext, IPvr
     internal VkRenderPass GetRenderPass() => _renderPass!.Handle;
     internal CommandBuffer GetCurrentCommandBuffer() => _commandBuffers[GetCurrentImageIndex()].Handle;
     internal DescriptorPool GetDescriptorPool() => _descriptorPool!.Handle;
-    internal Extent2D GetViewPort() => new((uint)PvrRuntime.DisplayWidth, (uint)PvrRuntime.DisplayHeight);
+    internal Extent2D GetViewPort() => new((uint)DisplaySettings.Width, (uint)DisplaySettings.Height);
     internal SwapchainKHR GetSwapChain() => _swapChain!.Handle;
     internal uint GetSwapChainSize() => (uint)_imageViews.Count;
     internal int GetCurrentImageIndex() => (int)_currentImage;
@@ -73,7 +79,6 @@ internal sealed unsafe partial class PvrVulkanContext : PvrGraphicsContext, IPvr
     internal override bool IsAmd => _vendorId == VendorAti || _vendorId == VendorAmd;
 
     internal Format GetDepthFormat() => _depthFormat;
-    internal new static PvrVulkanContext Instance => (PvrVulkanContext)PvrGraphicsContext.Instance!;
     internal bool SupportsSamplerAnisotropy() => _samplerAnisotropy;
     internal float GetMaxSamplerAnisotropy() => _samplerAnisotropy ? _maxSamplerAnisotropy : 1f;
     internal bool SupportsDedicatedAllocation() => _dedicatedAllocationSupported;
@@ -106,7 +111,7 @@ internal sealed unsafe partial class PvrVulkanContext : PvrGraphicsContext, IPvr
     internal void SetObjectName<T>(T handle, string name) where T : unmanaged
     {
         if (_device != null)
-            PvrVk.SetDebugUtilsObjectName(_device, handle, name);
+            PvrVk.SetDebugUtilsObjectName(_instance!.Handle, _device, handle, name);
     }
 #endif
 
@@ -188,7 +193,9 @@ internal sealed unsafe partial class PvrVulkanContext : PvrGraphicsContext, IPvr
 #endif
 
     internal Vk Api => PvrVk.Api;
-    internal KhrSwapchain SwapchainApi => PvrVk.SwapchainApi;
+    private bool _loaderAcquired;
+    private KhrSurface? _surfaceApi;
+    internal KhrSwapchain SwapchainApi => _device!.SwapchainApi;
 }
 
 internal static class PvrVulkanDepth

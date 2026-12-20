@@ -10,6 +10,7 @@ using MapFlags = Vortice.Direct3D11.MapFlags;
 using Vortice.DXGI;
 using Vortice.Mathematics;
 using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PowerVr2Ta;
+using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrTaVertexParser;
 using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrRegisters;
 using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Direct3D11.PvrDx11DepthStencilStates.ModifierVolumeMode;
 using Pass = RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Direct3D11.PvrDx11OitShaders.Pass;
@@ -18,6 +19,11 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Direct3D11;
 
 internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
 {
+    internal PvrDx11OitRenderer(PvrDx11Context context) : base(context)
+    {
+        _shaders = new PvrDx11OitShaders(context.Module);
+    }
+
     private static readonly InputElementDescription[] OitMainLayout =
     [
         new("POSITION", 0, Format.R32G32B32_Float, (uint)Marshal.OffsetOf<TaVertex>(nameof(TaVertex.X)), 0, InputClassification.PerVertexData, 0),
@@ -59,9 +65,9 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
         desc.ByteWidth = (uint)((((sizeof(OitPixelPolyConstants) - 1) >> 4) + 1) << 4);
         bool success = Device.CreateBuffer(desc, null, out PxlPolyConstants).Success;
 
-        _shaders.Init(Device, PvrDx11Context.Instance.GetCompiler());
-        _buffers.Init(Device, DeviceContext);
-        _pixelBufferSize = (ulong)HollyChip.GraphicsPixelBufferSize;
+        _shaders.Init(Device, HostContext.GetCompiler(), HostContext.HasShaderCache());
+        _buffers.Init(HostContext.Module.PixelBufferSize, Device, DeviceContext);
+        _pixelBufferSize = (ulong)HostContext.Module.PixelBufferSize;
         using (Blob blob = _shaders.GetVertexShaderBlob()!)
         {
             Reset(ref _mainInputLayout);
@@ -177,9 +183,9 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
         int gpuPalette = polygon.Texture == null || !polygon.Texture.GpuPalette ? 0 : (int)polygon.Tsp.FilterMode + 1;
         if (gpuPalette != 0)
         {
-            if (HollyChip.GraphicsTextureFiltering == 1)
+            if (HostContext.Module.TextureFiltering == 1)
                 gpuPalette = 1;
-            else if (HollyChip.GraphicsTextureFiltering == 2)
+            else if (HostContext.Module.TextureFiltering == 2)
                 gpuPalette = 2;
         }
 
@@ -198,7 +204,7 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
         {
             bool colorClamp = polygon.Tsp.ColorClamp != 0
                 && (RendContext.FogClampMin.full != 0 || RendContext.FogClampMax.full != uint.MaxValue);
-            uint fogControl = HollyChip.GraphicsFog ? polygon.Tsp.FogCtrl : 2u;
+            uint fogControl = HostContext.Module.Fog ? polygon.Tsp.FogCtrl : 2u;
             useTexture = polygon.Pcw.Texture != 0;
             pixelShader = _shaders.GetShader(useTexture, polygon.Tsp.UseAlpha != 0,
                 polygon.Tsp.IgnoreTexA != 0 || polygon.Tcw.PixelFmt == (uint)PixelFormat.Pixel565,
@@ -260,9 +266,9 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
                 bool linear;
                 if (gpuPalette != 0)
                     linear = false;
-                else if (HollyChip.GraphicsTextureFiltering == 0)
+                else if (HostContext.Module.TextureFiltering == 0)
                     linear = tsp.FilterMode != 0;
-                else if (HollyChip.GraphicsTextureFiltering == 1)
+                else if (HostContext.Module.TextureFiltering == 1)
                     linear = false;
                 else
                     linear = true;
@@ -274,7 +280,7 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
         SetCullMode((int)polygon.Isp.CullMode);
         int zFunc = type == ListType_Punch_Through || sortingEnabled ? 6 : (int)polygon.Isp.DepthMode;
         bool zWriteEnable = type == ListType_Punch_Through || polygon.Isp.ZWriteDis == 0;
-        bool needStencil = HollyChip.GraphicsModifierVolumes && pass == Pass.Depth && type != ListType_Translucent;
+        bool needStencil = HostContext.Module.ModifierVolumes && pass == Pass.Depth && type != ListType_Translucent;
         uint stencil = polygon.Pcw.Shadow != 0 ? 0x80u : 0u;
         DeviceContext.OMSetDepthStencilState(DepthStencilStates.GetState(true, zWriteEnable, zFunc, needStencil), stencil);
 
@@ -308,7 +314,7 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
 
     private void DrawModVols(uint first, uint count, IReadOnlyList<ModifierVolumeParam> parameters, bool transparent)
     {
-        if (count == 0 || RendContext.ModTrig.Count == 0 || !HollyChip.GraphicsModifierVolumes)
+        if (count == 0 || RendContext.ModTrig.Count == 0 || !HostContext.Module.ModifierVolumes)
             return;
         DeviceContext.IASetInputLayout(ModVolInputLayout);
         DeviceContext.BindVertexBuffer(0, ModvolBuffer, 3 * sizeof(float), 0);
@@ -449,7 +455,7 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
             if (RendContext.ClearFramebuffer)
             {
                 float* colors = stackalloc float[4];
-                VO_BORDER_COL.GetRGBColor(new Span<float>(colors, 4));
+                HostContext.Module.Registers.VO_BORDER_COL.GetRGBColor(new Span<float>(colors, 4));
                 colors[3] = 1f;
                 DeviceContext.ClearRenderTargetView(_opaqueRenderTarget, new Color4(colors[0], colors[1], colors[2], colors[3]));
             }
@@ -494,7 +500,7 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
                 DeviceContext.OMSetBlendState(BlendStates.GetState(false, 0, 0, true), null, uint.MaxValue);
                 DrawList(RendContext.GlobalParamTr, previous.TrCount, trCount, ListType_Translucent, true, Pass.Oit);
                 DeviceContext.BindPixelResource(4, null);
-                if (!PvrDx11Context.Instance.IsIntel)
+                if (!HostContext.IsIntel)
                 {
                     if (current.MvOpTrShared)
                         DrawModVols(previous.MvoCount, mvoCount, RendContext.GlobalParamMvo, true);
@@ -545,10 +551,10 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
         bool isRtt = RendContext.IsRtt;
         if (!isRtt)
             Resize((int)RendContext.FramebufferWidth, (int)RendContext.FramebufferHeight);
-        if (_pixelBufferSize != (ulong)HollyChip.GraphicsPixelBufferSize)
+        if (_pixelBufferSize != (ulong)HostContext.Module.PixelBufferSize)
         {
-            _buffers.Init(Device, DeviceContext);
-            _pixelBufferSize = (ulong)HollyChip.GraphicsPixelBufferSize;
+            _buffers.Init(HostContext.Module.PixelBufferSize, Device, DeviceContext);
+            _pixelBufferSize = (ulong)HostContext.Module.PixelBufferSize;
         }
 
         DeviceContext.BindPixelResource(0, null);
@@ -563,17 +569,17 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
         DrawStrips();
 
         if (isRtt)
-            ReadRttRenderTarget(RendContext.FbWSof1 & PvrMemory.VramMask);
-        else if (HollyChip.GraphicsEmulateFramebuffer)
+            ReadRttRenderTarget(RendContext.FbWSof1 & HostContext.Module.VramMask);
+        else if (HostContext.Module.EmulateFramebuffer)
             WriteFramebufferToVRAM();
         else
         {
-            AspectRatio = PvrTransformMatrix.GetOutputFramebufferAspectRatio();
-            DeviceContext.BindRenderTarget(PvrDx11Context.Instance.RenderTarget, null);
+            AspectRatio = PvrTransformMatrix.GetOutputFramebufferAspectRatio(HostContext.Module, HostContext.DisplaySettings);
+            DeviceContext.BindRenderTarget(HostContext.RenderTarget, null);
             DisplayFramebuffer();
             DrawOSD();
             RenderVideoRouting();
-            PvrDx11Context.Instance.SetFrameRendered();
+            HostContext.SetFrameRendered();
             FrameRendered = true;
             FrameRenderedOnce = true;
             ClearLastFrame = false;
@@ -608,7 +614,7 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
     }
 
     private readonly PvrDx11OitBuffers _buffers = new();
-    private readonly PvrDx11OitShaders _shaders = new();
+    private readonly PvrDx11OitShaders _shaders;
     private ID3D11Texture2D? _opaqueTex;
     private ID3D11RenderTargetView? _opaqueRenderTarget;
     private ID3D11ShaderResourceView? _opaqueTextureView;
@@ -628,5 +634,5 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
     private uint _maxWidth;
     private uint _maxHeight;
 
-    internal new static PvrRenderBackend Create() => new PvrDx11OitRenderer();
+    internal new static PvrRenderBackend Create(PvrDx11Context context) => new PvrDx11OitRenderer(context);
 }

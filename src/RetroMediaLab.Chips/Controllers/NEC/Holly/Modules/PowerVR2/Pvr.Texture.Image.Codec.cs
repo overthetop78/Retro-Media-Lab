@@ -8,19 +8,9 @@ internal static unsafe class PvrTextureImageCodec
 {
     internal delegate void PngWriter(string context, void* data, int size);
 
-    [ThreadStatic]
-    private static bool _flipOnLoad;
-
-    [ThreadStatic]
-    private static bool _flipOnWrite;
-
-    internal static void FlipVerticallyOnLoadThread(bool flip) => _flipOnLoad = flip;
-
-    internal static void FlipVerticallyOnWrite(bool flip) => _flipOnWrite = flip;
-
     internal static void Free(byte* data) => NativeMemory.Free(data);
 
-    internal static byte* LoadFromFile(Stream stream, ref int width, ref int height, out int channels, int requestedChannels)
+    internal static byte* LoadFromFile(Stream stream, ref int width, ref int height, out int channels, int requestedChannels, bool flipVertically)
     {
         channels = 0;
         if (requestedChannels != 4)
@@ -39,7 +29,7 @@ internal static unsafe class PvrTextureImageCodec
             if (codec.GetPixels(info, (nint)pixels) != SKCodecResult.Success)
                 return null;
 
-            if (_flipOnLoad)
+            if (flipVertically)
             {
                 byte[] temporary = new byte[rowBytes];
                 for (int y = 0; y < info.Height / 2; y++)
@@ -64,11 +54,11 @@ internal static unsafe class PvrTextureImageCodec
         }
     }
 
-    internal static void WritePng(string path, int width, int height, int channels, void* pixels, int stride) =>
-        WritePngToFunction(WriteFile, path, width, height, channels, pixels, stride);
+    internal static void WritePng(string path, int width, int height, int channels, void* pixels, int stride, bool flipVertically) =>
+        WritePngToFunction(WriteFile, path, width, height, channels, pixels, stride, flipVertically);
 
     internal static void WritePngToFunction(PngWriter writer, string context, int width, int height,
-        int channels, void* pixels, int stride)
+        int channels, void* pixels, int stride, bool flipVertically)
     {
         if (channels is not (3 or 4))
             throw new ArgumentOutOfRangeException(nameof(channels));
@@ -83,7 +73,7 @@ internal static unsafe class PvrTextureImageCodec
         int targetRowBytes = checked(width * 4);
         for (int y = 0; y < height; y++)
         {
-            int sourceY = _flipOnWrite ? height - y - 1 : y;
+            int sourceY = flipVertically ? height - y - 1 : y;
             byte* source = (byte*)pixels + sourceY * stride;
             byte* destination = target + y * bitmap.RowBytes;
             if (channels == 4)

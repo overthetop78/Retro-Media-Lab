@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Runtime.CompilerServices;
@@ -11,26 +12,26 @@ using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Holly;
 
-internal sealed unsafe class DreamcastHollyHost(Action requestReset) : IHollyHost
+internal sealed unsafe class DreamcastHollyHost(Sh4Machine sh4, AicaMachine aica, Action requestReset) : IHollyHost
 {
-    private readonly Sh4FirmwareMemory _memory = Sh4Machine.MemoryAccess;
-    public IHollyCpuDma Dma { get; } = new CpuDmaPort();
-    public byte* Ram => (byte*)Unsafe.AsPointer(ref Sh4Machine.MainRamRegion[0]);
-    public uint RamSize => Sh4Machine.Platform.RamSize;
-    public uint RamMask => Sh4Machine.Platform.RamMask;
+    private readonly Sh4FirmwareMemory _memory = sh4.MemoryAccess;
+    public IHollyCpuDma Dma { get; } = new CpuDmaPort(sh4.DmaPort);
+    public byte* Ram => (byte*)Unsafe.AsPointer(ref sh4.MainRamRegion[0]);
+    public uint RamSize => sh4.Platform.RamSize;
+    public uint RamMask => sh4.Platform.RamMask;
     public uint Frequency => Sh4Machine.MainClock;
     public int ServiceQuantum => Sh4Machine.PeripheralServiceQuantum;
-    public bool HasSecondaryInterruptBank => Sh4Machine.Platform.System == Sh4PlatformSystem.Naomi2;
+    public bool HasSecondaryInterruptBank => sh4.Platform.System == Sh4PlatformSystem.Naomi2;
     public uint Read32WithoutMmu(uint address) => _memory.Read32WithoutMmu(address);
     public byte* GetMemoryPointer(uint address, uint size) => _memory.GetMemoryPointer(address, size);
     public void CopyBlockWithoutMmu(uint destination, uint source, uint size) =>
         _memory.CopyBlockWithoutMmu(destination, source, size);
     public void WriteBlockWithoutMmu(uint address, uint* source, uint size) =>
         _memory.WriteBlockWithoutMmu(address, source, size);
-    public int Register(int tag, ChipSchedulerCallback callback) => Sh4Machine.RegisterPeripheralEvent(tag, callback);
-    public void Request(int id, int cycles) => Sh4Machine.RequestPeripheralEvent(id, cycles);
-    public void Unregister(int id) => Sh4Machine.UnregisterPeripheralEvent(id);
-    public void SetPending(HollyInterruptLevel level, bool pending) => Sh4Machine.SetExternalInterrupt((int)level, pending);
+    public int Register(int tag, ChipSchedulerCallback callback) => sh4.RegisterPeripheralEvent(tag, callback);
+    public void Request(int id, int cycles) => sh4.RequestPeripheralEvent(id, cycles);
+    public void Unregister(int id) => sh4.UnregisterPeripheralEvent(id);
+    public void SetPending(HollyInterruptLevel level, bool pending) => sh4.SetExternalInterrupt((int)level, pending);
     public void RequestReset() => requestReset();
     public void Verify(bool condition) => Sh4Machine.Verify(condition);
     public void Fail(string message) => Sh4Machine.Die(message);
@@ -45,59 +46,27 @@ internal sealed unsafe class DreamcastHollyHost(Action requestReset) : IHollyHos
         DreamcastNetwork.TerminateBroadbandAdapter();
         DreamcastNetwork.Modem.Terminate();
     }
-    public void BindSoundInterrupt(Action<bool>? callback) => AicaInterface.MainInterruptChanged = callback;
-    public void SynchronizeExternalInterrupts() => AicaInterface.SynchronizeMainInterrupt();
+    public void BindSoundInterrupt(Action<bool>? callback) => aica.MainInterruptChanged = callback;
+    public void SynchronizeExternalInterrupts() => aica.SynchronizeMainInterrupt();
 
     private Action<HollyInterruptId, bool, bool>? _externalInterrupts;
-    private Action? _inputLatch;
-    private Action? _vblankOut;
 
-    public void BindExternalInterrupts(
-        Action<HollyInterruptId, bool, bool>? callback, Action? inputLatch, Action? vblankOut)
+    public void BindExternalInterrupts(Action<HollyInterruptId, bool, bool>? callback)
     {
         _externalInterrupts = callback;
-        _inputLatch = inputLatch;
-        _vblankOut = vblankOut;
         DreamcastNetwork.PciInterruptChanged = callback is null ? null : OnPciInterrupt;
         DreamcastNetwork.ExpansionInterruptChanged = callback is null ? null : OnExpansionInterrupt;
-        HollyChip.GraphicsBindSignals(callback is null ? null : OnPvrInterrupt,
-            callback is null ? null : OnInputLatch, callback is null ? null : OnVblankOut);
     }
+
+    public void NotifyGraphicsVblank() =>
+        RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleMachine.NotifyVBlank();
 
     private void OnPciInterrupt(bool asserted) => _externalInterrupts?.Invoke(HollyInterruptId.ExpPci, asserted, false);
     private void OnExpansionInterrupt(bool asserted) => _externalInterrupts?.Invoke(HollyInterruptId.Exp8Bit, asserted, false);
-    private void OnInputLatch() => _inputLatch?.Invoke();
-    private void OnVblankOut()
-    {
-        _vblankOut?.Invoke();
-        RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleMachine.NotifyVBlank();
-    }
 
-    private void OnPvrInterrupt(PvrInterrupt interrupt, bool secondary)
+    private sealed class CpuDmaPort(Sh4DmaPort port) : IHollyCpuDma
     {
-        HollyInterruptId target = interrupt switch
-        {
-            PvrInterrupt.RenderDone => HollyInterruptId.RenderDone,
-            PvrInterrupt.RenderDoneIsp => HollyInterruptId.RenderDoneIsp,
-            PvrInterrupt.RenderDoneVd => HollyInterruptId.RenderDoneVd,
-            PvrInterrupt.ScanInt1 => HollyInterruptId.ScanInt1,
-            PvrInterrupt.ScanInt2 => HollyInterruptId.ScanInt2,
-            PvrInterrupt.HBlank => HollyInterruptId.HBlank,
-            PvrInterrupt.YuvDma => HollyInterruptId.YuvDma,
-            PvrInterrupt.Opaque => HollyInterruptId.Opaque,
-            PvrInterrupt.OpaqueMod => HollyInterruptId.OpaqueMod,
-            PvrInterrupt.Trans => HollyInterruptId.Trans,
-            PvrInterrupt.TransMod => HollyInterruptId.TransMod,
-            PvrInterrupt.PunchThru => HollyInterruptId.PunchThru,
-            PvrInterrupt.MatrNoMem => HollyInterruptId.MatrNoMem,
-            _ => throw new ArgumentOutOfRangeException(nameof(interrupt))
-        };
-        _externalInterrupts?.Invoke(target, true, secondary);
-    }
-
-    private sealed class CpuDmaPort : IHollyCpuDma
-    {
-        private readonly Sh4DmaPort _port = Sh4Machine.DmaPort;
+        private readonly Sh4DmaPort _port = port;
         public uint[] Registers => _port.Registers;
         public int Channel2ScheduleId => _port.Channel2ScheduleId;
         public bool Channel2StopRequested

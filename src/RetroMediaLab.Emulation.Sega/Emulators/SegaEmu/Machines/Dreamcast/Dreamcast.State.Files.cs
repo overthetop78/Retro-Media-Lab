@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Diagnostics;
 using System.Globalization;
@@ -133,7 +134,7 @@ internal static partial class DreamcastStateFiles
         string basename = Path.GetFileNameWithoutExtension(DreamcastSettings.Content.FileName);
         string slot = index > 0 ? "_" + Math.Min(index, 99).ToString(CultureInfo.InvariantCulture) : string.Empty;
         string extension = index switch { -1 => ".state.net", -2 => ".state.tmp", _ => ".state" };
-        return Sh4Machine.GetWritableDataPath(basename + slot + extension);
+        return DreamcastBoard.Instance.Sh4.GetWritableDataPath(basename + slot + extension);
     }
 
     private static bool ReadHeader(BinaryReader reader, out long creationTime, out uint pngSize)

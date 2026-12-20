@@ -8,7 +8,7 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Direct3D11;
 
 internal sealed unsafe class PvrDx11OitBuffers
 {
-    internal void Init(ID3D11Device device, ID3D11DeviceContext deviceContext)
+    internal void Init(long pixelBufferSize, ID3D11Device device, ID3D11DeviceContext deviceContext)
     {
         ReleaseCounterReadbacks();
         _device = device;
@@ -19,7 +19,7 @@ internal sealed unsafe class PvrDx11OitBuffers
         _pixelsBuffer = null;
         BufferDescription description = new()
         {
-            ByteWidth = (uint)Math.Min(HollyChip.GraphicsPixelBufferSize, uint.MaxValue),
+            ByteWidth = (uint)Math.Min(pixelBufferSize, uint.MaxValue),
             Usage = ResourceUsage.Default,
             BindFlags = BindFlags.UnorderedAccess,
             MiscFlags = ResourceOptionFlags.BufferStructured,

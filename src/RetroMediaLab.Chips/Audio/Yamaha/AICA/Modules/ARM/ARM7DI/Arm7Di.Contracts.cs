@@ -133,7 +133,7 @@ internal struct Arm7ProgramStatus
     }
 }
 
-internal static partial class Arm7Di
+internal sealed partial class Arm7Di
 {
     internal static uint ArmCyclesPerSample => AicaInterface.ArmClock / 44100;
 }

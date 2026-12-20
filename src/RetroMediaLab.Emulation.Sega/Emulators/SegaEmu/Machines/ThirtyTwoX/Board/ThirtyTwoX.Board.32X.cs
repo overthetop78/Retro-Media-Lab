@@ -51,7 +51,7 @@ internal sealed partial class ThirtyTwoXMachine
         if (!config.Enable32X || system_hw is not (SystemHardware.MegaDrive or SystemHardware.MegaCd)) return;
         _mega32X ??= new(address => cart.romsize == 0 ? (byte)255 : cart.ReadByte(address % cart.romsize),
             address => cart.romsize < 2 ? (ushort)0xffff : BinaryPrimitives.ReadUInt16LittleEndian(cart.rom.AsSpan((int)((address % cart.romsize) & ~1u), 2)),
-            () => unchecked((uint)MainCycles), _mainAudio, _loadFirmware, cart.romsize > 0 && (system_hw != SystemHardware.MegaCd || cd_boot != 0), vdp_pal != 0, _useDynamicCpuBlocks, _useNative68000Blocks);
+            () => unchecked((uint)MainCycles), _mainAudio, _loadFirmware, cart.romsize > 0 && (system_hw != SystemHardware.MegaCd || cd_boot != 0), vdp_pal != 0, _useDynamicCpuBlocks, _useNative68000Blocks, useCpuOwnerWorkers: config.Use32XCpuThreads);
         _mega32X.SetCartridgeView(Create32XCartridgeView());
         Map32XBanks(); _vdp.LineRendered = Compose32XLine;
     }

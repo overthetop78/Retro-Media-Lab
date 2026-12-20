@@ -6,18 +6,18 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2;
 
 internal static unsafe partial class PvrOsd
 {
-    internal static bool CrosshairNeeded(int port)
+    internal static bool CrosshairNeeded(PvrGraphicsModule module, int port)
     {
         if (port < 0 || port >= 4)
             return false;
-        if (HollyChip.GraphicsCrosshairColor[port] == 0)
+        if (module.CrosshairColor[port] == 0)
             return false;
-        if (HollyChip.GraphicsIsArcade)
+        if (module.IsArcade)
         {
-            if (!PvrRuntime.IsLightgunGame || (port >= 2 && !PvrRuntime.IsFourPlayerGame))
+            if (!module.IsLightGunGame || (port >= 2 && !module.IsFourPlayerGame))
                 return false;
         }
-        else if (!HollyChip.GraphicsIsLightGun(port))
+        else if (!module.IsLightGun(port))
         {
             return false;
         }

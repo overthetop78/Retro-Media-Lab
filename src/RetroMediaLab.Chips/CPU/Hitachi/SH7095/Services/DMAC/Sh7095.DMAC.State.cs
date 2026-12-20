@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Models;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -12,7 +12,7 @@ public sealed partial class Sh7095
 
     private void SaveDmaState(Span<byte> context)
     {
-        Span<byte> data = context.Slice(C.DmaTransactionOffset, C.DmaTransactionBytes);
+        Span<byte> data = context.Slice(Sh7095Constants.DmaTransactionOffset, Sh7095Constants.DmaTransactionBytes);
         ref var t = ref _dmaTransaction;
         data[0] = (byte)t.Phase; data[1] = t.Channel; data[2] = t.Size;
         data[3] = t.WordsRead; data[4] = t.WordsWritten; data[5] = _dmaTransferEndRead; data[6] = (byte)_dmaAccess; data[7] = _dmaBurstOwned ? (byte)1 : (byte)0;
@@ -34,7 +34,7 @@ public sealed partial class Sh7095
 
     private void LoadDmaState(ReadOnlySpan<byte> context)
     {
-        ReadOnlySpan<byte> data = context.Slice(C.DmaTransactionOffset, C.DmaTransactionBytes);
+        ReadOnlySpan<byte> data = context.Slice(Sh7095Constants.DmaTransactionOffset, Sh7095Constants.DmaTransactionBytes);
         ref var t = ref _dmaTransaction;
         t.Phase = (Sh7095DmaPhase)data[0]; t.Channel = data[1]; t.Size = data[2];
         t.WordsRead = data[3]; t.WordsWritten = data[4]; _dmaTransferEndRead = data[5]; _dmaAccess = (Sh7095DmaAccess)data[6]; _dmaBurstOwned = data[7] != 0;
@@ -54,7 +54,7 @@ public sealed partial class Sh7095
 
     private static bool CanLoadDmaState(ReadOnlySpan<byte> context)
     {
-        ReadOnlySpan<byte> data = context.Slice(C.DmaTransactionOffset, C.DmaTransactionBytes);
+        ReadOnlySpan<byte> data = context.Slice(Sh7095Constants.DmaTransactionOffset, Sh7095Constants.DmaTransactionBytes);
         if (BinaryPrimitives.ReadInt32LittleEndian(context[6108..]) != 0) return false;
         if (data[0] > (byte)Sh7095DmaPhase.Writing || data[5] > 3 || data[6] > 2 || data[7] > 1 || data[48] > 1 || data[49] > 2 || data[50] > 1 || data[51] != 0 || data[60] > 1 || data[61] > 3 || data[62] > 3 || data[63] != 0) return false;
         ulong release = BinaryPrimitives.ReadUInt64LittleEndian(data[52..]);
@@ -69,7 +69,7 @@ public sealed partial class Sh7095
         if (count is 0 or > 0x1000000 || (control & 0xffff0000) != 0 || data[2] != (sizeCode == 3 ? 16 : 1 << sizeCode)) return false;
         if (data[49] != 0)
         {
-            ReadOnlySpan<byte> bus = context.Slice(C.PhysicalBusOffset, C.PhysicalBusStateBytes);
+            ReadOnlySpan<byte> bus = context.Slice(Sh7095Constants.PhysicalBusOffset, Sh7095Constants.PhysicalBusStateBytes);
             var busType = (Sh7095BusCycleType)bus[2];
             if ((data[50] != 0) != ((control & 0x80) != 0)) return false;
             if (release != 0)
@@ -92,7 +92,7 @@ public sealed partial class Sh7095
                 && busType != ((control & 0x100) != 0 ? Sh7095BusCycleType.DmaWrite : Sh7095BusCycleType.DmaRead)) return false;
         }
         bool single = (control & 8) != 0;
-        if (single && (data[2] == 16 || (control & 0x200) != 0 || context[C.PhysicalBusOffset + 77] == 0
+        if (single && (data[2] == 16 || (control & 0x200) != 0 || context[Sh7095Constants.PhysicalBusOffset + 77] == 0
             || (context[140 + 0x71 + data[1]] & 3) != 0)) return false;
         ulong next = BinaryPrimitives.ReadUInt64LittleEndian(data[40..]);
         ulong ticks = BinaryPrimitives.ReadUInt64LittleEndian(context[6128..]);
@@ -109,16 +109,16 @@ public sealed partial class Sh7095
             if (next <= ticks) return false;
             if (address is >= 0xffffff00 and < 0xffffff20)
             {
-                ulong divisionDeadline = BinaryPrimitives.ReadUInt64LittleEndian(context[C.DivisionStateOffset..]);
+                ulong divisionDeadline = BinaryPrimitives.ReadUInt64LittleEndian(context[Sh7095Constants.DivisionStateOffset..]);
                 return next - ticks <= 1 || (divisionDeadline != 0 && next == divisionDeadline);
             }
             return next - ticks <= 1;
         }
         if (data[6] == (byte)Sh7095DmaAccess.Logical)
-            return context[C.PhysicalBusOffset + 77] == 0 && next > ticks && next - ticks <= (ulong)int.MaxValue + 1;
+            return context[Sh7095Constants.PhysicalBusOffset + 77] == 0 && next > ticks && next - ticks <= (ulong)int.MaxValue + 1;
         if (reading && data[3] != 0) return false;
-        if (context[C.PhysicalBusOffset + 77] == 0 || next != ulong.MaxValue) return false;
-        var type = (Sh7095BusCycleType)context[C.PhysicalBusOffset + 2];
+        if (context[Sh7095Constants.PhysicalBusOffset + 77] == 0 || next != ulong.MaxValue) return false;
+        var type = (Sh7095BusCycleType)context[Sh7095Constants.PhysicalBusOffset + 2];
         if (single) return data[0] == (byte)Sh7095DmaPhase.Writing && type == ((control & 0x100) != 0
             ? Sh7095BusCycleType.DmaSingleWrite : Sh7095BusCycleType.DmaSingleRead);
         return data[0] == (byte)Sh7095DmaPhase.Reading ? type == Sh7095BusCycleType.DmaRead

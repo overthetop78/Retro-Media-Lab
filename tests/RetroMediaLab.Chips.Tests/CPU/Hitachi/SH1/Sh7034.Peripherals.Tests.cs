@@ -1,7 +1,7 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
 using System.Reflection;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
-using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Services;
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Modules.Peripherals;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Contracts;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 
@@ -46,10 +46,10 @@ public sealed class Sh7034PeripheralsTests
     }
 
     private static readonly BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
-    private static T Field<T>(Sh7034<Bus> chip, string name) => (T)chip.GetType().GetField(name, Flags)!.GetValue(chip)!;
-    private static Sh7034<Bus> Create(Trace trace)
+    private static T Field<T>(Sh7034Peripherals<Bus> chip, string name) => (T)chip.GetType().GetField(name, Flags)!.GetValue(chip)!;
+    private static Sh7034Peripherals<Bus> Create(Trace trace)
     {
-        Sh7034<Bus> chip = new(new(trace), () =>
+        Sh7034Peripherals<Bus> chip = new(new(trace), () =>
         {
             trace.Requests++;
             trace.OnRequest?.Invoke();

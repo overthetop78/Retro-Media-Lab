@@ -16,20 +16,26 @@ internal static partial class PvrVulkanShaderCompiler
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial void FinalizeProcess();
 
-    internal static void Init()
+    internal static void Init(PvrGraphicsModule module)
     {
-        if (_initCount == 0)
-            PvrRuntime.Verify(InitializeProcess() != 0);
-        _initCount++;
+        lock (LifetimeGate)
+        {
+            if (_initCount == 0)
+                module.Verify(InitializeProcess() != 0);
+            _initCount++;
+        }
     }
 
     internal static void Term()
     {
-        if (_initCount > 0 && --_initCount == 0)
-            FinalizeProcess();
+        lock (LifetimeGate)
+        {
+            if (_initCount > 0 && --_initCount == 0)
+                FinalizeProcess();
+        }
     }
 
-    private static ShaderStage TranslateShaderStage(ShaderStageFlags stage)
+    private static ShaderStage TranslateShaderStage(PvrGraphicsModule module, ShaderStageFlags stage)
     {
         switch (stage)
         {
@@ -48,14 +54,14 @@ internal static partial class PvrVulkanShaderCompiler
             case ShaderStageFlags.TaskBitNV: return ShaderStage.Task;
             case ShaderStageFlags.MeshBitNV: return ShaderStage.Mesh;
             default:
-                PvrRuntime.Die("Unknown shader stage");
+                module.Fail("Unknown shader stage");
                 return ShaderStage.Vertex;
         }
     }
 
-    private static bool GlslToSpv(ShaderStageFlags shaderType, string glslShader, List<uint> spvShader)
+    private static bool GlslToSpv(PvrGraphicsModule module, ShaderStageFlags shaderType, string glslShader, List<uint> spvShader)
     {
-        ShaderStage stage = TranslateShaderStage(shaderType);
+        ShaderStage stage = TranslateShaderStage(module, shaderType);
         const MessageType messages = MessageType.SpvRules | MessageType.VulkanRules;
         using var shader = new Shader(new CompilationInput
         {
@@ -99,11 +105,11 @@ internal static partial class PvrVulkanShaderCompiler
         return true;
     }
 
-    internal static PvrVulkanOwned<ShaderModule> Compile(ShaderStageFlags shaderStage, string shaderText)
+    internal static PvrVulkanOwned<ShaderModule> Compile(PvrGraphicsModule module, PvrVulkanDevice device, ShaderStageFlags shaderStage, string shaderText)
     {
         List<uint> spirv = [];
-        bool ok = GlslToSpv(shaderStage, shaderText, spirv);
-        PvrRuntime.Verify(ok);
-        return PvrVulkanContext.Instance.GetDevice().CreateShaderModuleUnique(spirv);
+        bool ok = GlslToSpv(module, shaderStage, shaderText, spirv);
+        module.Verify(ok);
+        return device.CreateShaderModuleUnique(spirv);
     }
 }

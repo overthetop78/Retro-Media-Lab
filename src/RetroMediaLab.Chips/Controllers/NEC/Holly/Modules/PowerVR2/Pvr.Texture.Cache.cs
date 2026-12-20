@@ -11,137 +11,18 @@ internal static unsafe partial class PvrTextureCache
 {
     internal static readonly float[] DAdjustLodBias = [0f, -4f, -2f, -1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f];
 
-    private const uint PageSize = 4096;
-    private const uint VramSizeMax = 16 * 1024 * 1024;
-    private static volatile List<PvrVramBlock?>[]? _vramLocks;
-    internal static readonly object VramLock = new();
-
-    internal static void InitializeVramLocks()
-    {
-        if (_vramLocks is not null)
-            return;
-
-        lock (VramLock)
-        {
-            if (_vramLocks is not null)
-                return;
-
-            var locks = new List<PvrVramBlock?>[VramSizeMax / PageSize];
-            for (int i = 0; i < locks.Length; i++)
-                locks[i] = [];
-            _vramLocks = locks;
-        }
-    }
-
-    internal static void RemoveVramLock(PvrVramBlock block)
-    {
-        uint start = block.Start / PageSize;
-        uint end = block.End / PageSize;
-        for (uint i = start; i <= end; i++)
-        {
-            List<PvrVramBlock?> list = _vramLocks![i];
-            for (int slot = 0; slot < list.Count; slot++)
-            {
-                if (list[slot] == block)
-                    list[slot] = null;
-            }
-        }
-    }
-
-    internal static void AddVramLock(PvrVramBlock block)
-    {
-        uint start = block.Start / PageSize;
-        uint end = block.End / PageSize;
-        for (uint i = start; i <= end; i++)
-        {
-            List<PvrVramBlock?> list = _vramLocks![i];
-            if (list.Count == 0 || list.TrueForAll(static item => item is null))
-                PvrMemory.ProtectHostMemory(i * PageSize, PageSize);
-            int slot = list.IndexOf(null);
-            if (slot >= 0)
-                list[slot] = block;
-            else
-                list.Add(block);
-        }
-    }
-
-    internal static void PrepareManagedWrite(uint offset, uint size)
-    {
-        if (!OperatingSystem.IsWindows() || _vramLocks is null || size == 0)
-            return;
-        lock (VramLock)
-            PrepareManagedWriteLocked(offset, size);
-    }
-
-    // The caller must hold VramLock through preparation and the following memory write.
-    internal static void PrepareManagedWriteLocked(uint offset, uint size)
-    {
-        if (!OperatingSystem.IsWindows() || _vramLocks is null || size == 0)
-            return;
-        offset &= PvrMemory.VramMask;
-        uint remaining = Math.Min(size, PvrMemory.VramSize);
-        while (remaining != 0)
-        {
-            uint count = Math.Min(remaining, PvrMemory.VramSize - offset);
-            uint end = offset + count - 1;
-            for (uint page = offset & ~(PageSize - 1); page <= end; page += PageSize)
-                if (_vramLocks[page / PageSize].Count != 0)
-                    VramLockedWriteOffsetLocked(page);
-            remaining -= count;
-            offset = 0;
-        }
-    }
-
-    internal static partial bool VramLockedWriteOffset(nuint offset)
-    {
-        if (offset >= PvrMemory.VramSize || _vramLocks is null)
-            return false;
-
-        lock (VramLock)
-            return VramLockedWriteOffsetLocked(offset);
-    }
-
-    private static bool VramLockedWriteOffsetLocked(nuint offset)
-    {
-        nuint index = offset / PageSize;
-        List<PvrVramBlock?> list = _vramLocks![(int)index];
-        for (int i = 0; i < list.Count; i++)
-        {
-            if (list[i] is { } vramLock)
-            {
-                vramLock.Texture.Invalidate();
-                if (list[i] is not null)
-                {
-                    Trace.TraceError("Error : pvr is supposed to remove lock");
-                    global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsFail("Invalid state");
-                }
-            }
-        }
-        list.Clear();
-        PvrMemory.UnprotectHostMemory((uint)offset & ~(PageSize - 1), PageSize);
-        return true;
-    }
-
-    internal static partial bool VramLockedWrite(byte* address)
-    {
-        uint offset = PvrMemory.GetHostOffset((nuint)address);
-        if (offset == uint.MaxValue)
-            return false;
-        return VramLockedWriteOffset(offset);
-    }
-
 #if OPENMP
-    private static int GetThreadCount()
+    private static int GetThreadCount(int maxThreads)
     {
         int count = Environment.ProcessorCount - 1;
         if (count < 1)
             count = 1;
-        return Math.Min(count, HollyChip.GraphicsMaxThreads);
+        return Math.Min(count, maxThreads);
     }
 
-    private static void Parallelize(Action<int, int> function, int start, int end)
+    private static void Parallelize(int maxThreads, Action<int, int> function, int start, int end)
     {
-        int count = GetThreadCount();
+        int count = GetThreadCount(maxThreads);
         Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = count }, thread =>
         {
             int chunk = (end - start) / count;
@@ -152,10 +33,10 @@ internal static unsafe partial class PvrTextureCache
 
     private static readonly PvrXbrz.ScalerConfiguration XbrzConfig = new();
 
-    internal static partial void UpscaleXbrz(int factor, uint* source, uint* destination, int width, int height, bool hasAlpha)
+    internal static partial void UpscaleXbrz(int maxThreads, int factor, uint* source, uint* destination, int width, int height, bool hasAlpha)
     {
 #if OPENMP
-        Parallelize((start, end) => PvrXbrz.Scale(factor, source, destination, width, height,
+        Parallelize(maxThreads, (start, end) => PvrXbrz.Scale(factor, source, destination, width, height,
             hasAlpha ? PvrXbrz.ColorFormat.Argb : PvrXbrz.ColorFormat.Rgb, XbrzConfig, start, end), 0, height);
 #else
         PvrXbrz.Scale(factor, source, destination, width, height,
@@ -216,10 +97,10 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
         bool needsUpdate = Dirty != 0;
         if (TextureType != PvrTextureType._8)
         {
-            if (Tcw.PixelFmt == (uint)PixelFormat.PixelPal4 && PaletteHash != PvrTextureConversion.PaletteHash16[Tcw.PalSelect])
+            if (Tcw.PixelFmt == (uint)PixelFormat.PixelPal4 && PaletteHash != _palette.PaletteHash16[Tcw.PalSelect])
                 needsUpdate = true;
             else if (Tcw.PixelFmt == (uint)PixelFormat.PixelPal8
-                && PaletteHash != PvrTextureConversion.PaletteHash256[Tcw.PalSelect >> 4])
+                && PaletteHash != _palette.PaletteHash256[Tcw.PalSelect >> 4])
                 needsUpdate = true;
         }
         return needsUpdate;
@@ -228,10 +109,10 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
     internal partial void ProtectVram()
     {
         uint end = MipmapStartAddress + Size - 1;
-        if (end >= PvrMemory.VramSize)
+        if (end >= _module.VramSize)
         {
             Trace.TraceWarning("protectVRam: end >= VRAM_SIZE. Tried to lock area out of vram");
-            end = PvrMemory.VramSize - 1;
+            end = _module.VramSize - 1;
         }
         if (StartAddress > end)
         {
@@ -240,11 +121,11 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
         }
 
         var block = new PvrVramBlock { Start = StartAddress, End = end, Texture = this };
-        lock (PvrTextureCache.VramLock)
+        lock (_module.VramProtection.VramLock)
         {
             if (LockBlock is null)
             {
-                PvrTextureCache.AddVramLock(block);
+                _module.VramProtection.AddVramLock(block);
                 LockBlock = block;
             }
         }
@@ -252,10 +133,10 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
 
     internal partial void UnprotectVram()
     {
-        lock (PvrTextureCache.VramLock)
+        lock (_module.VramProtection.VramLock)
         {
             if (LockBlock is { } block)
-                PvrTextureCache.RemoveVramLock(block);
+                _module.VramProtection.RemoveVramLock(block);
             LockBlock = null;
         }
     }
@@ -271,9 +152,13 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
         return true;
     }
 
-    protected PvrBaseTextureCacheData(TSP tsp, TCW tcw, int area)
+    protected PvrBaseTextureCacheData(PvrTexturePalette palette, PvrGraphicsModule module, TSP tsp, TCW tcw, int area)
     {
-        PvrTextureCache.InitializeVramLocks();
+        ArgumentNullException.ThrowIfNull(palette);
+        _palette = palette;
+        _module = module;
+        _customTextures = module.CustomTextures;
+        _module.VramProtection.InitializeVramLocks();
 
         if (tcw.VQ_Comp == 1 && tcw.MipMapped == 1)
             tcw.ScanOrder = 0;
@@ -282,16 +167,17 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
         Area = (byte)area;
 
         Updates = 0;
-        Dirty = PvrRenderer.FrameCount;
+        Dirty = _module.Renderer.FrameCount;
         LockBlock = null;
         CustomImageData = null;
         CustomLoadInProgress = 0;
         GpuPalette = false;
         IsCustomReplaced = false;
 
-        _format = PvrTextureConversion.Formats[tcw.PixelFmt == (uint)PixelFormat.PixelReserved
+        _formats = palette.DirectXColorOrder ? PvrTextureConversion.DirectX.Formats : PvrTextureConversion.OpenGl.Formats;
+        _format = _formats[tcw.PixelFmt == (uint)PixelFormat.PixelReserved
             ? (uint)PixelFormat.Pixel1555 : tcw.PixelFmt];
-        StartAddress = (tcw.TexAddr << 3) & PvrMemory.VramMask;
+        StartAddress = (tcw.TexAddr << 3) & _module.VramMask;
         MipmapStartAddress = StartAddress;
         Width = (ushort)(8 << (int)tsp.TexU);
         Height = (ushort)(8 << (int)tsp.TexV);
@@ -308,7 +194,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
             uint stride = Width;
             if (tcw.StrideSel != 0)
             {
-                stride = (TEXT_CONTROL & 31) * 32;
+                stride = (_module.Registers.TEXT_CONTROL & 31) * 32;
                 if (stride == 0)
                     stride = Width;
             }
@@ -338,7 +224,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
 
             if (tcw.VQ_Comp != 0)
             {
-                global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsVerify(_format.Vq is not null || _format.Vq32 is not null, "tex->VQ != NULL || tex->VQ32 != NULL");
+                _module.Verify(_format.Vq is not null || _format.Vq32 is not null, "tex->VQ != NULL || tex->VQ32 != NULL");
                 if (tcw.MipMapped != 0)
                     MipmapStartAddress += PvrTextureCache.VqMipPoint[tsp.TexU + 3];
                 else
@@ -349,7 +235,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
             }
             else
             {
-                global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsVerify(_format.Tw is not null || _format.Tw32 is not null, "tex->TW != NULL || tex->TW32 != NULL");
+                _module.Verify(_format.Tw is not null || _format.Tw32 is not null, "tex->TW != NULL || tex->TW32 != NULL");
                 if (tcw.MipMapped != 0)
                     MipmapStartAddress += PvrTextureCache.OtherMipPoint[tsp.TexU + 3] * (uint)_format.BitsPerPixel / 8;
                 _convert = _format.Tw;
@@ -367,15 +253,15 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
         {
             int oldSize = Width * Height / 8;
             OldVqTextureHash = XxHash32.HashToUInt32(
-                new ReadOnlySpan<byte>(PvrMemory.VramPointer + MipmapStartAddress - PvrTextureConversion.VqCodebookSize, oldSize), 7);
+                new ReadOnlySpan<byte>(_module.VramPointer + MipmapStartAddress - PvrTextureConversion.VqCodebookSize, oldSize), 7);
             if (IsPaletted())
                 OldVqTextureHash ^= PaletteHash;
             OldTextureHash = OldVqTextureHash;
             OldVqTextureHash ^= Tcw.full & tcwMask;
 
             var state = new XxHash32(7);
-            state.Append(new ReadOnlySpan<byte>(PvrMemory.VramPointer + StartAddress, PvrTextureConversion.VqCodebookSize));
-            state.Append(new ReadOnlySpan<byte>(PvrMemory.VramPointer + MipmapStartAddress, (int)Size));
+            state.Append(new ReadOnlySpan<byte>(_module.VramPointer + StartAddress, PvrTextureConversion.VqCodebookSize));
+            state.Append(new ReadOnlySpan<byte>(_module.VramPointer + MipmapStartAddress, (int)Size));
             TextureHash = state.GetCurrentHashAsUInt32();
             if (IsPaletted())
                 TextureHash ^= PaletteHash;
@@ -384,7 +270,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
         else
         {
             OldVqTextureHash = 0;
-            TextureHash = XxHash32.HashToUInt32(new ReadOnlySpan<byte>(PvrMemory.VramPointer + MipmapStartAddress, (int)Size), 7);
+            TextureHash = XxHash32.HashToUInt32(new ReadOnlySpan<byte>(_module.VramPointer + MipmapStartAddress, (int)Size), 7);
             if (IsPaletted())
                 TextureHash ^= PaletteHash;
             OldTextureHash = TextureHash;
@@ -400,40 +286,42 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
         TextureType = _format.Type;
 
         bool hasAlpha = false;
+        uint paletteIndex = 0;
         if (IsPaletted())
         {
-            if (IsGpuHandledPaletted(Tsp, Tcw, Area))
+            if (IsGpuHandledPaletted(_customTextures, Tsp, Tcw, Area))
             {
                 TextureType = PvrTextureType._8;
                 GpuPalette = true;
             }
             else
             {
-                TextureType = PaletteTypes[PAL_RAM_CTRL & 3];
+                TextureType = PaletteTypes[_module.Registers.PAL_RAM_CTRL & 3];
                 if (TextureType != PvrTextureType._565)
                     hasAlpha = true;
             }
 
             if (Tcw.PixelFmt == (uint)PixelFormat.PixelPal4)
             {
-                PaletteHash = PvrTextureConversion.PaletteHash16[Tcw.PalSelect];
-                PvrTextureConversion.PaletteIndex = Tcw.PalSelect << 4;
+                PaletteHash = _palette.PaletteHash16[Tcw.PalSelect];
+                paletteIndex = Tcw.PalSelect << 4;
             }
             else
             {
-                PaletteHash = PvrTextureConversion.PaletteHash256[Tcw.PalSelect >> 4];
-                PvrTextureConversion.PaletteIndex = (Tcw.PalSelect >> 4) << 8;
+                PaletteHash = _palette.PaletteHash256[Tcw.PalSelect >> 4];
+                paletteIndex = (Tcw.PalSelect >> 4) << 8;
             }
         }
 
-        byte* vram = PvrMemory.VramPointer;
-        if (Tcw.VQ_Comp != 0)
-            PvrTextureConversion.VqCodebook = vram + StartAddress;
+        byte* vram = _module.VramPointer;
+        PvrTextureDecodeContext decode = new(
+            Tcw.VQ_Comp != 0 ? vram + StartAddress : null, paletteIndex,
+            _palette.Palette16Ram, _palette.Palette32Ram);
 
         uint stride = Width;
         if (Tcw.StrideSel != 0 && Tcw.ScanOrder != 0 && _format.Pl32 is not null)
         {
-            stride = (TEXT_CONTROL & 31) * 32;
+            stride = (_module.Registers.TEXT_CONTROL & 31) * 32;
             if (stride == 0)
                 stride = Width;
         }
@@ -442,12 +330,12 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
         uint originalSize = Size;
         bool planar = Tcw.ScanOrder != 0 && _format.Pl32 is not null;
         uint rowBytes = Tcw.VQ_Comp != 0 ? stride / 4 : stride * (uint)_format.BitsPerPixel / 8;
-        if (StartAddress >= PvrMemory.VramSize || (ulong)MipmapStartAddress + Size > PvrMemory.VramSize)
+        if (StartAddress >= _module.VramSize || (ulong)MipmapStartAddress + Size > _module.VramSize)
         {
             heightLimit = 0;
-            if (planar && MipmapStartAddress < PvrMemory.VramSize && rowBytes != 0)
+            if (planar && MipmapStartAddress < _module.VramSize && rowBytes != 0)
             {
-                heightLimit = Math.Min((uint)Height, (PvrMemory.VramSize - MipmapStartAddress) / rowBytes);
+                heightLimit = Math.Min((uint)Height, (_module.VramSize - MipmapStartAddress) / rowBytes);
                 Size = rowBytes * heightLimit;
             }
             if (heightLimit == 0)
@@ -460,7 +348,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
             }
         }
 
-        if (PvrCustomTexture.Instance.Enabled())
+        if (_customTextures.Enabled())
         {
             uint oldHash = TextureHash;
             ComputeHash();
@@ -475,7 +363,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
                 Size = originalSize;
                 return true;
             }
-            PvrCustomTexture.Instance.LoadCustomTextureAsync(this);
+            _customTextures.LoadCustomTextureAsync(this);
         }
         IsCustomReplaced = false;
 
@@ -487,8 +375,8 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
         using var pixels32 = new PvrPixelBuffer<uint>();
         using var pixels8 = new PvrPixelBuffer<byte>();
 
-        bool textureUpscaling = HollyChip.GraphicsTextureUpscale > 1
-            && Width * Height <= HollyChip.GraphicsMaxFilteredTextureSize * HollyChip.GraphicsMaxFilteredTextureSize
+        bool textureUpscaling = _module.TextureUpscale > 1
+            && Width * Height <= _module.MaxFilteredTextureSize * _module.MaxFilteredTextureSize
             && Tcw.PixelFmt != (uint)PixelFormat.PixelYUV;
         bool need32BitBuffer = true;
         if (!textureUpscaling
@@ -497,7 +385,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
             && !Force32BitTexture(TextureType))
             need32BitBuffer = false;
 
-        bool mipmapped = IsMipmapped() && !HollyChip.GraphicsDumpTextures;
+        bool mipmapped = IsMipmapped() && !_module.DumpTextures;
 
         if (_convert32 is { } convert32 && need32BitBuffer)
         {
@@ -521,7 +409,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
                             levelZero.Init(2, 2);
                             if (Tcw.PixelFmt == (uint)PixelFormat.PixelYUV)
                                 address = StartAddress + PvrTextureCache.VqMipPoint[1];
-                            convert32(levelZero, vram + address, 2, 2);
+                            convert32(levelZero, vram + address, 2, 2, decode);
                             *pixels32.Data() = *levelZero.Data(1, 1);
                             continue;
                         }
@@ -530,9 +418,9 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
                         address = StartAddress + PvrTextureCache.OtherMipPoint[i] * (uint)_format.BitsPerPixel / 8;
 
                     if (Tcw.PixelFmt == (uint)PixelFormat.PixelYUV && i == 0)
-                        PvrTextureConversion.Formats[(int)PixelFormat.Pixel565].Tw32!(pixels32, vram + address, 1, 1);
+                        _formats[(int)PixelFormat.Pixel565].Tw32!(pixels32, vram + address, 1, 1, decode);
                     else
-                        convert32(pixels32, vram + address, 1u << i, 1u << i);
+                        convert32(pixels32, vram + address, 1u << i, 1u << i, decode);
                 }
                 pixels32.SetMipmap(0);
             }
@@ -540,15 +428,15 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
             {
                 pixels32.Init(Width, Height);
                 pixels32.ClearUnwrittenPixels(Width, Height, stride, heightLimit);
-                convert32(pixels32, vram + MipmapStartAddress, stride, heightLimit);
+                convert32(pixels32, vram + MipmapStartAddress, stride, heightLimit, decode);
                 if (textureUpscaling)
                 {
-                    int factor = Math.Clamp(HollyChip.GraphicsTextureUpscale, 2, 6);
+                    int factor = Math.Clamp(_module.TextureUpscale, 2, 6);
                     using var temporary = new PvrPixelBuffer<uint>();
                     temporary.Init(Width * (uint)factor, Height * (uint)factor);
                     if ((PixelFormat)Tcw.PixelFmt is PixelFormat.Pixel1555 or PixelFormat.Pixel4444)
                         hasAlpha = true;
-                    PvrTextureCache.UpscaleXbrz(factor, pixels32.Data(), temporary.Data(), Width, Height, hasAlpha);
+                    PvrTextureCache.UpscaleXbrz(_module.MaxThreads, factor, pixels32.Data(), temporary.Data(), Width, Height, hasAlpha);
                     pixels32.StealData(temporary);
                     upscaledWidth *= (uint)factor;
                     upscaledHeight *= (uint)factor;
@@ -565,14 +453,14 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
                 {
                     pixels8.SetMipmap(i);
                     uint address = StartAddress + PvrTextureCache.OtherMipPoint[i] * (uint)_format.BitsPerPixel / 8;
-                    convert8(pixels8, vram + address, 1u << i, 1u << i);
+                    convert8(pixels8, vram + address, 1u << i, 1u << i, decode);
                 }
                 pixels8.SetMipmap(0);
             }
             else
             {
                 pixels8.Init(Width, Height);
-                convert8(pixels8, vram + MipmapStartAddress, stride, Height);
+                convert8(pixels8, vram + MipmapStartAddress, stride, Height, decode);
             }
             temporaryTextureBuffer = pixels8.Data();
         }
@@ -592,7 +480,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
                         {
                             using var levelZero = new PvrPixelBuffer<ushort>();
                             levelZero.Init(2, 2);
-                            convert16(levelZero, vram + address, 2, 2);
+                            convert16(levelZero, vram + address, 2, 2, decode);
                             *pixels16.Data() = *levelZero.Data(1, 1);
                             continue;
                         }
@@ -600,7 +488,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
                     else
                         address = StartAddress + PvrTextureCache.OtherMipPoint[i] * (uint)_format.BitsPerPixel / 8;
 
-                    convert16(pixels16, vram + address, 1u << i, 1u << i);
+                    convert16(pixels16, vram + address, 1u << i, 1u << i, decode);
                 }
                 pixels16.SetMipmap(0);
             }
@@ -608,7 +496,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
             {
                 pixels16.Init(Width, Height);
                 pixels16.ClearUnwrittenPixels(Width, Height, stride, heightLimit);
-                convert16(pixels16, vram + MipmapStartAddress, stride, heightLimit);
+                convert16(pixels16, vram + MipmapStartAddress, stride, heightLimit, decode);
             }
             temporaryTextureBuffer = (byte*)pixels16.Data();
         }
@@ -624,10 +512,10 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
         ProtectVram();
 
         UploadToGpu((int)upscaledWidth, (int)upscaledHeight, temporaryTextureBuffer, IsMipmapped(), mipmapped);
-        if (HollyChip.GraphicsDumpTextures)
+        if (_module.DumpTextures)
         {
             ComputeHash();
-            PvrCustomTexture.Instance.DumpTexture(this, (int)upscaledWidth, (int)upscaledHeight, temporaryTextureBuffer);
+            _customTextures.DumpTexture(this, (int)upscaledWidth, (int)upscaledHeight, temporaryTextureBuffer);
             Trace.TraceInformation($"Dumped texture {TextureHash:x}.png. Old hash {OldTextureHash:x}");
         }
         PrintTextureName();
@@ -649,23 +537,17 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
         }
     }
 
-    internal static partial void SetDirectXColorOrder(bool enabled)
-    {
-        PvrTextureConversion.Formats = enabled ? PvrTextureConversion.DirectX.Formats : PvrTextureConversion.OpenGl.Formats;
-        PalNeedsUpdate = true;
-    }
-
     internal partial void Invalidate()
     {
-        Dirty = PvrRenderer.FrameCount;
-        PvrTextureCache.RemoveVramLock(LockBlock!);
+        Dirty = _module.Renderer.FrameCount;
+        _module.VramProtection.RemoveVramLock(LockBlock!);
         LockBlock = null;
     }
 }
 
 internal static unsafe partial class PvrTextureCache
 {
-    internal static partial void ReadFramebuffer<TPacker>(in PvrFramebufferInfo info, PvrPixelBuffer<uint> pixels, out int width, out int height)
+    internal static partial void ReadFramebuffer<TPacker>(PvrGraphicsModule module, in PvrFramebufferInfo info, PvrPixelBuffer<uint> pixels, out int width, out int height)
         where TPacker : IPvrColorPacker
     {
         width = ((int)info.ReadSize.fb_x_size + 1) * 2;
@@ -690,7 +572,7 @@ internal static unsafe partial class PvrTextureCache
                 modulus /= 2;
                 break;
             default:
-                global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsFail("Invalid framebuffer format\n");
+                module.Fail("Invalid framebuffer format\n");
                 bytesPerPixel = 4;
                 break;
         }
@@ -720,7 +602,7 @@ internal static unsafe partial class PvrTextureCache
                 {
                     for (int x = 0; x < width; x++)
                     {
-                        ushort source = PvrMemory.Read32<ushort>(address);
+                        ushort source = PvrMemory.Read32<ushort>(module, address);
                         *destination++ = TPacker.Pack(
                             (((source >> 10) & 0x1f) << 3) | concat,
                             (((source >> 5) & 0x1f) << 3) | concat,
@@ -736,7 +618,7 @@ internal static unsafe partial class PvrTextureCache
                 {
                     for (int x = 0; x < width; x++)
                     {
-                        ushort source = PvrMemory.Read32<ushort>(address);
+                        ushort source = PvrMemory.Read32<ushort>(module, address);
                         *destination++ = TPacker.Pack(
                             (((source >> 11) & 0x1f) << 3) | concat,
                             (((source >> 5) & 0x3f) << 2) | (concat & 3),
@@ -752,17 +634,17 @@ internal static unsafe partial class PvrTextureCache
                 {
                     for (int x = 0; x < width; x += 4)
                     {
-                        uint source = PvrMemory.Read32<uint>(address);
+                        uint source = PvrMemory.Read32<uint>(module, address);
                         *destination++ = TPacker.Pack((byte)(source >> 16), (byte)(source >> 8), (byte)source, 0xff);
                         address += 4;
                         if (x + 1 >= width)
                             break;
-                        uint source2 = PvrMemory.Read32<uint>(address);
+                        uint source2 = PvrMemory.Read32<uint>(module, address);
                         *destination++ = TPacker.Pack((byte)(source2 >> 8), (byte)source2, (byte)(source >> 24), 0xff);
                         address += 4;
                         if (x + 2 >= width)
                             break;
-                        uint source3 = PvrMemory.Read32<uint>(address);
+                        uint source3 = PvrMemory.Read32<uint>(module, address);
                         *destination++ = TPacker.Pack((byte)source3, (byte)(source2 >> 24), (byte)(source2 >> 16), 0xff);
                         address += 4;
                         if (x + 3 >= width)
@@ -777,7 +659,7 @@ internal static unsafe partial class PvrTextureCache
                 {
                     for (int x = 0; x < width; x++)
                     {
-                        uint source = PvrMemory.Read32<uint>(address);
+                        uint source = PvrMemory.Read32<uint>(module, address);
                         *destination++ = TPacker.Pack((byte)(source >> 16), (byte)(source >> 8), (byte)source, 0xff);
                         address += (uint)bytesPerPixel;
                     }
@@ -801,13 +683,13 @@ internal static unsafe partial class PvrTextureCache
         void Advance(int bytes);
     }
 
-    private sealed class FramebufferPixelWriter(uint address) : IPixelWriter
+    private sealed class FramebufferPixelWriter(PvrGraphicsModule module, uint address) : IPixelWriter
     {
         private uint _address = address;
 
         public void Write<T>(T pixel) where T : unmanaged
         {
-            PvrMemory.Write32(_address, pixel, internalWrite: true);
+            PvrMemory.Write32(module, _address, pixel, internalWrite: true);
             _address += (uint)sizeof(T);
         }
 
@@ -1033,7 +915,7 @@ internal static unsafe partial class PvrTextureCache
                 | source[packing.Blue] | ((uint)source[packing.Alpha] << 24);
     }
 
-    private static void WriteTexture(uint width, uint height, byte* data, ushort* destination,
+    private static void WriteTexture(PvrGraphicsModule module, uint width, uint height, byte* data, ushort* destination,
         uint lineStride, in PvrRect clip, in RttPacking packing, RttLineWriter writePixels, uint bytesPerPixel)
     {
         if (lineStride == 0)
@@ -1045,8 +927,8 @@ internal static unsafe partial class PvrTextureCache
         if (xmin >= xmax || ymin >= ymax)
             return;
 
-        byte* vram = PvrMemory.VramPointer;
-        uint mask = PvrMemory.VramMask;
+        byte* vram = module.VramPointer;
+        uint mask = module.VramMask;
         uint vramSize = mask + 1;
         uint destinationOffset = unchecked((uint)((byte*)destination - vram));
         byte* splitPixel = stackalloc byte[sizeof(uint)];
@@ -1061,9 +943,9 @@ internal static unsafe partial class PvrTextureCache
                 if (count != 0)
                 {
                     uint bytes = count * bytesPerPixel;
-                    lock (VramLock)
+                    lock (module.VramProtection.VramLock)
                     {
-                        PrepareManagedWriteLocked(offset, bytes);
+                        module.VramProtection.PrepareManagedWriteLocked(offset, bytes);
                         writePixels(pixel, vram + offset, count, packing);
                     }
                     pixel += (nuint)count * sizeof(uint);
@@ -1077,10 +959,10 @@ internal static unsafe partial class PvrTextureCache
                     // Only the pixel straddling the VRAM boundary needs byte-wise wrapping.
                     uint tail = vramSize - offset;
                     writePixels(pixel, splitPixel, 1, packing);
-                    lock (VramLock)
+                    lock (module.VramProtection.VramLock)
                     {
-                        PrepareManagedWriteLocked(offset, tail);
-                        PrepareManagedWriteLocked(0, bytesPerPixel - tail);
+                        module.VramProtection.PrepareManagedWriteLocked(offset, tail);
+                        module.VramProtection.PrepareManagedWriteLocked(0, bytesPerPixel - tail);
                         for (uint i = 0; i < tail; i++)
                             vram[offset + i] = splitPixel[i];
                         for (uint i = tail; i < bytesPerPixel; i++)
@@ -1094,27 +976,27 @@ internal static unsafe partial class PvrTextureCache
         }
     }
 
-    internal static partial void WriteTextureToVram(uint width, uint height, byte* data, ushort* destination, FB_W_CTRL_type control,
+    internal static partial void WriteTextureToVram(PvrGraphicsModule module, uint width, uint height, byte* data, ushort* destination, FB_W_CTRL_type control,
         uint lineStride, in PvrRect clip, int red, int green, int blue, int alpha)
     {
         var packing = new RttPacking(control, red, green, blue, alpha,
-            !(control.fb_dither != 0 && HollyChip.GraphicsEmulateFramebuffer));
+            !(control.fb_dither != 0 && module.EmulateFramebuffer));
         switch (control.fb_packmode)
         {
             case 0:
-                WriteTexture(width, height, data, destination, lineStride, clip, packing, WriteRtt0555, 2);
+                WriteTexture(module, width, height, data, destination, lineStride, clip, packing, WriteRtt0555, 2);
                 break;
             case 1:
-                WriteTexture(width, height, data, destination, lineStride, clip, packing, WriteRtt565, 2);
+                WriteTexture(module, width, height, data, destination, lineStride, clip, packing, WriteRtt565, 2);
                 break;
             case 2:
-                WriteTexture(width, height, data, destination, lineStride, clip, packing, WriteRtt4444, 2);
+                WriteTexture(module, width, height, data, destination, lineStride, clip, packing, WriteRtt4444, 2);
                 break;
             case 3:
-                WriteTexture(width, height, data, destination, lineStride, clip, packing, WriteRtt1555, 2);
+                WriteTexture(module, width, height, data, destination, lineStride, clip, packing, WriteRtt1555, 2);
                 break;
             case 6:
-                WriteTexture(width, height, data, destination, lineStride, clip, packing, WriteRtt8888, 4);
+                WriteTexture(module, width, height, data, destination, lineStride, clip, packing, WriteRtt8888, 4);
                 break;
             default:
                 Trace.TraceError($"Invalid/unsupported texture format: {control.fb_packmode}");
@@ -1122,7 +1004,7 @@ internal static unsafe partial class PvrTextureCache
         }
     }
 
-    private static void WriteFramebufferLines(uint width, uint height, byte* data, uint address,
+    private static void WriteFramebufferLines(PvrGraphicsModule module, uint width, uint height, byte* data, uint address,
         FB_W_CTRL_type control, uint lineStride, in PvrRect clip, uint bytesPerPixel,
         Func<FB_W_CTRL_type, FramebufferPixelWriter, LineWriter> createLineWriter)
     {
@@ -1138,7 +1020,7 @@ internal static unsafe partial class PvrTextureCache
         uint clipWidth = Math.Min(width, unchecked((uint)(clip.Origin.X + clip.Size.X)));
         height = Math.Min(height, unchecked((uint)(clip.Origin.Y + clip.Size.Y)));
 
-        var pixelWriter = new FramebufferPixelWriter(address);
+        var pixelWriter = new FramebufferPixelWriter(module, address);
         LineWriter lineWriter = createLineWriter(control, pixelWriter);
 
         uint sourceAdvance1 = unchecked((uint)(4 * clip.Origin.X));
@@ -1158,37 +1040,37 @@ internal static unsafe partial class PvrTextureCache
         }
     }
 
-    internal static partial void WriteFramebuffer(uint width, uint height, byte* data, uint address,
+    internal static partial void WriteFramebuffer(PvrGraphicsModule module, uint width, uint height, byte* data, uint address,
         FB_W_CTRL_type control, uint lineStride, in PvrRect clip, int red, int green, int blue, int alpha)
     {
         switch (control.fb_packmode)
         {
             case 0:
-                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter0555<FramebufferPixelWriter>.BytesPerPixel,
+                WriteFramebufferLines(module, width, height, data, address, control, lineStride, clip, LineWriter0555<FramebufferPixelWriter>.BytesPerPixel,
                     (register, writer) => new LineWriter0555<FramebufferPixelWriter>(register, writer, red, green, blue, false).Write);
                 break;
             case 1:
-                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter565<FramebufferPixelWriter>.BytesPerPixel,
+                WriteFramebufferLines(module, width, height, data, address, control, lineStride, clip, LineWriter565<FramebufferPixelWriter>.BytesPerPixel,
                     (_, writer) => new LineWriter565<FramebufferPixelWriter>(writer, red, green, blue, false).Write);
                 break;
             case 2:
-                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter4444<FramebufferPixelWriter>.BytesPerPixel,
+                WriteFramebufferLines(module, width, height, data, address, control, lineStride, clip, LineWriter4444<FramebufferPixelWriter>.BytesPerPixel,
                     (_, writer) => new LineWriter4444<FramebufferPixelWriter>(writer, red, green, blue, alpha, false).Write);
                 break;
             case 3:
-                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter1555<FramebufferPixelWriter>.BytesPerPixel,
+                WriteFramebufferLines(module, width, height, data, address, control, lineStride, clip, LineWriter1555<FramebufferPixelWriter>.BytesPerPixel,
                     (register, writer) => new LineWriter1555<FramebufferPixelWriter>(register, writer, red, green, blue, alpha, false).Write);
                 break;
             case 4:
-                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter888.BytesPerPixel,
+                WriteFramebufferLines(module, width, height, data, address, control, lineStride, clip, LineWriter888.BytesPerPixel,
                     (_, writer) => new LineWriter888(writer, red, green, blue).Write);
                 break;
             case 5:
-                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter0888.BytesPerPixel,
+                WriteFramebufferLines(module, width, height, data, address, control, lineStride, clip, LineWriter0888.BytesPerPixel,
                     (register, writer) => new LineWriter0888(register, writer, red, green, blue).Write);
                 break;
             case 6:
-                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter8888.BytesPerPixel,
+                WriteFramebufferLines(module, width, height, data, address, control, lineStride, clip, LineWriter8888.BytesPerPixel,
                     (_, writer) => new LineWriter8888(writer, red, green, blue, alpha).Write);
                 break;
             default:
@@ -1200,8 +1082,7 @@ internal static unsafe partial class PvrTextureCache
 #if TEST_AUTOMATION
     internal static partial void DumpScreenshot(byte* buffer, uint width, uint height, bool alpha, uint rowPitch, bool invertY)
     {
-        PvrTextureImageCodec.FlipVerticallyOnWrite(invertY);
-        PvrTextureImageCodec.WritePng("screenshot.png", (int)width, (int)height, alpha ? 4 : 3, buffer, (int)rowPitch);
+        PvrTextureImageCodec.WritePng("screenshot.png", (int)width, (int)height, alpha ? 4 : 3, buffer, (int)rowPitch, invertY);
     }
 #endif
 }

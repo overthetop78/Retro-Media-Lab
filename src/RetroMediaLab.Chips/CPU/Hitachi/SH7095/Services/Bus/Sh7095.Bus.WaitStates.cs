@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -9,7 +9,7 @@ public sealed partial class Sh7095
     public int WaitStates(uint address, bool write)
     {
         if (address >= 0x40000000u) return 0;
-        uint physical = address & C.PhysicalAddressMask;
+        uint physical = address & Sh7095Constants.PhysicalAddressMask;
         if (_physicalBus is not null && physical < 0x08000000u) return 0;
         if (!write && address < 0x20000000u)
         {
@@ -22,7 +22,7 @@ public sealed partial class Sh7095
         }
         return _external.WaitStates(physical, write);
     }
-    public readonly partial struct CpuBus
+    internal readonly partial struct CpuBus
     {
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public int WaitStates(uint address, bool write)

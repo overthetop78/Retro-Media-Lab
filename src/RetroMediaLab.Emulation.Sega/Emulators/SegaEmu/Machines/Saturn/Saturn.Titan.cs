@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using RetroMediaLab.Chips.Common.Multithreading;
 
 using RetroMediaLab.Chips.Controllers.Sega;
 
@@ -19,15 +20,13 @@ internal sealed class SaturnTitan : IDisposable
     private readonly uint[][] _lineScreens = new uint[4][];
     private readonly PixelData[] _backScreen = new PixelData[704 * 512];
     private readonly int[] _layerPriority = new int[6];
-    private readonly object _priorityLock = new();
-    private readonly Thread?[] _priorityThreads = new Thread?[5];
-    private readonly AutoResetEvent?[] _priorityWakeEvents = new AutoResetEvent?[5];
-    private readonly bool[] _priorityDrawFinished = new bool[5];
+    private readonly ExecutionWorker?[] _priorityWorkers = new ExecutionWorker?[5];
+    private readonly long[] _prioritySequences = new long[5];
+    private readonly bool[] _priorityPending = new bool[5];
     private readonly (int Start, int End)[] _priorityLines = new (int, int)[5];
     private uint[]? _priorityDisplay;
-    private ExceptionDispatchInfo? _priorityFailure;
     private ushort _prioritySpriteControl;
-    private bool _prioritySimplified, _priorityInterlace, _priorityOddFrame, _priorityStopping;
+    private bool _prioritySimplified, _priorityInterlace, _priorityOddFrame, _disposed;
     private int _numPriorityThreads;
     private Func<uint, uint, uint>? _blend;
     private Func<uint, bool>? _transparency;
@@ -40,56 +39,34 @@ internal sealed class SaturnTitan : IDisposable
             _layerBuffers[index] = new PixelData[704 * 256];
         for (int index = 1; index < 4; index++)
             _lineScreens[index] = new uint[512];
-        Array.Fill(_priorityDrawFinished, true);
-
-        bool initialized = false;
-        try
-        {
-            for (int index = 0; index < _priorityThreads.Length; index++)
-            {
-                int workerIndex = index;
-                _priorityWakeEvents[index] = new AutoResetEvent(false);
-                var thread = new Thread(() => VidsoftPriorityThread(workerIndex)) { IsBackground = true };
-                thread.Start();
-                _priorityThreads[index] = thread;
-            }
-            initialized = true;
-        }
-        finally
-        {
-            if (!initialized)
-                Dispose();
-        }
     }
 
     public void Dispose()
     {
+        if (_disposed) return;
+        Exception? failure = null;
         try
         {
-            lock (_priorityLock)
+            for (int index = 0; index < _priorityWorkers.Length; index++)
             {
-                _priorityStopping = true;
-                foreach (AutoResetEvent? wakeEvent in _priorityWakeEvents)
-                    wakeEvent?.Set();
+                try { _priorityWorkers[index]?.Dispose(); }
+                catch (Exception error)
+                {
+                    failure = failure is null ? error : new AggregateException(failure, error);
+                }
+                finally
+                {
+                    _priorityWorkers[index] = null;
+                    _priorityPending[index] = false;
+                }
             }
         }
         finally
         {
-            try
-            {
-                foreach (Thread? thread in _priorityThreads)
-                    thread?.Join();
-            }
-            finally
-            {
-                for (int index = 0; index < _priorityWakeEvents.Length; index++)
-                {
-                    _priorityWakeEvents[index]?.Dispose();
-                    _priorityWakeEvents[index] = null;
-                }
-                _priorityDisplay = null;
-            }
+            _priorityDisplay = null;
+            _disposed = true;
         }
+        if (failure is not null) ExceptionDispatchInfo.Throw(failure);
     }
 
     private static uint FixAlpha(uint pixel) => BitConverter.IsLittleEndian
@@ -356,42 +333,14 @@ internal sealed class SaturnTitan : IDisposable
             RenderLines(display, start, end, spriteControl, interlace, oddFrame);
     }
 
-    private void VidsoftPriorityThread(int index)
+    private ExecutionWorkResult RenderPriorityWork(int index, ulong budget,
+        CancellationToken cancellationToken)
     {
-        AutoResetEvent wakeEvent = _priorityWakeEvents[index]!;
-        while (true)
-        {
-            wakeEvent.WaitOne();
-            lock (_priorityLock)
-            {
-                if (_priorityStopping)
-                {
-                    Volatile.Write(ref _priorityDrawFinished[index], true);
-                    Monitor.PulseAll(_priorityLock);
-                    return;
-                }
-            }
-
-            try
-            {
-                (int start, int end) = _priorityLines[index];
-                RenderSimplifiedCheck(_priorityDisplay!, start, end, _prioritySimplified,
-                    _prioritySpriteControl, _priorityInterlace, _priorityOddFrame);
-            }
-            catch (Exception exception)
-            {
-                lock (_priorityLock)
-                    _priorityFailure ??= ExceptionDispatchInfo.Capture(exception);
-            }
-            finally
-            {
-                lock (_priorityLock)
-                {
-                    Volatile.Write(ref _priorityDrawFinished[index], true);
-                    Monitor.PulseAll(_priorityLock);
-                }
-            }
-        }
+        if (cancellationToken.IsCancellationRequested) return new(0, true);
+        (int start, int end) = _priorityLines[index];
+        RenderSimplifiedCheck(_priorityDisplay!, start, end, _prioritySimplified,
+            _prioritySpriteControl, _priorityInterlace, _priorityOddFrame);
+        return new(budget, cancellationToken.IsCancellationRequested);
     }
 
     internal void SetNumPriorityThreads(int count)
@@ -405,25 +354,36 @@ internal sealed class SaturnTitan : IDisposable
 
     private void StartPriorityThread(int index)
     {
-        lock (_priorityLock)
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ExecutionWorker? worker = _priorityWorkers[index];
+        if (worker is null)
         {
-            Volatile.Write(ref _priorityDrawFinished[index], false);
-            _priorityWakeEvents[index]!.Set();
+            worker = new ExecutionWorker(
+                () => new ManagedExecution((budget, cancellationToken) =>
+                    RenderPriorityWork(index, budget, cancellationToken), static () => { }),
+                $"Saturn composition {index}");
+            bool started = false;
+            try
+            {
+                worker.Start();
+                _priorityWorkers[index] = worker;
+                started = true;
+            }
+            finally
+            {
+                if (!started) worker.Dispose();
+            }
         }
+        _prioritySequences[index] = worker.Dispatch(1);
+        _priorityPending[index] = true;
     }
 
     private void WaitForPriorityThread(int index)
     {
-        if (!Volatile.Read(ref _priorityDrawFinished[index]))
-        {
-            lock (_priorityLock)
-            {
-                while (!_priorityDrawFinished[index])
-                    Monitor.Wait(_priorityLock);
-            }
-        }
+        if (!_priorityPending[index]) return;
+        try { _priorityWorkers[index]!.WaitCompletion(_prioritySequences[index]); }
+        finally { _priorityPending[index] = false; }
     }
-
     private void RenderThreads(uint[] display, bool simplified, ushort spriteControl, bool interlace, bool oddFrame)
     {
         int totalJobs = _numPriorityThreads + 1;
@@ -437,7 +397,7 @@ internal sealed class SaturnTitan : IDisposable
         _prioritySpriteControl = spriteControl;
         _priorityInterlace = interlace;
         _priorityOddFrame = oddFrame;
-        _priorityFailure = null;
+
 
         for (int index = 0; index < totalJobs; index++)
         {
@@ -448,6 +408,7 @@ internal sealed class SaturnTitan : IDisposable
             _priorityLines[index] = (starts[index + 1], ends[index + 1]);
         _priorityLines[_numPriorityThreads - 1].End += remainder;
 
+        Exception? failure = null;
         try
         {
             for (int index = 0; index < _numPriorityThreads; index++)
@@ -455,13 +416,20 @@ internal sealed class SaturnTitan : IDisposable
 
             RenderSimplifiedCheck(display, starts[0], ends[0], simplified, spriteControl, interlace, oddFrame);
         }
+        catch (Exception error) { failure = error; }
         finally
         {
             for (int index = 0; index < _numPriorityThreads; index++)
-                WaitForPriorityThread(index);
+            {
+                try { WaitForPriorityThread(index); }
+                catch (Exception error)
+                {
+                    failure = failure is null ? error : new AggregateException(failure, error);
+                }
+            }
             _priorityDisplay = null;
         }
-        _priorityFailure?.Throw();
+        if (failure is not null) ExceptionDispatchInfo.Throw(failure);
     }
 
     internal void Render(uint[] display, in Vdp2Registers registers, bool interlace, bool oddFrame)

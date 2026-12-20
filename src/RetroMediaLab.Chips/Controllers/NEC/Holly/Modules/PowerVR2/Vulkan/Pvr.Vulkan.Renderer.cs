@@ -11,10 +11,10 @@ internal abstract unsafe partial class PvrVulkanRenderer
         TexCommandPool.Init();
         _fbCommandPool.Init();
         _quadPipeline?.Dispose();
-        _quadPipeline = new PvrVulkanQuadPipeline(false, false);
+        _quadPipeline = new PvrVulkanQuadPipeline(GetContext(), false, false);
         _quadPipeline.Init(ShaderManager, renderPass, subpass);
         _framebufferDrawer?.Dispose();
-        _framebufferDrawer = new PvrVulkanQuadDrawer();
+        _framebufferDrawer = new PvrVulkanQuadDrawer(GetContext());
         _framebufferDrawer.Init(_quadPipeline);
         return true;
     }
@@ -79,7 +79,7 @@ internal abstract unsafe partial class PvrVulkanRenderer
         if (!context.Rend.IsRtt)
         {
             FramebufferRendered = false;
-            if (!HollyChip.GraphicsEmulateFramebuffer)
+            if (!GetContext().Module.EmulateFramebuffer)
                 ClearLastFrame = false;
         }
         if (ResetTextureCache)
@@ -96,7 +96,7 @@ internal abstract unsafe partial class PvrVulkanRenderer
         PvrVk.Begin(TexCommandBuffer, CommandBufferUsageFlags.OneTimeSubmitBit);
         if (!context.Rend.IsRtt && context.Rend.SwapInterval > 0)
             GetContext().SetSwapInterval(context.Rend.SwapInterval);
-        PowerVr2Ta.Parse(context, true);
+        GetContext().Module.Parser.Parse(GetContext().Module, context, true);
         CheckFogTexture();
         CheckPaletteTexture();
         PvrVk.End(TexCommandBuffer);
@@ -122,13 +122,13 @@ internal abstract unsafe partial class PvrVulkanRenderer
             _framebufferTextures.Add(null);
 
         PvrVulkanTexture texture = _framebufferTextures[_framebufferTexIndex] ??=
-            new PvrVulkanTexture { TextureType = PvrTextureType._8888 };
+            new PvrVulkanTexture(GetContext()) { TextureType = PvrTextureType._8888 };
 
         _fbCommandPool.BeginFrame();
         CommandBuffer commandBuffer = _fbCommandPool.Allocate();
         PvrVk.Begin(commandBuffer, CommandBufferUsageFlags.OneTimeSubmitBit);
         texture.SetCommandBuffer(commandBuffer);
-        using (var debug = new PvrVulkanCommandBufferDebugScope(commandBuffer, "RenderFramebuffer", [0f, 1f, 0f, 1f]))
+        using (var debug = new PvrVulkanCommandBufferDebugScope(GetContext(), commandBuffer, "RenderFramebuffer", [0f, 1f, 0f, 1f]))
         {
             if (info.ReadControl.fb_enable == 0 || info.VideoControl.blank_video == 1)
             {
@@ -142,7 +142,7 @@ internal abstract unsafe partial class PvrVulkanRenderer
             else
             {
                 using var pixels = new PvrPixelBuffer<uint>();
-                PvrTextureCache.ReadFramebuffer<PvrRgbaPacker>(in info, pixels, out int width, out int height);
+                PvrTextureCache.ReadFramebuffer<PvrRgbaPacker>(GetContext().Module, in info, pixels, out int width, out int height);
                 texture.UploadToGpu(width, height, (byte*)pixels.Data(0, 0), false);
             }
         }
@@ -156,15 +156,15 @@ internal abstract unsafe partial class PvrVulkanRenderer
     internal void RenderVideoRouting()
     {
 #if VIDEO_ROUTING && OSX
-        if (HollyChip.GraphicsVideoRouting)
+        if (GetContext().Module.VideoRouting)
         {
             var device = GetContext().GetDevice();
             Image source = device.GetSwapchainImages(GetContext().GetSwapChain())[GetContext().GetCurrentImageIndex()];
             Queue queue = device.GetQueue(GetContext().GetGraphicsQueueFamilyIndex(), 0);
-            int width = HollyChip.GraphicsVideoRoutingScale
-                ? HollyChip.GraphicsVideoRoutingVRes * PvrRuntime.DisplayWidth / PvrRuntime.DisplayHeight
-                : PvrRuntime.DisplayWidth;
-            int height = HollyChip.GraphicsVideoRoutingScale ? HollyChip.GraphicsVideoRoutingVRes : PvrRuntime.DisplayHeight;
+            int width = GetContext().Module.VideoRoutingScale
+                ? GetContext().Module.VideoRoutingVRes * GetContext().DisplaySettings.Width / GetContext().DisplaySettings.Height
+                : GetContext().DisplaySettings.Width;
+            int height = GetContext().Module.VideoRoutingScale ? GetContext().Module.VideoRoutingVRes : GetContext().DisplaySettings.Height;
             PvrRuntime.VideoRoutingPublishFrameTexture(device, source, queue, 0, 0, width, height);
         }
         else
@@ -178,14 +178,14 @@ internal abstract unsafe partial class PvrVulkanRenderer
     {
         if (FogTexture == null)
         {
-            FogTexture = new PvrVulkanTexture { TextureType = PvrTextureType._8 };
+            FogTexture = new PvrVulkanTexture(GetContext()) { TextureType = PvrTextureType._8 };
             UpdateFogTable = true;
         }
-        if (!UpdateFogTable || !HollyChip.GraphicsFog)
+        if (!UpdateFogTable || !GetContext().Module.Fog)
             return;
         UpdateFogTable = false;
         byte* data = stackalloc byte[256];
-        PvrTextureCache.MakeFogTexture(data);
+        PvrTextureCache.MakeFogTexture(GetContext().Module, data);
 
         FogTexture.SetCommandBuffer(TexCommandBuffer);
         FogTexture.UploadToGpu(128, 2, data, false);
@@ -196,7 +196,7 @@ internal abstract unsafe partial class PvrVulkanRenderer
     {
         if (PaletteTexture == null)
         {
-            PaletteTexture = new PvrVulkanTexture { TextureType = PvrTextureType._8888 };
+            PaletteTexture = new PvrVulkanTexture(GetContext()) { TextureType = PvrTextureType._8888 };
         }
         else if (!UpdatePalette)
         {
@@ -204,7 +204,7 @@ internal abstract unsafe partial class PvrVulkanRenderer
         }
         UpdatePalette = false;
         PaletteTexture.SetCommandBuffer(TexCommandBuffer);
-        fixed (uint* palette = PvrTextureConversion.Palette32Ram)
+        fixed (uint* palette = GetContext().TexturePalette.Palette32Ram)
             PaletteTexture.UploadToGpu(1024, 1, (byte*)palette, false);
         PaletteTexture.SetCommandBuffer(default);
     }
@@ -217,22 +217,24 @@ internal abstract unsafe partial class PvrVulkanRenderer
         if (texture == null)
             return false;
         GetContext().PresentFrame(texture.GetImage(), texture.GetImageView(), texture.GetSize(),
-            PvrTransformMatrix.GetDcFramebufferAspectRatio());
+            PvrTransformMatrix.GetDcFramebufferAspectRatio(GetContext().Module));
         FramebufferRendered = false;
         return true;
     }
 
-    internal static PvrRenderBackend Create() => new PvrVulkanStandardRenderer();
+    internal static PvrRenderBackend Create(PvrVulkanContext context) => new PvrVulkanStandardRenderer(context);
 
-    internal static void ReInitOsdForActiveRenderer()
-    {
-        if (PvrRenderer.Backend is PvrVulkanRenderer renderer)
-            renderer.ReInitOsd();
-    }
 }
 
 internal sealed class PvrVulkanStandardRenderer : PvrVulkanRenderer
 {
+    internal PvrVulkanStandardRenderer(PvrVulkanContext context) : base(context)
+    {
+        _samplerManager = new PvrVulkanSamplerManager(context);
+        _screenDrawer = new PvrVulkanScreenDrawer(context);
+        _textureDrawer = new PvrVulkanTextureDrawer(context);
+    }
+
     internal override bool Init()
     {
         PvrRuntime.Log.Notice("VulkanRenderer::Init");
@@ -244,7 +246,7 @@ internal sealed class PvrVulkanStandardRenderer : PvrVulkanRenderer
             _screenDrawer.Init(_samplerManager, ShaderManager, Viewport);
             _screenDrawer.SetCommandPool(TexCommandPool);
             BaseInit(_screenDrawer.GetRenderPass());
-            _emulateFramebuffer = HollyChip.GraphicsEmulateFramebuffer;
+            _emulateFramebuffer = GetContext().Module.EmulateFramebuffer;
             return true;
         }
         catch (PvrVulkanException error)
@@ -282,14 +284,14 @@ internal sealed class PvrVulkanStandardRenderer : PvrVulkanRenderer
     {
         try
         {
-            if (_emulateFramebuffer != HollyChip.GraphicsEmulateFramebuffer)
+            if (_emulateFramebuffer != GetContext().Module.EmulateFramebuffer)
             {
                 _screenDrawer.EndRenderPass();
-                PvrVulkanContext.Instance.WaitIdle();
+                GetContext().WaitIdle();
                 _screenDrawer.Term();
                 _screenDrawer.Init(_samplerManager, ShaderManager, Viewport);
                 BaseInit(_screenDrawer.GetRenderPass());
-                _emulateFramebuffer = HollyChip.GraphicsEmulateFramebuffer;
+                _emulateFramebuffer = GetContext().Module.EmulateFramebuffer;
             }
             else if (context.Rend.IsRtt)
             {
@@ -325,7 +327,7 @@ internal sealed class PvrVulkanStandardRenderer : PvrVulkanRenderer
             }
             drawer.SetRendContext(RendContext);
             drawer.Draw(FogTexture, PaletteTexture);
-            if (HollyChip.GraphicsEmulateFramebuffer || RendContext.IsRtt)
+            if (GetContext().Module.EmulateFramebuffer || RendContext.IsRtt)
                 drawer.EndRenderPass();
 
             return !RendContext.IsRtt;
@@ -348,7 +350,7 @@ internal sealed class PvrVulkanStandardRenderer : PvrVulkanRenderer
             return false;
         try
         {
-            if (HollyChip.GraphicsEmulateFramebuffer || FramebufferRendered)
+            if (GetContext().Module.EmulateFramebuffer || FramebufferRendered)
                 return PresentFramebuffer();
             return _screenDrawer.PresentFrame();
         }
@@ -368,8 +370,8 @@ internal sealed class PvrVulkanStandardRenderer : PvrVulkanRenderer
         _screenDrawer.Init(_samplerManager, ShaderManager, Viewport);
     }
 
-    private readonly PvrVulkanSamplerManager _samplerManager = new();
-    private readonly PvrVulkanScreenDrawer _screenDrawer = new();
-    private readonly PvrVulkanTextureDrawer _textureDrawer = new();
+    private readonly PvrVulkanSamplerManager _samplerManager;
+    private readonly PvrVulkanScreenDrawer _screenDrawer;
+    private readonly PvrVulkanTextureDrawer _textureDrawer;
     private bool _emulateFramebuffer;
 }

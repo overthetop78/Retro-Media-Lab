@@ -86,4 +86,5 @@
   <data name="Emulation.Acorn.Arm26.Execution"><value>Végrehajtási mód</value></data>
   <data name="Emulation.Acorn.Arm26.Interpreter"><value>Interpreter</value></data>
   <data name="Emulation.Acorn.Arm26.Dynarec"><value>Natív újrafordító (kísérleti)</value></data>
+  <data name="Emulation.Acorn.Coprocessor.Threading"><value>A társprocesszor futtatása külön szálon</value></data>
 </root>

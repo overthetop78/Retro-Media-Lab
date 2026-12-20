@@ -86,4 +86,5 @@
   <data name="Emulation.Acorn.Arm26.Execution"><value>執行模式</value></data>
   <data name="Emulation.Acorn.Arm26.Interpreter"><value>直譯器</value></data>
   <data name="Emulation.Acorn.Arm26.Dynarec"><value>原生重新編譯器（實驗性）</value></data>
+  <data name="Emulation.Acorn.Coprocessor.Threading"><value>在獨立執行緒上執行協同處理器</value></data>
 </root>

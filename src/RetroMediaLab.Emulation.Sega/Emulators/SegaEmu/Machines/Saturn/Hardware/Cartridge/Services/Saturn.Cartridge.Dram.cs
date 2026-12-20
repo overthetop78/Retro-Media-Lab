@@ -4,10 +4,10 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Mo
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
 
-internal sealed partial class SaturnCartridge<TSh2>
+internal sealed partial class SaturnCartridge
 {
 
-    private byte DRAM8MBITCs0ReadByte(TSh2 sh, uint address)
+    private byte DRAM8MBITCs0ReadByte(uint address)
     {
         address &= 0x1FFFFFF;
 
@@ -24,7 +24,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         return 0xFF;
     }
 
-    private ushort DRAM8MBITCs0ReadWord(TSh2 sh, uint address)
+    private ushort DRAM8MBITCs0ReadWord(uint address)
     {
         address &= 0x1FFFFFF;
 
@@ -41,7 +41,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         return 0xFFFF;
     }
 
-    private uint DRAM8MBITCs0ReadLong(TSh2 sh, uint address)
+    private uint DRAM8MBITCs0ReadLong(uint address)
     {
         address &= 0x1FFFFFF;
 
@@ -58,7 +58,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         return 0xFFFFFFFF;
     }
 
-    private void DRAM8MBITCs0WriteByte(TSh2 sh, uint address, byte value)
+    private void DRAM8MBITCs0WriteByte(uint address, byte value)
     {
         address &= 0x1FFFFFF;
 
@@ -75,7 +75,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         }
     }
 
-    private void DRAM8MBITCs0WriteWord(TSh2 sh, uint address, ushort value)
+    private void DRAM8MBITCs0WriteWord(uint address, ushort value)
     {
         address &= 0x1FFFFFF;
 
@@ -92,7 +92,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         }
     }
 
-    private void DRAM8MBITCs0WriteLong(TSh2 sh, uint address, uint value)
+    private void DRAM8MBITCs0WriteLong(uint address, uint value)
     {
         address &= 0x1FFFFFF;
 
@@ -109,7 +109,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         }
     }
 
-    private byte DRAM32MBITCs0ReadByte(TSh2 sh, uint address)
+    private byte DRAM32MBITCs0ReadByte(uint address)
     {
         address &= 0x1FFFFFF;
 
@@ -127,7 +127,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         return 0xFF;
     }
 
-    private ushort DRAM32MBITCs0ReadWord(TSh2 sh, uint address)
+    private ushort DRAM32MBITCs0ReadWord(uint address)
     {
         address &= 0x1FFFFFF;
 
@@ -145,7 +145,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         return 0xFFFF;
     }
 
-    private uint DRAM32MBITCs0ReadLong(TSh2 sh, uint address)
+    private uint DRAM32MBITCs0ReadLong(uint address)
     {
         address &= 0x1FFFFFF;
 
@@ -163,7 +163,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         return 0xFFFFFFFF;
     }
 
-    private void DRAM32MBITCs0WriteByte(TSh2 sh, uint address, byte value)
+    private void DRAM32MBITCs0WriteByte(uint address, byte value)
     {
         address &= 0x1FFFFFF;
 
@@ -180,7 +180,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         }
     }
 
-    private void DRAM32MBITCs0WriteWord(TSh2 sh, uint address, ushort value)
+    private void DRAM32MBITCs0WriteWord(uint address, ushort value)
     {
         address &= 0x1FFFFFF;
 
@@ -197,7 +197,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         }
     }
 
-    private void DRAM32MBITCs0WriteLong(TSh2 sh, uint address, uint value)
+    private void DRAM32MBITCs0WriteLong(uint address, uint value)
     {
         address &= 0x1FFFFFF;
 

@@ -36,8 +36,15 @@ public sealed partial class Scsp
         }
         private void CloseNative()
         {
-            PortableFrontend? frontend = Interlocked.Exchange(ref _portable, null);
+            PortableFrontend? frontend = _portable;
             frontend?.Dispose();
+            _portable = null;
+        }
+
+        internal void ReleaseExecutionResources()
+        {
+            EnsureNativeIdle();
+            CloseNative();
         }
 
         internal void Execute()

@@ -14,8 +14,25 @@ using RetroMediaLab.Chips.Memory.Flash;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Memory;
 
-internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds) : ISh4MemoryMap, IHollyAddressMap
+internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyAddressMap
 {
+    private readonly Sh4Machine _sh4;
+    private readonly AicaMachine _aica;
+    private readonly NaomiSerialIds serialIds;
+
+    internal DreamcastMemoryMap(Sh4Machine sh4, NaomiSerialIds serialIds, AicaMachine aica)
+    {
+        ArgumentNullException.ThrowIfNull(sh4);
+        ArgumentNullException.ThrowIfNull(serialIds);
+        ArgumentNullException.ThrowIfNull(aica);
+        _sh4 = sh4;
+        _aica = aica;
+        this.serialIds = serialIds;
+        Vram = new VramWatcher(this);
+        Aram = new AicaRamWatcher(this);
+        ElanRam = new ElanRamWatcher(this);
+    }
+
     private HollyChip _holly = null!;
     internal void BindHolly(HollyChip holly) => _holly = holly;
 
@@ -26,7 +43,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
     {
         value = 0;
         if (address >> 24 != 0xA0 || size is not (1 or 2 or 4)
-            || (address & (size - 1)) != 0 || !Sh4Machine.IsMappedMemoryHandler(address, _area0Handler))
+            || (address & (size - 1)) != 0 || !_sh4.IsMappedMemoryHandler(address, _area0Handler))
             return false;
         return DreamcastNvMemory.TryReadRomLiteral(address & 0x00FFFFFF, size, out value);
     }
@@ -53,7 +70,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
                 break;
 
             case 1:
-                if (system != Sh4PlatformSystem.SystemSp && address < 0x00200000 + Sh4Machine.Platform.FlashSize)
+                if (system != Sh4PlatformSystem.SystemSp && address < 0x00200000 + _sh4.Platform.FlashSize)
                 {
                     if (mirror)
                     {
@@ -68,7 +85,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
                 if (address >= 0x005f7000 && address <= 0x005f70ff)
                 {
                     if (system == Sh4PlatformSystem.Dreamcast)
-                        return T.CreateTruncating(_holly.G1.RequireDevice().ReadRegister(address, size));
+                        return T.CreateTruncating(_holly.ReadG1DeviceRegister(address, size));
                     return T.CreateTruncating(DreamcastArcadeDevices.Require(system).ReadGdPort(address, size));
                 }
                 if (address >= 0x005f6800 && address <= 0x005f7cff)
@@ -94,16 +111,16 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
                         return T.CreateTruncating(DreamcastArcadeDevices.Require(system).ReadModemPort(address, size));
                 }
                 if (address >= 0x00700000 && address <= 0x00707fff)
-                    return AicaInterface.ReadAicaRegister<T>(address);
+                    return _aica.ReadAicaRegister<T>(address);
                 if (address >= 0x00710000 && address <= 0x0071000b)
-                    return AicaInterface.ReadRtcRegister<T>(address);
+                    return _aica.ReadRtcRegister<T>(address);
                 break;
 
             case 4:
             case 5:
             case 6:
             case 7:
-                return Unsafe.ReadUnaligned<T>(AicaInterface.Ram + (address & Sh4Machine.Platform.AramMask & ~(size - 1)));
+                return Unsafe.ReadUnaligned<T>(_aica.Ram + (address & _sh4.Platform.AramMask & ~(size - 1)));
 
             default:
                 if (system is Sh4PlatformSystem.Naomi or Sh4PlatformSystem.Naomi2)
@@ -135,7 +152,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
                     {
                         if (address < 0x20000)
                         {
-                            Sh4Machine.NotifyInstructionWrite(0, Sh4Machine.Platform.BiosSize);
+                            _sh4.NotifyInstructionWrite(0, _sh4.Platform.BiosSize);
                             DreamcastNvMemory.WriteAwBios(address, value, size);
                             return;
                         }
@@ -149,9 +166,9 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
                 break;
 
             case 1:
-                if (!mirror && address < 0x00200000 + Sh4Machine.Platform.FlashSize)
+                if (!mirror && address < 0x00200000 + _sh4.Platform.FlashSize)
                 {
-                    Sh4Machine.NotifyInstructionWrite(NvMemoryWindowStart, Sh4Machine.Platform.FlashSize);
+                    _sh4.NotifyInstructionWrite(NvMemoryWindowStart, _sh4.Platform.FlashSize);
                     DreamcastNvMemory.WriteFlash(address, value, size);
                     return;
                 }
@@ -161,7 +178,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
                 if (address >= 0x005f7000 && address <= 0x005f70ff)
                 {
                     if (system == Sh4PlatformSystem.Dreamcast)
-                        _holly.G1.RequireDevice().WriteRegister(address, value, size);
+                        _holly.WriteG1DeviceRegister(address, value, size);
                     else
                         DreamcastArcadeDevices.Require(system).WriteGdPort(address, value, size);
                     return;
@@ -195,12 +212,12 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
                 }
                 if (address >= 0x00700000 && address <= 0x00707fff)
                 {
-                    AicaInterface.WriteAicaRegister(address, data);
+                    _aica.WriteAicaRegister(address, data);
                     return;
                 }
                 if (address >= 0x00710000 && address <= 0x0071000b)
                 {
-                    AicaInterface.WriteRtcRegister(address, data);
+                    _aica.WriteRtcRegister(address, data);
                     return;
                 }
                 break;
@@ -209,7 +226,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
             case 5:
             case 6:
             case 7:
-                Unsafe.WriteUnaligned(AicaInterface.Ram + (address & Sh4Machine.Platform.AramMask & ~(size - 1)), data);
+                Unsafe.WriteUnaligned(_aica.Ram + (address & _sh4.Platform.AramMask & ~(size - 1)), data);
                 return;
 
             default:
@@ -227,23 +244,23 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
     private void InitializeExternalPorts()
     {
         serialIds.Initialize();
-        DreamcastArcadeDevices.Find(Sh4Machine.Platform.System)?.InitRegisters();
+        DreamcastArcadeDevices.Find(_sh4.Platform.System)?.InitRegisters();
     }
 
     private void ResetExternalPorts(bool hard)
     {
-        if (Sh4Machine.Platform.IsConsole)
-            _holly.G1.Reset(hard);
+        if (_sh4.Platform.IsConsole)
+            _holly.ResetG1Device(hard);
         else
         {
-            DreamcastArcadeDevices.Require(Sh4Machine.Platform.System).ResetRegisters(hard);
+            DreamcastArcadeDevices.Require(_sh4.Platform.System).ResetRegisters(hard);
             if (hard)
                 serialIds.Reset();
         }
     }
 
-    private static void TerminateExternalPorts() =>
-        DreamcastArcadeDevices.Find(Sh4Machine.Platform.System)?.TerminateRegisters();
+    private void TerminateExternalPorts() =>
+        DreamcastArcadeDevices.Find(_sh4.Platform.System)?.TerminateRegisters();
 
     public void Initialize()
     {
@@ -253,7 +270,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
 
     public void Reset(bool hard)
     {
-        if (hard) Sh4Machine.MainRamRegion.Zero();
+        if (hard) _sh4.MainRamRegion.Zero();
         if (hard)
         {
             DreamcastNvMemory.Term();
@@ -280,7 +297,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
 
     public void InitializeMap()
     {
-        switch (Sh4Machine.Platform.System)
+        switch (_sh4.Platform.System)
         {
             default:
             case Sh4PlatformSystem.Dreamcast:
@@ -317,7 +334,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
 
     private int RegisterArea0Handler(Sh4PlatformSystem system, bool mirror)
     {
-        return Sh4Machine.RegisterMemoryHandler(
+        return _sh4.RegisterMemoryHandler(
             address => ReadArea0<byte>(address, system, mirror),
             address => ReadArea0<ushort>(address, system, mirror),
             address => ReadArea0<uint>(address, system, mirror),
@@ -328,8 +345,8 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
 
     public void Map(uint baseAddress)
     {
-        Sh4Machine.MapMemoryHandler(_area0Handler, 0x00 | baseAddress, 0x01 | baseAddress);
-        Sh4Machine.MapMemoryHandler(_area0MirrorHandler, 0x02 | baseAddress, 0x03 | baseAddress);
+        _sh4.MapMemoryHandler(_area0Handler, 0x00 | baseAddress, 0x01 | baseAddress);
+        _sh4.MapMemoryHandler(_area0MirrorHandler, 0x02 | baseAddress, 0x03 | baseAddress);
         MapArea1(baseAddress);
         _holly.MapGeometryMemory(baseAddress);
         MapArea3(baseAddress);
@@ -339,7 +356,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
     public bool TryGetCodeMemory(uint address, uint length, out ReadOnlyMemory<byte> memory)
     {
         memory = default;
-        if (!Sh4Machine.IsMappedMemoryHandler(address, _area0Handler))
+        if (!_sh4.IsMappedMemoryHandler(address, _area0Handler))
             return false;
         return DreamcastNvMemory.TryGetRomCodeMemory(address & Area0AddressMask, length, out memory);
     }

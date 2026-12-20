@@ -1,12 +1,10 @@
 using RetroMediaLab.Chips.Common.Memory;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed unsafe partial class Sh4AddressSpace
 {
-    private static readonly uint[] QueueAddressTranslation = new uint[2];
+    private readonly uint[] QueueAddressTranslation = new uint[2];
 
     private void WriteTranslatedStoreQueue(uint destination, Sh4Context context, bool mmuEnabled)
     {
@@ -35,7 +33,7 @@ internal sealed unsafe partial class Sh4AddressSpace
     {
         nuint ram = context.StoreQueueBufferEnd + 0x0C000000;
         nuint address = ram + (destination & (context.AddressSpace.RamMask & ~31u));
-        PrepareManagedWrite(address, Sh4ContextLayout.StoreQueueSize);
+        context.AddressSpace.PrepareManagedWrite(address, Sh4ContextLayout.StoreQueueSize);
         GetStoreQueue(context, destination).CopyTo(new Span<byte>((void*)address, Sh4ContextLayout.StoreQueueSize));
     }
 
@@ -55,13 +53,11 @@ internal sealed unsafe partial class Sh4AddressSpace
     internal void SetStoreQueueWriteHandler()
     {
         Sh4Context context = RecompilerContext;
-        bool x86 = RuntimeInformation.ProcessArchitecture == Architecture.X86;
+        context.Data.StoreQueueWriter = 0; // Preserve the legacy layout slot, without an unused native entry.
         if ((CacheRegisters.MmuControl & 1) == 1)
         {
             context.ManagedStoreQueueWriter = &WriteStoreQueueMmu;
-            context.StoreQueueWriter = x86
-                ? (nuint)(delegate* unmanaged[Fastcall]<uint, nint, void>)&WriteStoreQueueMmuNativeX86
-                : (nuint)(delegate* unmanaged<uint, nint, void>)&WriteStoreQueueMmuNative;
+
         }
         else
         {
@@ -78,29 +74,21 @@ internal sealed unsafe partial class Sh4AddressSpace
                     if (VirtualMemoryEnabled)
                     {
                         context.ManagedStoreQueueWriter = &WriteStoreQueueRamMapped;
-                        context.StoreQueueWriter = x86
-                            ? (nuint)(delegate* unmanaged[Fastcall]<uint, nint, void>)&WriteStoreQueueMappedNativeX86
-                            : (nuint)(delegate* unmanaged<uint, nint, void>)&WriteStoreQueueMappedNative;
+
                     }
                     else
                     {
                         context.ManagedStoreQueueWriter = &WriteStoreQueueUnmapped;
-                        context.StoreQueueWriter = x86
-                            ? (nuint)(delegate* unmanaged[Fastcall]<uint, nint, void>)&WriteStoreQueueUnmappedNativeX86
-                            : (nuint)(delegate* unmanaged<uint, nint, void>)&WriteStoreQueueUnmappedNative;
+
                     }
                     break;
                 case 4:
                     context.ManagedStoreQueueWriter = &WriteStoreQueueTa;
-                    context.StoreQueueWriter = x86
-                        ? (nuint)(delegate* unmanaged[Fastcall]<uint, nint, void>)&WriteStoreQueueTaNativeX86
-                        : (nuint)(delegate* unmanaged<uint, nint, void>)&WriteStoreQueueTaNative;
+
                     break;
                 default:
                     context.ManagedStoreQueueWriter = &WriteStoreQueueNoMmu;
-                    context.StoreQueueWriter = x86
-                        ? (nuint)(delegate* unmanaged[Fastcall]<uint, nint, void>)&WriteStoreQueueNoMmuNativeX86
-                        : (nuint)(delegate* unmanaged<uint, nint, void>)&WriteStoreQueueNoMmuNative;
+
                     break;
             }
         }
@@ -124,43 +112,4 @@ internal sealed unsafe partial class Sh4AddressSpace
     private static void WriteStoreQueueTa(uint address, Sh4Context context) =>
         context.AddressSpace.WriteTileAcceleratorStoreQueue(address, context);
 
-    [UnmanagedCallersOnly]
-    private static void WriteStoreQueueMmuNative(uint address, nint context) =>
-        WriteStoreQueueMmu(address, Sh4Context.FromNative(context));
-
-    [UnmanagedCallersOnly]
-    private static void WriteStoreQueueNoMmuNative(uint address, nint context) =>
-        WriteStoreQueueNoMmu(address, Sh4Context.FromNative(context));
-
-    [UnmanagedCallersOnly]
-    private static void WriteStoreQueueMappedNative(uint address, nint context) =>
-        WriteStoreQueueRamMapped(address, Sh4Context.FromNative(context));
-
-    [UnmanagedCallersOnly]
-    private static void WriteStoreQueueUnmappedNative(uint address, nint context) =>
-        WriteStoreQueueUnmapped(address, Sh4Context.FromNative(context));
-
-    [UnmanagedCallersOnly]
-    private static void WriteStoreQueueTaNative(uint address, nint context) =>
-        WriteStoreQueueTa(address, Sh4Context.FromNative(context));
-
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
-    private static void WriteStoreQueueMmuNativeX86(uint address, nint context) =>
-        WriteStoreQueueMmu(address, Sh4Context.FromNative(context));
-
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
-    private static void WriteStoreQueueMappedNativeX86(uint address, nint context) =>
-        WriteStoreQueueRamMapped(address, Sh4Context.FromNative(context));
-
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
-    private static void WriteStoreQueueUnmappedNativeX86(uint address, nint context) =>
-        WriteStoreQueueUnmapped(address, Sh4Context.FromNative(context));
-
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
-    private static void WriteStoreQueueTaNativeX86(uint address, nint context) =>
-        WriteStoreQueueTa(address, Sh4Context.FromNative(context));
-
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
-    private static void WriteStoreQueueNoMmuNativeX86(uint address, nint context) =>
-        WriteStoreQueueNoMmu(address, Sh4Context.FromNative(context));
 }

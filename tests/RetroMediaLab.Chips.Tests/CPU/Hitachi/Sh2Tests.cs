@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Common;
 using System.Buffers.Binary;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;

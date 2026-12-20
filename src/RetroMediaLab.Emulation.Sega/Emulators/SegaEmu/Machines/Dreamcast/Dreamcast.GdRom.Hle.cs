@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
@@ -73,7 +74,7 @@ internal static unsafe partial class DreamcastGdRomHle
 
     private static State _state = new();
     private static int _schedulerId = -1;
-    private static Sh4FirmwareContext Context => Sh4FirmwareContext.Active;
+    private static Sh4FirmwareContext Context => DreamcastBoard.Instance.Sh4.FirmwareContext;
     private static Sh4FirmwareMemory AddressSpace => Context.AddressSpace;
 
     private static int GetGdRomTicks()

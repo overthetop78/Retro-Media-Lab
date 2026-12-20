@@ -16,7 +16,7 @@ Le banc à **4 MHz** utilise explicitement les maxima du profil NEC : IORQ bas �
 
 ## Bascules internes
 
-Racine `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/` :
+Racine `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/` :
 
 | Fichier | Rôle |
 | --- | --- |
@@ -33,7 +33,7 @@ NMI utilise un verrou unique : un nouveau front d'assertion le positionne, plusi
 
 ## Vérification du 11 novembre 2026 — Debug
 
-Tests dans `tests/RetroMediaLab.Chips.Tests/CPU/Zilog/Z80/Z80/` : le banc bus existant couvre maintenant INTACK avec WAIT, attente trop tardive, reprise et progression dense/groupée. Les captures de reprise couvrent **50 dates** autour des fronts et propagations pour chacun des six cycles. `InterruptControlTests.cs` couvre EI, EI successifs, DI, NMI imbriqués, priorité, verrou unique, inhibition par BUSRQ, trois modes, effets du reset sur les bascules et restauration.
+Tests dans `tests/RetroMediaLab.Chips.Tests/CPU/Zilog/Z80/Bus/` : le banc bus existant couvre maintenant INTACK avec WAIT, attente trop tardive, reprise et progression dense/groupée. Les captures de reprise couvrent **50 dates** autour des fronts et propagations pour chacun des six cycles. `InterruptControlTests.cs` couvre EI, EI successifs, DI, NMI imbriqués, priorité, verrou unique, inhibition par BUSRQ, trois modes, effets du reset sur les bascules et restauration.
 
 Passage `20261111-intack-iff-register-bus.trx` : **51 cas réussis, 0 échec, 0 ignoré**, code 0, durée du résumé 1 s ; répartition **33 cas bus, 10 cas bascules et 8 cas registres/arithmétique**. Preuve : `artifacts/TestsChips/Z80/SG-1000/20261111-intack-iff-register-bus.trx`. Le passage a signalé un avertissement xUnit2000 dans le nouveau test : les arguments constant/résultat d'une assertion étaient inversés ; leur ordre a été corrigé sans changement de logique. Le warning xUnit2031 antérieur dans `Shared/ArchitectureTests.cs:33` reste hors de ce lot.
 

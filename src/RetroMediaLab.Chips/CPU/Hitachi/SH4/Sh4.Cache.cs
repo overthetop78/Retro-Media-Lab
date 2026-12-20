@@ -497,18 +497,18 @@ internal sealed class Sh4OperandCache
 
 internal sealed partial class Sh4AddressSpace
 {
-    private static readonly Sh4InstructionCache InstructionCacheInstance = new();
-    private static readonly Sh4OperandCache OperandCacheInstance = new();
+    private readonly Sh4InstructionCache InstructionCacheInstance = new();
+    private readonly Sh4OperandCache OperandCacheInstance = new();
 
     internal Sh4InstructionCache InstructionCache => InstructionCacheInstance;
     internal Sh4OperandCache OperandCache => OperandCacheInstance;
 
-    private static T ReadCachedMemory<T>(uint address) where T : unmanaged =>
+    private T ReadCachedMemory<T>(uint address) where T : unmanaged =>
         OperandCacheInstance.ReadMemory<T>(address);
 
-    private static void WriteCachedMemory<T>(uint address, T value) where T : unmanaged =>
+    private void WriteCachedMemory<T>(uint address, T value) where T : unmanaged =>
         OperandCacheInstance.WriteMemory(address, value);
 
-    private static ushort ReadCachedInstruction16(uint address) =>
+    private ushort ReadCachedInstruction16(uint address) =>
         InstructionCacheInstance.ReadMemory(address);
 }

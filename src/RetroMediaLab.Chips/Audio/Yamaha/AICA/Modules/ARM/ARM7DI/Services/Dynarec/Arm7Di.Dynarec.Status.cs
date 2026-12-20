@@ -2,9 +2,9 @@ using Arm7Register = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Ar
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
-internal static unsafe partial class Arm7Di
+internal sealed unsafe partial class Arm7Di
 {
-    private static void ApplyPortableStatus(uint value, uint mask, bool saved)
+    private void ApplyPortableStatus(uint value, uint mask, bool saved)
     {
         if (saved && !(ArmMode > 0x10 && ArmMode < 0x1F))
             return;

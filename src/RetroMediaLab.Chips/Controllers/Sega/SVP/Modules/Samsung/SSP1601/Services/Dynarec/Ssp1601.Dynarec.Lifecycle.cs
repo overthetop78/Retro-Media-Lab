@@ -1,5 +1,6 @@
+using System.Threading;
 using System.Runtime.InteropServices;
-using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 using SspConstants = RetroMediaLab.Chips.Controllers.Sega.SVP.Modules.Samsung.SSP1601.Ssp1601DynarecConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.SVP.Modules.Samsung.SSP1601;
@@ -11,6 +12,9 @@ internal sealed partial class Ssp1601 : IDisposable
     private bool _executing;
     private bool _disposed;
     private bool _useDynarec;
+    private int _stopRequested;
+
+    public void RequestExecutionStop() => Volatile.Write(ref _stopRequested, 1);
 
     private int PortablePc
     {
@@ -26,8 +30,12 @@ internal sealed partial class Ssp1601 : IDisposable
             lock (_executionGate)
             {
                 EnsurePortableIdle();
-                if (value && (!Native.Platform.IsSupported || _bus.ProgramCode.Length != SspConstants.ProgramBytes))
-                    throw new PlatformNotSupportedException(SspConstants.StateError);
+                if (value)
+                {
+                    _ = Dynarec.HostTarget.Current;
+                    if (_bus.ProgramCode.Length != SspConstants.ProgramBytes)
+                        throw new PlatformNotSupportedException(SspConstants.StateError);
+                }
                 _useDynarec = value;
             }
         }
@@ -46,6 +54,16 @@ internal sealed partial class Ssp1601 : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             _portable?.InvalidateProgram();
+        }
+    }
+
+    internal void ReleaseExecutionResources()
+    {
+        lock (_executionGate)
+        {
+            EnsurePortableIdle();
+            _portable?.Dispose();
+            _portable = null;
         }
     }
 

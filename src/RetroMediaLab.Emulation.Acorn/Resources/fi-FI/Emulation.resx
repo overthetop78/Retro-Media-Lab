@@ -86,4 +86,5 @@
   <data name="Emulation.Acorn.Arm26.Execution"><value>Suoritustila</value></data>
   <data name="Emulation.Acorn.Arm26.Interpreter"><value>Tulkki</value></data>
   <data name="Emulation.Acorn.Arm26.Dynarec"><value>Natiivi uudelleenkääntäjä (kokeellinen)</value></data>
+  <data name="Emulation.Acorn.Coprocessor.Threading"><value>Suorita apusuoritinta erillisessä säikeessä</value></data>
 </root>

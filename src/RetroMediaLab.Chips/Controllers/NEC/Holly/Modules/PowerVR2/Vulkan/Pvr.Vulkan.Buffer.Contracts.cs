@@ -21,7 +21,7 @@ internal sealed unsafe partial class PvrVulkanBuffer : IDisposable
 
     internal void Upload(uint size, void* data, uint bufferOffset = 0)
     {
-        PvrRuntime.Verify(bufferOffset + size <= BufferSize);
+        _module.Verify(bufferOffset + size <= BufferSize);
         byte* destination = (byte*)_allocation!.MapMemory() + bufferOffset;
         try
         {
@@ -38,7 +38,7 @@ internal sealed unsafe partial class PvrVulkanBuffer : IDisposable
         uint totalSize = 0;
         for (nuint i = 0; i < count; i++)
             totalSize += sizes[i];
-        PvrRuntime.Verify(bufferOffset + totalSize <= BufferSize);
+        _module.Verify(bufferOffset + totalSize <= BufferSize);
         byte* destination = (byte*)_allocation!.MapMemory() + bufferOffset;
         try
         {
@@ -57,7 +57,7 @@ internal sealed unsafe partial class PvrVulkanBuffer : IDisposable
 
     internal void Download(uint size, void* data, uint bufferOffset = 0)
     {
-        PvrRuntime.Verify(bufferOffset + size <= BufferSize);
+        _module.Verify(bufferOffset + size <= BufferSize);
         byte* source = (byte*)_allocation!.MapMemoryForRead(bufferOffset, size) + bufferOffset;
         try
         {

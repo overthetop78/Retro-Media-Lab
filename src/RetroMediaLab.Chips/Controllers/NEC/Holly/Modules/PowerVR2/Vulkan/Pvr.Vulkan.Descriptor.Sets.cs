@@ -9,8 +9,10 @@ internal sealed class PvrVulkanDescriptorSets
         _descSetsInFlight.Add([]);
     }
 
-    internal void SetLayout(DescriptorSetLayout layout)
+    internal void SetLayout(PvrVulkanContext context, DescriptorSetLayout layout)
     {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
         _layout = layout;
     }
 
@@ -21,7 +23,7 @@ internal sealed class PvrVulkanDescriptorSets
 
     internal void NextFrame()
     {
-        int swapChainSize = (int)PvrVulkanContext.Instance.GetSwapChainSize();
+        int swapChainSize = (int)_context!.GetSwapChainSize();
         if (swapChainSize > _descSetsInFlight.Count)
         {
             while (_descSetsInFlight.Count < swapChainSize)
@@ -47,7 +49,7 @@ internal sealed class PvrVulkanDescriptorSets
         {
             DescriptorSetLayout[] layouts = new DescriptorSetLayout[_allocChunk];
             Array.Fill(layouts, _layout);
-            var context = PvrVulkanContext.Instance;
+            var context = _context!;
             _descSets.AddRange(context.GetDevice().AllocateDescriptorSetsUnique(context.GetDescriptorPool(), layouts));
         }
 
@@ -79,6 +81,7 @@ internal sealed class PvrVulkanDescriptorSets
         }
     }
 
+    private PvrVulkanContext? _context;
     private DescriptorSetLayout _layout;
     private readonly List<PvrVulkanOwned<DescriptorSet>> _descSets = [];
     private readonly List<List<PvrVulkanOwned<DescriptorSet>>> _descSetsInFlight = [];

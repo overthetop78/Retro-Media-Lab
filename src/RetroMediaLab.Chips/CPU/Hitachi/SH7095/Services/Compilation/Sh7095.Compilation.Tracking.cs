@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -29,7 +29,7 @@ public sealed partial class Sh7095
             while (length > 0 && address < 0x20000000)
             {
                 int offset = (int)(address & 15), bytes = Math.Min(length, 16 - offset);
-                int line = FindLine(address & C.PhysicalAddressMask);
+                int line = FindLine(address & Sh7095Constants.PhysicalAddressMask);
                 if (line >= 0)
                 {
                     if (_physicalBus is not null && IsLittleEndianCacheAddress(address))
@@ -38,12 +38,12 @@ public sealed partial class Sh7095
                     }
                     else MarkCacheWords(line, offset, bytes);
                 }
-                else if ((_io[0x92] & 2) != 0) _external.MarkCode(address & C.PhysicalAddressMask, bytes);
+                else if ((_io[0x92] & 2) != 0) _external.MarkCode(address & Sh7095Constants.PhysicalAddressMask, bytes);
                 address += (uint)bytes; length -= bytes;
             }
             if (length == 0) return;
         }
-        _external.MarkCode(address & C.PhysicalAddressMask, length);
+        _external.MarkCode(address & Sh7095Constants.PhysicalAddressMask, length);
     }
 
     private void MarkCacheWords(int line, int byteOffset, int length)

@@ -3,51 +3,51 @@ using static RetroMediaLab.Chips.Audio.Yamaha.AICA.AicaMemory;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-internal static unsafe partial class Aica
+internal sealed unsafe partial class Aica
 {
-    internal static void Init()
+    internal void Init()
     {
-        InitMem();
-        AicaRtc.Init();
+        Memory.InitMem();
+        Rtc.Init();
 
-        AicaSoundGenerator.Init();
-        Arm7Di.Init();
+        SoundGenerator.Init();
+        Arm.Init();
         ResynchronizeMainInterrupt();
     }
 
-    internal static void Reset(bool hard)
+    internal void Reset(bool hard)
     {
         if (hard)
         {
-            InitMem();
-            AicaSoundGenerator.Term();
-            AicaSoundGenerator.Init();
+            Memory.InitMem();
+            SoundGenerator.Term();
+            SoundGenerator.Init();
         }
 
         for (uint i = 0; i < Timers.Length; i++)
-            Timers[i].Init(Registers, i);
+            Timers[i].Init(Memory.Registers, i);
 
-        AicaRtc.Reset(hard);
-        AicaInterface.ResetControlRegisters();
-        Arm7Di.Reset();
+        Rtc.Reset(hard);
+        Port.ResetControlRegisters();
+        Arm.Reset();
         ResynchronizeMainInterrupt();
     }
 
-    internal static void Term()
+    internal void Term()
     {
         try
         {
-            Arm7Di.Term();
+            Arm.Term();
         }
         finally
         {
             try
             {
-                AicaSoundGenerator.Term();
+                SoundGenerator.Term();
             }
             finally
             {
-                TermMem();
+                Memory.TermMem();
             }
         }
     }

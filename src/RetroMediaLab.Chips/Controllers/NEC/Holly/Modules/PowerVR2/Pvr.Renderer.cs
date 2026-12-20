@@ -5,28 +5,38 @@ using System.IO;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2;
 
-internal static partial class PvrRenderer
+internal sealed partial class PvrRenderer
 {
-    internal static uint FrameCount = 1;
-    internal static PvrRenderBackend? Backend;
+    private readonly PvrGraphicsModule _module;
 
-    private static readonly ResetEvent RenderEnd = new();
-    private static uint _framebufferWriteCurrent = 1;
-    private static readonly ResetEvent VramRollback = new();
+    internal PvrRenderer(PvrGraphicsModule module)
+    {
+        _module = module;
+        MessageQueue = new PvrMessageQueue(this);
+    }
 
-    private static bool _renderCalled;
-    internal static uint FramebufferWatchStart;
-    internal static uint FramebufferWatchEnd;
-    internal static bool FramebufferDirty;
+    internal uint FrameCount = 1;
+    internal PvrRenderBackend? Backend;
 
-    private static bool _renderPending;
-    private static bool _rendererEnabled = true;
+    private readonly ResetEvent RenderEnd = new();
+    private uint _framebufferWriteCurrent = 1;
+    private readonly ResetEvent VramRollback = new();
 
-    private static bool _presented;
-    private static readonly uint[] FramebufferAddressHistory = [1, 1];
+    private bool _renderCalled;
+    internal uint FramebufferWatchStart;
+    internal uint FramebufferWatchEnd;
+    internal bool FramebufferDirty;
+
+    private bool _renderPending;
+    private bool _rendererEnabled = true;
+
+    private bool _presented;
+    private readonly uint[] FramebufferAddressHistory = [1, 1];
 
     private sealed class PvrMessageQueue
     {
+        private readonly PvrRenderer _owner;
+        internal PvrMessageQueue(PvrRenderer owner) => _owner = owner;
         internal enum MessageType
         {
             NoMessage = -1,
@@ -46,7 +56,7 @@ internal static partial class PvrRenderer
         internal void Enqueue(MessageType type, PvrFramebufferInfo configuration = default)
         {
             var message = new Message(type, configuration);
-            if (HollyChip.GraphicsThreadedRendering)
+            if (_owner._module.ThreadedRendering)
             {
                 bool duplicate;
                 do
@@ -91,7 +101,7 @@ internal static partial class PvrRenderer
             }
             else
             {
-                global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsHostInputs.EnterHostFloatingPointMode();
+                _owner._module.HostInputs.EnterHostFloatingPointMode();
                 try
                 {
                     while (_queue.Count != 0)
@@ -100,7 +110,7 @@ internal static partial class PvrRenderer
                 }
                 finally
                 {
-                    global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsHostInputs.RestoreGuestFloatingPointMode();
+                    _owner._module.HostInputs.RestoreGuestFloatingPointMode();
                 }
             }
         }
@@ -175,7 +185,7 @@ internal static partial class PvrRenderer
             return message;
         }
 
-        private static bool Execute(Message message)
+        private bool Execute(Message message)
         {
             switch (message.Type)
             {
@@ -195,103 +205,103 @@ internal static partial class PvrRenderer
             }
         }
 
-        private static void Render()
+        private void Render()
         {
 #if FC_PROFILER
             using var profile = PvrRuntime.Profiler.Scope();
 #endif
 
-            TaContext? context = PowerVr2Ta.DequeueRender();
+            TaContext? context = _owner._module.RenderQueue.DequeueRender();
             if (context is null)
                 return;
 
-            PowerVr2Ta.SetTileClipping(context.Rend);
-            PvrTransformMatrix.GetScaledFramebufferSize(context.Rend, out int width, out int height);
+            PvrTaVertexParser.SetTileClipping(_owner.Backend!.Module, context.Rend);
+            PvrTransformMatrix.GetScaledFramebufferSize(_owner.Backend!.Module, _owner.Backend.DisplaySettings, context.Rend, out int width, out int height);
             context.Rend.FramebufferWidth = (uint)width;
             context.Rend.FramebufferHeight = (uint)height;
-            bool renderToScreen = !context.Rend.IsRtt && !HollyChip.GraphicsEmulateFramebuffer;
+            bool renderToScreen = !context.Rend.IsRtt && !_owner._module.EmulateFramebuffer;
             {
 #if FC_PROFILER
                 using var processProfile = PvrRuntime.Profiler.Scope("Renderer::Process");
 #endif
                 try
                 {
-                    Backend!.Process(context);
+                    _owner.Backend!.Process(context);
                 }
                 catch
                 {
-                    RenderEnd.Set();
-                    AllowRollback();
-                    PowerVr2Ta.FinishRender(context);
+                    _owner.RenderEnd.Set();
+                    _owner.AllowRollback();
+                    _owner._module.RenderQueue.FinishRender(context);
                     throw;
                 }
             }
 
             if (renderToScreen)
-                RenderEnd.Set();
-            AllowRollback();
+                _owner.RenderEnd.Set();
+            _owner.AllowRollback();
             {
 #if FC_PROFILER
                 using var renderProfile = PvrRuntime.Profiler.Scope("Renderer::Render");
 #endif
                 try
                 {
-                    Backend!.Render();
+                    _owner.Backend!.Render();
                 }
                 catch
                 {
                     if (!renderToScreen)
-                        RenderEnd.Set();
-                    PowerVr2Ta.FinishRender(context);
+                        _owner.RenderEnd.Set();
+                    _owner._module.RenderQueue.FinishRender(context);
                     throw;
                 }
             }
 
             if (!renderToScreen)
-                RenderEnd.Set();
-            else if (HollyChip.GraphicsDelayFrameSwapping && _framebufferWriteCurrent == PvrRegisters.FB_R_SOF1)
+                _owner.RenderEnd.Set();
+            else if (_owner._module.DelayFrameSwapping && _owner._framebufferWriteCurrent == _owner.Backend!.Module.Registers.FB_R_SOF1)
                 Present();
 
-            PowerVr2Ta.FinishRender(context);
+            _owner._module.RenderQueue.FinishRender(context);
         }
 
-        private static void RenderFramebuffer(in PvrFramebufferInfo configuration)
+        private void RenderFramebuffer(in PvrFramebufferInfo configuration)
         {
 #if FC_PROFILER
             using var profile = PvrRuntime.Profiler.Scope();
 #endif
-            Backend!.RenderFramebuffer(configuration);
+            _owner.Backend!.RenderFramebuffer(configuration);
         }
 
-        private static void Present()
+        private void Present()
         {
 #if FC_PROFILER
             using var profile = PvrRuntime.Profiler.Scope();
 #endif
 
-            if (Backend!.Present())
+            if (_owner.Backend!.Present())
             {
-                _presented = true;
-                if (!HollyChip.GraphicsThreadedRendering && !HollyChip.GraphicsVblankPacing && HollyChip.GraphicsIsFrameSyncActive?.Invoke() != true)
-                    PvrRuntime.StopCpu();
+                _owner._presented = true;
+                if (!_owner._module.ThreadedRendering && !_owner._module.VblankPacing && _owner._module.IsFrameSyncActive?.Invoke() != true)
+                    _owner._module.StopCpu();
             }
         }
     }
 
-    private static readonly PvrMessageQueue MessageQueue = new();
+    private readonly PvrMessageQueue MessageQueue;
 
-    internal static void WakeRenderConsumer() => MessageQueue.WakeConsumer();
+    internal void WakeRenderConsumer() => MessageQueue.WakeConsumer();
 
-    internal static void RenderUntilProducerStops(Func<bool> producerStopped) =>
+    internal void RenderUntilProducerStops(Func<bool> producerStopped) =>
         MessageQueue.ExecuteUntilProducerStops(producerStopped);
 
-    internal static partial bool SingleFrame(in bool enabled)
+    internal partial bool SingleFrame(in bool enabled)
     {
 #if FC_PROFILER
         using var profile = PvrRuntime.Profiler.Scope();
 #endif
 
-        int timeout = PvrRegisters.SPG_CONTROL.IsPAL() ? 23 : 20;
+        int timeout = _module.Registers.SPG_CONTROL.IsPAL() ? 23 : 20;
         _presented = false;
         while (enabled && !_presented)
         {
@@ -301,112 +311,15 @@ internal static partial class PvrRenderer
         return true;
     }
 
-    private sealed class SwapIntervalDetector : IDisposable
-    {
-        private int _lastInterval;
-        private int _stable;
-        private int _unstable;
-        private int _currentInterval;
-        private ulong _lastRender;
-        private ulong _renderInterval;
-        private float _averageRenderInterval;
-        private int _renders;
-        private int _rendersFullSpeed;
-
-        internal SwapIntervalDetector()
-        {
-            PvrRuntime.Events.Listen(PvrEvent.LoadState, OnEvent, this);
-            Reset();
-        }
-
-        public void Dispose() => PvrRuntime.Events.Unlisten(PvrEvent.LoadState, OnEvent, this);
-
-        internal void Render()
-        {
-            ulong now = global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsClockCycles();
-            if (_lastRender != 0)
-                _renderInterval = now - _lastRender;
-            _lastRender = now;
-            _renders++;
-        }
-
-        internal void Vblank()
-        {
-            _averageRenderInterval = 0.1f * _renderInterval + 0.9f * _averageRenderInterval;
-            if (_renders != 0)
-            {
-                _renders = 0;
-                _rendersFullSpeed++;
-                if (_rendersFullSpeed >= 3)
-                {
-                    _lastInterval = 1;
-                    _currentInterval = 1;
-                    return;
-                }
-            }
-            else
-                _rendersFullSpeed = 0;
-
-            float vblankPerRender = _averageRenderInterval / (PvrRegisters.SPG_CONTROL.IsPAL() ? 4_000_000 : 3_333_400);
-            int interval = (int)MathF.Round(vblankPerRender, MidpointRounding.AwayFromZero);
-            float fraction = MathF.Abs(vblankPerRender - interval);
-            if ((interval == 2 && fraction <= .05f) || (interval == 1 && fraction <= .2f))
-            {
-                if (_lastInterval == interval)
-                {
-                    if (++_stable >= 10)
-                        _currentInterval = Math.Min(_lastInterval, 2);
-                    _unstable = 0;
-                }
-                else
-                {
-                    _stable = 0;
-                    _lastInterval = interval;
-                    _unstable++;
-                }
-            }
-            else
-            {
-                _stable = 0;
-                _unstable++;
-            }
-            if (_unstable >= 30 && vblankPerRender < 2f)
-                _currentInterval = 1;
-        }
-
-        internal int SwapInterval() => _currentInterval;
-
-        internal void Reset()
-        {
-            _lastInterval = 1;
-            _stable = 0;
-            _unstable = 0;
-            _currentInterval = 1;
-
-            _lastRender = 0;
-            _renderInterval = 0;
-            _averageRenderInterval = 0f;
-            _renders = 0;
-            _rendersFullSpeed = 0;
-        }
-
-        private static void OnEvent(PvrEvent @event, object argument)
-        {
-            var self = (SwapIntervalDetector)argument;
-            self._lastRender = 0;
-            self._lastInterval = 1;
-        }
-    }
-
-    private static readonly SwapIntervalDetector IntervalDetector = new();
 
 
-    private static void CreateRenderer()
+
+    private void CreateRenderer()
     {
 #if PVR_NO_RENDERER
-        Backend = new PvrNoRenderer();
+        Backend = new PvrNoRenderer(_module, new PvrDisplaySettings());
 #else
-        switch (HollyChip.GraphicsRendererType)
+        switch (_module.RendererType)
         {
 #if PVR_USE_OPENGL
             default:
@@ -442,25 +355,47 @@ internal static partial class PvrRenderer
 #endif
     }
 
-    internal static partial bool Init()
+    internal partial bool Init()
     {
-        _rendererEnabled = true;
         if (Backend is null)
             CreateRenderer();
-        bool success = Backend is not null && Backend.Init();
+        return InitializeBackend(ref Backend, Backend?.Module ?? _module, Backend?.DisplaySettings ?? new PvrDisplaySettings());
+    }
+
+    internal bool Init(PvrGraphicsContext context)
+    {
+        bool selected = ReferenceEquals(Backend, context.Renderer);
+        try
+        {
+            return InitializeBackend(ref context.Renderer, context.Module, context.DisplaySettings);
+        }
+        finally
+        {
+            if (selected)
+                Backend = context.Renderer;
+        }
+    }
+
+    private bool InitializeBackend(ref PvrRenderBackend? renderer, PvrGraphicsModule module, PvrDisplaySettings displaySettings)
+    {
+        _rendererEnabled = true;
+        bool success = renderer is not null && renderer.Init();
         if (!success)
         {
-            Backend?.Dispose();
-            Backend = new PvrNoRenderer();
-            Backend.Init();
+            renderer?.Dispose();
+            renderer = new PvrNoRenderer(module, displaySettings);
+            renderer.Init();
         }
         return success;
     }
 
-    internal static partial void Term()
+    internal partial void Term() => Term(Backend);
+
+    internal void Term(PvrRenderBackend? renderer)
     {
-        CancelEmulationWait();
-        if (Backend is { } renderer)
+        if (ReferenceEquals(Backend, renderer))
+            CancelEmulationWait();
+        if (renderer is not null)
         {
             try
             {
@@ -474,15 +409,16 @@ internal static partial class PvrRenderer
                 }
                 finally
                 {
-                    Backend = null;
+                    if (ReferenceEquals(Backend, renderer))
+                        Backend = null;
                 }
             }
         }
     }
 
-    internal static partial void Reset()
+    internal partial void Reset()
     {
-        PowerVr2Ta.FinishRender(PowerVr2Ta.DequeueRender());
+        _module.RenderQueue.FinishRender(_module.RenderQueue.DequeueRender());
         _renderCalled = false;
         _renderPending = false;
         FrameCount = 1;
@@ -491,26 +427,26 @@ internal static partial class PvrRenderer
         _rendererEnabled = true;
         FramebufferAddressHistory[0] = 1;
         FramebufferAddressHistory[1] = 1;
-        IntervalDetector.Reset();
+        Backend?.SwapIntervals.Reset();
     }
 
-    internal static unsafe partial void StartRender()
+    internal unsafe partial void StartRender()
     {
         _renderCalled = true;
         _renderPending = false;
 
         TaContext? context = null;
         uint* addresses = stackalloc uint[10];
-        int count = PowerVr2Ta.GetTaContextAddresses(addresses);
+        int count = PvrTaVertexParser.GetTaContextAddresses(_module, addresses);
         if (count > 0)
         {
-            context = PowerVr2Ta.TaContextPop(addresses[0]);
+            context = _module.Contexts.TaContextPop(addresses[0]);
             if (context is not null)
             {
                 TaContext linked = context;
                 for (int i = 1; i < count; i++)
                 {
-                    linked.NextContext = PowerVr2Ta.TaContextPop(addresses[i]);
+                    linked.NextContext = _module.Contexts.TaContextPop(addresses[i]);
                     if (linked.NextContext is not null)
                         linked = linked.NextContext;
                     else
@@ -523,114 +459,114 @@ internal static partial class PvrRenderer
         else
             Trace.TraceInformation("rend_start_render: No context not found");
 
-        PvrScanGenerator.ScheduleRenderDone(context);
+        _module.ScanGenerator.ScheduleRenderDone(context);
 
         if (context is null)
             return;
 
-        PowerVr2Ta.FillBgp(context);
+        _module.Parser.FillBgp(_module, context);
 
-        context.Rend.IsRtt = (PvrRegisters.FB_W_SOF1 & 0x1000000) != 0;
-        context.Rend.FbWSof1 = PvrRegisters.FB_W_SOF1;
-        context.Rend.FbWCtrl.full = PvrRegisters.FB_W_CTRL.full;
+        context.Rend.IsRtt = (_module.Registers.FB_W_SOF1 & 0x1000000) != 0;
+        context.Rend.FbWSof1 = _module.Registers.FB_W_SOF1;
+        context.Rend.FbWCtrl.full = _module.Registers.FB_W_CTRL.full;
 
-        context.Rend.GlobClip.X = ((int)PvrRegisters.TA_GLOB_TILE_CLIP.tile_x_num + 1) * 32;
-        context.Rend.GlobClip.Y = ((int)PvrRegisters.TA_GLOB_TILE_CLIP.tile_y_num + 1) * 32;
-        context.Rend.ScalerCtl = PvrRegisters.SCALER_CTL;
-        context.Rend.FbClip.Origin.X = (int)PvrRegisters.FB_X_CLIP.min;
-        context.Rend.FbClip.Origin.Y = (int)PvrRegisters.FB_Y_CLIP.min;
-        context.Rend.FbClip.Size.X = (int)(PvrRegisters.FB_X_CLIP.max - PvrRegisters.FB_X_CLIP.min + 1);
-        context.Rend.FbClip.Size.Y = (int)(PvrRegisters.FB_Y_CLIP.max - PvrRegisters.FB_Y_CLIP.min + 1);
-        context.Rend.FbWLineStride = PvrRegisters.FB_W_LINESTRIDE.stride;
+        context.Rend.GlobClip.X = ((int)_module.Registers.TA_GLOB_TILE_CLIP.tile_x_num + 1) * 32;
+        context.Rend.GlobClip.Y = ((int)_module.Registers.TA_GLOB_TILE_CLIP.tile_y_num + 1) * 32;
+        context.Rend.ScalerCtl = _module.Registers.SCALER_CTL;
+        context.Rend.FbClip.Origin.X = (int)_module.Registers.FB_X_CLIP.min;
+        context.Rend.FbClip.Origin.Y = (int)_module.Registers.FB_Y_CLIP.min;
+        context.Rend.FbClip.Size.X = (int)(_module.Registers.FB_X_CLIP.max - _module.Registers.FB_X_CLIP.min + 1);
+        context.Rend.FbClip.Size.Y = (int)(_module.Registers.FB_Y_CLIP.max - _module.Registers.FB_Y_CLIP.min + 1);
+        context.Rend.FbWLineStride = _module.Registers.FB_W_LINESTRIDE.stride;
 
-        context.Rend.FogClampMin = PvrRegisters.FOG_CLAMP_MIN;
-        context.Rend.FogClampMax = PvrRegisters.FOG_CLAMP_MAX;
+        context.Rend.FogClampMin = _module.Registers.FOG_CLAMP_MIN;
+        context.Rend.FogClampMax = _module.Registers.FOG_CLAMP_MAX;
 
         if (!context.Rend.IsRtt)
         {
-            if (PvrRegisters.FB_W_SOF1 != FramebufferAddressHistory[0]
-                && PvrRegisters.FB_W_SOF1 != FramebufferAddressHistory[1])
+            if (_module.Registers.FB_W_SOF1 != FramebufferAddressHistory[0]
+                && _module.Registers.FB_W_SOF1 != FramebufferAddressHistory[1])
             {
                 context.Rend.ClearFramebuffer = true;
                 FramebufferAddressHistory[0] = FramebufferAddressHistory[1];
-                FramebufferAddressHistory[1] = PvrRegisters.FB_W_SOF1;
+                FramebufferAddressHistory[1] = _module.Registers.FB_W_SOF1;
             }
             else
                 context.Rend.ClearFramebuffer = false;
-            HollyChip.GraphicsNotifyFrameEnd?.Invoke();
-            IntervalDetector.Render();
-            if (!HollyChip.GraphicsEmulateFramebuffer)
-                context.Rend.SwapInterval = IntervalDetector.SwapInterval();
+            _module.NotifyFrameEnd?.Invoke();
+            Backend?.SwapIntervals.Render();
+            if (!_module.EmulateFramebuffer)
+                context.Rend.SwapInterval = Backend?.SwapIntervals.SwapInterval() ?? 1;
             else
                 context.Rend.SwapInterval = 1;
         }
 
-        if (PowerVr2Ta.QueueRender(context))
+        if (_module.RenderQueue.QueueRender(context))
         {
-            PvrTextureConversion.UpdatePalette();
+            PvrTextureConversion.UpdatePalette(_module);
             _renderPending = true;
             MessageQueue.Enqueue(PvrMessageQueue.MessageType.Render);
-            if (!HollyChip.GraphicsDelayFrameSwapping && !context.Rend.IsRtt && !HollyChip.GraphicsEmulateFramebuffer)
+            if (!_module.DelayFrameSwapping && !context.Rend.IsRtt && !_module.EmulateFramebuffer)
                 MessageQueue.Enqueue(PvrMessageQueue.MessageType.Present);
         }
     }
 
-    internal static partial int EndRender(int tag, int cycles, int jitter, nint argument)
+    internal partial int EndRender(int tag, int cycles, int jitter, nint argument)
     {
-        if (global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsIsNaomi2)
+        if (_module.IsGeometryEnabled)
         {
-            PvrRuntime.RaiseInterrupt(PvrInterrupt.RenderDone, secondary: true);
-            PvrRuntime.RaiseInterrupt(PvrInterrupt.RenderDoneIsp, secondary: true);
-            PvrRuntime.RaiseInterrupt(PvrInterrupt.RenderDoneVd, secondary: true);
+            _module.RaiseInterrupt(PvrInterrupt.RenderDone, secondary: true);
+            _module.RaiseInterrupt(PvrInterrupt.RenderDoneIsp, secondary: true);
+            _module.RaiseInterrupt(PvrInterrupt.RenderDoneVd, secondary: true);
         }
         else
         {
-            PvrRuntime.RaiseInterrupt(PvrInterrupt.RenderDone);
-            PvrRuntime.RaiseInterrupt(PvrInterrupt.RenderDoneIsp);
-            PvrRuntime.RaiseInterrupt(PvrInterrupt.RenderDoneVd);
+            _module.RaiseInterrupt(PvrInterrupt.RenderDone);
+            _module.RaiseInterrupt(PvrInterrupt.RenderDoneIsp);
+            _module.RaiseInterrupt(PvrInterrupt.RenderDoneVd);
         }
-        if (_renderPending && HollyChip.GraphicsThreadedRendering)
+        if (_renderPending && _module.ThreadedRendering)
             RenderEnd.Wait();
 
         return 0;
     }
 
-    internal static partial void Vblank()
+    internal partial void Vblank()
     {
-        if (HollyChip.GraphicsEmulateFramebuffer
-            || (!_renderCalled && FramebufferDirty && PvrRegisters.FB_R_CTRL.fb_enable != 0))
+        if (_module.EmulateFramebuffer
+            || (!_renderCalled && FramebufferDirty && _module.Registers.FB_R_CTRL.fb_enable != 0))
         {
             if (IsEnabled())
             {
                 PvrFramebufferInfo info = default;
-                info.Update();
+                info.Update(_module);
                 MessageQueue.Enqueue(PvrMessageQueue.MessageType.RenderFramebuffer, info);
                 MessageQueue.Enqueue(PvrMessageQueue.MessageType.Present);
-                if (!HollyChip.GraphicsEmulateFramebuffer)
+                if (!_module.EmulateFramebuffer)
                     Debug.WriteLine("Direct framebuffer write detected");
             }
             FramebufferDirty = false;
         }
         _renderCalled = false;
         CheckFramebufferWrite();
-        PvrRuntime.Vblank();
-        IntervalDetector.Vblank();
+        _module.NotifyVblank();
+        Backend?.SwapIntervals.Vblank();
     }
 
-    internal static partial void CheckFramebufferWrite()
+    internal partial void CheckFramebufferWrite()
     {
-        uint size = (PvrRegisters.FB_R_SIZE.fb_y_size + 1)
-            * (PvrRegisters.FB_R_SIZE.fb_x_size + PvrRegisters.FB_R_SIZE.fb_modulus) * 4;
-        FramebufferWatchStart = (PvrRegisters.SPG_CONTROL.interlace != 0
-            ? PvrRegisters.FB_R_SOF2 : PvrRegisters.FB_R_SOF1) & PvrMemory.VramMask;
+        uint size = (_module.Registers.FB_R_SIZE.fb_y_size + 1)
+            * (_module.Registers.FB_R_SIZE.fb_x_size + _module.Registers.FB_R_SIZE.fb_modulus) * 4;
+        FramebufferWatchStart = (_module.Registers.SPG_CONTROL.interlace != 0
+            ? _module.Registers.FB_R_SOF2 : _module.Registers.FB_R_SOF1) & _module.VramMask;
         FramebufferWatchEnd = FramebufferWatchStart + size;
     }
 
-    internal static partial void CancelEmulationWait()
+    internal partial void CancelEmulationWait()
     {
-        if (HollyChip.GraphicsThreadedRendering)
+        if (_module.ThreadedRendering)
         {
-            PowerVr2Ta.FinishRender(null);
+            _module.RenderQueue.FinishRender(null);
             RenderEnd.Set();
             AllowRollback();
             MessageQueue.CancelEnqueue();
@@ -638,34 +574,34 @@ internal static partial class PvrRenderer
         }
     }
 
-    internal static partial void SetFramebufferWriteAddress(uint framebufferWriteStart)
+    internal partial void SetFramebufferWriteAddress(uint framebufferWriteStart)
     {
         if ((framebufferWriteStart & 0x1000000) != 0)
             return;
         _framebufferWriteCurrent = framebufferWriteStart;
     }
 
-    internal static partial void SwapFrame(uint framebufferReadStart)
+    internal partial void SwapFrame(uint framebufferReadStart)
     {
-        if (!HollyChip.GraphicsEmulateFramebuffer && framebufferReadStart == _framebufferWriteCurrent && IsEnabled())
+        if (!_module.EmulateFramebuffer && framebufferReadStart == _framebufferWriteCurrent && IsEnabled())
             MessageQueue.Enqueue(PvrMessageQueue.MessageType.Present);
     }
 
-    internal static partial void DisableRollback() => VramRollback.Reset();
+    internal partial void DisableRollback() => VramRollback.Reset();
 
-    internal static partial void AllowRollback() => VramRollback.Set();
+    internal partial void AllowRollback() => VramRollback.Set();
 
-    internal static partial void StartRollback()
+    internal partial void StartRollback()
     {
-        if (HollyChip.GraphicsThreadedRendering)
+        if (_module.ThreadedRendering)
             VramRollback.Wait();
     }
 
-    internal static partial void Enable(bool enabled) => _rendererEnabled = enabled;
+    internal partial void Enable(bool enabled) => _rendererEnabled = enabled;
 
-    internal static partial bool IsEnabled() => _rendererEnabled;
+    internal partial bool IsEnabled() => _rendererEnabled;
 
-    internal static partial void Serialize(BinaryWriter serializer)
+    internal partial void Serialize(BinaryWriter serializer)
     {
         serializer.Write(_framebufferWriteCurrent);
         serializer.Write(_renderCalled);
@@ -674,7 +610,7 @@ internal static partial class PvrRenderer
         serializer.Write(FramebufferWatchEnd);
     }
 
-    internal static partial void Deserialize(BinaryReader deserializer, int version)
+    internal partial void Deserialize(BinaryReader deserializer, int version)
     {
         _framebufferWriteCurrent = deserializer.ReadUInt32();
         if (version >= 20)
@@ -732,3 +668,104 @@ internal static partial class PvrRenderer
         }
     }
 }
+
+internal sealed class PvrSwapIntervalDetector : IDisposable
+    {
+        private readonly PvrEventManager _events;
+        private readonly PvrGraphicsModule _module;
+        private int _lastInterval;
+        private int _stable;
+        private int _unstable;
+        private int _currentInterval;
+        private ulong _lastRender;
+        private ulong _renderInterval;
+        private float _averageRenderInterval;
+        private int _renders;
+        private int _rendersFullSpeed;
+
+        internal PvrSwapIntervalDetector(PvrGraphicsModule module)
+        {
+            _module = module;
+            _events = module.Events;
+            _events.Listen(PvrEvent.LoadState, OnEvent, this);
+            Reset();
+        }
+
+        public void Dispose() => _events.Unlisten(PvrEvent.LoadState, OnEvent, this);
+
+        internal void Render()
+        {
+            ulong now = _module.ReadClockCycles();
+            if (_lastRender != 0)
+                _renderInterval = now - _lastRender;
+            _lastRender = now;
+            _renders++;
+        }
+
+        internal void Vblank()
+        {
+            _averageRenderInterval = 0.1f * _renderInterval + 0.9f * _averageRenderInterval;
+            if (_renders != 0)
+            {
+                _renders = 0;
+                _rendersFullSpeed++;
+                if (_rendersFullSpeed >= 3)
+                {
+                    _lastInterval = 1;
+                    _currentInterval = 1;
+                    return;
+                }
+            }
+            else
+                _rendersFullSpeed = 0;
+
+            float vblankPerRender = _averageRenderInterval / (_module.Registers.SPG_CONTROL.IsPAL() ? 4_000_000 : 3_333_400);
+            int interval = (int)MathF.Round(vblankPerRender, MidpointRounding.AwayFromZero);
+            float fraction = MathF.Abs(vblankPerRender - interval);
+            if ((interval == 2 && fraction <= .05f) || (interval == 1 && fraction <= .2f))
+            {
+                if (_lastInterval == interval)
+                {
+                    if (++_stable >= 10)
+                        _currentInterval = Math.Min(_lastInterval, 2);
+                    _unstable = 0;
+                }
+                else
+                {
+                    _stable = 0;
+                    _lastInterval = interval;
+                    _unstable++;
+                }
+            }
+            else
+            {
+                _stable = 0;
+                _unstable++;
+            }
+            if (_unstable >= 30 && vblankPerRender < 2f)
+                _currentInterval = 1;
+        }
+
+        internal int SwapInterval() => _currentInterval;
+
+        internal void Reset()
+        {
+            _lastInterval = 1;
+            _stable = 0;
+            _unstable = 0;
+            _currentInterval = 1;
+
+            _lastRender = 0;
+            _renderInterval = 0;
+            _averageRenderInterval = 0f;
+            _renders = 0;
+            _rendersFullSpeed = 0;
+        }
+
+        private static void OnEvent(PvrEvent @event, object argument)
+        {
+            var self = (PvrSwapIntervalDetector)argument;
+            self._lastRender = 0;
+            self._lastInterval = 1;
+        }
+    }

@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-internal static unsafe partial class AicaDsp
+internal sealed unsafe partial class AicaDsp
 {
     internal static ushort Pack(int value)
     {

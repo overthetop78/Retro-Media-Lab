@@ -74,7 +74,8 @@ internal sealed unsafe class HollyTestHost : IHollyHost, IHollyCpuDma
     public void ResetSystemPorts(bool hard) { }
     public void TerminateSystemPorts() { }
     public void BindSoundInterrupt(Action<bool>? callback) => SoundInterrupt = callback;
-    public void BindExternalInterrupts(Action<HollyInterruptId, bool, bool>? callback, Action? inputLatch, Action? vblankOut) => ExternalInterrupt = callback;
+    public void BindExternalInterrupts(Action<HollyInterruptId, bool, bool>? callback) => ExternalInterrupt = callback;
+    public void NotifyGraphicsVblank() { }
     public void SynchronizeExternalInterrupts() { }
     public void BindChannel2Service(ChipSchedulerCallback? service) => Channel2Service = service;
 }
@@ -82,9 +83,6 @@ internal sealed unsafe class HollyTestHost : IHollyHost, IHollyCpuDma
 internal sealed unsafe class HollyTestGraphics : IHollyPvrDevice
 {
     internal List<byte> SortData { get; } = [];
-    internal uint[]? Modes { get; private set; }
-    public void BindTextureAccessModes(uint[] registers, int firstRegister) => Modes = registers;
-    public void UnbindTextureAccessModes(uint[] registers) { if (ReferenceEquals(Modes, registers)) Modes = null; }
     public void WriteTa(uint address, MemoryBurst32* data, uint count) { }
     public void SubmitSort(MemoryBurst32* data, uint count) =>
         SortData.AddRange(new ReadOnlySpan<byte>(data, checked((int)count * sizeof(MemoryBurst32))).ToArray());

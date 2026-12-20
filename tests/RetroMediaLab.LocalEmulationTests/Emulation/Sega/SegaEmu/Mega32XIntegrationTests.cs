@@ -37,7 +37,7 @@ public sealed class Mega32XIntegrationTests
             Assert.True(polling[0]);
             Assert.Equal(0x1234u, core.R[1]);
             Assert.Equal(0x06000204u, core.ProgramCounter);
-            byte[] context = new byte[RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.CpuBus>.ContextSize];
+            byte[] context = new byte[RetroMediaLab.Chips.CPU.Hitachi.SH2.Common.Sh2<RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.CpuBus>.ContextSize];
             core.SaveContext(context);
             Assert.Equal(0, BinaryPrimitives.ReadInt32LittleEndian(context.AsSpan(100)));
             adapter.Master.Write16(0x06000400, 0x5678);

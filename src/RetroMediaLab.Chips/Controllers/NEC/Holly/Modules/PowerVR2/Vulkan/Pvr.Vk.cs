@@ -19,64 +19,66 @@ internal sealed class PvrVulkanException(Result result, string operation)
 
 internal static unsafe class PvrVk
 {
+    private static readonly object LoaderGate = new();
+    private static int _loaderUsers;
     private static nint _loader;
     private static Vk? _api;
-    private static VkInstance _instance;
-    private static KhrSurface? _surfaceApi;
-    private static KhrSwapchain? _swapchainApi;
 
     internal static Vk Api => _api!;
-    internal static KhrSwapchain SwapchainApi => _swapchainApi!;
     internal static nint GetInstanceProcAddrPointer { get; private set; }
     internal static nint GetDeviceProcAddrPointer { get; private set; }
 
     internal static bool LoadInstanceProcAddress()
     {
-        if (_api is not null)
-            return true;
-        if (!NativeLibrary.TryLoad("vulkan-1.dll", out _loader))
-            return false;
-
-        bool loaded = false;
-        try
+        lock (LoaderGate)
         {
-            GetInstanceProcAddrPointer = NativeLibrary.GetExport(_loader, "vkGetInstanceProcAddr");
-            NativeLibrary.TryGetExport(_loader, "vkGetDeviceProcAddr", out nint deviceProc);
-            GetDeviceProcAddrPointer = deviceProc;
-            _api = Vk.GetApi();
-            loaded = true;
-            return true;
-        }
-        catch (EntryPointNotFoundException)
-        {
-            return false;
-        }
-        finally
-        {
-            if (!loaded)
-                Release();
+            if (_api is not null)
+            {
+                _loaderUsers++;
+                return true;
+            }
+            if (!NativeLibrary.TryLoad("vulkan-1.dll", out _loader))
+                return false;
+    
+            bool loaded = false;
+            try
+            {
+                GetInstanceProcAddrPointer = NativeLibrary.GetExport(_loader, "vkGetInstanceProcAddr");
+                NativeLibrary.TryGetExport(_loader, "vkGetDeviceProcAddr", out nint deviceProc);
+                GetDeviceProcAddrPointer = deviceProc;
+                _api = Vk.GetApi();
+                _loaderUsers = 1;
+                loaded = true;
+                return true;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                return false;
+            }
+            finally
+            {
+                if (!loaded)
+                    ReleaseCore();
+            }
         }
     }
 
     internal static void Release()
     {
+        lock (LoaderGate)
+        {
+            if (_loaderUsers == 0)
+                return;
+            if (--_loaderUsers == 0)
+                ReleaseCore();
+        }
+    }
+
+    private static void ReleaseCore()
+    {
         try
         {
-            try
-            {
-                _swapchainApi?.Dispose();
-            }
-            finally
-            {
-                try
-                {
-                    _surfaceApi?.Dispose();
-                }
-                finally
-                {
-                    _api?.Dispose();
-                }
-            }
+            _api?.Dispose();
         }
         finally
         {
@@ -84,9 +86,6 @@ internal static unsafe class PvrVk
                 NativeLibrary.Free(_loader);
             _loader = 0;
             _api = null;
-            _swapchainApi = null;
-            _surfaceApi = null;
-            _instance = default;
             GetInstanceProcAddrPointer = 0;
             GetDeviceProcAddrPointer = 0;
         }
@@ -149,11 +148,11 @@ internal static unsafe class PvrVk
         }
     }
 
-    internal static void InitInstance(VkInstance instance)
+    internal static KhrSurface InitInstance(VkInstance instance)
     {
-        _instance = instance;
-        if (!Api.TryGetInstanceExtension(instance, out _surfaceApi))
+        if (!Api.TryGetInstanceExtension(instance, out KhrSurface? surfaceApi) || surfaceApi is null)
             throw new PvrVulkanException(Result.ErrorExtensionNotPresent, "VK_KHR_surface");
+        return surfaceApi;
     }
 
     internal static PvrVulkanDevice CreateDeviceUnique(
@@ -176,12 +175,6 @@ internal static unsafe class PvrVk
             ResultCheck(Api.CreateDevice(physicalDevice, &info, null, out Device device), "CreateDevice");
             return new(device);
         }
-    }
-
-    internal static void InitDevice(PvrVulkanDevice device)
-    {
-        if (!Api.TryGetDeviceExtension(_instance, device.Handle, out _swapchainApi))
-            throw new PvrVulkanException(Result.ErrorExtensionNotPresent, "VK_KHR_swapchain");
     }
 
     internal static PhysicalDevice[] EnumeratePhysicalDevices(VkInstance instance)
@@ -240,7 +233,7 @@ internal static unsafe class PvrVk
         return names;
     }
 
-    internal static PvrVulkanOwned<SurfaceKHR> CreateWin32SurfaceUnique(VkInstance instance, nint module, nint window)
+    internal static PvrVulkanOwned<SurfaceKHR> CreateWin32SurfaceUnique(KhrSurface surfaceApi, VkInstance instance, nint module, nint window)
     {
         if (!Api.TryGetInstanceExtension(instance, out KhrWin32Surface? win32) || win32 is null)
             throw new PvrVulkanException(Result.ErrorExtensionNotPresent, "VK_KHR_win32_surface");
@@ -254,36 +247,36 @@ internal static unsafe class PvrVk
                 Hwnd = window
             };
             ResultCheck(win32.CreateWin32Surface(instance, &info, null, out SurfaceKHR surface), "CreateWin32Surface");
-            return new(surface, value => DestroySurface(instance, value));
+            return new(surface, value => DestroySurface(surfaceApi, instance, value));
         }
     }
 
-    internal static void DestroySurface(VkInstance instance, SurfaceKHR surface)
-        => _surfaceApi!.DestroySurface(instance, surface, null);
+    internal static void DestroySurface(KhrSurface surfaceApi, VkInstance instance, SurfaceKHR surface)
+        => surfaceApi.DestroySurface(instance, surface, null);
 
-    internal static bool GetSurfaceSupport(PhysicalDevice device, uint family, SurfaceKHR surface)
+    internal static bool GetSurfaceSupport(KhrSurface surfaceApi, PhysicalDevice device, uint family, SurfaceKHR surface)
     {
-        ResultCheck(_surfaceApi!.GetPhysicalDeviceSurfaceSupport(device, family, surface, out Bool32 value), "GetSurfaceSupport");
+        ResultCheck(surfaceApi.GetPhysicalDeviceSurfaceSupport(device, family, surface, out Bool32 value), "GetSurfaceSupport");
         return value;
     }
 
-    internal static SurfaceCapabilitiesKHR GetSurfaceCapabilities(PhysicalDevice device, SurfaceKHR surface)
+    internal static SurfaceCapabilitiesKHR GetSurfaceCapabilities(KhrSurface surfaceApi, PhysicalDevice device, SurfaceKHR surface)
     {
-        ResultCheck(_surfaceApi!.GetPhysicalDeviceSurfaceCapabilities(device, surface, out SurfaceCapabilitiesKHR value), "GetSurfaceCapabilities");
+        ResultCheck(surfaceApi.GetPhysicalDeviceSurfaceCapabilities(device, surface, out SurfaceCapabilitiesKHR value), "GetSurfaceCapabilities");
         return value;
     }
 
-    internal static SurfaceFormatKHR[] GetSurfaceFormats(PhysicalDevice device, SurfaceKHR surface)
+    internal static SurfaceFormatKHR[] GetSurfaceFormats(KhrSurface surfaceApi, PhysicalDevice device, SurfaceKHR surface)
     {
         uint count = 0;
         SurfaceFormatKHR[] values;
         Result result;
         do
         {
-            ResultCheck(_surfaceApi!.GetPhysicalDeviceSurfaceFormats(device, surface, &count, null), "GetSurfaceFormats");
+            ResultCheck(surfaceApi.GetPhysicalDeviceSurfaceFormats(device, surface, &count, null), "GetSurfaceFormats");
             values = new SurfaceFormatKHR[count];
             fixed (SurfaceFormatKHR* output = values)
-                result = _surfaceApi.GetPhysicalDeviceSurfaceFormats(device, surface, &count, output);
+                result = surfaceApi.GetPhysicalDeviceSurfaceFormats(device, surface, &count, output);
         }
         while (result == Result.Incomplete);
 
@@ -293,17 +286,17 @@ internal static unsafe class PvrVk
         return values;
     }
 
-    internal static PresentModeKHR[] GetSurfacePresentModes(PhysicalDevice device, SurfaceKHR surface)
+    internal static PresentModeKHR[] GetSurfacePresentModes(KhrSurface surfaceApi, PhysicalDevice device, SurfaceKHR surface)
     {
         uint count = 0;
         PresentModeKHR[] values;
         Result result;
         do
         {
-            ResultCheck(_surfaceApi!.GetPhysicalDeviceSurfacePresentModes(device, surface, &count, null), "GetSurfacePresentModes");
+            ResultCheck(surfaceApi.GetPhysicalDeviceSurfacePresentModes(device, surface, &count, null), "GetSurfacePresentModes");
             values = new PresentModeKHR[count];
             fixed (PresentModeKHR* output = values)
-                result = _surfaceApi.GetPhysicalDeviceSurfacePresentModes(device, surface, &count, output);
+                result = surfaceApi.GetPhysicalDeviceSurfacePresentModes(device, surface, &count, output);
         }
         while (result == Result.Incomplete);
 
@@ -412,15 +405,15 @@ internal static unsafe class PvrVk
         });
     }
 
-    internal static void BeginDebugUtilsLabel(CommandBuffer buffer, string name, ReadOnlySpan<float> color)
-        => DebugLabel(buffer, name, color, "vkCmdBeginDebugUtilsLabelEXT");
+    internal static void BeginDebugUtilsLabel(VkInstance instance, CommandBuffer buffer, string name, ReadOnlySpan<float> color)
+        => DebugLabel(instance, buffer, name, color, "vkCmdBeginDebugUtilsLabelEXT");
 
-    internal static void InsertDebugUtilsLabel(CommandBuffer buffer, string name, ReadOnlySpan<float> color)
-        => DebugLabel(buffer, name, color, "vkCmdInsertDebugUtilsLabelEXT");
+    internal static void InsertDebugUtilsLabel(VkInstance instance, CommandBuffer buffer, string name, ReadOnlySpan<float> color)
+        => DebugLabel(instance, buffer, name, color, "vkCmdInsertDebugUtilsLabelEXT");
 
-    private static void DebugLabel(CommandBuffer buffer, string name, ReadOnlySpan<float> color, string functionName)
+    private static void DebugLabel(VkInstance instance, CommandBuffer buffer, string name, ReadOnlySpan<float> color, string functionName)
     {
-        var call = (delegate* unmanaged<CommandBuffer, DebugUtilsLabelEXT*, void>)GetInstanceProcAddr(_instance, functionName);
+        var call = (delegate* unmanaged<CommandBuffer, DebugUtilsLabelEXT*, void>)GetInstanceProcAddr(instance, functionName);
         if (call == null)
             return;
         using var names = new Utf8Names([name]);
@@ -430,14 +423,14 @@ internal static unsafe class PvrVk
         call(buffer, &label);
     }
 
-    internal static void EndDebugUtilsLabel(CommandBuffer buffer)
+    internal static void EndDebugUtilsLabel(VkInstance instance, CommandBuffer buffer)
     {
-        var end = (delegate* unmanaged<CommandBuffer, void>)GetInstanceProcAddr(_instance, "vkCmdEndDebugUtilsLabelEXT");
+        var end = (delegate* unmanaged<CommandBuffer, void>)GetInstanceProcAddr(instance, "vkCmdEndDebugUtilsLabelEXT");
         if (end != null)
             end(buffer);
     }
 
-    internal static void SetDebugUtilsObjectName<T>(PvrVulkanDevice device, T handle, string name) where T : unmanaged
+    internal static void SetDebugUtilsObjectName<T>(VkInstance instance, PvrVulkanDevice device, T handle, string name) where T : unmanaged
     {
         ObjectType kind = handle switch
         {
@@ -455,7 +448,7 @@ internal static unsafe class PvrVk
             return;
 
         var setName = (delegate* unmanaged<Device, DebugUtilsObjectNameInfoEXT*, Result>)
-            GetInstanceProcAddr(_instance, "vkSetDebugUtilsObjectNameEXT");
+            GetInstanceProcAddr(instance, "vkSetDebugUtilsObjectNameEXT");
         if (setName == null)
             return;
         using var names = new Utf8Names([name]);

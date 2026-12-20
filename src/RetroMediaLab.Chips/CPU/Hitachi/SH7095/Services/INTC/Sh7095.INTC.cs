@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -8,7 +8,7 @@ public sealed partial class Sh7095
     {
         int level = _nmiPending ? 16 : _externalLevel, vector = _nmiPending ? 11 : _externalVector;
         bool external = !_nmiPending && _externalLevel != 0;
-        void Consider(int candidate, int irqVector) { if (candidate > level) { level = candidate; vector = irqVector & C.InterruptVectorMask; external = false; } }
+        void Consider(int candidate, int irqVector) { if (candidate > level) { level = candidate; vector = irqVector & Sh7095Constants.InterruptVectorMask; external = false; } }
         if (_ubcPending && level < 16) { level = 15; vector = 12; external = false; }
         // VCRC high = capture, VCRC low = compare A/B, VCRD high = overflow.
         // 0x65 is the SCI transmit-end vector, not an FRT vector.
@@ -22,13 +22,13 @@ public sealed partial class Sh7095
         }
         if ((_io[0x80] & 0x80) != 0) Consider(_io[0xe3] >> 4, _io[0xe4]);
         if ((_io[0x1f3] & 0xc0) == 0xc0) Consider(_io[0xe3] >> 4, _io[0xe5]);
-        int sciControl = _io[C.SerialControlRegister];
-        int sciStatus = _io[C.SerialStatusRegister];
+        int sciControl = _io[Sh7095Constants.SerialControlRegister];
+        int sciStatus = _io[Sh7095Constants.SerialStatusRegister];
         int sciPriority = _io[0x60] >> 4;
         if ((sciControl & 0x40) != 0)
         {
-            if ((sciStatus & C.SerialErrors) != 0) Consider(sciPriority, _io[0x62]);
-            if ((sciStatus & C.SerialReceiveFull) != 0) Consider(sciPriority, _io[0x63]);
+            if ((sciStatus & Sh7095Constants.SerialErrors) != 0) Consider(sciPriority, _io[0x62]);
+            if ((sciStatus & Sh7095Constants.SerialReceiveFull) != 0) Consider(sciPriority, _io[0x63]);
         }
         if ((sciControl & sciStatus & 0x80) != 0) Consider(sciPriority, _io[0x64]);
         if ((sciControl & sciStatus & 0x04) != 0) Consider(sciPriority, _io[0x65]);

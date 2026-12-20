@@ -494,6 +494,7 @@ internal static partial class Sh2Interpreter
         uint loopBegin;
         while (true)
         {
+            if (state.ExecutionExitRequested) return;
             state.Instruction = memory.InstructionFetchList[(state.PC >> 20) & 0xFF](memory, state.PC);
             if (state.Instruction >> 12 == 8)
             {
@@ -555,6 +556,7 @@ internal static partial class Sh2Interpreter
 
         while (state.PC != loopEnd)
         {
+            if (state.ExecutionExitRequested) return;
             uint pc = state.PC;
             state.Instruction = memory.InstructionFetchList[(pc >> 20) & 0xFF](memory, pc);
             if (!markers.CheckInstruction(memory, state.Instruction, pc))
@@ -576,6 +578,7 @@ internal static partial class Sh2Interpreter
 
         while (state.PC != loopEnd)
         {
+            if (state.ExecutionExitRequested) return;
             uint pc = state.PC;
             state.Instruction = memory.InstructionFetchList[(pc >> 20) & 0xFF](memory, pc);
             if (!markers.CheckInstruction(memory, state.Instruction, pc))
@@ -599,6 +602,7 @@ internal static partial class Sh2Interpreter
     {
         while (true)
         {
+            if (state.ExecutionExitRequested) return;
             uint pc = state.PC;
             state.Instruction = memory.InstructionFetchList[(pc >> 20) & 0xFF](memory, pc);
             if (state.Instruction >> 12 == 8)

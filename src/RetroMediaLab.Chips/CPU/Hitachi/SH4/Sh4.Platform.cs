@@ -15,7 +15,7 @@ internal sealed class Sh4Platform(
     Action<ushort> writeBoardId,
     Func<ushort> readBoardId)
 {
-    private static string _userDataDirectory = string.Empty;
+    private string _userDataDirectory = string.Empty;
 
     internal Sh4PlatformSystem System { get; set; }
     internal uint RamSize { get; set; }
@@ -41,7 +41,7 @@ internal sealed class Sh4Platform(
 
     internal ushort ReadBoardId() => readBoardId();
 
-    internal static void SetUserDataDirectory(string directory)
+    internal void SetUserDataDirectory(string directory)
     {
         _userDataDirectory = directory;
         if (OperatingSystem.IsWindows())
@@ -55,5 +55,5 @@ internal sealed class Sh4Platform(
         }
     }
 
-    internal static string GetWritableDataPath(string name) => _userDataDirectory + name;
+    internal string GetWritableDataPath(string name) => _userDataDirectory + name;
 }

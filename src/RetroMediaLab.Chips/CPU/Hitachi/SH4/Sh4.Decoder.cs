@@ -11,9 +11,9 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
 {
     private const int BlockOpcodeSoftLimit = 500;
     private const int BlockOpcodeHardLimit = 511;
-    private static Sh4RuntimeBlockInfo _block = null!;
-    private static readonly Sh4Cycles _cycles = new();
-    private static readonly Sh4DecoderState _state = new();
+    private Sh4RuntimeBlockInfo _block = null!;
+    private readonly Sh4Cycles _cycles = new();
+    private readonly Sh4DecoderState _state = new();
 
     private static Sh4ShilParameter Imm(uint value) => new(value);
 
@@ -505,9 +505,9 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
     private const uint DIV1_KEY = 0x3004;
     private const uint ROTCL_KEY = 0x4024;
 
-    private static Sh4Register _divisionRegister1;
-    private static Sh4Register _divisionRegister2;
-    private static Sh4Register _divisionRegister3;
+    private Sh4Register _divisionRegister1;
+    private Sh4Register _divisionRegister2;
+    private Sh4Register _divisionRegister3;
 
     private uint MatchDiv32(uint pc , ref Sh4Register reg1, ref Sh4Register reg2 , ref Sh4Register reg3)
     {

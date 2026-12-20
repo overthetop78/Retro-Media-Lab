@@ -6,15 +6,19 @@ using static RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7Regist
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
-internal static unsafe partial class Arm7Di
+internal sealed unsafe partial class Arm7Di
 {
-    private static readonly ulong[] RegisterStorage =
-        GC.AllocateArray<ulong>(Arm7JitConstants.StateWords / 2, pinned: true);
-    internal static Span<Arm7RegisterPair> Reg
-        => MemoryMarshal.Cast<ulong, Arm7RegisterPair>(RegisterStorage.AsSpan())[..(int)RN_ARM_REG_COUNT];
-    internal static ref uint ArmNextPC => ref Reg[(int)R15_ARM_NEXT].I;
+    private readonly Aica _aica;
 
-    internal static uint* RegisterAddress
+    internal Arm7Di(Aica aica) => _aica = aica;
+
+    private readonly ulong[] RegisterStorage =
+        GC.AllocateArray<ulong>(Arm7DiCompilationConstants.StateWords / 2, pinned: true);
+    internal Span<Arm7RegisterPair> Reg
+        => MemoryMarshal.Cast<ulong, Arm7RegisterPair>(RegisterStorage.AsSpan())[..(int)RN_ARM_REG_COUNT];
+    internal ref uint ArmNextPC => ref Reg[(int)R15_ARM_NEXT].I;
+
+    internal uint* RegisterAddress
     {
         get
         {
@@ -23,30 +27,30 @@ internal static unsafe partial class Arm7Di
         }
     }
 
-    private static uint CPUReadMemoryQuick(uint address) => *(uint*)&AicaInterface.Ram[address & AicaInterface.RamMask];
-    private static byte CPUReadByte(uint address) => AicaArmMemory.ReadMemory<byte>(address);
-    private static uint CPUReadMemory(uint address) => AicaArmMemory.ReadMemory<uint>(address);
-    private static ushort CPUReadHalfWord(uint address) => AicaArmMemory.ReadMemory<ushort>(address);
-    private static short CPUReadHalfWordSigned(uint address) => unchecked((short)AicaArmMemory.ReadMemory<ushort>(address));
-    private static void CPUWriteMemory(uint address, uint data) => AicaArmMemory.WriteMemory(address, data);
-    private static void CPUWriteHalfWord(uint address, ushort data) => AicaArmMemory.WriteMemory(address, data);
-    private static void CPUWriteByte(uint address, byte data) => AicaArmMemory.WriteMemory(address, data);
-    private static int CPUUpdateTicksAccessSeq32(uint address) => 1;
-    private static int CPUUpdateTicksAccess32(uint address) => 1;
-    private static int CPUUpdateTicksAccess16(uint address) => 1;
+    private uint CPUReadMemoryQuick(uint address) => *(uint*)&_aica.Port.Ram[address & _aica.Port.RamMask];
+    private byte CPUReadByte(uint address) => _aica.ArmMemory.ReadMemory<byte>(address);
+    private uint CPUReadMemory(uint address) => _aica.ArmMemory.ReadMemory<uint>(address);
+    private ushort CPUReadHalfWord(uint address) => _aica.ArmMemory.ReadMemory<ushort>(address);
+    private short CPUReadHalfWordSigned(uint address) => unchecked((short)_aica.ArmMemory.ReadMemory<ushort>(address));
+    private void CPUWriteMemory(uint address, uint data) => _aica.ArmMemory.WriteMemory(address, data);
+    private void CPUWriteHalfWord(uint address, ushort data) => _aica.ArmMemory.WriteMemory(address, data);
+    private void CPUWriteByte(uint address, byte data) => _aica.ArmMemory.WriteMemory(address, data);
+    private int CPUUpdateTicksAccessSeq32(uint address) => 1;
+    private int CPUUpdateTicksAccess32(uint address) => 1;
+    private int CPUUpdateTicksAccess16(uint address) => 1;
 
-    private static void CPUSwap(ref uint a, ref uint b)
+    private void CPUSwap(ref uint a, ref uint b)
     {
         uint c = b;
         b = a;
         a = c;
     }
 
-    internal static bool ArmIrqEnable;
-    internal static bool ArmFiqEnable;
-    internal static int ArmMode;
-    internal static bool Enabled;
-    internal static int Arm7ClockTicks;
+    internal bool ArmIrqEnable;
+    internal bool ArmFiqEnable;
+    internal int ArmMode;
+    internal bool Enabled;
+    internal int Arm7ClockTicks;
     internal static readonly byte[] CpuBitsSet = new byte[256];
 
     static Arm7Di()
@@ -63,7 +67,7 @@ internal static unsafe partial class Arm7Di
     }
 
 
-    private static void RunInterpreter(uint cycleCount)
+    private void RunInterpreter(uint cycleCount)
     {
         if (!Enabled)
             return;
@@ -79,17 +83,17 @@ internal static unsafe partial class Arm7Di
         }
     }
 
-    internal static void AvoidRaceCondition()
+    internal void AvoidRaceCondition()
     {
-        if (UseDynarec && RetroMediaLab.Chips.Common.Dynarec.Native.Platform.IsSupported)
+        if (UseDynarec)
             Reg[(int)CYCL_CNT].I = unchecked((uint)Math.Max(unchecked((int)Reg[(int)CYCL_CNT].I), 50));
         else
             Arm7ClockTicks = Math.Min(Arm7ClockTicks, -50);
     }
 
-    internal static void Run(uint samples) => RunSelected(samples);
+    internal void Run(uint samples) => RunSelected(samples);
 
-    internal static void Init()
+    internal void Init()
     {
         lock (PortableGate)
         {
@@ -98,9 +102,9 @@ internal static unsafe partial class Arm7Di
         }
     }
 
-    internal static void Term() => TermPortable();
+    internal void Term() => TermPortable();
 
-    private static void CPUSwitchMode(int mode, bool saveState)
+    private void CPUSwitchMode(int mode, bool saveState)
     {
         CPUUpdateCPSR();
 
@@ -214,7 +218,7 @@ internal static unsafe partial class Arm7Di
         CPUUpdateCPSR();
     }
 
-    internal static void CPUUpdateCPSR()
+    internal void CPUUpdateCPSR()
     {
         Arm7RegisterPair cpsr = default;
         cpsr.I = Reg[(int)RN_CPSR].I & 0x40;
@@ -227,7 +231,7 @@ internal static unsafe partial class Arm7Di
         Reg[(int)RN_CPSR].I = cpsr.I;
     }
 
-    private static void CPUUpdateFlags()
+    private void CPUUpdateFlags()
     {
         uint cpsr = Reg[(int)RN_CPSR].I;
         Reg[(int)RN_PSR_FLAGS].FLG.NZCV = Reg[(int)RN_CPSR].PSR.NZCV;
@@ -236,7 +240,7 @@ internal static unsafe partial class Arm7Di
         UpdateInterruptController();
     }
 
-    private static void CPUSoftwareInterrupt(int comment)
+    private void CPUSoftwareInterrupt(int comment)
     {
         uint pc = Reg[(int)R15_ARM_NEXT].I + 4;
         CPUSwitchMode(0x13, true);
@@ -245,7 +249,7 @@ internal static unsafe partial class Arm7Di
         ArmNextPC = 0x08;
     }
 
-    private static void CPUUndefinedException()
+    private void CPUUndefinedException()
     {
         Trace.TraceWarning("arm7: CPUUndefinedException(). SOMETHING WENT WRONG");
         uint pc = Reg[(int)R15_ARM_NEXT].I + 4;
@@ -255,15 +259,15 @@ internal static unsafe partial class Arm7Di
         ArmNextPC = 0x04;
     }
 
-    internal static void Reset()
+    internal void Reset()
     {
         Trace.TraceInformation("AICA ARM Reset");
         InvalidatePortableCode();
-        AicaArmMemory.AicaInterrupt = false;
-        AicaArmMemory.AicaRegisterL = 0;
-        AicaArmMemory.E68kOutput = false;
-        AicaArmMemory.E68kRegisterL = 0;
-        AicaArmMemory.E68kRegisterM = 0;
+        _aica.ArmMemory.AicaInterrupt = false;
+        _aica.ArmMemory.AicaRegisterL = 0;
+        _aica.ArmMemory.E68kOutput = false;
+        _aica.ArmMemory.E68kRegisterL = 0;
+        _aica.ArmMemory.E68kRegisterM = 0;
 
         Enabled = false;
         Reg.Clear();
@@ -288,7 +292,7 @@ internal static unsafe partial class Arm7Di
         Reg[15].I += 4;
     }
 
-    internal static void CPUFiq()
+    internal void CPUFiq()
     {
         uint pc = Reg[(int)R15_ARM_NEXT].I + 4;
         CPUSwitchMode(0x11, true);
@@ -299,16 +303,16 @@ internal static unsafe partial class Arm7Di
         ArmNextPC = 0x1C;
     }
 
-    internal static void Enable(bool enabled)
+    internal void Enable(bool enabled)
     {
         if (!Enabled && enabled)
             Reset();
         Enabled = enabled;
     }
 
-    internal static void UpdateInterruptController()
+    internal void UpdateInterruptController()
     {
-        Reg[(int)INTR_PEND].I = AicaArmMemory.E68kOutput && ArmFiqEnable ? 1u : 0u;
+        Reg[(int)INTR_PEND].I = _aica.ArmMemory.E68kOutput && ArmFiqEnable ? 1u : 0u;
     }
 
 }

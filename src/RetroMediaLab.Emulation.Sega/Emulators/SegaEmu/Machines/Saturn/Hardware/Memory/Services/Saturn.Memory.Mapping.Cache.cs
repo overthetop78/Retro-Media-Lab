@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.YGR;
 using RetroMediaLab.Chips.Controllers.Sega;
@@ -5,7 +6,7 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 public sealed partial class SaturnMemory
 {
-    private uint ReadCacheRefill(Peripherals peripherals, (Sh2Bus.MemoryHandlers Cs0, Sh2Bus.MemoryHandlers Cs1, Sh2Bus.MemoryHandlers Cs2) cartridge, uint address)
+    private uint ReadCacheRefill(Peripherals peripherals, (Sh2MemoryHandlers Cs0, Sh2MemoryHandlers Cs1, Sh2MemoryHandlers Cs2) cartridge, uint address)
     {
         address &= 0x0FFFFFFF;
 

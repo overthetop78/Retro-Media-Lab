@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDeviceType;
@@ -67,9 +68,9 @@ internal abstract partial class MapleLightGun : MaplePeripheralBase
         Config.GetInput(state);
         Config.GetAbsCoordinates(out int x, out int y);
         if ((state.Keys & ButtonReload) == 0)
-            HollyChip.GraphicsSampleLightGunPosition(-1, -1);
+            DreamcastBoard.Instance.Holly.GraphicsSampleLightGunPosition(-1, -1);
         else
-            HollyChip.GraphicsSampleLightGunPosition(x, y);
+            DreamcastBoard.Instance.Holly.GraphicsSampleLightGunPosition(x, y);
         return true;
     }
 

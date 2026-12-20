@@ -5,42 +5,43 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 public sealed partial class Holly
 {
-    public static void GraphicsBind(Action vblank, Action stopCpu) =>
-        PvrRuntime.BindMachine(vblank, stopCpu);
 
-    public static int GraphicsRenderEndEventId => PvrScanGenerator.RenderEndScheduleId;
-    public static int GraphicsVblankEventId => PvrScanGenerator.VblankScheduleId;
+    public void GraphicsBind(Action vblank, Action stopCpu) =>
+        _graphicsModule.BindExecutionHost(vblank, stopCpu);
 
-    public static void GraphicsInit() => PvrCore.Init();
-    public static void GraphicsReset(bool hard) => PvrCore.Reset(hard);
-    public static void GraphicsTerm()
+    public int GraphicsRenderEndEventId => _graphicsModule.ScanGenerator.RenderEndScheduleId;
+    public int GraphicsVblankEventId => _graphicsModule.ScanGenerator.VblankScheduleId;
+
+    public void GraphicsInit() => PvrCore.Init(_graphicsModule);
+    public void GraphicsReset(bool hard) => PvrCore.Reset(_graphicsModule.Yuv, hard);
+    public void GraphicsTerm()
     {
-        try { PvrCore.Term(); }
+        try { PvrCore.Term(_graphicsModule); }
         finally
         {
-            _graphicsVerify = null;
-            _graphicsFail = null;
-            _graphicsClock = null;
-            _graphicsClockCycles = null;
-            _graphicsHostInputs = null;
+            _graphicsModule.ClearExecutionHost();
+            _graphicsModule.ClearPointingInput();
+            _graphicsModule.ClearDiagnostics();
+            _graphicsModule.ClearClock();
+            _graphicsModule.ClearHostInputs();
         }
     }
-    public static void GraphicsCancelEmulationWait() => PvrRenderer.CancelEmulationWait();
-    public static bool GraphicsSingleFrame(bool enabled) => PvrRenderer.SingleFrame(enabled);
-    public static void GraphicsWakeRenderConsumer() => PvrRenderer.WakeRenderConsumer();
-    public static void GraphicsRenderUntilProducerStops(Func<bool> producerStopped) =>
-        PvrRenderer.RenderUntilProducerStops(producerStopped);
-    public static void GraphicsSetBorderColor(uint color) => PvrRegisters.VO_BORDER_COL.full = color;
-    public static void GraphicsSampleLightGunPosition(int x, int y) => PvrScanGenerator.ReadLightgunPosition(x, y);
+    public void GraphicsCancelEmulationWait() => _graphicsModule.Renderer.CancelEmulationWait();
+    public bool GraphicsSingleFrame(bool enabled) => _graphicsModule.Renderer.SingleFrame(enabled);
+    public void GraphicsWakeRenderConsumer() => _graphicsModule.Renderer.WakeRenderConsumer();
+    public void GraphicsRenderUntilProducerStops(Func<bool> producerStopped) =>
+        _graphicsModule.Renderer.RenderUntilProducerStops(producerStopped);
+    public void GraphicsSetBorderColor(uint color) => _graphicsModule.Registers.VO_BORDER_COL.full = color;
+    public void GraphicsSampleLightGunPosition(int x, int y) => _graphicsModule.ScanGenerator.ReadLightgunPosition(x, y);
 
-    public static void GraphicsConfigureAssetStorage(string systemDirectory, string contentDirectory) =>
-        PvrRuntime.ConfigureAssetStorage(systemDirectory, contentDirectory);
+    public void GraphicsConfigureAssetStorage(string systemDirectory, string contentDirectory) =>
+        _graphicsModule.Assets.ConfigureAssetStorage(systemDirectory, contentDirectory);
 
-    public static bool GraphicsInitCustomTextures() => PvrCustomTexture.Instance.Init();
-    public static void GraphicsTerminateCustomTextures() => PvrCustomTexture.Instance.Terminate();
-    public static bool GraphicsHasPreloadedCustomTextures() => PvrCustomTexture.Instance.Preloaded();
+    public bool GraphicsInitCustomTextures() => _graphicsModule.CustomTextures.Init();
+    public void GraphicsTerminateCustomTextures() => _graphicsModule.CustomTextures.Terminate();
+    public bool GraphicsHasPreloadedCustomTextures() => _graphicsModule.CustomTextures.Preloaded();
 
-    public static void GraphicsSerialize(BinaryWriter writer, bool rollback, bool dryRun) => PvrCore.Serialize(writer, rollback, dryRun);
-    public static void GraphicsDeserialize(BinaryReader reader, int version, bool rollback) => PvrCore.Deserialize(reader, version, rollback);
-    public static void GraphicsBroadcast(PvrMachineEvent kind) => PvrRuntime.Events.Broadcast((PvrEvent)kind);
+    public void GraphicsSerialize(BinaryWriter writer, bool rollback, bool dryRun) => PvrCore.Serialize(_graphicsModule.Yuv, writer, rollback, dryRun);
+    public void GraphicsDeserialize(BinaryReader reader, int version, bool rollback) => PvrCore.Deserialize(_graphicsModule.Yuv, reader, version, rollback);
+    public void GraphicsBroadcast(PvrMachineEvent kind) => _graphicsModule.Events.Broadcast((PvrEvent)kind);
 }

@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 using System.Buffers.Binary;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
@@ -17,8 +17,8 @@ public sealed partial class Sh7095
         if (_watchdogCpuResetDue && _pendingBusReset == 0) throw new InvalidOperationException("Save the reset state after the current CPU transaction completes.");
         data.Clear();
         SaveClockState(data);
-        BinaryPrimitives.WriteUInt32LittleEndian(data, C.ContextSignature);
-        Cpu.SaveContext(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.ContextSize));
+        BinaryPrimitives.WriteUInt32LittleEndian(data, Sh7095Constants.ContextSignature);
+        Cpu.SaveContext(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Common.Sh2<CpuBus>.ContextSize));
         int offset = 140;
         _io.CopyTo(data[offset..]); offset += _io.Length;
         _cache.CopyTo(data[offset..]); offset += _cache.Length;
@@ -29,27 +29,27 @@ public sealed partial class Sh7095
         foreach (int word in words) { BinaryPrimitives.WriteInt32LittleEndian(data[offset..], word); offset += 4; }
         SavePhysicalBusState(data);
         SaveDmaState(data);
-        BinaryPrimitives.WriteUInt64LittleEndian(data[C.DivisionStateOffset..], _divisionCompletesAt);
-        BinaryPrimitives.WriteUInt32LittleEndian(data[(C.DivisionStateOffset + 8)..], _divisionQuotient);
-        BinaryPrimitives.WriteUInt32LittleEndian(data[(C.DivisionStateOffset + 12)..], _divisionRemainder);
-        data[C.DivisionStateOffset + 16] = _divisionOverflow ? (byte)1 : (byte)0;
-        data[C.UbcStateOffset] = (byte)((_ubcSequenceMatched ? 1 : 0) | (_ubcPending ? 2 : 0));
-        data[C.UbcAfterOffset] = _ubcAfterInstruction;
-        data[C.ExternalIrlModeOffset] = _externalIrlInputs ? (byte)1 : (byte)0;
-        data[C.PowerStateOffset] = (byte)_powerState;
-        BinaryPrimitives.WriteUInt64LittleEndian(data[C.StandbyWakeOffset..], _standbyWakeDeadline);
-        BinaryPrimitives.WriteUInt64LittleEndian(data[C.StandbyNmiOffset..], _standbyNmiEligibleAt);
-        data[C.NmiInputOffset] = (byte)(_nmiInput ? 1 : 0);
-        data[C.NmiPendingOffset] = (byte)(_nmiPending ? 1 : 0);
-        data[C.DmaStatusReadOffset] = _dmaStatusRead;
-        data[C.DmaNextChannelOffset] = (byte)_nextDmaChannel;
-        data[C.RefreshCompareReadOffset] = (byte)((_refreshCompareRead ? 1 : 0) | (_refreshPending ? 2 : 0));
-        data[C.WatchdogOverflowReadOffset] = (byte)((_watchdogOverflowRead ? 1 : 0) | (_watchdogResetRead ? 2 : 0));
-        data[C.SignalPinsOffset] = (byte)((_timerClockInput ? 1 : 0) | (_timerCaptureInput ? 2 : 0) | (_timerOutputA ? 4 : 0) | (_timerOutputB ? 8 : 0));
+        BinaryPrimitives.WriteUInt64LittleEndian(data[Sh7095Constants.DivisionStateOffset..], _divisionCompletesAt);
+        BinaryPrimitives.WriteUInt32LittleEndian(data[(Sh7095Constants.DivisionStateOffset + 8)..], _divisionQuotient);
+        BinaryPrimitives.WriteUInt32LittleEndian(data[(Sh7095Constants.DivisionStateOffset + 12)..], _divisionRemainder);
+        data[Sh7095Constants.DivisionStateOffset + 16] = _divisionOverflow ? (byte)1 : (byte)0;
+        data[Sh7095Constants.UbcStateOffset] = (byte)((_ubcSequenceMatched ? 1 : 0) | (_ubcPending ? 2 : 0));
+        data[Sh7095Constants.UbcAfterOffset] = _ubcAfterInstruction;
+        data[Sh7095Constants.ExternalIrlModeOffset] = _externalIrlInputs ? (byte)1 : (byte)0;
+        data[Sh7095Constants.PowerStateOffset] = (byte)_powerState;
+        BinaryPrimitives.WriteUInt64LittleEndian(data[Sh7095Constants.StandbyWakeOffset..], _standbyWakeDeadline);
+        BinaryPrimitives.WriteUInt64LittleEndian(data[Sh7095Constants.StandbyNmiOffset..], _standbyNmiEligibleAt);
+        data[Sh7095Constants.NmiInputOffset] = (byte)(_nmiInput ? 1 : 0);
+        data[Sh7095Constants.NmiPendingOffset] = (byte)(_nmiPending ? 1 : 0);
+        data[Sh7095Constants.DmaStatusReadOffset] = _dmaStatusRead;
+        data[Sh7095Constants.DmaNextChannelOffset] = (byte)_nextDmaChannel;
+        data[Sh7095Constants.RefreshCompareReadOffset] = (byte)((_refreshCompareRead ? 1 : 0) | (_refreshPending ? 2 : 0));
+        data[Sh7095Constants.WatchdogOverflowReadOffset] = (byte)((_watchdogOverflowRead ? 1 : 0) | (_watchdogResetRead ? 2 : 0));
+        data[Sh7095Constants.SignalPinsOffset] = (byte)((_timerClockInput ? 1 : 0) | (_timerCaptureInput ? 2 : 0) | (_timerOutputA ? 4 : 0) | (_timerOutputB ? 8 : 0));
         SaveSerialState(data);
-        BinaryPrimitives.WriteUInt16LittleEndian(data[C.RefreshRemainderOffset..], (ushort)_refreshRemainder);
-        BinaryPrimitives.WriteUInt64LittleEndian(data[C.WatchdogReleaseOffset..], _watchdogReleaseAt);
-        BinaryPrimitives.WriteUInt64LittleEndian(data[C.WatchdogInternalResetOffset..], _watchdogInternalResetUntil);
+        BinaryPrimitives.WriteUInt16LittleEndian(data[Sh7095Constants.RefreshRemainderOffset..], (ushort)_refreshRemainder);
+        BinaryPrimitives.WriteUInt64LittleEndian(data[Sh7095Constants.WatchdogReleaseOffset..], _watchdogReleaseAt);
+        BinaryPrimitives.WriteUInt64LittleEndian(data[Sh7095Constants.WatchdogInternalResetOffset..], _watchdogInternalResetUntil);
         BinaryPrimitives.WriteUInt64LittleEndian(data[offset..], Ticks); BinaryPrimitives.WriteUInt64LittleEndian(data[(offset + 8)..], _serialReady);
     }
 }

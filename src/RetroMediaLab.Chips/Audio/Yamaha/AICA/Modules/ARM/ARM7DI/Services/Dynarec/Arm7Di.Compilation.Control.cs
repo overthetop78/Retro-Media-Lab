@@ -1,11 +1,11 @@
 using System.Numerics;
-using JitApi = RetroMediaLab.Chips.Common.Dynarec.Jit;
-using Arm7JitConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7JitConstants;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
+using Arm7DiCompilationConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7DiCompilationConstants;
 using Arm7Register = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7Register;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
-internal static unsafe partial class Arm7Di
+internal sealed unsafe partial class Arm7Di
 {
     private sealed partial class PortableInstructionEmitter
     {
@@ -15,7 +15,7 @@ internal static unsafe partial class Arm7Di
             if (hash is 0x100 or 0x140)
             {
                 bool saved = hash == 0x140;
-                if (!saved) Call(Arm7JitConstants.Helper.UpdateCpsr);
+                if (!saved) Call(Arm7DiCompilationConstants.Helper.UpdateCpsr);
                 Register((int)((_opcode >> 12) & 15), Register(saved ? Arm7Register.RN_SPSR : Arm7Register.RN_CPSR));
                 Complete();
                 return true;
@@ -25,10 +25,10 @@ internal static unsafe partial class Arm7Di
             if (!immediate && !register)
                 return false;
             bool spsr = (_opcode & 0x00400000u) != 0;
-            JitApi.Value value = immediate
+            Dynarec.Value value = immediate
                 ? U(BitOperations.RotateRight(_opcode & 255, (int)((_opcode >> 8) & 15) * 2))
                 : Register((int)(_opcode & 15));
-            Call(spsr ? Arm7JitConstants.Helper.MsrSpsr : Arm7JitConstants.Helper.MsrCpsr,
+            Call(spsr ? Arm7DiCompilationConstants.Helper.MsrSpsr : Arm7DiCompilationConstants.Helper.MsrCpsr,
                 value, U((_opcode >> 16) & 15));
             Complete();
             return true;
@@ -51,7 +51,7 @@ internal static unsafe partial class Arm7Di
             if ((_opcode & 0x0F000000u) == 0x0F000000u)
             {
                 Charge(3);
-                Call(Arm7JitConstants.Helper.SoftwareInterrupt, U(_opcode & 0x00FFFFFFu));
+                Call(Arm7DiCompilationConstants.Helper.SoftwareInterrupt, U(_opcode & 0x00FFFFFFu));
                 Complete();
                 return true;
             }

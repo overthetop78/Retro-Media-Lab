@@ -1,11 +1,11 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
-using RetroMediaLab.Chips.CPU.Hitachi.SH2;
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Common;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
-public sealed partial class Sh7095 : ISh2Bus, ISh2NativeMappedBus
+public sealed partial class Sh7095 : ISh2Bus, IDisposable
 {
-    public Sh2<CpuBus> Cpu { get; }
+    internal Sh2<CpuBus> Cpu { get; }
 
     public Sh7095(ISh2Bus external) : this(external, null) { }
 
@@ -27,6 +27,7 @@ public sealed partial class Sh7095 : ISh2Bus, ISh2NativeMappedBus
         uint generation = _signalGeneration;
         while (executedTotal < clocks)
         {
+            if (Cpu.StopBeforeExecution()) break;
             ulong before = _elapsedClocks;
             _executingCpu = true;
             try
@@ -49,6 +50,7 @@ public sealed partial class Sh7095 : ISh2Bus, ISh2NativeMappedBus
             }
             int consumed = checked((int)(_elapsedClocks - before));
             executedTotal = checked(executedTotal + consumed);
+            if (Cpu.ExecutionStopped) break;
             if (generation != _signalGeneration)
             {
                 if (_watchdogResetGeneration != _signalGeneration) return executedTotal;

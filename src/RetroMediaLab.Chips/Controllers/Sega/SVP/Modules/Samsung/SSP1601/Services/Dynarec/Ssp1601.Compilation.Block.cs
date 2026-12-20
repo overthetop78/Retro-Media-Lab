@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using JitApi = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 using SspConstants = RetroMediaLab.Chips.Controllers.Sega.SVP.Modules.Samsung.SSP1601.Ssp1601DynarecConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.SVP.Modules.Samsung.SSP1601;
@@ -14,41 +14,53 @@ internal sealed partial class Ssp1601InstructionEmitter
         return (operation is 0x10 or 0x30 or 0x40 or 0x50 or 0x60 or 0x70) && (group & 15) == 4;
     }
 
-    internal JitApi.IrBlock? Compile(ReadOnlySpan<byte> program)
+    private void FinishInstruction(uint cost, bool stop)
     {
-        if (program.Length != SspConstants.ProgramBytes || _key.Pc > SspConstants.WordMask)
+        if (cost != 0)
+        {
+            _b.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None,
+                Dynarec.Value.None, Dynarec.Value.None, immediate: cost);
+            Dynarec.Value yield = CallValue(SspConstants.Helper.ShouldYield, U(cost));
+            if (!stop)
+                _b.Effect(Dynarec.IrOp.Guard, Eq(yield, U(0)), Dynarec.Value.None,
+                    Dynarec.Value.None, immediate: (ulong)Dynarec.ExitReason.Stop,
+                    auxiliary: Snapshot(true));
+        }
+        if (stop) _b.Exit(Dynarec.ExitReason.Stop, Snapshot(true));
+    }
+
+    internal Dynarec.IrRegion Compile(ReadOnlySpan<byte> program)
+    {
+        if (program.Length != SspConstants.ProgramBytes || _key.Pc > SspConstants.WordMask ||
+            _key.Mode != 0 || _key.Variant != 0 || _key.MemoryView != 0 || _key.Continuation != 0)
             throw new InvalidOperationException(SspConstants.StateError);
-        uint address = (uint)_key.Pc;
-        int start = checked((int)address * sizeof(ushort));
+        int start = checked((int)_key.Pc * sizeof(ushort));
         int cursor = start;
-        uint cycles = 0;
         int instructions = 0;
-        // Un bloc ne traverse pas de page de dépendance ni la fin de l’espace mot.
         int end = Math.Min(program.Length, (start & ~(SspConstants.CodePageBytes - 1)) + SspConstants.CodePageBytes);
         while (cursor + sizeof(ushort) <= end && instructions < SspConstants.MaximumBlockInstructions)
         {
-            int instruction = BinaryPrimitives.ReadUInt16LittleEndian(program.Slice(cursor, sizeof(ushort)));
+            ushort instruction = BinaryPrimitives.ReadUInt16LittleEndian(program.Slice(cursor, sizeof(ushort)));
             int bytes = HasImmediateWord(instruction) ? 2 * sizeof(ushort) : sizeof(ushort);
-            if (cursor + bytes > end) break;
+            // The operand can be read by a service across a dependency-page boundary.
+            // Only instruction words are embedded in this region.
             uint pc = (uint)(cursor / sizeof(ushort));
-            _b.Checkpoint(pc, cycles);
+            int before = Snapshot(false);
+            _b.Effect(Dynarec.IrOp.Guard, Eq(Word(Pc), U(pc)), Dynarec.Value.None,
+                Dynarec.Value.None, immediate: (ulong)Dynarec.ExitReason.Stop, auxiliary: before);
+            _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None,
+                Dynarec.Value.None, immediate: SspConstants.MaximumInstructionCycles, auxiliary: before);
+            _b.AddDependency(new(SspConstants.ProgramSpace, (ulong)cursor, sizeof(ushort), instruction));
             AdvancePc();
-            uint cost = EmitInstruction(instruction, cycles);
-            cycles = checked(cycles + cost);
-            cursor += bytes;
+            uint cost = EmitInstruction(instruction);
             instructions++;
-            if (cost != 0)
-            {
-                // Le contrôle ShouldYield suit le décrément des cycles dans le chemin existant.
-                JitApi.Value yield = _b.Call((int)SspConstants.Helper.ShouldYield, JitApi.IrType.I32, [], cyclesBeforeCall: cost);
-                _b.Guard(yield, Destination(), JitApi.Exit.Stopped, cycles);
-            }
+            if (_terminated) return _b.Finish(_entry);
+            FinishInstruction(cost, false);
+            cursor += bytes;
             if (EndsBlock(instruction)) break;
         }
-        if (cycles == 0) return null;
-        var terminal = new JitApi.Terminal(U(1), Destination(), Destination(), cycles, JitApi.Exit.Dispatch);
-        ReadOnlySpan<byte> snapshot = program.Slice(start, cursor - start);
-        JitApi.Dependency[] dependencies = [new(SspConstants.ProgramSpace, (ulong)start, (ulong)snapshot.Length)];
-        return _b.Finish(terminal, snapshot, dependencies);
+        if (instructions == 0) throw new InvalidOperationException(SspConstants.StateError);
+        _b.Exit(Dynarec.ExitReason.None, Snapshot(true));
+        return _b.Finish(_entry);
     }
 }

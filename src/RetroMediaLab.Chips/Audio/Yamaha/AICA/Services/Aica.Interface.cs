@@ -2,19 +2,23 @@ using RetroMediaLab.Chips.Memory;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-public static unsafe partial class AicaInterface
+internal sealed unsafe partial class AicaInterface
 {
-    public static Action<bool>? MainInterruptChanged
+    private readonly Aica _aica;
+
+    internal AicaInterface(Aica aica) => _aica = aica;
+
+    public Action<bool>? MainInterruptChanged
     {
-        get => Aica.MainInterruptChanged;
-        set => Aica.MainInterruptChanged = value;
+        get => _aica.MainInterruptChanged;
+        set => _aica.MainInterruptChanged = value;
     }
 
-    public static void SynchronizeMainInterrupt() => Aica.ResynchronizeMainInterrupt();
+    public void SynchronizeMainInterrupt() => _aica.ResynchronizeMainInterrupt();
 
-    public static readonly RamRegion RamRegion = new();
+    public readonly RamRegion RamRegion = new();
 
-    public static byte* Ram
+    public byte* Ram
     {
         get
         {
@@ -23,6 +27,6 @@ public static unsafe partial class AicaInterface
         }
     }
 
-    private static uint _vreg;
-    private static uint _armReset;
+    private uint _vreg;
+    private uint _armReset;
 }

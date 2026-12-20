@@ -34,34 +34,42 @@ internal sealed partial class Mega32X : IDisposable
     public Sh7095 Slave => _cpus[1]!;
     public void Dispose()
     {
+        try { CloseCpuOwnerWorkers(); }
+        finally { DisposeMachineResources(); }
+    }
+    private void DisposeMachineResources()
+    {
         CodeMappingChanged = null;
         if (_cpus[0] is { } master) master.SerialTransmitted = null;
         if (_cpus[1] is { } slave) slave.SerialTransmitted = null;
         Pwm.InterruptChanged = null;
-        try { _cpus[0]?.Cpu.Dispose(); }
-        finally { _cpus[1]?.Cpu.Dispose(); }
+        try { _cpus[0]?.Dispose(); }
+        finally { _cpus[1]?.Dispose(); }
     }
     public bool Enabled => (_control & 1) != 0;
     public bool Released => (_control & 2) != 0;
     public void SetCartridgeView(ReadOnlyMemory<byte> view)
     {
         if (!view.IsEmpty && view.Length != 0x400000) throw new ArgumentException(nameof(view));
+        CloseCpuOwnerWorkers();
         _cartridgeView = view;
-        Master.Cpu.ClearCodeCache(); Slave.Cpu.ClearCodeCache();
+        RouteCpuSignal(0, new(CpuSignalKind.ClearCodeCache, 0, 0));
+        RouteCpuSignal(1, new(CpuSignalKind.ClearCodeCache, 0, 0));
     }
-    public Mega32X(Func<uint, byte> rom, Func<uint, ushort> romWord, Func<uint> mainCycles, BandLimitedBuffer output, Func<int, Memory<byte>, int> firmware, bool cartridgePresent, bool pal, bool dynamicBlocks = false, bool nativeBlocks = false)
+    public Mega32X(Func<uint, byte> rom, Func<uint, ushort> romWord, Func<uint> mainCycles, BandLimitedBuffer output, Func<int, Memory<byte>, int> firmware, bool cartridgePresent, bool pal, bool dynamicBlocks = false, bool nativeBlocks = false, bool useCpuOwnerWorkers = false)
     {
+        _useCpuOwnerWorkers = useCpuOwnerWorkers;
         _rom = rom; _romWord = romWord; _mainCycles = mainCycles; _cartridgePresent = cartridgePresent; Video.Pal = pal;
         Pwm = new(output); PrepareBootRoms(firmware);
         bool initialized = false;
         try
         {
             _cpus[0] = new Sh7095(new Sh2Bus(this, 0)); _cpus[1] = new Sh7095(new Sh2Bus(this, 1));
-            Master.Cpu.UseDynarec = Slave.Cpu.UseDynarec = dynamicBlocks || nativeBlocks;
+            Master.UseDynarec = Slave.UseDynarec = dynamicBlocks || nativeBlocks;
             // Doom visits 9778 code addresses; 4096 entries caused 22643 redundant JIT builds.
-            if (nativeBlocks) Master.Cpu.CompiledBlockCacheCapacity = Slave.Cpu.CompiledBlockCacheCapacity = 16384;
+            if (nativeBlocks) Master.CompiledBlockCacheCapacity = Slave.CompiledBlockCacheCapacity = 16384;
             Master.UseCoalescedLatchedTimerEvents = Slave.UseCoalescedLatchedTimerEvents = true;
-            Master.SerialTransmitted = Slave.ReceiveSerial; Slave.SerialTransmitted = Master.ReceiveSerial;
+            Master.SerialTransmitted = SendMasterSerial; Slave.SerialTransmitted = SendSlaveSerial;
             Pwm.InterruptChanged = UpdateInterrupts;
             UpdateInterrupts();
             initialized = true;
@@ -70,6 +78,8 @@ internal sealed partial class Mega32X : IDisposable
     }
     public void Reset()
     {
+        CloseCpuOwnerWorkers();
+        ResetCpuSignals();
         _control = 0x82; _dreqControl = 0; _dmaLength = 0xffff; _source = _destination = 0;
         _romBank = _fifoHead = _fifoCount = _hintPeriod = _hintCounter = 0; _lastPhysicalLine = -1;
         _epoch = _lastMaster = 0; _booted = _syncing = false; Array.Clear(_running); Array.Clear(_mask); Array.Clear(_pending);
@@ -81,20 +91,22 @@ internal sealed partial class Mega32X : IDisposable
     private uint Rom32(uint address) => (uint)_rom(address) << 24 | (uint)_rom(address + 1) << 16 | (uint)_rom(address + 2) << 8 | _rom(address + 3);
     private void StartProcessors()
     {
+        CloseCpuOwnerWorkers();
+        ResetCpuSignals();
         ResetPolling();
         _cpuOriginMaster = _lastMaster;
         Master.Reset(); Slave.Reset();
         Array.Clear(_sdramCodeWords);
-        if (!_realMaster) Master.Cpu.GlobalBase = 0x20004000;
+        if (!_realMaster) Master.GlobalBase = 0x20004000;
         if (_cartridgePresent && !_realMaster)
         {
             uint source = Rom32(0x3d4) & 0x0fffffff, destination = Rom32(0x3d8) & 0x0fffffff, count = Math.Min(Rom32(0x3dc), 0x40000);
             for (uint i = 0; i < count; i++) _sdram[(destination + i) & 0x3ffff] = _rom(source + i);
             _sdramEpoch++;
-            Master.Cpu.VectorBase = Rom32(0x3e8);
+            Master.VectorBase = Rom32(0x3e8);
             _communication[4] = (ushort)((_rom(0x18e) << 8) | _rom(0x18f));
         }
-        if (!_realSlave) { Slave.Cpu.GlobalBase = 0x20004000; if (_cartridgePresent) Slave.Cpu.VectorBase = Rom32(0x3ec); }
+        if (!_realSlave) { Slave.GlobalBase = 0x20004000; if (_cartridgePresent) Slave.VectorBase = Rom32(0x3ec); }
         _booted = true;
     }
     private void UpdateInterrupts()
@@ -103,10 +115,11 @@ internal sealed partial class Mega32X : IDisposable
         {
             if (_cpus[c] is not { } cpu) continue;
             if (Pwm.InterruptPending) _pending[c] |= 1;
-            cpu.SetDreq(0, _fifoCount != 0); cpu.SetDreq(1, Pwm.DmaRequest);
+            RouteCpuSignal(c, new(CpuSignalKind.Dreq, 0, _fifoCount != 0 ? 1 : 0));
+            RouteCpuSignal(c, new(CpuSignalKind.Dreq, 1, Pwm.DmaRequest ? 1 : 0));
             int bits = (_pending[c] & _mask[c] & 15) | (_pending[c] & 16), level = 0;
             for (int i = 0; i < 5; i++) if ((bits & (1 << i)) != 0) level = 6 + i * 2;
-            cpu.SetExternalInterrupt(level, 64 + level / 2);
+            RouteCpuSignal(c, new(CpuSignalKind.Interrupt, level, 64 + level / 2));
         }
     }
 }

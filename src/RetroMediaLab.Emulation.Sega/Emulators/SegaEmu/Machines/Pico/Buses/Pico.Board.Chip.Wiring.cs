@@ -65,16 +65,16 @@ internal sealed partial class PicoMachine : ICpuZ80NativeMemoryBus
         finally { _mainCpuComponent = null; }
         _mainCpuComponent = Functions.CpuConfigurationFunctions.CreateMain(new(_addresses.Main, _vdp, MachineInterruptAcknowledger), _useDynamicCpuBlocks);
     }
-    private void s68k_init() => _cd.Cpu.ClearExecutionState();
+    private void s68k_init() => _cd.ClearSubExecutionState();
     private void m68k_run(uint cycles) { if (_useNative68000Blocks) _mainCpu.RunNative(cycles); else if (_useDynamicCpuBlocks) _mainCpu.RunDynamic(cycles); else _mainCpu.Run(cycles); }
     private void m68k_pulse_reset() => _mainCpu.Reset();
     private void m68k_pulse_halt() => _mainCpuComponent?.Halt();
     private uint m68k_cycles() => unchecked((uint)_mainCpu.InstructionCycles);
     private void m68k_update_irq(uint mask) => _mainCpu.SetIrq(_mainCpu.InterruptLevel | mask);
     private void m68k_set_irq(uint level) => _mainCpu.SetIrq(Math.Max(MapVideoInterruptLevel(level), AuxiliaryInterruptLevel));
-    private void s68k_run(uint cycles) { if (_useNative68000Blocks) _cd.Cpu.RunNative(cycles); else if (_useDynamicCpuBlocks) _cd.Cpu.RunDynamic(cycles); else _cd.Cpu.Run(cycles); }
-    private void s68k_pulse_reset() => _cd.Cpu.Reset();
-    private void s68k_pulse_halt() => _cd.Cpu.Halt();
+    private void s68k_run(uint cycles) => _cd.RunSubCpu(cycles);
+    private void s68k_pulse_reset() => _cd.ResetSubCpu();
+    private void s68k_pulse_halt() => _cd.HaltSubCpu();
     private void s68k_update_irq(uint mask) => _cd.UpdateSubIrq(mask);
     private void z80_run(uint cycles) => throw new InvalidOperationException(PicoHardwareConstants.NoZ80);
     private void ResetLegacyZ80State() => Array.Clear(_legacyZ80Context);

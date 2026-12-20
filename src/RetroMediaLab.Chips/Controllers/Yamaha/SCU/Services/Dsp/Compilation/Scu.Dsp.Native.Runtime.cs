@@ -53,6 +53,17 @@ public sealed partial class Scu
         }
     }
 
+    public void ReleaseExecutionResources()
+    {
+        lock (_dspNativeGate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_dspNativeExecuting) throw new InvalidOperationException(DspPortableStateError);
+            _dspPortable?.Dispose();
+            _dspPortable = null;
+        }
+    }
+
     public void Dispose()
     {
         lock (_dspNativeGate)

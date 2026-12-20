@@ -22,3 +22,30 @@ Six passages termines sans erreur : recapture, medias et empreintes initiales CP
 Pistes : granularite SH2 et M68000 par corps, helpers et synchronisations ; profilage cible avant optimisation. En Release, 66 836 321 entrees SH2 maitre et 64 227 633 esclave pour 210 trames. Ce ne sont pas des nombres de callbacks. Le debut du jeu et ses sequences video fonctionnent avec le montage existant ; aucune correction specifique de production necessaire pour ce modele. Le debit natif bas est conserve comme reference, sans le masquer par un repli interprete.
 
 Limites : charge hote non maitrisee ; progression invitee differente avec la chauffe/mesure en secondes reelles. Les empreintes initiales ne prouvent pas toute la trajectoire native ni une charge identique pendant 30 s. La faible quantite d images en Debug natif augmente la quantification temporelle. Aucun gain causal revendique ; builds et contexte conserves.
+
+
+## Correction faite : pourquoi SubCycles se référence-t-il lui-même ?
+
+Les deux déclarations ci-dessous sont présentes dans les sources de HEAD avant cette correction. Elles appartiennent à la même classe partielle Scd : l'une se référence elle-même et l'autre est le port réel du CPU secondaire. La correction conserve une seule propriété publique, reliée à ce CPU. Aucune compilation ou exécution effectuée pour cette correction source.
+
+Fichier : `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/MegaCd/Hardware/Scd.cs`.
+
+Code supprimé :
+
+```csharp
+public int SubCycles { get => SubCycles; set => SubCycles = value; }
+```
+
+Fichier : `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/MegaCd/Hardware/Scd.Cpu.Ports.cs`.
+
+Avant :
+
+```csharp
+private int SubCycles { get => _cpu.Cycles; set => _cpu.Cycles = value; }
+```
+
+Après :
+
+```csharp
+public int SubCycles { get => _cpu.Cycles; set => _cpu.Cycles = value; }
+```

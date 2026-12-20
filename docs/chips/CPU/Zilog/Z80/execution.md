@@ -1,5 +1,9 @@
 # Z80 — cœur d'exécution par les broches
 
+## Point d’entrée de la variante NEC
+
+`CpuZ80.CreateUpd780C1()` sélectionne le profil NEC immuable lors de la création de l’unique instance de CPU. Les données NEC sont internes sous `Z80/Variants/NEC/UPD780C1/`, et ses timings sont accessibles par l’API `CpuZ80.Upd780C1MaximumTiming`. L’ancien profil autonome sous `CPU/NEC` est supprimé. Les comportements et les valeurs existants sont conservés ; aucun build ni test exécuté pour cette reprise. Les sections datées ci-dessous décrivent leurs versions historiques.
+
 ## Réalisation du 11 novembre 2026
 
 Premier cœur **inachevé**, assemblant les registres, le séquenceur de bus et les bascules déjà réalisés. Il n'est pas raccordé à SegaEmu/SG-1000. L'objectif reste la puce complète : aucun opcode, signal, mode ou comportement manquant n'est supprimé du périmètre pour cette étape.
@@ -8,7 +12,7 @@ Sources constructeur dans la [fiche principale](../Z80.md) : Zilog UM008011-0816
 
 ## Fichiers et fonctionnement
 
-Racine `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/` :
+Racine `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/` :
 
 | Fichier | Responsabilité |
 | --- | --- |
@@ -52,7 +56,7 @@ La représentation de progression reste calculée : elle conserve les états né
 
 ## Passage Debug — 11 novembre 2026
 
-`tests/RetroMediaLab.Chips.Tests/CPU/Zilog/Z80/Z80/ExecutionTests.cs` ajoute **15 cas** exécutant des programmes synthétiques par CLK, RD/WR, MREQ/IORQ, adresses et données. Le banc possède sa mémoire de 64 Kio et ses ports numériques ; le CPU ne reçoit aucun accès direct à leurs tableaux. Les sorties d'écriture sont acquittées depuis leurs transitions, pas depuis une lecture artificielle des registres. Les rappels sont détachés dans `Dispose`, appelé par `using` ; aucune fenêtre, application, DLL externe ou tâche de fond n'est créée.
+`tests/RetroMediaLab.Chips.Tests/CPU/Zilog/Z80/Bus/ExecutionTests.cs` ajoute **15 cas** exécutant des programmes synthétiques par CLK, RD/WR, MREQ/IORQ, adresses et données. Le banc possède sa mémoire de 64 Kio et ses ports numériques ; le CPU ne reçoit aucun accès direct à leurs tableaux. Les sorties d'écriture sont acquittées depuis leurs transitions, pas depuis une lecture artificielle des registres. Les rappels sont détachés dans `Dispose`, appelé par `using` ; aucune fenêtre, application, DLL externe ou tâche de fond n'est créée.
 
 Vérifications :
 

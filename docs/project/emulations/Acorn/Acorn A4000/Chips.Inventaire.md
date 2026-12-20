@@ -27,6 +27,18 @@ Montage AcornEmu. Les variantes et extensions sont indiquées dans les lignes co
 
 - MOS6551 : le choix du fabricant et de la variante utilise le contrat public Mos6551Variant du constructeur. Les registres de traitement et les constantes restent internes. Les enums NS16450 et PCF8583 inutilises ne sont plus importes par AcornEmu. Aucun test ni build execute.
 
+## Intérêt du multithreading
+
+Analyse statique du montage et des responsabilités des unités. « Potentiel » désigne un travail à permettre et à raccorder, pas un gain mesuré ni un raccordement déjà terminé. La machine choisit les travaux selon l’option utilisateur ; les modules intégrés restent accessibles uniquement par leur puce propriétaire.
+
+| Unité | Intérêt d’un worker | Motif et conditions |
+| --- | --- | --- |
+| Arm250 — ARM250 | Intérêt potentiel CPU / rendu | Le CPU reste dans l’ARM250 ; un rendu différé exige des snapshots fournis par son API. Ne pas exposer ni séparer ses modules comme des puces externes. |
+| ArchimedesKeyboard — contrôleur de clavier ; référence physique non identifiée par ce nom logiciel | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Pcf8583 — Philips PCF8583 | Aucun intérêt isolé identifié | Compteurs, alarmes et registres : traiter les échéances dans l’ordonnanceur, sans worker par timer. |
+| Upc82C711 — Chips and Technologies 82C711 | Pas de worker dédié aux petits événements | Registres, DRQ, IRQ et séquencement restent liés aux accès bus ; regrouper d’éventuels gros traitements ou lectures de médias sans réveil par octet. Gain du contrôleur seul non établi. |
+| Module série compatible 16450, intégré au 82C711 | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+
 ## Sources du montage
 
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/A4000/A4000.Board.cs`
@@ -36,3 +48,10 @@ Montage AcornEmu. Les variantes et extensions sont indiquées dans les lignes co
 
 
 - La board A4000.Board.cs est rangée à la racine de sa machine. Elle instancie uniquement son ARM250 ; le paramètre de sélection ARM2/ARM3 est retiré. Les deux horloges ARM250 transmises par A4000Machine sont conservées et servent aussi de valeurs par défaut au constructeur. Le comportement d’étirement ARM2 est absent de ce montage. Aucun build ni test exécuté.
+## Raccordement ARM26 au dynarec
+
+- Le frontend ARM26 utilise `IRegionFrontend`, `RegionBuilder` et `NativeRuntime`. Les quinze services typés conservent les accès au bus, les exceptions et les temporisations du cœur. Le budget du moteur compte les instructions ; les cycles matériels restent avancés par le CPU et son bus.
+- La première traduction utilise les mots déjà présents dans le pipeline ; les observations permettent de capturer les séquences suivantes. Aucun accès au bus n’est ajouté pour lire le code à compiler.
+- Les invalidations demandées par un helper sont appliquées après le retour de l’instruction native. Le prochain début d’instruction restitue la main avant d’exécuter davantage de code invalidé.
+- Le frontend possède les ressources du runtime et les libère sur son thread propriétaire. Le stockage des registres reste celui de la puce. Aucun worker n’est créé par le CPU ; le raccordement multithreading de la machine reste à traiter.
+- Portage source effectué, sans compilation, test ni mesure de performances. Son fonctionnement natif reste à valider sur instruction utilisateur.

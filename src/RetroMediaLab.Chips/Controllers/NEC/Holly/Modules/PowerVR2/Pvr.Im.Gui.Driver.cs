@@ -4,7 +4,7 @@ internal abstract unsafe class PvrImGuiDriver : IDisposable
 {
     private readonly Dictionary<nint, float> _aspectRatios = [];
 
-    protected PvrImGuiDriver() => PvrHostOverlay.Frontend?.UpdateStyle();
+    protected PvrImGuiDriver(PvrGraphicsModule module) => module.Overlay.Frontend?.UpdateStyle();
 
     internal virtual void Reset() => _aspectRatios.Clear();
 

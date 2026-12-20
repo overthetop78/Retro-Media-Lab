@@ -1,7 +1,7 @@
 using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.YGR;
-using MemoryHandlers = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2Bus.MemoryHandlers;
+using MemoryHandlers = RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts.Sh2MemoryHandlers;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
@@ -24,6 +24,7 @@ public sealed partial class SaturnMemory
         Vdp1 Vdp1,
         Vdp2 Vdp2,
         Scu Scu,
-        Scsp? SoundChip = null);
+        Scsp? SoundChip = null,
+        Action? SynchronizeSound = null);
 
 }

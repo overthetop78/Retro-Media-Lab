@@ -9,6 +9,9 @@ internal static class OptionConstants
 {
     internal const string SaturnSoundCpu = "saturn_sound_cpu";
     internal const string SaturnCpu = "saturn_cpu";
+    internal const string SaturnCpuThreads = "saturn_cpu_threads";
+    internal const string ThirtyTwoXCpuThreads = "32x_cpu_threads";
+    internal const string MegaCdSubCpuThread = "megacd_sub_cpu_thread";
     internal const string DreamcastRenderer = "dreamcast_renderer";
     internal const string DreamcastRendererKey = OptionPrefix + DreamcastRenderer;
     internal const string DreamcastOit = "dreamcast_oit";
@@ -248,6 +251,22 @@ internal static class OptionConstants
             [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
             Tab: EmulationMachineTab.Cpu, RequiresRestart: true,
             MachineIds: new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Saturn }),
+        new(OptionPrefix + SaturnCpuThreads, "Emulation.Option.segaemu.CpuMultithreading", null, null,
+            EmulationSettingConstants.Disabled, EmulationSettingConstants.Disabled,
+            [new(EmulationSettingConstants.Disabled, DisabledResource),
+             new(EmulationSettingConstants.Enabled, "Emulation.Value.Enabled")],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true,
+            MachineIds: new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Saturn }),
+        new(OptionPrefix + ThirtyTwoXCpuThreads, "Emulation.Option.segaemu.CpuMultithreading", null, null,
+            EmulationSettingConstants.Disabled, EmulationSettingConstants.Disabled,
+            [new(EmulationSettingConstants.Disabled, DisabledResource),
+             new(EmulationSettingConstants.Enabled, "Emulation.Value.Enabled")],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: OptionMachineConstants.ThirtyTwoX),
+        new(OptionPrefix + MegaCdSubCpuThread, "Emulation.Option.segaemu.MegaCdSubCpuThread", null, null,
+            EmulationSettingConstants.Disabled, EmulationSettingConstants.Disabled,
+            [new(EmulationSettingConstants.Disabled, DisabledResource),
+             new(EmulationSettingConstants.Enabled, "Emulation.Value.Enabled")],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: OptionMachineConstants.MegaCd),
         new(
             OptionPrefix + ScuDsp, ScuDspLabel, null, null,
             Interpreter, Interpreter,

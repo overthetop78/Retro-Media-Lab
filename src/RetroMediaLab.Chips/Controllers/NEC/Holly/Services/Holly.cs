@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2;
 using System.IO;
 using System.Runtime.ExceptionServices;
 
@@ -5,10 +6,11 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 public sealed partial class Holly : IDisposable
 {
+    private readonly PvrGraphicsModule _graphicsModule;
     private bool _initializationStarted;
     private bool _terminated;
     internal HollyInterruptController Interrupts { get; }
-    public HollyG1Port G1 { get; }
+    internal HollyG1Port G1 { get; }
     internal HollyG2Dma G2 { get; }
     internal HollyPvrDma PvrDma { get; }
     internal HollyMapleDma MapleDma { get; }
@@ -20,6 +22,7 @@ public sealed partial class Holly : IDisposable
         ArgumentNullException.ThrowIfNull(maple);
         Host = host;
         Graphics = graphics;
+        _graphicsModule = graphics as PvrGraphicsModule ?? new PvrGraphicsModule();
         Maple = maple;
         Registers = new HollyRegisters(this);
         Interrupts = new HollyInterruptController(this);
@@ -30,21 +33,26 @@ public sealed partial class Holly : IDisposable
         bool connected = false;
         try
         {
-            graphics.BindTextureAccessModes(Registers.Registers, (int)((SB_LMMODE0_addr - SB_BASE) / sizeof(uint)));
-            Host.BindExternalInterrupts(ExternalInterruptChanged, ClearMapleStart, MapleDma.VBlank);
+            _graphicsModule.BindSignals(RaiseGraphicsInterrupt, ClearMapleStart, GraphicsVblankOutput);
+            Host.BindExternalInterrupts(ExternalInterruptChanged);
             connected = true;
         }
         finally
         {
             if (!connected)
             {
-                try { Host.BindExternalInterrupts(null, null, null); }
-                finally { Graphics.UnbindTextureAccessModes(Registers.Registers); }
+                try { Host.BindExternalInterrupts(null); }
+                finally { _graphicsModule.BindSignals(null, null, null); }
             }
         }
     }
 
     public void AttachG1Device(IHollyG1Device? device) => G1.Device = device;
+    public uint ReadG1DeviceRegister(uint address, uint size)
+        => G1.RequireDevice().ReadRegister(address, size);
+    public void WriteG1DeviceRegister(uint address, uint data, uint size)
+        => G1.RequireDevice().WriteRegister(address, data, size);
+    public void ResetG1Device(bool hard) => G1.Reset(hard);
     public void SetGdRomCommandInterrupt(bool asserted)
     {
         if (asserted) Interrupts.RaiseInterrupt(HollyInterruptId.GdromCommand);

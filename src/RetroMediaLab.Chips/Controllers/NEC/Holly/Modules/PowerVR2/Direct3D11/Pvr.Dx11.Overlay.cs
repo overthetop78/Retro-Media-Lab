@@ -15,9 +15,9 @@ internal sealed unsafe partial class PvrDx11Overlay
         if (crosshair)
         {
             float* colors = stackalloc float[4];
-            for (int i = 0; i < HollyChip.GraphicsCrosshairColor.Length; i++)
+            for (int i = 0; i < _context.Module.CrosshairColor.Length; i++)
             {
-                if (!PvrOsd.CrosshairNeeded(i))
+                if (!PvrOsd.CrosshairNeeded(_context.Module, i))
                     continue;
                 if (_xhairTexture == null)
                 {
@@ -45,12 +45,12 @@ internal sealed unsafe partial class PvrDx11Overlay
                     }
                 }
 
-                (float x, float y) = PvrOsd.GetCrosshairPosition(i);
-                float halfWidth = HollyChip.GraphicsCrosshairSize * PvrRuntime.Display.UiScale / 2f;
+                (float x, float y) = PvrOsd.GetCrosshairPosition(_context.Module, _context.DisplaySettings, i);
+                float halfWidth = _context.Module.CrosshairSize * _context.DisplaySettings.UiScale / 2f;
                 float halfHeight = halfWidth;
                 _deviceContext.RSSetViewport(new Viewport(x - halfWidth, y - halfHeight, halfWidth * 2, halfHeight * 2, 0f, 1f));
 
-                uint color = HollyChip.GraphicsCrosshairColor[i];
+                uint color = _context.Module.CrosshairColor[i];
                 colors[0] = (color & 0xff) / 255f;
                 colors[1] = ((color >> 8) & 0xff) / 255f;
                 colors[2] = ((color >> 16) & 0xff) / 255f;

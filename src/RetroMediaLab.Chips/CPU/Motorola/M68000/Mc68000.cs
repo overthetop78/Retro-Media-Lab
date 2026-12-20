@@ -36,5 +36,6 @@ public sealed class Mc68000 : IDisposable
     public void SetFetch(uint lowAddress, uint highAddress, byte[] memory) =>
         _processor.SetFetch(lowAddress, highAddress, memory);
     public void NotifyWrite(uint address, uint bytes) => _processor.WriteNotify(address, bytes);
+    public void ReleaseExecutionResources() => _processor.ReleaseExecutionResources();
     public void Dispose() => _processor.Deinitialize();
 }

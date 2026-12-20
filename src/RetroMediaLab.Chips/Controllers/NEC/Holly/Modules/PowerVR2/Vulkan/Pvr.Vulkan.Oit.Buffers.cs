@@ -5,9 +5,17 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Vulkan;
 
 internal unsafe sealed class PvrVulkanOitBuffers
 {
-    private static DescriptorBufferInfo _pixelBufferInfo = new(default, 0, ulong.MaxValue);
-    private static DescriptorBufferInfo _pixelCounterBufferInfo = new(default, 0, 4);
-    private static DescriptorBufferInfo _abufferPointerInfo = new(default, 0, ulong.MaxValue);
+    private readonly PvrVulkanContext _context;
+
+    internal PvrVulkanOitBuffers(PvrVulkanContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
+
+    private DescriptorBufferInfo _pixelBufferInfo = new(default, 0, ulong.MaxValue);
+    private DescriptorBufferInfo _pixelCounterBufferInfo = new(default, 0, 4);
+    private DescriptorBufferInfo _abufferPointerInfo = new(default, 0, ulong.MaxValue);
     private PvrVulkanBuffer? _pixelBuffer;
     private PvrVulkanBuffer? _pixelCounter;
     private PvrVulkanBuffer? _pixelCounterReset;
@@ -20,7 +28,7 @@ internal unsafe sealed class PvrVulkanOitBuffers
 
     internal void Init(int width, int height)
     {
-        PvrVulkanContext context = PvrVulkanContext.Instance;
+        PvrVulkanContext context = _context;
         if (width <= _maxWidth && height <= _maxHeight)
             return;
         _maxWidth = Math.Max(_maxWidth, width);
@@ -28,17 +36,17 @@ internal unsafe sealed class PvrVulkanOitBuffers
 
         if (_pixelCounter == null)
         {
-            _pixelCounter = new PvrVulkanBuffer(4,
+            _pixelCounter = new PvrVulkanBuffer(_context, 4,
                 BufferUsageFlags.StorageBufferBit | BufferUsageFlags.TransferDstBit | BufferUsageFlags.TransferSrcBit,
                 MemoryPropertyFlags.DeviceLocalBit);
-            _pixelCounterReset = new PvrVulkanBuffer(4, BufferUsageFlags.TransferSrcBit);
+            _pixelCounterReset = new PvrVulkanBuffer(_context, 4, BufferUsageFlags.TransferSrcBit);
             int zero = 0;
             _pixelCounterReset.Upload(sizeof(int), &zero);
         }
 
         context.WaitIdle();
         _abufferPointer?.Dispose();
-        _abufferPointer = new PvrVulkanBuffer((ulong)(_maxWidth * _maxHeight) * sizeof(int),
+        _abufferPointer = new PvrVulkanBuffer(_context, (ulong)(_maxWidth * _maxHeight) * sizeof(int),
             BufferUsageFlags.StorageBufferBit, MemoryPropertyFlags.DeviceLocalBit);
         _firstFrameAfterInit = true;
     }
@@ -57,17 +65,17 @@ internal unsafe sealed class PvrVulkanOitBuffers
     internal void OnNewFrame(CommandBuffer commandBuffer)
     {
         _firstFrameAfterInit = false;
-        if (_pixelBufferSize != HollyChip.GraphicsPixelBufferSize)
+        if (_pixelBufferSize != _context.Module.PixelBufferSize)
         {
-            _pixelBufferSize = HollyChip.GraphicsPixelBufferSize;
-            PvrVulkanContext.Instance.WaitIdle();
+            _pixelBufferSize = _context.Module.PixelBufferSize;
+            _context.WaitIdle();
             MakePixelBuffer();
         }
     }
 
     internal void ResetPixelCounter(CommandBuffer commandBuffer)
     {
-        Vk api = PvrVulkanContext.Instance.Api;
+        Vk api = _context.Api;
         BufferMemoryBarrier barrier = new()
         {
             SType = StructureType.BufferMemoryBarrier,
@@ -175,7 +183,7 @@ internal unsafe sealed class PvrVulkanOitBuffers
         readback.Capacity = GetPixelBufferSize() / 16;
         commandPool.AddToFlight(readback);
         readback.Pending = true;
-        Vk api = PvrVulkanContext.Instance.Api;
+        Vk api = _context.Api;
         BufferMemoryBarrier barrier = new()
         {
             SType = StructureType.BufferMemoryBarrier,
@@ -201,7 +209,7 @@ internal unsafe sealed class PvrVulkanOitBuffers
         {
             if (_counterReadbacks.Any(readback => readback.Pending))
             {
-                PvrVulkanContext.Instance.WaitIdle();
+                _context.WaitIdle();
                 foreach (var readback in _counterReadbacks) readback.Dispose();
             }
         }
@@ -229,7 +237,7 @@ internal unsafe sealed class PvrVulkanOitBuffers
 
     private void MakePixelBuffer()
     {
-        PvrVulkanContext context = PvrVulkanContext.Instance;
+        PvrVulkanContext context = _context;
         uint maxStorageBufferRange = context.GetMaxStorageBufferRange();
         ulong allocSize = Math.Min((ulong)_pixelBufferSize, context.GetMaxMemoryAllocationSize());
         BufferUsageFlags usage = BufferUsageFlags.StorageBufferBit;
@@ -248,7 +256,7 @@ internal unsafe sealed class PvrVulkanOitBuffers
         }
 
         PvrVulkanBuffer? previousBuffer = _pixelBuffer;
-        _pixelBuffer = new PvrVulkanBuffer(allocSize, usage, MemoryPropertyFlags.DeviceLocalBit);
+        _pixelBuffer = new PvrVulkanBuffer(_context, allocSize, usage, MemoryPropertyFlags.DeviceLocalBit);
         previousBuffer?.Dispose();
         if ((usage & BufferUsageFlags.ShaderDeviceAddressBit) != 0)
         {

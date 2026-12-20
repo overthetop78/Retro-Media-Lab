@@ -1,25 +1,26 @@
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-internal static unsafe partial class Sh4MemoryWatch
+internal sealed unsafe partial class Sh4MemoryWatch
 {
-    internal sealed class RamWatcher : Sh4Machine.MemoryWatcher
+    internal sealed class RamWatcher(Sh4AddressSpace memory) : Sh4Machine.MemoryWatcher
     {
-        private static Sh4BlockManager BlockManager => Sh4RecompilerDriver.Current.BlockManager;
+        private Sh4BlockManager BlockManager => memory.Recompiler?.BlockManager
+            ?? throw new InvalidOperationException(Sh4CompilationConstants.StateError);
 
         protected override void ProtectMemory(uint address, uint size)
         {
-            BlockManager.LockPage(address, Math.Min(Sh4DreamcastRuntime.Platform.RamSize - address, size) & ~PageMask);
+            BlockManager.LockPage(address, Math.Min(memory.RamSize - address, size) & ~PageMask);
         }
 
         protected override void UnprotectMemory(uint address, uint size)
         {
-            BlockManager.UnlockPage(address, Math.Min(Sh4DreamcastRuntime.Platform.RamSize - address, size) & ~PageMask);
+            BlockManager.UnlockPage(address, Math.Min(memory.RamSize - address, size) & ~PageMask);
         }
 
         protected override uint GetMemoryOffset(nuint pointer) => BlockManager.GetRamOffset(pointer);
 
-        protected override byte* GetMemoryPage(uint address) => (byte*)Sh4DreamcastRuntime.AddressSpace.RamBuffer + address;
+        protected override byte* GetMemoryPage(uint address) => (byte*)memory.RamBuffer + address;
     }
 
 }

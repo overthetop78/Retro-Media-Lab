@@ -6794,4 +6794,6 @@ The 'All VMUs' setting creates up to 8 unique VMU files (A1/A2/B1/B2/C1/C2/D1/D2
   <data name="Emulation.Firmware.genesisplusgx.11"><value>areplay.bin (Action Replay ROM)</value></data>
   <data name="Emulation.Firmware.genesis_plus_gx_wide.11"><value>areplay.bin (Action Replay ROM)</value></data>
   <data name="Emulation.Firmware.genesisplusgxcs.11"><value>areplay.bin (Action Replay ROM)</value></data>
+  <data name="Emulation.Option.segaemu.CpuMultithreading"><value>Run processors in parallel</value></data>
+  <data name="Emulation.Option.segaemu.MegaCdSubCpuThread"><value>Run the secondary processor on a separate thread</value></data>
 </root>

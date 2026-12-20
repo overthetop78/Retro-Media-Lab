@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -28,7 +28,7 @@ public sealed partial class Sh7095
     {
         if ((_io[0] & 0x80) == 0 && SerialClockIsOutput && _serialClockChanged is null)
             _serialClockOutput = ((Ticks - _serialClockOrigin) / (SerialBitClocks(_io[0], _io[1]) / 2) & 1) == 0;
-        data[C.SignalPinsOffset] |= (byte)((_serialRxInput ? 16 : 0) | (_serialClockInput ? 32 : 0)
+        data[Sh7095Constants.SignalPinsOffset] |= (byte)((_serialRxInput ? 16 : 0) | (_serialClockInput ? 32 : 0)
             | (_serialTxOutput ? 64 : 0) | (_serialClockOutput ? 128 : 0));
         data[6148] = _serialStatusRead; data[6149] = _serialTxLength; data[6150] = _serialTxPosition;
         data[6151] = _serialTxByte; data[6152] = _serialTxNextByte; data[6153] = _serialTxNextValid ? (byte)1 : (byte)0;
@@ -45,7 +45,7 @@ public sealed partial class Sh7095
 
     private void LoadSerialState(ReadOnlySpan<byte> data)
     {
-        byte pins = data[C.SignalPinsOffset];
+        byte pins = data[Sh7095Constants.SignalPinsOffset];
         _serialRxInput = (pins & 16) != 0; _serialClockInput = (pins & 32) != 0;
         _serialTxOutput = (pins & 64) != 0; _serialClockOutput = (pins & 128) != 0;
         _serialStatusRead = data[6148]; _serialTxLength = data[6149]; _serialTxPosition = data[6150];

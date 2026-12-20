@@ -8,17 +8,17 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2;
 
 internal sealed unsafe partial class PvrCustomTexture
 {
-    internal static readonly PvrCustomTexture Instance = new();
-
     private sealed class CustomTextureSource : PvrBaseCustomTextureSource
     {
+        private readonly PvrGraphicsModule _module;
         private bool _customTexturesAvailable;
         private readonly string _texturesPath;
         private readonly SortedDictionary<uint, string> _textureMap = new();
 
-        internal CustomTextureSource(string gameId)
+        internal CustomTextureSource(PvrGraphicsModule module, string gameId)
         {
-            _texturesPath = PvrRuntime.GetTextureLoadPath(gameId);
+            _module = module;
+            _texturesPath = module.Assets.GetTextureLoadPath(gameId);
             if (_texturesPath.Length != 0)
             {
                 _customTexturesAvailable = Directory.Exists(_texturesPath);
@@ -27,8 +27,8 @@ internal sealed unsafe partial class PvrCustomTexture
             }
         }
 
-        internal override bool ShouldReplace() => HollyChip.GraphicsCustomTextures && _customTexturesAvailable;
-        internal override bool ShouldPreload() => ShouldReplace() && HollyChip.GraphicsPreloadCustomTextures;
+        internal override bool ShouldReplace() => _module.CustomTextureEnabled && _customTexturesAvailable;
+        internal override bool ShouldPreload() => ShouldReplace() && _module.PreloadCustomTextures;
         internal override nuint GetTextureCount() => (nuint)_textureMap.Count;
 
         internal override bool LoadMap()
@@ -80,8 +80,7 @@ internal sealed unsafe partial class PvrCustomTexture
             try
             {
                 using Stream file = File.OpenRead(path);
-                PvrTextureImageCodec.FlipVerticallyOnLoadThread(true);
-                return PvrTextureImageCodec.LoadFromFile(file, ref width, ref height, out _, 4);
+                return PvrTextureImageCodec.LoadFromFile(file, ref width, ref height, out _, 4, flipVertically: true);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
@@ -159,7 +158,7 @@ internal sealed unsafe partial class PvrCustomTexture
         Interlocked.Decrement(ref texture.CustomLoadInProgress);
     }
 
-    private static string GetGameId() => PvrRuntime.ContentGameId.TrimEnd(' ').Replace(' ', '_');
+    private string GetGameId() => _module.HostInputs.ContentGameId().TrimEnd(' ').Replace(' ', '_');
 
     internal partial bool Init()
     {
@@ -172,7 +171,7 @@ internal sealed unsafe partial class PvrCustomTexture
 
             string gameId = GetGameId();
             if (gameId.Length > 0)
-                AddSource(new CustomTextureSource(gameId));
+                AddSource(new CustomTextureSource(_module, gameId));
         }
 
         return _loaderThread is not null;
@@ -308,16 +307,16 @@ internal sealed unsafe partial class PvrCustomTexture
 
     internal partial void DumpTexture(PvrBaseTextureCacheData texture, int width, int height, void* source)
     {
-        if (!HollyChip.GraphicsDumpTextures)
+        if (!_module.DumpTextures)
             return;
 
-        if (HollyChip.GraphicsDumpUniqueTextures && (texture.Updates > 1 || texture.Tcw.PixelFmt == (uint)PixelFormat.PixelYUV))
+        if (_module.DumpUniqueTextures && (texture.Updates > 1 || texture.Tcw.PixelFmt == (uint)PixelFormat.PixelYUV))
             return;
 
-        if (!HollyChip.GraphicsDumpReplacedTextures && IsTextureReplaced(texture))
+        if (!_module.DumpReplacedTextures && IsTextureReplaced(texture))
             return;
 
-        string baseDumpDirectory = PvrRuntime.GetTextureDumpPath();
+        string baseDumpDirectory = _module.Assets.GetTextureDumpPath();
         if (!Directory.Exists(baseDumpDirectory))
             Directory.CreateDirectory(baseDumpDirectory);
         string gameId = GetGameId();
@@ -351,7 +350,7 @@ internal sealed unsafe partial class PvrCustomTexture
         {
             for (int y = 0; y < height; y++)
             {
-                if (!PvrRuntime.IsDirectX(HollyChip.GraphicsRendererType))
+                if (!texture.DirectXColorOrder)
                 {
                     switch (texture.TextureType)
                     {
@@ -436,8 +435,7 @@ internal sealed unsafe partial class PvrCustomTexture
                 }
             }
 
-            PvrTextureImageCodec.FlipVerticallyOnWrite(true);
-            PvrTextureImageCodec.WritePngToFunction(SaveTexture, path, width, height, 4, destinationBuffer, 0);
+            PvrTextureImageCodec.WritePngToFunction(SaveTexture, path, width, height, 4, destinationBuffer, 0, flipVertically: true);
         }
         finally
         {

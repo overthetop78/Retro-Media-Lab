@@ -33,6 +33,8 @@ public sealed partial class Scsp
         }
     }
 
+    public void ReleaseExecutionResources() => _dsp.ReleaseExecutionResources();
+
     public void Dispose()
     {
         _dsp.Dispose();

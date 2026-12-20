@@ -9,6 +9,7 @@ internal sealed partial class BbcMaster512Board : IDisposable
     private bool TryConfigure80186Execution(string key, string value)
     {
         if (key != Intel80186ExecutionConstants.Option) return false;
+        CloseCoprocessorWorker();
         _master512.UseDynarec = Mos6502ExecutionFunctions.ReadValue(value);
         return true;
     }
@@ -22,6 +23,11 @@ internal sealed partial class BbcMaster512Board : IDisposable
     }
 
     public void Dispose()
+    {
+        try { CloseCoprocessorWorker(); }
+        finally { DisposeBoardResources(); }
+    }
+    private void DisposeBoardResources()
     {
         try
         {

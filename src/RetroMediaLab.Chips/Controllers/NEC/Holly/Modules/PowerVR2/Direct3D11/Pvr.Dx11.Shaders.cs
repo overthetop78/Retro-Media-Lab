@@ -447,7 +447,7 @@ internal sealed unsafe partial class PvrDx11Shaders
         ModifierVolume
     }
 
-    private static readonly ShaderMacro[] VertexMacros =
+    private readonly ShaderMacro[] VertexMacros =
     [
         new("pp_Gouraud", "1"),
         new("DIV_POS_Z", "0"),
@@ -477,7 +477,7 @@ internal sealed unsafe partial class PvrDx11Shaders
         Dithering
     }
 
-    private static readonly ShaderMacro[] PixelMacros =
+    private readonly ShaderMacro[] PixelMacros =
     [
         new("pp_Gouraud", "1"),
         new("DIV_POS_Z", "0"),
@@ -513,7 +513,7 @@ internal sealed unsafe partial class PvrDx11Shaders
         bool clipInside,
         bool dithering)
     {
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !Module.IsGeometryEnabled && Module.NativeDepthInterpolation;
         uint hash = (texture ? 1u : 0u)
             | ((useAlpha ? 1u : 0u) << 1)
             | ((ignoreTexA ? 1u : 0u) << 2)
@@ -533,8 +533,8 @@ internal sealed unsafe partial class PvrDx11Shaders
         _shaders.TryGetValue(hash, out ID3D11PixelShader? shader);
         if (shader == null)
         {
-            PvrRuntime.Verify(shadInstr < MacroValues.Length);
-            PvrRuntime.Verify(fogCtrl < MacroValues.Length);
+            Module.Verify(shadInstr < MacroValues.Length);
+            Module.Verify(fogCtrl < MacroValues.Length);
             PixelMacros[(int)PixelMacro.Gouraud].Definition = MacroValues[gouraud ? 1 : 0];
             PixelMacros[(int)PixelMacro.Texture].Definition = MacroValues[texture ? 1 : 0];
             PixelMacros[(int)PixelMacro.UseAlpha].Definition = MacroValues[useAlpha ? 1 : 0];
@@ -552,14 +552,14 @@ internal sealed unsafe partial class PvrDx11Shaders
             PixelMacros[(int)PixelMacro.Dithering].Definition = MacroValues[dithering ? 1 : 0];
 
             _shaders[hash] = shader = CompilePS(PixelShader, "main", PixelMacros);
-            PvrRuntime.Verify(shader != null);
+            Module.Verify(shader != null);
         }
         return shader;
     }
 
     internal ID3D11VertexShader? GetVertexShader(bool gouraud, bool naomi2)
     {
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !Module.IsGeometryEnabled && Module.NativeDepthInterpolation;
         int index = (gouraud ? 1 : 0) | ((naomi2 ? 1 : 0) << 1) | ((divPosZ ? 1 : 0) << 2);
         ref ID3D11VertexShader? vertexShader = ref _vertexShaders[index];
         if (vertexShader == null)
@@ -586,7 +586,7 @@ internal sealed unsafe partial class PvrDx11Shaders
 
     internal ID3D11VertexShader? GetMVVertexShader(bool naomi2)
     {
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !Module.IsGeometryEnabled && Module.NativeDepthInterpolation;
         int index = (naomi2 ? 1 : 0) | ((divPosZ ? 1 : 0) << 1);
         if (_modVolVertexShaders[index] == null)
         {
@@ -709,12 +709,12 @@ internal sealed unsafe partial class PvrDx11Shaders
 
     internal Blob? GetQuadVertexShaderBlob() => CompileShader(QuadVertexShader, "main", "vs_4_0", null);
 
-    internal void Init(ID3D11Device device, PvrDx11ShaderCompiler d3dCompile)
+    internal void Init(ID3D11Device device, PvrDx11ShaderCompiler d3dCompile, bool hasShaderCache)
     {
         device.AddRef();
         _device = new ID3D11Device(device.NativePointer);
         _d3dCompile = d3dCompile;
-        EnableCache(!PvrDx11Context.Instance.HasShaderCache());
+        EnableCache(!hasShaderCache);
         LoadCache(CacheFile);
     }
 
@@ -759,7 +759,7 @@ internal unsafe partial class PvrDx11CachedShaders
     {
         if (!_enabled)
             return;
-        string path = PvrRuntime.GetShaderCachePath(filename);
+        string path = Module.Assets.GetShaderCachePath(filename);
         FileStream file;
         try
         {
@@ -795,7 +795,7 @@ internal unsafe partial class PvrDx11CachedShaders
     {
         if (!_enabled)
             return;
-        string path = PvrRuntime.GetShaderCachePath(filename);
+        string path = Module.Assets.GetShaderCachePath(filename);
         FileStream file;
         try
         {

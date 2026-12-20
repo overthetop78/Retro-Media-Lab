@@ -7,17 +7,24 @@ internal sealed partial class Mega32X
     {
         get
         {
-            long edge = Pwm.NextEventTime;
-            if (edge == long.MaxValue) return ulong.MaxValue;
-            long relative = checked((long)_epoch * 3 + edge - (long)_cpuOriginMaster * 3);
-            return relative <= 0 ? 0 : (ulong)(relative + 6) / 7;
+            if (!_parallelCpuSlice) return CalculatePwmDeadline();
+            lock (_cpuTransactionGate) return CalculatePwmDeadline();
         }
+    }
+
+    private ulong CalculatePwmDeadline()
+    {
+        long edge = Pwm.NextEventTime;
+        if (edge == long.MaxValue) return ulong.MaxValue;
+        long relative = checked((long)_epoch * 3 + edge - (long)_cpuOriginMaster * 3);
+        return relative <= 0 ? 0 : (ulong)(relative + 6) / 7;
     }
 
     public void Synchronize(uint masterTick)
     {
         if (_syncing) return;
         ulong target = _epoch + masterTick; if (target <= _lastMaster) return;
+        if (Enabled && Released && _booted) EnsureCpuOwnerWorkers();
         _syncing = true;
         try
         {
@@ -50,32 +57,43 @@ internal sealed partial class Mega32X
                 if (Enabled && Released && _booted)
                 {
                     _targetSh2 = (next - _cpuOriginMaster) * 3 / 7; UpdateInterrupts();
-                    for (int c = 0; c < 2; c++) RunProcessor(c, _targetSh2);
+                    RunCpuOwners(_targetSh2);
                 }
                 Pwm.Update((uint)(next - _epoch));
             }
         }
         finally { _syncing = false; }
     }
-    private void RunProcessor(int cpu, ulong target)
+    private void RunProcessorCore(int cpu, ulong target, System.Threading.CancellationToken cancellationToken = default)
     {
-        if (_running[cpu]) return; _running[cpu] = true;
+        if (System.Threading.Volatile.Read(ref _running[cpu])) return;
+        System.Threading.Volatile.Write(ref _running[cpu], true);
         try
         {
+            System.Threading.Volatile.Write(ref _cpuSignalOwners[cpu], Environment.CurrentManagedThreadId);
+            DrainCpuSignals(cpu);
             var core = _cpus[cpu]!;
-            while (core.Cpu.Cycles < target)
+            while (core.Cycles < target && !cancellationToken.IsCancellationRequested)
             {
-                if (core.Cpu.InterruptReady) WakePolling(cpu);
-                int clocks = (int)Math.Min(252UL, target - core.Cpu.Cycles);
-                if (_polling[cpu]) core.Cpu.Idle(clocks); else core.Execute(clocks);
+                DrainCpuSignals(cpu);
+                if (core.InterruptReady) WakePolling(cpu);
+                int clocks = (int)Math.Min(252UL, target - core.Cycles);
+                if (CpuIsPolling(cpu)) core.Idle(clocks); else core.Execute(clocks);
             }
         }
-        finally { _running[cpu] = false; }
+        finally { System.Threading.Volatile.Write(ref _running[cpu], false); }
     }
     private void SynchronizeOther(int cpu)
     {
         if (!_syncing || !_booted) return;
-        RunProcessor(1 - cpu, Math.Min(_targetSh2, _cpus[cpu]!.Cpu.Cycles));
+        if (_parallelCpuSlice)
+        {
+            PublishCpuProgress(cpu);
+            DrainCpuSignals(cpu);
+            return;
+        }
+        RunProcessor(1 - cpu, Math.Min(_targetSh2, _cpus[cpu]!.Cycles));
+        DrainCpuSignals(cpu);
     }
     public void EndFrame(uint masterClocks)
     {

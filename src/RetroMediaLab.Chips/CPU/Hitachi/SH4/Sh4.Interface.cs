@@ -132,10 +132,11 @@ internal abstract partial class Sh4Executor
     internal abstract void Initialize();
     internal abstract void Terminate();
     internal abstract void ResetCache();
+    internal virtual void ReleaseExecutionResources() { }
     internal abstract bool IsCpuRunning { get; }
 
-    internal static partial Sh4Executor GetSh4Interpreter();
-    internal static partial Sh4Executor GetSh4Recompiler();
+    internal static partial Sh4Executor GetSh4Interpreter(Sh4AddressSpace addressSpace, Sh4Debugger debugger);
+    internal static partial Sh4Executor GetSh4Recompiler(Sh4AddressSpace addressSpace, Sh4Debugger debugger);
 }
 
 internal static class Sh4ContextLayout
@@ -254,25 +255,6 @@ internal readonly unsafe struct Sh4RecompilerControlBlock(nuint address)
 internal sealed unsafe partial class Sh4Context(nuint nativeAddress, Sh4AddressSpace addressSpace)
 {
     internal const int MainClock = 200_000_000;
-    private static Sh4Context? _active;
-
-    internal static Sh4Context Active => _active ?? throw new InvalidOperationException("No SH-4 context is active.");
-
-    internal static Sh4Context? ExchangeActive(Sh4Context? next)
-    {
-        Sh4Context? previous = _active;
-        _active = next;
-        return previous;
-    }
-
-    internal static Sh4Context FromNative(nint address)
-    {
-        Sh4Context context = Active;
-        if (context.NativeAddress != unchecked((nuint)address))
-            throw new InvalidOperationException("The native address does not match the active SH-4 context.");
-        return context;
-    }
-
     internal nuint NativeAddress { get; private set; } = nativeAddress;
 
     internal void BindNativeAddress(nuint address) => NativeAddress = address;
@@ -344,7 +326,6 @@ internal sealed unsafe partial class Sh4Context(nuint nativeAddress, Sh4AddressS
     internal bool InterruptPending => PendingInterruptMask != 0;
     internal ref uint TemporaryRegister => ref Data.TemporaryRegister;
     internal ref int CycleCounter => ref Data.CycleCounter;
-    internal ref nuint StoreQueueWriter => ref Data.StoreQueueWriter;
     internal delegate* managed<uint, Sh4Context, void> ManagedStoreQueueWriter { get; set; }
 
     internal Span<ulong> Raw => Data.Raw;

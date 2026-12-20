@@ -1,22 +1,27 @@
-using System.Diagnostics;
-
 namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2;
 
 internal abstract class PvrGraphicsContext : IDisposable
 {
-    protected PvrGraphicsContext(nint window, nint display = 0)
+    protected PvrGraphicsContext(PvrGraphicsModule module, PvrDisplaySettings displaySettings, nint window, nint display = 0, bool directXColorOrder = false)
     {
+        Module = module;
+        DisplaySettings = displaySettings;
+        TexturePalette = new PvrTexturePalette(directXColorOrder);
         Window = window;
         Display = display;
-        Instance = this;
-        PvrRuntime.Events.Listen(PvrEvent.Pause, OnEvent, this);
-        PvrRuntime.Events.Listen(PvrEvent.Terminate, OnEvent, this);
+        Events.Listen(PvrEvent.Pause, OnEvent, this);
+        Events.Listen(PvrEvent.Terminate, OnEvent, this);
     }
 
-    internal static PvrGraphicsContext? Instance { get; private set; }
     protected nint Window { get; private set; }
     protected nint Display { get; private set; }
     internal PvrImGuiDriver? ImGuiDriver { get; private protected set; }
+    internal PvrRenderBackend? Renderer;
+    internal PvrTexturePalette TexturePalette { get; }
+    internal PvrGraphicsModule Module { get; }
+    internal PvrCustomTexture CustomTextures => Module.CustomTextures;
+    internal PvrEventManager Events => Module.Events;
+    internal PvrDisplaySettings DisplaySettings { get; }
 
     internal virtual void Resize()
     {
@@ -43,25 +48,15 @@ internal abstract class PvrGraphicsContext : IDisposable
         display = Display;
     }
 
-    internal static void Term()
-    {
-        if (Instance is { } instance)
-        {
-            instance.Dispose();
-            Debug.Assert(Instance is null);
-        }
-    }
-
     public virtual void Dispose()
     {
         try
         {
-            PvrRuntime.Events.Unlisten(PvrEvent.Pause, OnEvent, this);
+            Events.Unlisten(PvrEvent.Pause, OnEvent, this);
         }
         finally
         {
-            PvrRuntime.Events.Unlisten(PvrEvent.Terminate, OnEvent, this);
-            Instance = null;
+            Events.Unlisten(PvrEvent.Terminate, OnEvent, this);
         }
     }
 

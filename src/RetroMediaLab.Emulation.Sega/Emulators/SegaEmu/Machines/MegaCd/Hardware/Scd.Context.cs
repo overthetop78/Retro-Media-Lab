@@ -26,6 +26,7 @@ internal sealed partial class Scd
     public int SaveContext(Span<byte> state)
     {
         if (state.Length < ContextSize) throw new ArgumentException(MegaCdMediaDiagnostics.ContextTooShort, nameof(state));
+        CloseSubCpuWorker();
         int offset = 0;
         foreach (Register16 register in _mce.Registers) Put16(state, ref offset, register.Word);
         Put32(state, ref offset, cd_cycles); Put32(state, ref offset, unchecked((uint)_mce.Stopwatch)); Put32(state, ref offset, unchecked((uint)_mce.Timer));
@@ -53,6 +54,7 @@ internal sealed partial class Scd
     {
         bool previous = version.Length > 15 && version[11] == '1' && version[13] == '7' && version[15] == '5';
         if (!CanLoadContext(state)) throw new ArgumentException(MegaCdMediaDiagnostics.InvalidContext, nameof(state));
+        CloseSubCpuWorker();
         int offset = 0;
         for (int i = 0; i < _mce.Registers.Length; i++) _mce.Registers[i].Word = Get16(state, ref offset);
         cd_cycles = Get32(state, ref offset); _mce.Stopwatch = unchecked((int)Get32(state, ref offset)); _mce.Timer = unchecked((int)Get32(state, ref offset));

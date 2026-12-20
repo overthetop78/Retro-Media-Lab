@@ -147,7 +147,7 @@ Ce fichier contient le suivi des modifications réellement appliquées et les co
     - [x] Créer `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Functions/Intel.80186.Execution.Functions.cs` avec le contenu et les changements du point 22.
   - [x] Appliquer le point 23.
     - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Constants/Z80.Jit.Constants.cs` avec le contenu et les changements du point 23.
-    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/CpuZ80.Arithmetic.cs` avec le contenu et les changements du point 23.
+    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Z80.Arithmetic.cs` avec le contenu et les changements du point 23.
     - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Jit.Flag.Tables.cs` avec le contenu et les changements du point 23.
     - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.IR.Arithmetic.cs` avec le contenu et les changements du point 23.
     - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Jit.State.cs` avec le contenu et les changements du point 23.
@@ -164,7 +164,7 @@ Ce fichier contient le suivi des modifications réellement appliquées et les co
     - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Jit.Memory.Windows.cs` avec le contenu et les changements du point 24.
   - [x] Appliquer le point 25.
     - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Jit.Control.cs` avec le contenu et les changements du point 25.
-    - [x] Modifier `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/CpuZ80.cs` avec le contenu et les changements du point 25.
+    - [x] Modifier `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Z80.cs` avec le contenu et les changements du point 25.
   - [x] Appliquer le point 26.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Functions/CpuConfigurationFunctions.cs` avec le contenu et les changements du point 26.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Boards/Sega.Board.cs` avec le contenu et les changements du point 26.
@@ -190,30 +190,30 @@ Ce fichier contient le suivi des modifications réellement appliquées et les co
     - [x] Supprimer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Compilation/Z80X64Layout.cs` avec le contenu et les changements du point 27.
     - [x] Supprimer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Compilation/Z80X64MemoryMap.cs` avec le contenu et les changements du point 27.
   - [x] Appliquer le point 29.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Constants/Z80.Bus.Jit.Constants.cs` avec le contenu et les changements du point 29.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.Jit.State.cs` avec le contenu et les changements du point 29.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.IR.Arithmetic.cs` avec le contenu et les changements du point 29.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.IR.Builder.cs` avec le contenu et les changements du point 29.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.IR.Base.cs` avec le contenu et les changements du point 29.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.IR.Prefixes.cs` avec le contenu et les changements du point 29.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Constants/Z80.Bus.Jit.Constants.cs` avec le contenu et les changements du point 29.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.Jit.State.cs` avec le contenu et les changements du point 29.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.IR.Arithmetic.cs` avec le contenu et les changements du point 29.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.IR.Builder.cs` avec le contenu et les changements du point 29.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.IR.Base.cs` avec le contenu et les changements du point 29.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.IR.Prefixes.cs` avec le contenu et les changements du point 29.
   - [x] Appliquer le point 30.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.IR.Memory.cs` avec le contenu et les changements du point 30.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.IR.Blocks.cs` avec le contenu et les changements du point 30.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.IR.Continuations.cs` avec le contenu et les changements du point 30.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.IR.Memory.cs` avec le contenu et les changements du point 30.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.IR.Blocks.cs` avec le contenu et les changements du point 30.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.IR.Continuations.cs` avec le contenu et les changements du point 30.
   - [x] Appliquer le point 31.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.IR.Compiler.cs` avec le contenu et les changements du point 31.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.Jit.Callbacks.cs` avec le contenu et les changements du point 31.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.Jit.Frontend.cs` avec le contenu et les changements du point 31.
-    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.Jit.Control.cs` avec le contenu et les changements du point 31.
-    - [x] Modifier `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Z80BusSequencer.cs` avec le contenu et les changements du point 31.
-    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/CpuZ80.Bus.cs` avec le contenu et les changements du point 31.
-    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/CpuZ80.Internal.cs` avec le contenu et les changements du point 31.
-    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/CpuZ80.cs` avec le contenu et les changements du point 31.
-    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/CpuZ80.Clock.cs` avec le contenu et les changements du point 31.
-    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/CpuZ80.ClockSource.cs` avec le contenu et les changements du point 31.
-    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/CpuZ80.BusRange.cs` avec le contenu et les changements du point 31.
-    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/CpuZ80.State.cs` avec le contenu et les changements du point 31.
-    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Interfaces/ICpuZ80.cs` avec le contenu et les changements du point 31.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.IR.Compiler.cs` avec le contenu et les changements du point 31.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.Jit.Callbacks.cs` avec le contenu et les changements du point 31.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.Jit.Frontend.cs` avec le contenu et les changements du point 31.
+    - [x] Créer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.Jit.Control.cs` avec le contenu et les changements du point 31.
+    - [x] Modifier `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Z80.Bus.Sequencer.cs` avec le contenu et les changements du point 31.
+    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Z80.Bus.cs` avec le contenu et les changements du point 31.
+    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Z80.Internal.cs` avec le contenu et les changements du point 31.
+    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Z80.cs` avec le contenu et les changements du point 31.
+    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Z80.Clock.cs` avec le contenu et les changements du point 31.
+    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Z80.Clock.Source.cs` avec le contenu et les changements du point 31.
+    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Z80.Bus.Range.cs` avec le contenu et les changements du point 31.
+    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Z80.State.cs` avec le contenu et les changements du point 31.
+    - [x] Remplacer `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Interfaces/Z80.cs` avec le contenu et les changements du point 31.
   - [x] Appliquer le point 33.
     - [x] Créer `src/RetroMediaLab.Chips/CPU/Motorola/M68000/Common/Constants/M68000.IR.Constants.cs` avec le contenu et les changements du point 33.
     - [x] Créer `src/RetroMediaLab.Chips/CPU/Motorola/M68000/Common/Services/Dynarec/M68000.IR.Arithmetic.cs` avec le contenu et les changements du point 33.
@@ -987,3 +987,19 @@ Les douze correctifs restants sont écrits dans leurs fichiers sources et compar
   - [x] Modifier `docs/chips/Common/Dynarec.Chips.SegaEmu.AcornEmu.Application.Corrections.md` pour consigner le résultat et la présence des trois builds.
 
 DebugOptimized : compilation ciblée réussie, zéro erreur et zéro avertissement. Présence des trois DLL vérifiée dans `Current/Debug/`, `Current/DebugOptimized/` et `Current/Release/`. Les builds et journaux précédents sont conservés ; aucune recompilation redondante de Debug ou Release.
+
+## Raccordements au moteur refondu — adaptation des puces
+
+Les extensions de division, de flottants et de `MayExit` ajoutées au moteur commun ont été retirées par l’utilisateur. Le raccordement doit utiliser le contrat Common existant. Les modifications ci-dessous appartiennent aux puces ; les résultats historiques des sections précédentes ne les valident pas.
+
+Le 80186 sélectionne dans sa table la réciproque du radix AAM connu à la traduction ; la séquence émise utilise multiplication et décalage. Le radix zéro garde son traitement d’exception. Les rotations avec extension du 68000 utilisent les réciproques des périodes 9, 17 et 33 dans le commun de cette famille, pour des comptes préalablement limités à 63.
+
+Les divisions variables sont exprimées par des opérations entières disponibles dans l’IR. Les boucles C# de construction déroulent une séquence arithmétique native finie ; elles n’appellent pas un interpréteur d’instructions invitées. Les exceptions et ajustements architecturaux restent dans les traducteurs 80186, 68000 et SH4. Le coût de ces séquences n’est pas mesuré.
+
+Les manipulations de bits flottants SH4 et les comparaisons ordinaires restent traduites en opérations entières natives. Les autres traitements FPU passent par les services de la puce et ses traitements d’opcode existants ; il ne s’agit pas d’un second moteur natif. Cette voie ne constitue pas une accélération démontrée de la FPU. La traduction de FPSCR vers `FloatingEnvironment` est effectuée dans le SH4, sans `WithMode` ajouté à Common.
+
+Le raccordement SH4 sauvegarde désormais les résultats des accès et services dans son contexte, avec une clé de continuation. Les fichiers `Sh4.Compilation.Continuation.cs` et `Sh4.Dynarec.Continuation.cs` construisent et consomment cette reprise afin de poursuivre après l’effet déjà effectué. Le frontend conserve les recettes de traduction et termine l’instruction avant de rendre la main. Le service d’interruption de fin de bloc publie son PC final dans sa sortie. Cette implémentation source reste en cours de vérification statique ; son fonctionnement n’est pas encore validé par exécution.
+
+Les appels 6502, Z80 par instructions, 6809 et 80186 utilisent une borne de budget acceptée par le runtime signé. Le contrôle 6502 ne référence plus la plateforme de l'ancien moteur.
+
+Modifications de sources uniquement : aucune compilation, aucun test ni benchmark exécuté pour cette reprise. Les résultats des sections précédentes ne valident pas ces nouveaux raccordements.

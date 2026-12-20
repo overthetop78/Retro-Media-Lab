@@ -1,15 +1,16 @@
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
 
-using RetroMediaLab.Chips.CPU.Hitachi.SH2;
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using RetroMediaLab.Chips.Controllers.Sega;
-using MemoryMap = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2Bus;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
-internal sealed class SaturnBios(
-    SaturnMemory mainMemory, SaturnCartridge<Sh2Core> cartridge, Smpc smpc, Action flushBackups)
+internal sealed class SaturnBios<TCpu, TMemory>(
+    SaturnMemory mainMemory, Func<byte> readCartridgeId, Action formatCartridgeBackup,
+    Smpc smpc, Action flushBackups)
+    where TCpu : struct, ISaturnBiosCpu
+    where TMemory : struct, ISh2Bus
 {
     private readonly byte[] _sh2MaskList =
     [
@@ -101,119 +102,119 @@ internal sealed class SaturnBios(
         master.MappedMemoryWriteLongNocache(0x06000358, 0x00000358);
     }
 
-    private static void SetScuInterrupt(Sh2State sh, MemoryMap memory)
+    private static void SetScuInterrupt(TCpu sh, TMemory memory)
     {
-        uint address = 0x06000900 + (sh.R[4] << 2);
-        if (sh.R[5] == 0)
+        uint address = 0x06000900 + (sh[4] << 2);
+        if (sh[5] == 0)
         {
             memory.Write32(address, 0x06000610);
             sh.AddCycles(8);
         }
         else
         {
-            memory.Write32(address, sh.R[5]);
+            memory.Write32(address, sh[5]);
             sh.AddCycles(9);
         }
         sh.PC = sh.PR;
     }
 
-    private static void GetScuInterrupt(Sh2State sh, MemoryMap memory)
+    private static void GetScuInterrupt(TCpu sh, TMemory memory)
     {
-        sh.R[0] = memory.Read32(0x06000900 + (sh.R[4] << 2));
+        sh[0] = memory.Read32(0x06000900 + (sh[4] << 2));
         sh.AddCycles(5);
         sh.PC = sh.PR;
     }
 
-    private void SetSh2Interrupt(Sh2State sh, MemoryMap memory, bool isSlave)
+    private void SetSh2Interrupt(TCpu sh, TMemory memory, bool isSlave)
     {
-        uint address = sh.VBR + (sh.R[4] << 2);
-        if (sh.R[5] == 0)
+        uint address = sh.VBR + (sh[4] << 2);
+        if (sh[5] == 0)
         {
-            memory.Write32(address, _interruptList[isSlave ? 1 : 0][sh.R[4]]);
+            memory.Write32(address, _interruptList[isSlave ? 1 : 0][sh[4]]);
             sh.AddCycles(8);
         }
         else
         {
-            memory.Write32(address, sh.R[5]);
+            memory.Write32(address, sh[5]);
             sh.AddCycles(9);
         }
         sh.PC = sh.PR;
     }
 
-    private static void GetSh2Interrupt(Sh2State sh, MemoryMap memory)
+    private static void GetSh2Interrupt(TCpu sh, TMemory memory)
     {
-        sh.R[0] = memory.Read32(sh.VBR + (sh.R[4] << 2));
+        sh[0] = memory.Read32(sh.VBR + (sh[4] << 2));
         sh.AddCycles(5);
         sh.PC = sh.PR;
     }
 
-    private static void SetScuInterruptMask(Sh2State sh, MemoryMap memory, bool isSlave)
+    private static void SetScuInterruptMask(TCpu sh, TMemory memory, bool isSlave)
     {
         if (!isSlave)
         {
-            memory.Write32(0x06000348, sh.R[4]);
-            memory.Write32(0x25FE00A0, sh.R[4]);
+            memory.Write32(0x06000348, sh[4]);
+            memory.Write32(0x25FE00A0, sh[4]);
         }
 
-        if ((sh.R[4] & 0x8000) == 0)
+        if ((sh[4] & 0x8000) == 0)
             memory.Write32(0x25FE00A8, 1);
         sh.AddCycles(17);
         sh.PC = sh.PR;
     }
 
-    private static void ChangeScuInterruptMask(Sh2State sh, MemoryMap memory, bool isSlave)
+    private static void ChangeScuInterruptMask(TCpu sh, TMemory memory, bool isSlave)
     {
-        uint newMask = (memory.Read32(0x06000348) & sh.R[4]) | sh.R[5];
+        uint newMask = (memory.Read32(0x06000348) & sh[4]) | sh[5];
         if (!isSlave)
         {
             memory.Write32(0x06000348, newMask);
             memory.Write32(0x25FE00A0, newMask);
-            memory.Write32(0x25FE00A4, unchecked((uint)(short)sh.R[4]));
+            memory.Write32(0x25FE00A4, unchecked((uint)(short)sh[4]));
         }
 
-        if ((sh.R[4] & 0x8000) == 0)
+        if ((sh[4] & 0x8000) == 0)
             memory.Write32(0x25FE00A8, 1);
         sh.AddCycles(20);
         sh.PC = sh.PR;
     }
 
-    private static void CdInit2(Sh2State sh)
+    private static void CdInit2(TCpu sh)
     {
         sh.PC = sh.PR;
     }
 
-    private static void CdInit1(Sh2State sh)
+    private static void CdInit1(TCpu sh)
     {
         sh.PC = sh.PR;
     }
 
-    private static void GetSemaphore(Sh2State sh, MemoryMap memory)
+    private static void GetSemaphore(TCpu sh, TMemory memory)
     {
-        uint address = 0x06000B00 + sh.R[4];
+        uint address = 0x06000B00 + sh[4];
         byte value = memory.Read8(address);
-        sh.R[0] = value == 0 ? 1u : 0u;
+        sh[0] = value == 0 ? 1u : 0u;
         memory.Write8(address, (byte)(value | 0x80));
         sh.AddCycles(11);
         sh.PC = sh.PR;
     }
 
-    private static void ClearSemaphore(Sh2State sh, MemoryMap memory)
+    private static void ClearSemaphore(TCpu sh, TMemory memory)
     {
-        memory.Write8(0x06000B00 + sh.R[4], 0);
+        memory.Write8(0x06000B00 + sh[4], 0);
         sh.AddCycles(5);
         sh.PC = sh.PR;
     }
 
-    private static void ChangeSystemClock(Sh2State sh, MemoryMap memory, Smpc smpc)
+    private static void ChangeSystemClock(TCpu sh, TMemory memory, Smpc smpc)
     {
-        memory.Write32(0x06000324, sh.R[4]);
+        memory.Write32(0x06000324, sh[4]);
         memory.Write32(0x25FE00A8, 0);
         memory.Write32(0x25FE00B8, 0);
         memory.Write8(0xFFFFFE91, 0x80);
         memory.Write16(0xFFFFFE80, 0xA51D);
         memory.Write16(0xFFFFFEE0, 0x8000);
 
-        if (sh.R[4] == 0)
+        if (sh[4] == 0)
             smpc.ChangeClock320();
         else
             smpc.ChangeClock352();
@@ -241,11 +242,11 @@ internal sealed class SaturnBios(
         sh.PC = sh.PR;
     }
 
-    private void ChangeScuInterruptPriority(Sh2State sh, MemoryMap memory)
+    private void ChangeScuInterruptPriority(TCpu sh, TMemory memory)
     {
         for (uint i = 0; i < 0x20; i++)
         {
-            _scuMaskList[i] = memory.Read32(sh.R[4] + (i << 2));
+            _scuMaskList[i] = memory.Read32(sh[4] + (i << 2));
             _sh2MaskList[i] = unchecked((byte)(_scuMaskList[i] >> 16));
             if ((_scuMaskList[i] & 0x8000) != 0)
                 _scuMaskList[i] |= 0xFFFF0000;
@@ -256,17 +257,17 @@ internal sealed class SaturnBios(
         sh.PC = sh.PR;
     }
 
-    private static void ExecuteCdPlayer(Sh2State sh)
+    private static void ExecuteCdPlayer(TCpu sh)
     {
         sh.PC = sh.PR;
     }
 
-    private static void PowerOnMemoryClear(Sh2State sh)
+    private static void PowerOnMemoryClear(TCpu sh)
     {
         sh.PC = sh.PR;
     }
 
-    private static void CheckMpegCard(Sh2State sh)
+    private static void CheckMpegCard(TCpu sh)
     {
         sh.PC = sh.PR;
     }
@@ -293,7 +294,7 @@ internal sealed class SaturnBios(
 
     private static int CheckHeader(uint device) => 0;
 
-    private static uint CalcSaveSize(MemoryMap memory, uint tableAddress, uint blockSize)
+    private static uint CalcSaveSize(TMemory memory, uint tableAddress, uint blockSize)
     {
         uint blockCount = 0;
         for (;;)
@@ -309,7 +310,7 @@ internal sealed class SaturnBios(
         return blockCount;
     }
 
-    private static uint GetFreeSpace(MemoryMap memory, uint size, uint address, uint blockSize)
+    private static uint GetFreeSpace(TMemory memory, uint size, uint address, uint blockSize)
     {
         uint usedBlocks = 0;
         for (uint i = (2 * blockSize) << 1; i < (size << 1); i += blockSize << 1)
@@ -320,7 +321,7 @@ internal sealed class SaturnBios(
         return unchecked(size / blockSize - 2 - usedBlocks);
     }
 
-    private static uint FindSave(MemoryMap memory, uint stringAddress, uint blockOffset, uint size, uint address, uint blockSize)
+    private static uint FindSave(TMemory memory, uint stringAddress, uint blockOffset, uint size, uint address, uint blockSize)
     {
         for (uint i = (blockOffset * blockSize) << 1; i < (size << 1); i += blockSize << 1)
         {
@@ -343,7 +344,7 @@ internal sealed class SaturnBios(
         return 0;
     }
 
-    private static uint FindSave2(MemoryMap memory, ReadOnlySpan<byte> name, uint blockOffset, uint size, uint address, uint blockSize)
+    private static uint FindSave2(TMemory memory, ReadOnlySpan<byte> name, uint blockOffset, uint size, uint address, uint blockSize)
     {
         for (uint i = (blockOffset * blockSize) << 1; i < (size << 1); i += blockSize << 1)
         {
@@ -366,12 +367,12 @@ internal sealed class SaturnBios(
         return 0;
     }
 
-    private static void DeleteSave(MemoryMap memory, uint address, uint blockOffset, uint blockSize)
+    private static void DeleteSave(TMemory memory, uint address, uint blockOffset, uint blockSize)
     {
         memory.Write8(address + blockOffset * blockSize * 2 + 1, 0);
     }
 
-    private static ushort[]? GetFreeBlocks(MemoryMap memory, uint address, uint blockSize, uint blockCount, uint size)
+    private static ushort[]? GetFreeBlocks(TMemory memory, uint address, uint blockSize, uint blockCount, uint size)
     {
         byte[] used;
         try { used = new byte[size / blockSize]; }
@@ -414,7 +415,7 @@ internal sealed class SaturnBios(
     }
 
     private static ushort[]? ReadBlockTable(
-        MemoryMap memory, uint address, uint block, uint blockSize,
+        TMemory memory, uint address, uint block, uint blockSize,
         out uint tableAddress, out uint blockCount, out uint blocksRead)
     {
         tableAddress = address + block * blockSize * 2 + 0x45;
@@ -437,104 +438,104 @@ internal sealed class SaturnBios(
         return table;
     }
 
-    private static void BupInit(Sh2State sh, MemoryMap memory, byte cartridgeId)
+    private static void BupInit(TCpu sh, TMemory memory, byte cartridgeId)
     {
-        memory.Write32(0x06000354, sh.R[5]);
-        memory.Write32(sh.R[5] + 0x00, 0x00000380);
-        memory.Write32(sh.R[5] + 0x04, 0x00000384);
-        memory.Write32(sh.R[5] + 0x08, 0x00000388);
-        memory.Write32(sh.R[5] + 0x0C, 0x0000038C);
-        memory.Write32(sh.R[5] + 0x10, 0x00000390);
-        memory.Write32(sh.R[5] + 0x14, 0x00000394);
-        memory.Write32(sh.R[5] + 0x18, 0x00000398);
-        memory.Write32(sh.R[5] + 0x1C, 0x0000039C);
-        memory.Write32(sh.R[5] + 0x20, 0x000003A0);
-        memory.Write32(sh.R[5] + 0x24, 0x000003A4);
-        memory.Write32(sh.R[5] + 0x28, 0x000003A8);
-        memory.Write32(sh.R[5] + 0x2C, 0x000003AC);
-        memory.Write16(sh.R[6], 1);
-        memory.Write16(sh.R[6] + 2, 1);
+        memory.Write32(0x06000354, sh[5]);
+        memory.Write32(sh[5] + 0x00, 0x00000380);
+        memory.Write32(sh[5] + 0x04, 0x00000384);
+        memory.Write32(sh[5] + 0x08, 0x00000388);
+        memory.Write32(sh[5] + 0x0C, 0x0000038C);
+        memory.Write32(sh[5] + 0x10, 0x00000390);
+        memory.Write32(sh[5] + 0x14, 0x00000394);
+        memory.Write32(sh[5] + 0x18, 0x00000398);
+        memory.Write32(sh[5] + 0x1C, 0x0000039C);
+        memory.Write32(sh[5] + 0x20, 0x000003A0);
+        memory.Write32(sh[5] + 0x24, 0x000003A4);
+        memory.Write32(sh[5] + 0x28, 0x000003A8);
+        memory.Write32(sh[5] + 0x2C, 0x000003AC);
+        memory.Write16(sh[6], 1);
+        memory.Write16(sh[6] + 2, 1);
         if ((cartridgeId & 0xF0) == 0x20)
         {
-            memory.Write16(sh.R[6] + 4, 2);
-            memory.Write16(sh.R[6] + 6, 1);
+            memory.Write16(sh[6] + 4, 2);
+            memory.Write16(sh[6] + 6, 1);
         }
         else
         {
-            memory.Write16(sh.R[6] + 4, 0);
-            memory.Write16(sh.R[6] + 6, 0);
+            memory.Write16(sh[6] + 4, 0);
+            memory.Write16(sh[6] + 6, 0);
         }
-        memory.Write16(sh.R[6] + 8, 0);
-        memory.Write16(sh.R[6] + 0xA, 0);
+        memory.Write16(sh[6] + 8, 0);
+        memory.Write16(sh[6] + 0xA, 0);
         sh.PC = sh.PR;
     }
 
-    private static void BupSelectPartition(Sh2State sh)
+    private static void BupSelectPartition(TCpu sh)
     {
-        sh.R[0] = 0;
+        sh[0] = 0;
         sh.PC = sh.PR;
     }
 
-    private void BupFormat(Sh2State sh)
+    private void BupFormat(TCpu sh)
     {
-        FormatBackup(sh.R[4]);
-        sh.R[0] = 0;
+        FormatBackup(sh[4]);
+        sh[0] = 0;
         sh.PC = sh.PR;
     }
 
-    private static void BupStatus(Sh2State sh, MemoryMap memory, byte cartridgeId)
+    private static void BupStatus(TCpu sh, TMemory memory, byte cartridgeId)
     {
-        uint result = GetDeviceStats(sh.R[4], cartridgeId, out uint size, out uint address, out uint blockSize);
-        if (result == 1 || CheckHeader(sh.R[4]) != 0)
+        uint result = GetDeviceStats(sh[4], cartridgeId, out uint size, out uint address, out uint blockSize);
+        if (result == 1 || CheckHeader(sh[4]) != 0)
         {
-            sh.R[0] = result;
+            sh[0] = result;
             sh.PC = sh.PR;
             return;
         }
 
         uint freeBlocks = GetFreeSpace(memory, size, address, blockSize);
         uint freeSpace = unchecked((blockSize - 6) * freeBlocks - 30);
-        int afterSize = unchecked((int)(freeSpace - sh.R[5]));
+        int afterSize = unchecked((int)(freeSpace - sh[5]));
         if (afterSize < 0)
             afterSize = 0;
 
-        memory.Write32(sh.R[6], size);
-        memory.Write32(sh.R[6] + 0x04, size / blockSize);
-        memory.Write32(sh.R[6] + 0x08, blockSize);
-        memory.Write32(sh.R[6] + 0x0C, freeSpace);
-        memory.Write32(sh.R[6] + 0x10, freeBlocks);
-        memory.Write32(sh.R[6] + 0x14, (uint)afterSize / blockSize);
-        sh.R[0] = result;
+        memory.Write32(sh[6], size);
+        memory.Write32(sh[6] + 0x04, size / blockSize);
+        memory.Write32(sh[6] + 0x08, blockSize);
+        memory.Write32(sh[6] + 0x0C, freeSpace);
+        memory.Write32(sh[6] + 0x10, freeBlocks);
+        memory.Write32(sh[6] + 0x14, (uint)afterSize / blockSize);
+        sh[0] = result;
         sh.PC = sh.PR;
     }
 
-    private static void BupWrite(Sh2State sh, MemoryMap memory, byte cartridgeId, Action flushBackups)
+    private static void BupWrite(TCpu sh, TMemory memory, byte cartridgeId, Action flushBackups)
     {
-        uint result = GetDeviceStats(sh.R[4], cartridgeId, out uint size, out uint address, out uint blockSize);
+        uint result = GetDeviceStats(sh[4], cartridgeId, out uint size, out uint address, out uint blockSize);
         if (result == 1)
         {
-            sh.R[0] = result;
+            sh[0] = result;
             sh.PC = sh.PR;
             return;
         }
 
-        uint block = FindSave(memory, sh.R[5], 2, size, address, blockSize);
+        uint block = FindSave(memory, sh[5], 2, size, address, blockSize);
         if (block != 0)
         {
-            if (sh.R[7] != 0)
+            if (sh[7] != 0)
             {
-                sh.R[0] = 6;
+                sh[0] = 6;
                 sh.PC = sh.PR;
                 return;
             }
             DeleteSave(memory, address, block, blockSize);
         }
 
-        uint dataSize = memory.Read32(sh.R[5] + 0x1C);
+        uint dataSize = memory.Read32(sh[5] + 0x1C);
         uint saveSize = 1 + unchecked(dataSize + 0x1D) / (blockSize - 6);
         if (saveSize > GetFreeSpace(memory, size, address, blockSize))
         {
-            sh.R[0] = 4;
+            sh[0] = 4;
             sh.PC = sh.PR;
             return;
         }
@@ -542,7 +543,7 @@ internal sealed class SaturnBios(
         ushort[]? table = GetFreeBlocks(memory, address, blockSize, saveSize, size);
         if (table is null)
         {
-            sh.R[0] = 8;
+            sh[0] = 8;
             sh.PC = sh.PR;
             return;
         }
@@ -552,28 +553,28 @@ internal sealed class SaturnBios(
 
         for (uint i = workAddress + 0x9; i < workAddress + 0x9 + 11 * 2; i += 2)
         {
-            memory.Write8(i, memory.Read8(sh.R[5]));
-            sh.R[5]++;
+            memory.Write8(i, memory.Read8(sh[5]));
+            sh[5]++;
         }
-        sh.R[5]++;
+        sh[5]++;
 
         for (uint i = workAddress + 0x21; i < workAddress + 0x21 + 10 * 2; i += 2)
         {
-            memory.Write8(i, memory.Read8(sh.R[5]));
-            sh.R[5]++;
+            memory.Write8(i, memory.Read8(sh[5]));
+            sh[5]++;
         }
-        memory.Write8(workAddress + 0x1F, memory.Read8(sh.R[5]));
-        sh.R[5] += 2;
+        memory.Write8(workAddress + 0x1F, memory.Read8(sh[5]));
+        sh[5] += 2;
 
         for (uint i = workAddress + 0x35; i < workAddress + 0x35 + 4 * 2; i += 2)
         {
-            memory.Write8(i, memory.Read8(sh.R[5]));
-            sh.R[5]++;
+            memory.Write8(i, memory.Read8(sh[5]));
+            sh[5]++;
         }
         for (uint i = workAddress + 0x3D; i < workAddress + 0x3D + 4 * 2; i += 2)
         {
-            memory.Write8(i, memory.Read8(sh.R[5]));
-            sh.R[5]++;
+            memory.Write8(i, memory.Read8(sh[5]));
+            sh[5]++;
         }
 
         workAddress += 0x45;
@@ -596,31 +597,31 @@ internal sealed class SaturnBios(
         {
             if (((workAddress - 1) & ((blockSize << 1) - 1)) == 0)
                 workAddress = address + table[++blocksWritten] * blockSize * 2 + 9;
-            memory.Write8(workAddress, memory.Read8(sh.R[6]));
+            memory.Write8(workAddress, memory.Read8(sh[6]));
             dataSize--;
-            sh.R[6]++;
+            sh[6]++;
             workAddress += 2;
         }
 
         flushBackups();
-        sh.R[0] = 0;
+        sh[0] = 0;
         sh.PC = sh.PR;
     }
 
-    private static void BupRead(Sh2State sh, MemoryMap memory, byte cartridgeId)
+    private static void BupRead(TCpu sh, TMemory memory, byte cartridgeId)
     {
-        uint result = GetDeviceStats(sh.R[4], cartridgeId, out uint size, out uint address, out uint blockSize);
+        uint result = GetDeviceStats(sh[4], cartridgeId, out uint size, out uint address, out uint blockSize);
         if (result == 1)
         {
-            sh.R[0] = result;
+            sh[0] = result;
             sh.PC = sh.PR;
             return;
         }
 
-        uint block = FindSave(memory, sh.R[5], 2, size, address, blockSize);
+        uint block = FindSave(memory, sh[5], 2, size, address, blockSize);
         if (block == 0)
         {
-            sh.R[0] = 5;
+            sh[0] = 5;
             sh.PC = sh.PR;
             return;
         }
@@ -631,7 +632,7 @@ internal sealed class SaturnBios(
         ushort[]? table = ReadBlockTable(memory, address, block, blockSize, out tableAddress, out _, out uint blocksRead);
         if (table is null)
         {
-            sh.R[0] = 8;
+            sh[0] = 8;
             sh.PC = sh.PR;
             return;
         }
@@ -644,49 +645,49 @@ internal sealed class SaturnBios(
                 blocksRead++;
             }
 
-            memory.Write8(sh.R[6], memory.Read8(tableAddress));
+            memory.Write8(sh[6], memory.Read8(tableAddress));
             dataSize--;
-            sh.R[6]++;
+            sh[6]++;
             tableAddress += 2;
         }
 
-        sh.R[0] = 0;
+        sh[0] = 0;
         sh.PC = sh.PR;
     }
 
-    private static void BupDelete(Sh2State sh, MemoryMap memory, byte cartridgeId)
+    private static void BupDelete(TCpu sh, TMemory memory, byte cartridgeId)
     {
-        uint result = GetDeviceStats(sh.R[4], cartridgeId, out uint size, out uint address, out uint blockSize);
+        uint result = GetDeviceStats(sh[4], cartridgeId, out uint size, out uint address, out uint blockSize);
         if (result == 1)
         {
-            sh.R[0] = result;
+            sh[0] = result;
             sh.PC = sh.PR;
             return;
         }
 
-        uint block = FindSave(memory, sh.R[5], 2, size, address, blockSize);
+        uint block = FindSave(memory, sh[5], 2, size, address, blockSize);
         if (block == 0)
         {
-            sh.R[0] = 5;
+            sh[0] = 5;
             sh.PC = sh.PR;
             return;
         }
 
         DeleteSave(memory, address, block, blockSize);
-        sh.R[0] = 0;
+        sh[0] = 0;
         sh.PC = sh.PR;
     }
 
-    private static void BupDirectory(Sh2State sh, MemoryMap memory, byte cartridgeId)
+    private static void BupDirectory(TCpu sh, TMemory memory, byte cartridgeId)
     {
         Span<byte> filename = stackalloc byte[12];
         for (uint i = 0; i < 12; i++)
-            filename[(int)i] = memory.Read8(sh.R[5] + i);
+            filename[(int)i] = memory.Read8(sh[5] + i);
 
-        uint result = GetDeviceStats(sh.R[4], cartridgeId, out uint size, out uint address, out uint blockSize);
+        uint result = GetDeviceStats(sh[4], cartridgeId, out uint size, out uint address, out uint blockSize);
         if (result == 1)
         {
-            sh.R[0] = result;
+            sh[0] = result;
             sh.PC = sh.PR;
             return;
         }
@@ -695,24 +696,24 @@ internal sealed class SaturnBios(
         uint entryIndex;
         for (entryIndex = 0; entryIndex < 256; entryIndex++)
         {
-            uint block = FindSave(memory, sh.R[5], blockOffset, size, address, blockSize);
+            uint block = FindSave(memory, sh[5], blockOffset, size, address, blockSize);
             if (block == 0)
                 break;
             blockOffset = block + 1;
         }
 
-        if (sh.R[6] < entryIndex)
+        if (sh[6] < entryIndex)
         {
-            sh.R[0] = unchecked((uint)-(int)entryIndex);
+            sh[0] = unchecked((uint)-(int)entryIndex);
             sh.PC = sh.PR;
             return;
         }
 
         blockOffset = 2;
-        for (entryIndex = 0; entryIndex < sh.R[6]; entryIndex++)
+        for (entryIndex = 0; entryIndex < sh[6]; entryIndex++)
         {
             uint dataSize = 0;
-            uint block = FindSave(memory, sh.R[5], blockOffset, size, address, blockSize);
+            uint block = FindSave(memory, sh[5], blockOffset, size, address, blockSize);
             if (block == 0)
                 break;
             blockOffset = block + 1;
@@ -720,59 +721,59 @@ internal sealed class SaturnBios(
 
             for (uint i = block + 0x9; i < block + 0x9 + 11 * 2; i += 2)
             {
-                memory.Write8(sh.R[7], memory.Read8(i));
-                sh.R[7]++;
+                memory.Write8(sh[7], memory.Read8(i));
+                sh[7]++;
             }
-            memory.Write8(sh.R[7], 0);
-            sh.R[7]++;
+            memory.Write8(sh[7], 0);
+            sh[7]++;
 
             for (uint i = block + 0x21; i < block + 0x21 + 10 * 2; i += 2)
             {
-                memory.Write8(sh.R[7], memory.Read8(i));
-                sh.R[7]++;
+                memory.Write8(sh[7], memory.Read8(i));
+                sh[7]++;
             }
-            memory.Write8(sh.R[7], memory.Read8(block + 0x1F));
-            sh.R[7]++;
-            memory.Write8(sh.R[7], 0);
-            sh.R[7]++;
+            memory.Write8(sh[7], memory.Read8(block + 0x1F));
+            sh[7]++;
+            memory.Write8(sh[7], 0);
+            sh[7]++;
 
             for (uint i = block + 0x35; i < block + 0x35 + 4 * 2; i += 2)
             {
-                memory.Write8(sh.R[7], memory.Read8(i));
-                sh.R[7]++;
+                memory.Write8(sh[7], memory.Read8(i));
+                sh[7]++;
             }
 
             for (uint i = block + 0x3D; i < block + 0x3D + 4 * 2; i += 2)
             {
                 dataSize <<= 8;
                 byte data = memory.Read8(i);
-                memory.Write8(sh.R[7], data);
+                memory.Write8(sh[7], data);
                 dataSize |= data;
-                sh.R[7]++;
+                sh[7]++;
             }
 
-            memory.Write16(sh.R[7], unchecked((ushort)((dataSize + 0x1D) / (blockSize - 6) + 1)));
-            sh.R[7] += 4;
+            memory.Write16(sh[7], unchecked((ushort)((dataSize + 0x1D) / (blockSize - 6) + 1)));
+            sh[7] += 4;
         }
 
-        sh.R[0] = entryIndex;
+        sh[0] = entryIndex;
         sh.PC = sh.PR;
     }
 
-    private static void BupVerify(Sh2State sh, MemoryMap memory, byte cartridgeId)
+    private static void BupVerify(TCpu sh, TMemory memory, byte cartridgeId)
     {
-        uint result = GetDeviceStats(sh.R[4], cartridgeId, out uint size, out uint address, out uint blockSize);
+        uint result = GetDeviceStats(sh[4], cartridgeId, out uint size, out uint address, out uint blockSize);
         if (result == 1)
         {
-            sh.R[0] = result;
+            sh[0] = result;
             sh.PC = sh.PR;
             return;
         }
 
-        uint block = FindSave(memory, sh.R[5], 2, size, address, blockSize);
+        uint block = FindSave(memory, sh[5], 2, size, address, blockSize);
         if (block == 0)
         {
-            sh.R[0] = 5;
+            sh[0] = 5;
             sh.PC = sh.PR;
             return;
         }
@@ -783,7 +784,7 @@ internal sealed class SaturnBios(
         ushort[]? table = ReadBlockTable(memory, address, block, blockSize, out tableAddress, out _, out uint blocksRead);
         if (table is null)
         {
-            sh.R[0] = 8;
+            sh[0] = 8;
             sh.PC = sh.PR;
             return;
         }
@@ -796,23 +797,23 @@ internal sealed class SaturnBios(
                 blocksRead++;
             }
 
-            if (memory.Read8(sh.R[6]) != memory.Read8(tableAddress))
+            if (memory.Read8(sh[6]) != memory.Read8(tableAddress))
             {
-                sh.R[0] = 7;
+                sh[0] = 7;
                 sh.PC = sh.PR;
                 return;
             }
 
             dataSize--;
-            sh.R[6]++;
+            sh[6]++;
             tableAddress += 2;
         }
 
-        sh.R[0] = 0;
+        sh[0] = 0;
         sh.PC = sh.PR;
     }
 
-    private static void ConvertMonthAndDay(MemoryMap memory, uint data, uint monthAddress, uint dayAddress, int type)
+    private static void ConvertMonthAndDay(TMemory memory, uint data, uint monthAddress, uint dayAddress, int type)
     {
         ReadOnlySpan<ushort> months = [31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
         if (data < months[0])
@@ -844,45 +845,45 @@ internal sealed class SaturnBios(
         }
     }
 
-    private static void BupGetDate(Sh2State sh, MemoryMap memory)
+    private static void BupGetDate(TCpu sh, TMemory memory)
     {
-        uint date = sh.R[4];
-        memory.Write8(sh.R[5] + 3, (byte)((date % 0x5A0) / 0x3C));
-        memory.Write8(sh.R[5] + 4, (byte)(date % 0x3C));
+        uint date = sh[4];
+        memory.Write8(sh[5] + 3, (byte)((date % 0x5A0) / 0x3C));
+        memory.Write8(sh[5] + 4, (byte)(date % 0x3C));
 
         uint days = date / 0x5A0;
         if (days > 0xAB71)
-            memory.Write8(sh.R[5] + 5, (byte)((days + 1) % 7));
+            memory.Write8(sh[5] + 5, (byte)((days + 1) % 7));
         else
-            memory.Write8(sh.R[5] + 5, (byte)((days + 2) % 7));
+            memory.Write8(sh[5] + 5, (byte)((days + 2) % 7));
 
         uint yearRemainder = days % 0x5B5;
         uint yearOffset;
         if (yearRemainder > 0x16E)
         {
             yearOffset = (yearRemainder - 1) / 0x16D;
-            ConvertMonthAndDay(memory, (yearRemainder - 1) % 0x16D, sh.R[5] + 1, sh.R[5] + 2, 0);
+            ConvertMonthAndDay(memory, (yearRemainder - 1) % 0x16D, sh[5] + 1, sh[5] + 2, 0);
         }
         else
         {
             yearOffset = 0;
-            ConvertMonthAndDay(memory, 0, sh.R[5] + 1, sh.R[5] + 2, 1);
+            ConvertMonthAndDay(memory, 0, sh[5] + 1, sh[5] + 2, 1);
         }
 
-        memory.Write8(sh.R[5], unchecked((byte)((days / 0x5B5) * 4 + yearOffset)));
+        memory.Write8(sh[5], unchecked((byte)((days / 0x5B5) * 4 + yearOffset)));
         sh.PC = sh.PR;
     }
 
-    private static void BupSetDate(Sh2State sh, MemoryMap memory)
+    private static void BupSetDate(TCpu sh, TMemory memory)
     {
         ReadOnlySpan<ushort> months = [31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-        byte data = memory.Read8(sh.R[4]);
+        byte data = memory.Read8(sh[4]);
         uint date = (uint)((data / 4) * 0x5B5);
         uint remainder = (uint)(data % 4);
         if (remainder != 0)
             date += remainder * 0x16D + 1;
 
-        data = memory.Read8(sh.R[4] + 1);
+        data = memory.Read8(sh[4] + 1);
         if (data != 1 && data < 13)
         {
             date += months[data - 2];
@@ -892,35 +893,35 @@ internal sealed class SaturnBios(
 
         unchecked
         {
-            date += (uint)(memory.Read8(sh.R[4] + 2) - 1);
+            date += (uint)(memory.Read8(sh[4] + 2) - 1);
             date *= 0x5A0;
-            date += (uint)(memory.Read8(sh.R[4] + 3) * 0x3C);
-            date += memory.Read8(sh.R[4] + 4);
+            date += (uint)(memory.Read8(sh[4] + 3) * 0x3C);
+            date += memory.Read8(sh[4] + 4);
         }
-        sh.R[0] = date;
+        sh[0] = date;
         sh.PC = sh.PR;
     }
 
-    private void HandleScuInterrupt(Sh2State sh, MemoryMap memory, uint vector)
+    private void HandleScuInterrupt(TCpu sh, TMemory memory, uint vector)
     {
         for (int i = 0; i <= 3; i++)
         {
-            sh.R[15] -= 4;
-            memory.Write32(sh.R[15], sh.R[i]);
+            sh[15] -= 4;
+            memory.Write32(sh[15], sh[i]);
         }
-        sh.R[15] -= 4;
-        memory.Write32(sh.R[15], memory.Read32(0x06000348));
+        sh[15] -= 4;
+        memory.Write32(sh[15], memory.Read32(0x06000348));
         for (int i = 4; i <= 7; i++)
         {
-            sh.R[15] -= 4;
-            memory.Write32(sh.R[15], sh.R[i]);
+            sh[15] -= 4;
+            memory.Write32(sh[15], sh[i]);
         }
-        sh.R[15] -= 4;
-        memory.Write32(sh.R[15], sh.PR);
-        sh.R[15] -= 4;
-        memory.Write32(sh.R[15], sh.GBR);
+        sh[15] -= 4;
+        memory.Write32(sh[15], sh.PR);
+        sh[15] -= 4;
+        memory.Write32(sh[15], sh.GBR);
 
-        sh.SR.All = _sh2MaskList[vector - 0x40];
+        sh.StatusRegister = _sh2MaskList[vector - 0x40];
         memory.Write32(0x06000348, memory.Read32(0x06000348) | _scuMaskList[vector - 0x40]);
         memory.Write32(0x25FE00A0, memory.Read32(0x06000348) | _scuMaskList[vector - 0x40]);
         sh.PR = 0x00000480;
@@ -928,39 +929,39 @@ internal sealed class SaturnBios(
         sh.AddCycles(33);
     }
 
-    private static void HandleScuInterruptReturn(Sh2State sh, MemoryMap memory)
+    private static void HandleScuInterruptReturn(TCpu sh, TMemory memory)
     {
-        sh.GBR = memory.Read32(sh.R[15]);
-        sh.R[15] += 4;
-        sh.PR = memory.Read32(sh.R[15]);
-        sh.R[15] += 4;
+        sh.GBR = memory.Read32(sh[15]);
+        sh[15] += 4;
+        sh.PR = memory.Read32(sh[15]);
+        sh[15] += 4;
         for (int i = 7; i >= 4; i--)
         {
-            sh.R[i] = memory.Read32(sh.R[15]);
-            sh.R[15] += 4;
+            sh[i] = memory.Read32(sh[15]);
+            sh[15] += 4;
         }
 
-        sh.SR.All = 0xF0;
-        uint oldMask = memory.Read32(sh.R[15]);
+        sh.StatusRegister = 0xF0;
+        uint oldMask = memory.Read32(sh[15]);
         memory.Write32(0x06000348, oldMask);
         memory.Write32(0x25FE00A0, oldMask);
-        sh.R[15] += 4;
+        sh[15] += 4;
         for (int i = 3; i >= 0; i--)
         {
-            sh.R[i] = memory.Read32(sh.R[15]);
-            sh.R[15] += 4;
+            sh[i] = memory.Read32(sh[15]);
+            sh[15] += 4;
         }
 
-        sh.PC = memory.Read32(sh.R[15]);
-        sh.R[15] += 4;
-        sh.SR.All = memory.Read32(sh.R[15]) & 0x000003F3;
-        sh.R[15] += 4;
+        sh.PC = memory.Read32(sh[15]);
+        sh[15] += 4;
+        sh.StatusRegister = memory.Read32(sh[15]) & 0x000003F3;
+        sh[15] += 4;
         sh.AddCycles(24);
     }
 
-    public bool HandleFunction(Sh2State sh, MemoryMap memory, bool isSlave)
+    public bool HandleFunction(TCpu sh, TMemory memory, bool isSlave)
     {
-        byte cartridgeId = cartridge.CartridgeId;
+        byte cartridgeId = readCartridgeId();
         switch (unchecked(sh.PC - 0x200) >> 2)
         {
             case 0x04: PowerOnMemoryClear(sh); break;
@@ -1011,7 +1012,7 @@ internal sealed class SaturnBios(
                 mainMemory.BackupRamWritten = true;
                 break;
             case 1:
-                cartridge.FormatBackup();
+                formatCartridgeBackup();
                 break;
         }
     }

@@ -38,7 +38,7 @@ public sealed partial class Sh7095
         UpdateInterrupt(); SchedulePeripheralEvent();
     }
 
-    public readonly partial struct CpuBus : ISh2PowerControlBus
+    internal readonly partial struct CpuBus : ISh2PowerControlBus
     {
         public bool CanResumeExecution => !owner.InStandby;
         public void EnterSleepInstruction()

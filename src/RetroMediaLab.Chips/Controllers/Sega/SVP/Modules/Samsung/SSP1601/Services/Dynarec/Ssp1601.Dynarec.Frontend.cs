@@ -1,34 +1,24 @@
+using System.Threading;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using JitApi = RetroMediaLab.Chips.Common.Dynarec.Jit;
-using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 using SspConstants = RetroMediaLab.Chips.Controllers.Sega.SVP.Modules.Samsung.SSP1601.Ssp1601DynarecConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.SVP.Modules.Samsung.SSP1601;
 
 internal sealed partial class Ssp1601
 {
-    private sealed unsafe class PortableFrontend : JitApi.IFrontend, IDisposable
+    private sealed unsafe class PortableFrontend : Dynarec.IRegionFrontend, IDisposable
     {
-        private static readonly JitApi.FrontendContract Identity = new(new Guid(SspConstants.FrontendId), SspConstants.Revision, SspConstants.Revision, SspConstants.Revision);
-        private static readonly JitApi.HelperSignature[] Signatures =
-        [
-            new(JitApi.IrType.I32, [JitApi.IrType.I32]),
-            new(JitApi.IrType.I32, [JitApi.IrType.I32]),
-            new(null, [JitApi.IrType.I32, JitApi.IrType.I32]),
-            new(null, [JitApi.IrType.I32]),
-            new(JitApi.IrType.I32, []),
-            new(null, [JitApi.IrType.I32]),
-            new(JitApi.IrType.I32, [])
-        ];
-        private static readonly JitApi.MemoryLayout[] Layouts =
-        [new(SspConstants.InternalRamSpace, SspConstants.PageShift, SspConstants.PageShift, true)];
         private readonly Ssp1601 _owner;
-        private GCHandle _pin;
-        private JitApi.CompilationPool.Lease? _lease;
-        private JitApi.ExecutionEngine? _engine;
-        private JitApi.MemoryContext? _memory;
-        private int _thread;
+        private readonly int _thread = Environment.CurrentManagedThreadId;
+        private PinnedState? _state;
+        private ServiceOwner? _serviceOwner;
+        private Dynarec.ExecutionStorage? _execution;
+        private Dynarec.GuestMemory? _memory;
+        private Dynarec.ServiceSet? _services;
+        private Dynarec.NativeRuntime? _runtime;
         private bool _running;
         private bool _disposed;
         private bool _programChanged;
@@ -36,151 +26,61 @@ internal sealed partial class Ssp1601
         internal PortableFrontend(Ssp1601 owner)
         {
             _owner = owner;
-            _thread = Environment.CurrentManagedThreadId;
-            bool adopted = false;
             try
             {
-                _pin = GCHandle.Alloc(owner._state, GCHandleType.Pinned);
-                _lease = JitApi.CompilationPool.Acquire();
-                _engine = _lease.Service.CreateEngine(this, Native.Platform.Current,
-                    new JitApi.CodeOptions(Optimize: true, FastMemory: true, DirectLinking: true, ForwardGuestState: false),
-                    new JitApi.RuntimePolicy(SspConstants.HotThreshold, SspConstants.RetryDispatches, SspConstants.MaximumBindings,
-                        JitApi.CompilationPolicy.MaximumCompilers, SspConstants.CodePageShift), Layouts);
-                adopted = true;
+                _state = new(owner._state);
+                _serviceOwner = new(this);
+                _execution = new();
+                _memory = new(_execution,
+                [
+                    new(SspConstants.InternalRamSpace, SspConstants.PageShift, SspConstants.PageShift),
+                    new(SspConstants.ProgramSpace, SspConstants.ProgramAddressBits, SspConstants.CodePageShift)
+                ]);
+                _memory.MapRam(SspConstants.InternalRamSpace, 0,
+                    owner._state.AsMemory(0, SspConstants.InternalRamBytes));
+                _services = CreateServices();
+                _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),
+                    new(SspConstants.DispatchAddressBits, 0), SspConstants.ArenaBytes, false, false);
             }
-            finally
+            catch
             {
-                if (!adopted) Dispose();
+                Dispose();
+                throw;
             }
         }
 
         private void EnsureIdle()
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_running) throw new InvalidOperationException(SspConstants.StateError);
-            int thread = Environment.CurrentManagedThreadId;
-            if (thread == _thread) return;
-            _engine!.TransferOwnership();
-            _thread = thread;
+            if (_running || _thread != Environment.CurrentManagedThreadId)
+                throw new InvalidOperationException(SspConstants.StateError);
         }
 
-        public JitApi.FrontendContract Contract => Identity;
-        public nint StatePointer => _pin.AddrOfPinnedObject();
+        public Dynarec.TranslationIdentity Identity => Ssp1601InstructionEmitter.FrontendIdentity;
         public int StateBytes => SspConstants.StateBytes;
-        public IReadOnlyList<JitApi.HelperSignature> Helpers => Signatures;
-        public JitApi.Key GetKey() => new(unchecked((ushort)_owner.PortablePc), 0, 0);
-        public void SetInstructionPoint(JitApi.Key key) => _owner._pc = _owner.PortablePc;
-        public void CommitKey(JitApi.Key key)
-        {
-            if (key.Mode != 0 || key.Variant != 0 || key.Pc > SspConstants.WordMask)
-                throw new InvalidOperationException(SspConstants.StateError);
-            if (unchecked((ushort)_owner.PortablePc) != key.Pc)
-                throw new InvalidOperationException(SspConstants.StateError);
-            _owner._pc = _owner.PortablePc;
-        }
-        public ulong CyclesUntilEvent => (ulong)Math.Max(0, _owner._cycles);
-        public void AdvanceCycles(ulong cycles)
-            => _owner._cycles = unchecked(_owner._cycles - checked((int)cycles));
-        public bool UsesGuestFloatingEnvironment => false;
 
-        public JitApi.FloatingEnvironment GetFloatingEnvironment(Native.Target target) => JitApi.FloatingEnvironment.Default;
-        public void SetFloatingEnvironment(Native.Target target, JitApi.FloatingEnvironment environment) { }
-        public JitApi.StepResult HandleInterrupts() => new(0, JitApi.Exit.Dispatch, true);
-        public JitApi.StepResult HandleFault() => throw new InvalidOperationException(SspConstants.StateError);
+        public Dynarec.IrRegion Translate(Dynarec.TranslationLocation location, Dynarec.GuestMemory memory)
+            => new Ssp1601InstructionEmitter(location).Compile(_owner._bus.ProgramCode.Span);
 
-        public JitApi.CaptureResult Capture(JitApi.Key key)
+        public bool IsCurrent(Dynarec.CodeDependency dependency)
         {
-            ReadOnlyMemory<byte> code = _owner._bus.ProgramCode;
-            if (code.Length != SspConstants.ProgramBytes) return new(JitApi.CaptureStatus.Unsupported, null);
-            JitApi.IrBlock? block = new Ssp1601InstructionEmitter(key).Compile(code.Span);
-            return block is null ? new(JitApi.CaptureStatus.Unsupported, null) : new(JitApi.CaptureStatus.Ready, block);
-        }
-
-        public JitApi.StepResult InterpretInstruction()
-        {
-            int before = _owner._cycles;
-            _owner._pc = _owner.PortablePc;
-            bool charged;
-            try
-            {
-                charged = _owner.ExecuteAcquiredInstruction((int)_owner.Fetch());
-                if (charged) _owner._cycles--;
-            }
-            finally { _owner.PortablePc = _owner._pc; }
-            uint consumed = checked((uint)(before - _owner._cycles));
-            // ShouldYield n’est pas évalué lorsque le budget est déjà épuisé.
-            bool stop = charged && (_owner._cycles <= 0 || _owner._bus.ShouldYield);
-            return new(consumed, stop ? JitApi.Exit.Stopped : JitApi.Exit.Dispatch, true);
-        }
-
-        public void AttachMemory(JitApi.MemoryContext context)
-        {
-            _memory = context;
-            context.Map(SspConstants.InternalRamSpace, 0, new JitApi.FastPage
-            {
-                Host = StatePointer,
-                Flags = JitApi.PageFlags.Read | JitApi.PageFlags.Write,
-                ValidBytes = SspConstants.InternalRamBytes,
-                PhysicalSpace = SspConstants.InternalRamSpace,
-                PhysicalAddress = 0
-            });
-        }
-        public void DetachMemory(JitApi.MemoryContext context)
-        {
-            if (ReferenceEquals(_memory, context)) _memory = null;
-        }
-
-        public JitApi.CallbackEffect ReadMemorySlow(JitApi.Access access, ulong address, Span<byte> bytes)
-        {
-            ValidateRam(access, address, bytes.Length);
-            _owner._state.AsSpan((int)address, bytes.Length).CopyTo(bytes);
-            return new(JitApi.CallbackResult.Completed);
-        }
-        public JitApi.CallbackEffect WriteMemorySlow(JitApi.Access access, ulong address, ReadOnlySpan<byte> bytes)
-        {
-            ValidateRam(access, address, bytes.Length);
-            bytes.CopyTo(_owner._state.AsSpan((int)address, bytes.Length));
-            return new(JitApi.CallbackResult.Completed);
-        }
-        private static void ValidateRam(JitApi.Access access, ulong address, int length)
-        {
-            if (access.Space != SspConstants.InternalRamSpace || access.Bytes != sizeof(ushort) ||
-                length != sizeof(ushort) || (address & 1) != 0 || address > SspConstants.InternalRamBytes - sizeof(ushort))
-                throw new InvalidOperationException(SspConstants.StateError);
-        }
-
-        public JitApi.CallbackEffect InvokeHelper(int helper, ReadOnlySpan<JitApi.Slot> arguments, out JitApi.Slot result)
-        {
-            result = default;
-            _owner._pc = _owner.PortablePc;
-            uint first = arguments.Length != 0 ? (uint)arguments[0].Low : 0;
-            switch ((SspConstants.Helper)helper)
-            {
-                case SspConstants.Helper.ProgramRead: result.Low = _owner._bus.ReadProgramWord((ushort)first); break;
-                case SspConstants.Helper.ExternalRead: result.Low = _owner._bus.ReadExternalRegister((int)first); break;
-                case SspConstants.Helper.ExternalWrite: _owner._bus.WriteExternalRegister((int)first, (uint)arguments[1].Low); break;
-                case SspConstants.Helper.AccumulatorLowRead: _owner._bus.AccumulatorLowRead((ushort)first); break;
-                case SspConstants.Helper.StackRead: result.Low = _owner.ReadStack(); break;
-                case SspConstants.Helper.StackWrite: _owner.WriteStack(first); break;
-                case SspConstants.Helper.ShouldYield:
-                    result.Low = _owner._cycles <= 0 || _programChanged || _owner._bus.ShouldYield ? 1UL : 0UL;
-                    break;
-                default: throw new InvalidOperationException(SspConstants.StateError);
-            }
-            return new(JitApi.CallbackResult.Completed);
+            ReadOnlySpan<byte> code = _owner._bus.ProgramCode.Span;
+            return dependency.Space == SspConstants.ProgramSpace &&
+                dependency.Length == sizeof(ushort) && (dependency.Address & 1) == 0 &&
+                code.Length == SspConstants.ProgramBytes &&
+                dependency.Address <= (ulong)(code.Length - sizeof(ushort)) &&
+                BinaryPrimitives.ReadUInt16LittleEndian(code.Slice((int)dependency.Address, sizeof(ushort))) == dependency.Generation;
         }
 
         internal void InvalidateProgram()
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_running)
-            {
-                if (Environment.CurrentManagedThreadId != _thread)
-                    throw new InvalidOperationException(SspConstants.StateError);
-                _programChanged = true;
-            }
-            else EnsureIdle();
-            _engine!.InvalidateCode();
+            if (_thread != Environment.CurrentManagedThreadId)
+                throw new InvalidOperationException(SspConstants.StateError);
+            // A helper can write instruction RAM. Finish that instruction before
+            // retiring its region, so no successful external access is replayed.
+            if (_running) _programChanged = true;
+            else _runtime!.Invalidate(SspConstants.ProgramSpace, 0, SspConstants.ProgramBytes);
         }
 
         internal void Run()
@@ -192,35 +92,202 @@ internal sealed partial class Ssp1601
                 do
                 {
                     _programChanged = false;
-                    JitApi.ExecutionResult result = _engine!.Run((ulong)_owner._cycles);
-                    if (result.Reason is JitApi.Exit.Fault or JitApi.Exit.Halt or JitApi.Exit.Interrupt)
+                    int before = _owner._cycles;
+                    // The interpreter completes an instruction even when its second
+                    // cycle exceeds the caller budget. Reserve that same final cycle.
+                    ulong budget = checked((ulong)before + SspConstants.MaximumInstructionCycles - 1);
+                    Dynarec.NativeExecutionResult result = _runtime!.Run(_state!, StateBytes,
+                        _serviceOwner, new(unchecked((ushort)_owner.PortablePc), 0, 0, 0),
+                        budget, budget, Dynarec.FloatingEnvironment.Default);
+                    if (result.Reason is not (Dynarec.ExitReason.Stop or Dynarec.ExitReason.Budget) ||
+                        result.Executed != (ulong)(before - _owner._cycles) ||
+                        result.Location.Pc != unchecked((ushort)_owner.PortablePc))
                         throw new InvalidOperationException(SspConstants.StateError);
+                    if (_programChanged)
+                        _runtime.Invalidate(SspConstants.ProgramSpace, 0, SspConstants.ProgramBytes);
                 }
-                while (_owner._cycles > 0 && !_owner._bus.ShouldYield);
+                while (_owner._cycles > 0 && Volatile.Read(ref _owner._stopRequested) == 0 && !_owner._bus.ShouldYield);
             }
             finally
             {
                 _owner._pc = _owner.PortablePc;
                 _running = false;
+                GC.KeepAlive(this);
             }
+        }
+
+        private static PortableFrontend Owner(Dynarec.NativeContext* context)
+        {
+            if (context == null || context->ServiceOwner == 0 ||
+                GCHandle.FromIntPtr(context->ServiceOwner).Target is not PortableFrontend frontend)
+                throw new InvalidOperationException(SspConstants.StateError);
+            frontend._owner._pc = frontend._owner.PortablePc;
+            context->Location = new(unchecked((ushort)frontend._owner.PortablePc), 0, 0, 0);
+            return frontend;
+        }
+
+        private static Dynarec.ServiceSet CreateServices()
+        {
+            var hardware = new Dynarec.ServiceEffects(Dynarec.FieldSet.Every, Dynarec.FieldSet.Every,
+                Dynarec.MemoryEffects.Read | Dynarec.MemoryEffects.Write | Dynarec.MemoryEffects.Observable,
+                Dynarec.TimingEffects.None, false, false);
+            var read = new Dynarec.ServiceEffects(Dynarec.FieldSet.Empty, Dynarec.FieldSet.Empty,
+                Dynarec.MemoryEffects.Read, Dynarec.TimingEffects.None, false, false);
+            var write = new Dynarec.ServiceEffects(Dynarec.FieldSet.Empty, Dynarec.FieldSet.Empty,
+                Dynarec.MemoryEffects.Write, Dynarec.TimingEffects.None, false, false);
+            return new([
+                new((int)SspConstants.Helper.ProgramRead,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint>)&ReadProgram,
+                    Dynarec.DataType.I32, [Dynarec.DataType.I32], hardware, true),
+                new((int)SspConstants.Helper.ExternalRead,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint>)&ReadExternal,
+                    Dynarec.DataType.I32, [Dynarec.DataType.I32], hardware, true),
+                new((int)SspConstants.Helper.ExternalWrite,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, void>)&WriteExternal,
+                    null, [Dynarec.DataType.I32, Dynarec.DataType.I32], hardware, true),
+                new((int)SspConstants.Helper.AccumulatorLowRead,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&ReadAccumulatorLow,
+                    null, [Dynarec.DataType.I32], hardware, true),
+                new((int)SspConstants.Helper.StackRead,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint>)&ReadStack,
+                    Dynarec.DataType.I32, [], hardware, true),
+                new((int)SspConstants.Helper.StackWrite,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&WriteStack,
+                    null, [Dynarec.DataType.I32], hardware, true),
+                new((int)SspConstants.Helper.ShouldYield,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint>)&ShouldYield,
+                    Dynarec.DataType.I32, [Dynarec.DataType.I32], hardware, true),
+                new((int)SspConstants.Helper.ReadRam,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&ReadRam,
+                    Dynarec.DataType.I32, [Dynarec.DataType.I64], read, true),
+                new((int)SspConstants.Helper.WriteRam,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&WriteRam,
+                    null, [Dynarec.DataType.I64, Dynarec.DataType.I32], write, true)
+            ]);
+        }
+
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static uint ReadProgram(Dynarec.NativeContext* context, uint address)
+        {
+            try { return Owner(context)._owner._bus.ReadProgramWord((ushort)address); }
+            catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
+        }
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static uint ReadExternal(Dynarec.NativeContext* context, uint register)
+        {
+            try { return Owner(context)._owner._bus.ReadExternalRegister((int)register); }
+            catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
+        }
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static void WriteExternal(Dynarec.NativeContext* context, uint register, uint value)
+        {
+            try { Owner(context)._owner._bus.WriteExternalRegister((int)register, value); }
+            catch (Exception error) { Dynarec.ReportFault(context, error); }
+        }
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static void ReadAccumulatorLow(Dynarec.NativeContext* context, uint instruction)
+        {
+            try { Owner(context)._owner._bus.AccumulatorLowRead((ushort)instruction); }
+            catch (Exception error) { Dynarec.ReportFault(context, error); }
+        }
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static uint ReadStack(Dynarec.NativeContext* context)
+        {
+            try { return Owner(context)._owner.ReadStack(); }
+            catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
+        }
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static void WriteStack(Dynarec.NativeContext* context, uint value)
+        {
+            try { Owner(context)._owner.WriteStack(value); }
+            catch (Exception error) { Dynarec.ReportFault(context, error); }
+        }
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static uint ShouldYield(Dynarec.NativeContext* context, uint cycles)
+        {
+            try
+            {
+                PortableFrontend frontend = Owner(context);
+                frontend._owner._cycles = unchecked(frontend._owner._cycles - checked((int)cycles));
+                return frontend._owner._cycles <= 0 || frontend._programChanged ||
+                    Volatile.Read(ref frontend._owner._stopRequested) != 0 ||
+                    frontend._owner._bus.ShouldYield ? 1u : 0u;
+            }
+            catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
+        }
+        private static void ValidateRam(ulong address)
+        {
+            if ((address & 1) != 0 || address > SspConstants.InternalRamBytes - sizeof(ushort))
+                throw new InvalidOperationException(SspConstants.StateError);
+        }
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static uint ReadRam(Dynarec.NativeContext* context, ulong address)
+        {
+            try
+            {
+                ValidateRam(address);
+                return BinaryPrimitives.ReadUInt16LittleEndian(Owner(context)._owner._state.AsSpan((int)address, sizeof(ushort)));
+            }
+            catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
+        }
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static void WriteRam(Dynarec.NativeContext* context, ulong address, uint value)
+        {
+            try
+            {
+                ValidateRam(address);
+                BinaryPrimitives.WriteUInt16LittleEndian(Owner(context)._owner._state.AsSpan((int)address, sizeof(ushort)), (ushort)value);
+            }
+            catch (Exception error) { Dynarec.ReportFault(context, error); }
         }
 
         public void Dispose()
         {
             if (_disposed) return;
-            if (_running) throw new InvalidOperationException(SspConstants.StateError);
-            if (_engine is not null) EnsureIdle();
-            _disposed = true;
-            try { _engine?.Dispose(); }
+            EnsureIdle();
+            Exception? failure = null;
+            try
+            {
+                Release(_runtime); _runtime = null;
+                Release(_memory); _memory = null;
+                Release(_services); _services = null;
+                Release(_execution); _execution = null;
+            }
             finally
             {
-                _engine = null;
-                try { _lease?.Dispose(); }
-                finally
-                {
-                    _lease = null;
-                    if (_pin.IsAllocated) _pin.Free();
-                }
+                try { Release(_serviceOwner); _serviceOwner = null; }
+                finally { Release(_state); _state = null; _disposed = true; }
+            }
+            if (failure is not null) throw failure;
+            void Release(IDisposable? item)
+            {
+                try { item?.Dispose(); }
+                catch (Exception error) { failure = failure is null ? error : new AggregateException(failure, error); }
+            }
+        }
+
+        private sealed class PinnedState : SafeHandle
+        {
+            private GCHandle _pin;
+            internal PinnedState(byte[] state) : base(0, true)
+            {
+                _pin = GCHandle.Alloc(state, GCHandleType.Pinned);
+                SetHandle(_pin.AddrOfPinnedObject());
+            }
+            public override bool IsInvalid => handle == 0;
+            protected override bool ReleaseHandle()
+            {
+                _pin.Free(); handle = 0; return true;
+            }
+        }
+        private sealed class ServiceOwner : SafeHandle
+        {
+            internal ServiceOwner(PortableFrontend owner) : base(0, true)
+                => SetHandle(GCHandle.ToIntPtr(GCHandle.Alloc(owner, GCHandleType.Weak)));
+            public override bool IsInvalid => handle == 0;
+            protected override bool ReleaseHandle()
+            {
+                GCHandle.FromIntPtr(handle).Free(); handle = 0; return true;
             }
         }
     }

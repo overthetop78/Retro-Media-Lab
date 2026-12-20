@@ -35,7 +35,7 @@ internal sealed partial class ManagedCore
 
     private void InitializeDreamcastVideo()
     {
-        _dreamcastVideo = new DreamcastVideoOutput();
+        _dreamcastVideo = new DreamcastVideoOutput(_dreamcast!.Holly);
         if (!Enum.TryParse(GetOption(OptionConstants.DreamcastRenderer), out PvrFrameBackend renderer)
             || !Enum.IsDefined(renderer))
             renderer = PvrFrameBackend.Direct3D11;

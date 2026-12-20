@@ -1,4 +1,3 @@
-using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
 using RetroMediaLab.Chips.CPU.Common.Interfaces;
 using RetroMediaLab.Chips.CPU.Common.Contracts;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums;
@@ -121,7 +120,7 @@ public partial class Cpu6502 : ICpu6502
     public void Step()
     {
         RequireCycleBoundary();
-        if (_portableRequested && !_portableInterpreting && Native.Platform.IsSupported)
+        if (_portableRequested && !_portableInterpreting)
         {
             bool unobservedClock = !HasClockReceiver;
             if (unobservedClock)

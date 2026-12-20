@@ -36,6 +36,18 @@ Ne pas déplacer les composants des cartes Eurocard dans le CPU : les cartes ass
 
 - Les cinq partials AcornSystemMachine et le SystemFastCpuBus partagés sont supprimés après réaffectation des consommateurs et des sources de tests. Le bus rapide restant est propre au System 5.
 
+## Intérêt du multithreading
+
+Analyse statique du montage et des responsabilités des unités. « Potentiel » désigne un travail à permettre et à raccorder, pas un gain mesuré ni un raccordement déjà terminé. La machine choisit les travaux selon l’option utilisateur ; les modules intégrés restent accessibles uniquement par leur puce propriétaire.
+
+| Unité | Intérêt d’un worker | Motif et conditions |
+| --- | --- | --- |
+| Cpu6502 — 6502A, carte rapide ; MOS Technology / seconde source selon carte | Pas de gain parallèle avec ce CPU seul | Un worker peut héberger le CPU, mais déplacer sa boucle seul ne réduit pas le travail. Un gain suppose un rendu ou un traitement audio indépendant en parallèle. |
+| Via6522 — MOS Technology 6522 | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Crtc6845 (Hitachi HD6845S dans SystemVideo) | Aucun intérêt isolé pour les compteurs | Le CRTC fournit les adresses et synchronisations ; paralléliser éventuellement le rendu des pixels, pas chaque transition de compteur. |
+| MM52116 — National Semiconductor, générateur de caractères selon carte | Aucun intérêt isolé identifié | Stockage et petits protocoles de registres ; un thread par mémoire ajouterait des échanges sans calcul indépendant. |
+| Intel8271 — Intel 8271, carte disquette selon configuration | Pas de worker dédié aux petits événements | Registres, DRQ, IRQ et séquencement restent liés aux accès bus ; regrouper d’éventuels gros traitements ou lectures de médias sans réveil par octet. Gain du contrôleur seul non établi. |
+
 ## Sources du montage
 
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/Acorn.System5.Board.cs`

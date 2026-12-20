@@ -6,8 +6,8 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed unsafe partial class Sh4AddressSpace
 {
-    private static nuint _ramBase;
-    private static nuint _recompilerControlBlock;
+    private nuint _ramBase;
+    private nuint _recompilerControlBlock;
 
     internal nuint RecompilerControlBlock { get => _recompilerControlBlock; set => _recompilerControlBlock = value; }
 
@@ -17,7 +17,7 @@ internal sealed unsafe partial class Sh4AddressSpace
     private static void FreePages(nuint pointer) => NativeMemory.AlignedFree((void*)pointer);
 
 
-    internal static ref nuint NativeBaseStorage => ref _ramBase;
-    internal static ref nuint ControlBlockStorage => ref _recompilerControlBlock;
-    internal static void ClearMemoryMappings() => Array.Clear(MemoryInformation);
+    internal ref nuint NativeBaseStorage => ref _ramBase;
+    internal ref nuint ControlBlockStorage => ref _recompilerControlBlock;
+    internal void ClearMemoryMappings() => Array.Clear(MemoryInformation);
 }

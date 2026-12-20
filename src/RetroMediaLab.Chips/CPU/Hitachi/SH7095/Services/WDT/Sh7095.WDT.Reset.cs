@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -19,7 +19,7 @@ public sealed partial class Sh7095
         if (generation != _signalGeneration) return;
         if (Ticks < _watchdogInternalResetUntil) return;
         _watchdogInternalResetUntil = 0;
-        _watchdogCpuResetType = (_io[C.WatchdogResetControlRegister] & C.WatchdogResetSelect) != 0
+        _watchdogCpuResetType = (_io[Sh7095Constants.WatchdogResetControlRegister] & Sh7095Constants.WatchdogResetSelect) != 0
             ? Sh7095ResetType.Manual : Sh7095ResetType.PowerOn;
         _watchdogCpuResetDue = true;
         SchedulePeripheralEvent(); // Reset-vector reads can themselves advance a physical bus.

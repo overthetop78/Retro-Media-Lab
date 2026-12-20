@@ -65,7 +65,7 @@ internal static class HollyDiagnostics
     internal const string UnknownRegisterPrefix = "?";
 }
 
-public sealed partial class HollyG1Port
+internal sealed partial class HollyG1Port
 {
     private const string InvalidLength = "\n!\tGDROM: SB_GDLEN has invalid size !\n";
     private const string InvalidResponseLength = "GDROM: DMA source returned {0} bytes for a request of {1}";

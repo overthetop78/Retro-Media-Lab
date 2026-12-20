@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -15,7 +15,7 @@ public sealed partial class CpuArm26
     {
         using var parsed = ParseContext(state) ?? throw new ArgumentException("Invalid ARM26 context.", nameof(state));
         InvalidatePortableCode();
-        parsed._registers.AsSpan(0, C.RegisterCount).CopyTo(_registers);
+        parsed._registers.AsSpan(0, Arm26Constants.RegisterCount).CopyTo(_registers);
         parsed._pipeline.CopyTo(_pipeline, 0);
         parsed._prefetchAborts.CopyTo(_prefetchAborts, 0);
         parsed._cacheWords.CopyTo(_cacheWords, 0);

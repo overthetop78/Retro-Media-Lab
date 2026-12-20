@@ -1,7 +1,7 @@
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-public static unsafe partial class Sh4Machine
+public sealed unsafe partial class Sh4Machine
 {
     public sealed class MemoryWatchPage
     {

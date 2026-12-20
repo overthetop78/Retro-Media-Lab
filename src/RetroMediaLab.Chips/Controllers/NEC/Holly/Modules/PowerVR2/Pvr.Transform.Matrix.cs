@@ -25,26 +25,26 @@ internal sealed partial class PvrTransformMatrix
         }
     }
 
-    internal static partial void GetPvrFramebufferSize(RenderContext context, out int width, out int height)
+    internal static partial void GetPvrFramebufferSize(PvrGraphicsModule module, RenderContext context, out int width, out int height)
     {
         if (!context.IsRtt)
         {
             GetTaViewport(context, out width, out height);
-            if (!HollyChip.GraphicsEmulateFramebuffer)
+            if (!module.EmulateFramebuffer)
             {
-                int maxHeight = PvrRegisters.FB_R_CTRL.vclk_div == 0 && PvrRegisters.SPG_CONTROL.interlace == 0 ? 240 : 480;
+                int maxHeight = module.Registers.FB_R_CTRL.vclk_div == 0 && module.Registers.SPG_CONTROL.interlace == 0 ? 240 : 480;
                 if (context.ScalerCtl.vscalefactor != 0
                     && (context.ScalerCtl.vscalefactor > 1025 || context.ScalerCtl.vscalefactor < 1024)
-                    && PvrRegisters.SPG_CONTROL.interlace == 0)
+                    && module.Registers.SPG_CONTROL.interlace == 0)
                     maxHeight = (int)(maxHeight / (1024f / context.ScalerCtl.vscalefactor));
-                if (PvrRegisters.FB_R_CTRL.fb_line_double != 0)
+                if (module.Registers.FB_R_CTRL.fb_line_double != 0)
                     maxHeight /= 2;
                 height = Math.Min(maxHeight, height);
             }
         }
         else
         {
-            if (HollyChip.GraphicsRenderToTextureBuffer)
+            if (module.RenderToTextureBuffer)
             {
                 width = context.TileClip.BottomRight().X + 1;
                 height = context.TileClip.BottomRight().Y + 1;
@@ -67,11 +67,11 @@ internal sealed partial class PvrTransformMatrix
     internal partial void CalcMatrices(RenderContext renderingContext, int width, int height)
     {
         int flipY = _directX ? -1 : 1;
-        var renderViewport = new Vector2(width == 0 ? PvrRuntime.DisplayWidth : width,
-            height == 0 ? PvrRuntime.DisplayHeight : height);
+        var renderViewport = new Vector2(width == 0 ? _displaySettings.Width : width,
+            height == 0 ? _displaySettings.Height : height);
 
         _renderingContext = renderingContext;
-        GetPvrFramebufferSize(renderingContext, out int framebufferWidth, out int framebufferHeight);
+        GetPvrFramebufferSize(_module, renderingContext, out int framebufferWidth, out int framebufferHeight);
         var dcViewport = new Vector2(framebufferWidth, framebufferHeight);
 
         if (renderingContext.IsRtt)
@@ -82,11 +82,11 @@ internal sealed partial class PvrTransformMatrix
         else
         {
             float widescreenShift;
-            if (HollyChip.GraphicsWidescreen && !HollyChip.GraphicsRotate90 && !HollyChip.GraphicsEmulateFramebuffer)
+            if (_module.Widescreen && !_module.Rotate90 && !_module.EmulateFramebuffer)
             {
                 widescreenShift = 1f - dcViewport.X / dcViewport.Y * renderViewport.Y / renderViewport.X;
-                if (HollyChip.GraphicsSuperWidescreen)
-                    dcViewport.X *= (float)PvrRuntime.DisplayWidth / PvrRuntime.DisplayHeight / 4f * 3f;
+                if (_module.SuperWidescreen)
+                    dcViewport.X *= (float)_displaySettings.Width / _displaySettings.Height / 4f * 3f;
                 else
                     dcViewport.X *= 4f / 3f;
             }
@@ -99,7 +99,7 @@ internal sealed partial class PvrTransformMatrix
             _normalMatrix = Matrix4x4.CreateScale(xCoefficient, yCoefficient, 1f) * translation;
         }
 
-        _normalMatrix *= Matrix4x4.CreateScale(1, 1, 1f / HollyChip.GraphicsExtraDepthScale);
+        _normalMatrix *= Matrix4x4.CreateScale(1, 1, 1f / _module.ExtraDepthScale);
         Matrix4x4 viewportTranslation = Matrix4x4.CreateTranslation(1, flipY, 0);
         viewportTranslation *= Matrix4x4.CreateScale(renderViewport.X / 2, renderViewport.Y / 2 * flipY, 1f);
         _viewportMatrix = _normalMatrix * viewportTranslation;
@@ -118,16 +118,16 @@ internal sealed partial class PvrTransformMatrix
 
     internal partial PvrRect GetBaseScissor()
     {
-        bool widescreen = !_renderingContext.IsRtt && HollyChip.GraphicsWidescreen
-            && !IsClipped() && !HollyChip.GraphicsRotate90 && !HollyChip.GraphicsEmulateFramebuffer;
+        bool widescreen = !_renderingContext.IsRtt && _module.Widescreen
+            && !IsClipped() && !_module.Rotate90 && !_module.EmulateFramebuffer;
         if (widescreen)
             return new PvrRect(new PvrInt2(0, 0),
                 new PvrInt2(checked((int)_renderingContext.FramebufferWidth), checked((int)_renderingContext.FramebufferHeight)));
 
         Vector4 origin;
         Vector4 size;
-        if ((!_renderingContext.IsRtt && HollyChip.GraphicsEmulateFramebuffer)
-            || (_renderingContext.IsRtt && HollyChip.GraphicsRenderToTextureBuffer))
+        if ((!_renderingContext.IsRtt && _module.EmulateFramebuffer)
+            || (_renderingContext.IsRtt && _module.RenderToTextureBuffer))
         {
             origin = new Vector4(_renderingContext.TileClip.Origin.X, _renderingContext.TileClip.Origin.Y, 0, 1);
             size = new Vector4(_renderingContext.TileClip.Size.X, _renderingContext.TileClip.Size.Y, 0, 0);
@@ -160,8 +160,8 @@ internal sealed partial class PvrTransformMatrix
     {
         scaleX = 1f;
         scaleY = 1f;
-        if ((!_renderingContext.IsRtt && !HollyChip.GraphicsEmulateFramebuffer)
-            || (_renderingContext.IsRtt && !HollyChip.GraphicsRenderToTextureBuffer))
+        if ((!_renderingContext.IsRtt && !_module.EmulateFramebuffer)
+            || (_renderingContext.IsRtt && !_module.RenderToTextureBuffer))
         {
             if (_renderingContext.ScalerCtl.vscalefactor < 1024 || _renderingContext.ScalerCtl.vscalefactor > 1025)
                 scaleY *= _renderingContext.ScalerCtl.vscalefactor / 1024f;
@@ -217,24 +217,24 @@ internal sealed partial class PvrTransformMatrix
         return mode;
     }
 
-    internal static partial void GetScaledFramebufferSize(RenderContext context, out int width, out int height)
+    internal static partial void GetScaledFramebufferSize(PvrGraphicsModule module, PvrDisplaySettings displaySettings, RenderContext context, out int width, out int height)
     {
-        GetPvrFramebufferSize(context, out width, out height);
+        GetPvrFramebufferSize(module, context, out width, out height);
         if (!context.IsRtt)
         {
-            if (!HollyChip.GraphicsEmulateFramebuffer)
+            if (!module.EmulateFramebuffer)
             {
-                float upscaling = HollyChip.GraphicsRenderResolution / 480f;
+                float upscaling = module.RenderResolution / 480f;
                 float scaledWidth = width * upscaling;
                 float scaledHeight = height * upscaling;
-                if (HollyChip.GraphicsWidescreen && !HollyChip.GraphicsRotate90)
+                if (module.Widescreen && !module.Rotate90)
                 {
-                    if (HollyChip.GraphicsSuperWidescreen)
-                        scaledWidth *= (float)PvrRuntime.DisplayWidth / PvrRuntime.DisplayHeight / 4f * 3f;
+                    if (module.SuperWidescreen)
+                        scaledWidth *= (float)displaySettings.Width / displaySettings.Height / 4f * 3f;
                     else
                         scaledWidth *= 4f / 3f;
                 }
-                if (!HollyChip.GraphicsRotate90)
+                if (!module.Rotate90)
                     scaledWidth = Round(scaledWidth / 2f) * 2f;
                 scaledHeight = Round(scaledHeight);
                 width = (int)scaledWidth;
@@ -243,11 +243,11 @@ internal sealed partial class PvrTransformMatrix
         }
         else
         {
-            if (!HollyChip.GraphicsRenderToTextureBuffer)
+            if (!module.RenderToTextureBuffer)
             {
-                if (!HollyChip.GraphicsEmulateFramebuffer)
+                if (!module.EmulateFramebuffer)
                 {
-                    float upscaling = HollyChip.GraphicsRenderResolution / 480f;
+                    float upscaling = module.RenderResolution / 480f;
                     float scaledWidth = width * upscaling;
                     float scaledHeight = height * upscaling;
                     width = (int)Round(scaledWidth);
@@ -264,24 +264,24 @@ internal sealed partial class PvrTransformMatrix
         }
     }
 
-    internal static partial float GetOutputFramebufferAspectRatio()
+    internal static partial float GetOutputFramebufferAspectRatio(PvrGraphicsModule module, PvrDisplaySettings displaySettings)
     {
         float aspectRatio;
-        if (HollyChip.GraphicsRotate90)
+        if (module.Rotate90)
             aspectRatio = 3f / 4f;
         else
         {
-            if (HollyChip.GraphicsWidescreen && !HollyChip.GraphicsEmulateFramebuffer)
+            if (module.Widescreen && !module.EmulateFramebuffer)
             {
-                if (HollyChip.GraphicsSuperWidescreen)
-                    aspectRatio = (float)PvrRuntime.DisplayWidth / PvrRuntime.DisplayHeight;
+                if (module.SuperWidescreen)
+                    aspectRatio = (float)displaySettings.Width / displaySettings.Height;
                 else
                     aspectRatio = 16f / 9f;
             }
             else
                 aspectRatio = 4f / 3f;
         }
-        return aspectRatio * HollyChip.GraphicsScreenStretching / 100f;
+        return aspectRatio * module.ScreenStretching / 100f;
     }
 
     internal static partial void GetDcFramebufferReadSize(in PvrFramebufferInfo info, out int width, out int height)
@@ -317,16 +317,16 @@ internal sealed partial class PvrTransformMatrix
             height *= 2;
     }
 
-    internal static partial void GetWindowboxDimensions(int outWidth, int outHeight, float renderAspect, ref int dx, ref int dy, bool rotate)
+    internal static partial void GetWindowboxDimensions(PvrGraphicsModule module, int outWidth, int outHeight, float renderAspect, ref int dx, ref int dy, bool rotate)
     {
         if (outWidth == 0 || outHeight == 0 || renderAspect == 0f)
         {
             dx = dy = 0;
             return;
         }
-        if (HollyChip.GraphicsIntegerScale)
+        if (module.IntegerScale)
         {
-            int framebufferHeight = HollyChip.GraphicsRenderResolution;
+            int framebufferHeight = module.RenderResolution;
             if (framebufferHeight == 0)
             {
                 dx = dy = 0;
@@ -359,61 +359,61 @@ internal sealed partial class PvrTransformMatrix
         }
     }
 
-    internal static partial void GetVideoShift(out float x, out float y)
+    internal static partial void GetVideoShift(PvrGraphicsModule module, out float x, out float y)
     {
-        bool vga = PvrRegisters.FB_R_CTRL.vclk_div == 1;
-        switch (PvrRegisters.SPG_LOAD.hcount)
+        bool vga = module.Registers.FB_R_CTRL.vclk_div == 1;
+        switch (module.Registers.SPG_LOAD.hcount)
         {
             case 857:
-                x = (int)PvrRegisters.VO_STARTX.HStart - (vga ? 0xa8 : 0xa4);
+                x = (int)module.Registers.VO_STARTX.HStart - (vga ? 0xa8 : 0xa4);
                 break;
             case 863:
-                x = (int)PvrRegisters.VO_STARTX.HStart - 0xae;
+                x = (int)module.Registers.VO_STARTX.HStart - 0xae;
                 break;
             case 851:
             case 850:
-                x = (int)PvrRegisters.VO_STARTX.HStart - 0xa5;
+                x = (int)module.Registers.VO_STARTX.HStart - 0xa5;
                 break;
             default:
                 x = 0;
-                Trace.TraceInformation($"unknown video mode: hcount {PvrRegisters.SPG_LOAD.hcount}");
+                Trace.TraceInformation($"unknown video mode: hcount {module.Registers.SPG_LOAD.hcount}");
                 break;
         }
 
-        switch (PvrRegisters.SPG_LOAD.vcount)
+        switch (module.Registers.SPG_LOAD.vcount)
         {
             case 524:
-                y = (int)PvrRegisters.VO_STARTY.VStart_field1 - (vga ? 0x28 : 0x12);
+                y = (int)module.Registers.VO_STARTY.VStart_field1 - (vga ? 0x28 : 0x12);
                 break;
             case 262:
-                y = (int)PvrRegisters.VO_STARTY.VStart_field1 - 0x11;
+                y = (int)module.Registers.VO_STARTY.VStart_field1 - 0x11;
                 break;
             case 624:
-                y = (int)PvrRegisters.VO_STARTY.VStart_field1 - 0x2d;
+                y = (int)module.Registers.VO_STARTY.VStart_field1 - 0x2d;
                 break;
             case 312:
-                y = (int)PvrRegisters.VO_STARTY.VStart_field1 - 0x2e;
+                y = (int)module.Registers.VO_STARTY.VStart_field1 - 0x2e;
                 break;
             case 529:
             case 528:
-                y = (int)PvrRegisters.VO_STARTY.VStart_field1 - 0x24;
+                y = (int)module.Registers.VO_STARTY.VStart_field1 - 0x24;
                 break;
             case 536:
             case 268:
-                y = (int)PvrRegisters.VO_STARTY.VStart_field1 - 0x17;
+                y = (int)module.Registers.VO_STARTY.VStart_field1 - 0x17;
                 break;
             default:
                 y = 0;
-                Trace.TraceInformation($"unknown video mode: vcount {PvrRegisters.SPG_LOAD.vcount}");
+                Trace.TraceInformation($"unknown video mode: vcount {module.Registers.SPG_LOAD.vcount}");
                 break;
         }
 
-        if (!HollyChip.GraphicsEmulateFramebuffer)
+        if (!module.EmulateFramebuffer)
         {
-            x *= HollyChip.GraphicsRenderResolution / 480f;
-            y *= HollyChip.GraphicsRenderResolution / 480f;
+            x *= module.RenderResolution / 480f;
+            y *= module.RenderResolution / 480f;
         }
-        x *= HollyChip.GraphicsScreenStretching / 100f;
+        x *= module.ScreenStretching / 100f;
     }
 
     internal static partial void GetWriteFramebufferToVramParams(RenderContext context, out PvrInt2 scaledSize, out PvrRect finalClip)

@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Diagnostics;
@@ -25,17 +26,21 @@ internal static class DreamcastHostStorage
         _systemDirectory = systemDirectory;
         _contentDirectory = contentDirectory;
         _saveDirectory = saveDirectory;
-        Sh4Machine.SetUserDataDirectory(saveDirectory);
+        DreamcastBoard.Instance.Sh4.SetUserDataDirectory(saveDirectory);
         MapleMachine.ConfigureStorage(GetMapleArcadeFlashPath);
-        HollyChip.GraphicsConfigureAssetStorage(systemDirectory, contentDirectory);
+        if (DreamcastBoard.Instance.Holly is { } holly)
+            BindGraphicsStorage(holly);
     }
+
+    internal static void BindGraphicsStorage(HollyChip holly) =>
+        holly.GraphicsConfigureAssetStorage(_systemDirectory, _contentDirectory);
 
     private const string VmuA1Suffix = "_vmu_save_A1.bin";
     internal static string VmuDirectory { get; set; } = string.Empty;
     internal static bool PerGameVmu { get; set; }
 
     private static string GetMapleArcadeFlashPath() =>
-        Sh4Machine.GetWritableDataPath(DreamcastSettings.Content.FileName);
+        DreamcastBoard.Instance.Sh4.GetWritableDataPath(DreamcastSettings.Content.FileName);
 
     internal static string GetVmuPath(string port, bool save)
     {
@@ -43,7 +48,7 @@ internal static class DreamcastHostStorage
         bool perGame = port == "A1" && PerGameVmu;
         if (perGame)
         {
-            if (Sh4Machine.Platform.IsConsole && DreamcastSettings.Content.GameId.Length != 0)
+            if (DreamcastBoard.Instance.Sh4.Platform.IsConsole && DreamcastSettings.Content.GameId.Length != 0)
             {
                 const string invalidCharacters = " /\\:*?|<>\"";
                 char[] gameId = DreamcastSettings.Content.GameId.ToCharArray();
@@ -65,7 +70,7 @@ internal static class DreamcastHostStorage
                 return configured;
         }
 
-        string writable = Sh4Machine.GetWritableDataPath(name);
+        string writable = DreamcastBoard.Instance.Sh4.GetWritableDataPath(name);
         if (save || File.Exists(writable))
             return writable;
 

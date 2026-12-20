@@ -28,6 +28,18 @@ Aucun module programmable externe à réintégrer n’est établi dans ce montag
 
 - MC6847 : les niveaux de sélection et les codes de sortie font partie des contrats matériels publics Mc6847Mode et Mc6847Colour. Les moteurs et constantes restent internes ; la machine utilise les points d’entrée de Mc6847.
 
+## Intérêt du multithreading
+
+Analyse statique du montage et des responsabilités des unités. « Potentiel » désigne un travail à permettre et à raccorder, pas un gain mesuré ni un raccordement déjà terminé. La machine choisit les travaux selon l’option utilisateur ; les modules intégrés restent accessibles uniquement par leur puce propriétaire.
+
+| Unité | Intérêt d’un worker | Motif et conditions |
+| --- | --- | --- |
+| Cpu6502 — MOS Technology 6502 ; fabricant de la révision montée à confirmer | Pas de gain parallèle avec ce CPU seul | Un worker peut héberger le CPU, mais déplacer sa boucle seul ne réduit pas le travail. Un gain suppose un rendu ou un traitement audio indépendant en parallèle. |
+| Ppi8255 (Intel 8255) | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Via6522 — MOS Technology 6522 | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Motorola MC6847 | Intérêt potentiel pour le rendu par lots | Rendu sur snapshots de VRAM, palette et registres ; garder les effets de registres, interruptions et DMA aux rendez-vous machine. Gain à mesurer. |
+| Intel8271 — Intel 8271, extension Disc Pack | Pas de worker dédié aux petits événements | Registres, DRQ, IRQ et séquencement restent liés aux accès bus ; regrouper d’éventuels gros traitements ou lectures de médias sans réveil par octet. Gain du contrôleur seul non établi. |
+
 ## Sources du montage
 
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornAtom/Hardware/Video/Services/Atom.Video.cs`

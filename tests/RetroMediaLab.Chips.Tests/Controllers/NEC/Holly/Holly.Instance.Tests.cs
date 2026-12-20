@@ -15,7 +15,12 @@ public sealed class HollyInstanceTests
         second.Chip.Initialize();
         first.Chip.Reset(true);
         second.Chip.Reset(true);
-        Assert.NotSame(first.Graphics.Modes, second.Graphics.Modes);
+        first.Chip.Write(HollyChip.SB_LMMODE0_addr, 1);
+        first.Chip.Write(HollyChip.SB_LMMODE1_addr, 1);
+        Assert.Equal(1u, first.Chip.Read(HollyChip.SB_LMMODE0_addr));
+        Assert.Equal(1u, first.Chip.Read(HollyChip.SB_LMMODE1_addr));
+        Assert.Equal(0u, second.Chip.Read(HollyChip.SB_LMMODE0_addr));
+        Assert.Equal(0u, second.Chip.Read(HollyChip.SB_LMMODE1_addr));
         first.Chip.Write(HollyChip.SB_IML2NRM_addr, 1u << (int)HollyInterruptId.YuvDma);
         first.Chip.Interrupts.RaiseInterrupt(HollyInterruptId.YuvDma);
         Assert.NotEqual(0u, first.Chip.Read(HollyChip.SB_ISTNRM_addr));
@@ -29,11 +34,11 @@ public sealed class HollyInstanceTests
         Assert.Empty(first.Host.Events);
         Assert.Null(first.Host.ExternalInterrupt);
         Assert.Null(first.Host.Channel2Service);
-        Assert.Null(first.Graphics.Modes);
         Assert.NotEmpty(second.Host.Events);
         Assert.NotNull(second.Host.ExternalInterrupt);
         Assert.NotNull(second.Host.Channel2Service);
-        Assert.NotNull(second.Graphics.Modes);
+        second.Chip.Write(HollyChip.SB_LMMODE1_addr, 1);
+        Assert.Equal(1u, second.Chip.Read(HollyChip.SB_LMMODE1_addr));
     }
 
     [Fact]
@@ -70,7 +75,6 @@ public sealed class HollyInstanceTests
         Assert.Null(fixture.Host.ExternalInterrupt);
         Assert.Null(fixture.Host.SoundInterrupt);
         Assert.Null(fixture.Host.Channel2Service);
-        Assert.Null(fixture.Graphics.Modes);
         fixture.Chip.Dispose();
         Assert.Throws<ObjectDisposedException>(() => fixture.Chip.Initialize());
     }

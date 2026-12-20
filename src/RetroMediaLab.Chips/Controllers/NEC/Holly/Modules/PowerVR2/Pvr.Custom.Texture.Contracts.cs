@@ -17,6 +17,9 @@ internal abstract unsafe class PvrBaseCustomTextureSource : IDisposable
 
 internal sealed unsafe partial class PvrCustomTexture : IDisposable
 {
+    private readonly PvrGraphicsModule _module;
+    internal PvrCustomTexture(PvrGraphicsModule module) => _module = module;
+
     private bool _initialized;
     private readonly List<PvrBaseCustomTextureSource> _sources = [];
     private PvrWorkerThread? _loaderThread;

@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Reflection;
 using RetroMediaLab.Emulation.Contracts;
@@ -80,7 +81,7 @@ public sealed partial class SegaInputHostRouteTests
             [new(0, PeripheralCategory.SegaDreamcastController), new(1, PeripheralCategory.SegaDreamcastMouse)])));
         var previous = (RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDeviceType[])RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleSettings.MainDevices.Clone();
         var expansions = (RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDeviceType[,])RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleSettings.ExpansionDevices.Clone();
-        var context = RetroMediaLab.Chips.CPU.Hitachi.SH4.Sh4DreamcastRuntime.Context;
+        var context = DreamcastBoard.Instance.Sh4.Runtime.Context;
         nuint previousAddress = context.NativeAddress;
         nint buffer = 0;
         var core = new ManagedCore();

@@ -1,75 +1,111 @@
 using System.IO;
+using System.Numerics;
+using RetroMediaLab.Chips.Memory;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-public static class AicaMachine
+public sealed class AicaMachine
 {
+    private readonly Aica _core = new();
+    public RamRegion RamRegion => _core.Port.RamRegion;
+    public unsafe byte* Ram => _core.Port.Ram;
+    public uint RamSize => _core.Port.RamSize;
+    public uint RamMask => _core.Port.RamMask;
+    public Action<bool>? MainInterruptChanged
+    {
+        get => _core.Port.MainInterruptChanged;
+        set => _core.Port.MainInterruptChanged = value;
+    }
+    public void SynchronizeMainInterrupt() => _core.Port.SynchronizeMainInterrupt();
+    public T ReadAicaRegister<T>(uint address) where T : unmanaged, IBinaryInteger<T>
+        => _core.Port.ReadAicaRegister<T>(address);
+    public void WriteAicaRegister<T>(uint address, T data) where T : unmanaged, IBinaryInteger<T>
+        => _core.Port.WriteAicaRegister(address, data);
+    public T ReadRtcRegister<T>(uint address) where T : unmanaged, IBinaryInteger<T>
+        => _core.Port.ReadRtcRegister<T>(address);
+    public void WriteRtcRegister<T>(uint address, T data) where T : unmanaged, IBinaryInteger<T>
+        => _core.Port.WriteRtcRegister(address, data);
+
     public delegate void ExternalAudioReader(out int left, out int right);
-    public static ExternalAudioReader? ReadExternalAudio { get; set; }
-
-    public static void ConfigureArm7(bool useDynarec)
+    public ExternalAudioReader? ReadExternalAudio
     {
-        Arm7Di.UseDynarec = useDynarec;
+        get => _core.ReadExternalAudio;
+        set => _core.ReadExternalAudio = value;
     }
 
-    public static void ConfigureDsp(bool enabled, bool useDynarec)
+    public void ConfigureArm7(bool useDynarec)
     {
-        AicaConfiguration.DspEnabled = enabled;
-        AicaDsp.UseDynarec = useDynarec;
+        _core.Arm.UseDynarec = useDynarec;
     }
 
-    public static void ConfigureRam(uint size, uint mask) => AicaInterface.ConfigureRam(size, mask);
-    public static void AdvanceArm7(uint samples) => Arm7Di.Run(samples);
-    public static void AdvanceRtcSecond() => AicaRtc.AdvanceSecond();
-    public static uint GetRtcNow() => AicaRtc.GetRtcNow();
+    public void ConfigureDsp(bool enabled, bool useDynarec)
+    {
+        _core.Configuration.DspEnabled = enabled;
+        _core.Dsp.UseDynarec = useDynarec;
+    }
 
-    public static void BindHostInputs(AicaHostInputs inputs)
+    public void ConfigureRam(uint size, uint mask) => _core.Port.ConfigureRam(size, mask);
+    public void AdvanceArm7(uint samples) => _core.Arm.Run(samples);
+    public uint LastAdvancedSamples => _core.Arm.LastAdvancedSamples;
+    /// <summary>Requests a return from the active call after a complete audio sample.</summary>
+    public void RequestExecutionExit() => _core.Arm.RequestExecutionExit();
+
+    /// <summary>Releases native execution resources on their owner while retaining ARM and DSP state.</summary>
+    public void ReleaseExecutionResources()
+    {
+        try { _core.Arm.ReleaseExecutionResources(); }
+        finally { _core.Dsp.ReleaseExecutionResources(); }
+    }
+    public void AdvanceRtcSecond() => _core.Rtc.AdvanceSecond();
+    public uint GetRtcNow() => _core.Rtc.GetRtcNow();
+
+    public void BindHostInputs(AicaHostInputs inputs)
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(inputs.RollbackEnabled);
         ArgumentNullException.ThrowIfNull(inputs.LegacyStatePadding);
         ArgumentNullException.ThrowIfNull(inputs.VerifyCondition);
-        AicaConfiguration.HostInputs = inputs;
+        _core.Configuration.HostInputs = inputs;
     }
 
-    public static void Init()
+    public void Init()
     {
-        _ = AicaConfiguration.Host;
-        AicaInterface.Init();
+        _ = _core.Configuration.Host;
+        _core.Port.Init();
     }
-    public static void Reset(bool hard) => AicaInterface.Reset(hard);
-    public static void Term()
+    public void Reset(bool hard) => _core.Port.Reset(hard);
+    public void Term()
     {
-        try { AicaInterface.Term(); }
-        finally { AicaConfiguration.HostInputs = null; }
+        try { _core.Port.Term(); }
+        finally { _core.Configuration.HostInputs = null; }
     }
-    public static Action<short, short>? SampleOutput
+    public Action<short, short>? SampleOutput
     {
-        get => AicaSoundGenerator.SampleOutput;
-        set => AicaSoundGenerator.SampleOutput = value;
+        get => _core.SoundGenerator.SampleOutput;
+        set => _core.SoundGenerator.SampleOutput = value;
     }
 
-    public static void Serialize(BinaryWriter writer, bool rollback)
+    public void Serialize(BinaryWriter writer, bool rollback)
     {
         SerializeStatePrefix(writer, rollback);
         SerializeStateSuffix(writer);
     }
-    public static void SerializeStatePrefix(BinaryWriter writer, bool rollback) => AicaInterface.Serialize(writer, rollback);
-    public static void SerializeStateSuffix(BinaryWriter writer) => AicaSoundGenerator.SerializeTail(writer);
-    public static void Deserialize(BinaryReader reader, int version, bool rollback)
+    public void SerializeStatePrefix(BinaryWriter writer, bool rollback) => _core.Port.Serialize(writer, rollback);
+    public void SerializeStateSuffix(BinaryWriter writer) => _core.SoundGenerator.SerializeTail(writer);
+    public void Deserialize(BinaryReader reader, int version, bool rollback)
     {
         DeserializeStatePrefix(reader, version, rollback);
         DeserializeStateSuffix(reader, version);
     }
-    public static void DeserializeStatePrefix(BinaryReader reader, int version, bool rollback) => AicaInterface.Deserialize(reader, version, rollback);
-    public static void DeserializeStateSuffix(BinaryReader reader, int version) => AicaSoundGenerator.DeserializeTail(reader, version);
+    public void DeserializeStatePrefix(BinaryReader reader, int version, bool rollback) => _core.Port.Deserialize(reader, version, rollback);
+    public void DeserializeStateSuffix(BinaryReader reader, int version) => _core.SoundGenerator.DeserializeTail(reader, version);
 
-    public static void WriteInterruptConfiguration(ushort enable, byte level0, byte level1, byte level2)
+    public void WriteInterruptConfiguration(ushort enable, byte level0, byte level1, byte level2)
     {
-        AicaInterface.WriteAicaRegister(Aica.SCIEB_addr, enable);
-        AicaInterface.WriteAicaRegister(Aica.SCILV0_addr, level0);
-        AicaInterface.WriteAicaRegister(Aica.SCILV1_addr, level1);
-        AicaInterface.WriteAicaRegister(Aica.SCILV2_addr, level2);
+        _core.Port.WriteAicaRegister(Aica.SCIEB_addr, enable);
+        _core.Port.WriteAicaRegister(Aica.SCILV0_addr, level0);
+        _core.Port.WriteAicaRegister(Aica.SCILV1_addr, level1);
+        _core.Port.WriteAicaRegister(Aica.SCILV2_addr, level2);
     }
 }

@@ -1,3 +1,5 @@
+using Sh2InstructionSet = RetroMediaLab.Chips.CPU.Hitachi.SH2.Common.Sh2InstructionSet;
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Common.Enums;
 using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
@@ -1377,7 +1379,7 @@ internal static partial class Sh2Interpreter
 
     private static void Undecoded(Sh2State state, Sh2Bus memory)
     {
-        if (memory.HandleBiosFunction(state))
+        if (memory.HandleBiosFunction())
             return;
 
         unchecked
@@ -2559,7 +2561,7 @@ internal static partial class Sh2Interpreter
                 CheckIdle(state, memory, cycles);
         }
 
-        while (state.Cycles < cycles)
+        while (state.Cycles < cycles && !state.ExecutionExitRequested)
         {
             state.Instruction = FetchInstruction(memory, state.PC);
             Sh2Opcodes[state.Instruction](state, memory);
@@ -2572,7 +2574,7 @@ internal static partial class Sh2Interpreter
         var sh1 = memory.Sh1!;
         HandleInterrupts(state, memory);
 
-        while (state.Cycles < cycles)
+        while (state.Cycles < cycles && !state.ExecutionExitRequested)
         {
             uint cyclesBefore = state.Cycles;
             state.Instruction = FetchInstruction(memory, state.PC);

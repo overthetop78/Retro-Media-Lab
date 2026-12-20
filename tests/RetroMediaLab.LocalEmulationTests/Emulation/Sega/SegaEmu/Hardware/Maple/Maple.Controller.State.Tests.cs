@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -31,14 +32,14 @@ public sealed unsafe partial class MapleFrameTests
     [Fact]
     public void ControllerScratchStatesAreIndependentAndResetBeforePartialInput()
     {
-        var previousPlatform = Sh4Machine.Platform.System;
+        var previousPlatform = DreamcastBoard.Instance.Sh4.Platform.System;
         var previousInput = MapleConfiguration.InputState[0];
         var previousArcade = MapleArcadeDevices.Devices;
         using var first = new ConditionController();
         using var second = new ConditionController();
         try
         {
-            Sh4Machine.Platform.System = Sh4PlatformSystem.Atomiswave;
+            DreamcastBoard.Instance.Sh4.Platform.System = Sh4PlatformSystem.Atomiswave;
             MapleArcadeDevices.Devices = null;
             MapleConfiguration.InputState[0] = new MapleInputState();
             first.Setup(0);
@@ -61,7 +62,7 @@ public sealed unsafe partial class MapleFrameTests
         }
         finally
         {
-            Sh4Machine.Platform.System = previousPlatform;
+            DreamcastBoard.Instance.Sh4.Platform.System = previousPlatform;
             MapleConfiguration.InputState[0] = previousInput;
             MapleArcadeDevices.Devices = previousArcade;
         }
@@ -70,12 +71,12 @@ public sealed unsafe partial class MapleFrameTests
     [Fact]
     public void ControllerConditionRemainsAllocationFreeAndPreservesItsPacket()
     {
-        var previousPlatform = Sh4Machine.Platform.System;
+        var previousPlatform = DreamcastBoard.Instance.Sh4.Platform.System;
         var previousInput = MapleConfiguration.InputState[0];
         using var controller = new ConditionController();
         try
         {
-            Sh4Machine.Platform.System = Sh4PlatformSystem.Dreamcast;
+            DreamcastBoard.Instance.Sh4.Platform.System = Sh4PlatformSystem.Dreamcast;
             MapleConfiguration.InputState[0] = new MapleInputState();
             controller.Setup(0);
             byte[] input = GC.AllocateArray<byte>(1024, pinned: true);
@@ -105,7 +106,7 @@ public sealed unsafe partial class MapleFrameTests
         }
         finally
         {
-            Sh4Machine.Platform.System = previousPlatform;
+            DreamcastBoard.Instance.Sh4.Platform.System = previousPlatform;
             MapleConfiguration.InputState[0] = previousInput;
         }
     }

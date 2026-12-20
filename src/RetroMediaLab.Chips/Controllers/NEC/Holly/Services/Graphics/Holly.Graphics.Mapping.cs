@@ -10,13 +10,13 @@ public sealed partial class Holly
     {
         ArgumentNullException.ThrowIfNull(map);
         var port = new GeometryMapPort(map);
-        PvrElan.ForPlatform?.InitializeMemoryMap(port);
+        _graphicsModule.Geometry.ForPlatform?.InitializeMemoryMap(port);
         _geometryMapPort = port;
     }
 
     public void MapGeometryMemory(uint region)
     {
-        if (PvrElan.ForPlatform is { } geometry)
+        if (_graphicsModule.Geometry.ForPlatform is { } geometry)
             geometry.MapMemory(_geometryMapPort ?? throw new InvalidOperationException(
                 HollyGraphicsConstants.GeometryMappingMissing), region);
     }

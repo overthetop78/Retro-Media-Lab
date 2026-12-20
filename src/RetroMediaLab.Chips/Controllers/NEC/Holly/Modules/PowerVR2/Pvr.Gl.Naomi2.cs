@@ -342,7 +342,8 @@ void computeBumpMap(inout vec4 color0, vec4 color1, vec3 position, vec3 normal, 
 
 internal sealed partial class PvrN2VertexSource
 {
-    internal PvrN2VertexSource(bool gouraud, bool modifierVolume, bool texture)
+    internal PvrN2VertexSource(PvrGlGraphicsContext context, bool gouraud, bool modifierVolume, bool texture)
+        : base(context.ShaderVersionHeader, context.ShaderTarget)
     {
         AddConstant("pp_Gouraud", gouraud ? 1 : 0);
         AddConstant("POSITION_ONLY", modifierVolume ? 1 : 0);

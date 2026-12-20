@@ -8,13 +8,17 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 internal sealed class DreamcastVideoOutput : IDisposable
 {
     private readonly List<byte> _rgb = [];
-    private readonly PvrFrameOutput _output = HollyChip.CreateFrameOutput();
+    private readonly PvrFrameOutput _output;
     private DreamcastWindowsVideoSurface? _surface;
     private bool _directXrgb;
     private byte[] _borrowedPixels = [];
     private readonly Func<int, byte[]> _getBorrowedPixels;
 
-    internal DreamcastVideoOutput() => _getBorrowedPixels = GetBorrowedPixels;
+    internal DreamcastVideoOutput(HollyChip holly)
+    {
+        _output = holly.CreateFrameOutput();
+        _getBorrowedPixels = GetBorrowedPixels;
+    }
 
     private byte[] GetBorrowedPixels(int byteCount)
     {

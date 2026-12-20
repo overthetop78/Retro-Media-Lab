@@ -1,0 +1,77 @@
+using Z80InstructionCompilationConstants = RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Z80InstructionCompilationConstants;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
+
+namespace RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction;
+
+public sealed partial class CpuZ80<TBus> : IDisposable where TBus : class, ICpuZ80Bus
+{
+    private PortableFrontend? _portableFrontend;
+    private bool _portableEnabled;
+    private bool _portableDisposed;
+    private bool _portableDisposePending;
+
+    public bool UseDynarec
+    {
+        get => _portableEnabled;
+        set
+        {
+            ObjectDisposedException.ThrowIf(_portableDisposed || _portableDisposePending, this);
+            _portableFrontend?.AssertCanDispose();
+            if (value) _ = Dynarec.HostTarget.Current;
+            _portableEnabled = value;
+            AbandonPortable();
+        }
+    }
+
+    public void RunNative(uint target)
+    {
+        ObjectDisposedException.ThrowIf(_portableDisposed || _portableDisposePending, this);
+        _ = Dynarec.HostTarget.Current;
+        if (_state.cycles >= target) return;
+        (_portableFrontend ??= new PortableFrontend(this)).Run(target);
+    }
+
+    private void ResetPortable()
+    {
+        if (_portableFrontend?.IsRunning != true) AbandonPortable();
+    }
+
+    private void CompletePortableDisposal()
+    {
+        if (_portableDisposed) return;
+        _portableFrontend?.AssertCanDispose();
+        try { _portableFrontend?.Dispose(); }
+        finally
+        {
+            _state.irq_callback = null;
+            _state.daisy = null;
+            AbandonPortable();
+            _portableFrontend = null;
+            _portableWords = null;
+            _portableEnabled = false;
+            _portableDisposePending = false;
+            _portableDisposed = true;
+        }
+    }
+
+    /// <summary>Releases native resources on their owner thread without resetting the CPU or its bus.</summary>
+    public void ReleaseExecutionResources()
+    {
+        ObjectDisposedException.ThrowIf(_portableDisposed || _portableDisposePending, this);
+        if (_portableFrontend is not { } frontend) return;
+        frontend.AssertCanDispose();
+        frontend.Dispose();
+        _portableFrontend = null;
+    }
+
+    public void Dispose()
+    {
+        if (_portableDisposed || _portableDisposePending) return;
+        if (_portableFrontend?.IsRunning == true)
+        {
+            _portableFrontend.RequestDisposal();
+            return;
+        }
+        CompletePortableDisposal();
+    }
+}

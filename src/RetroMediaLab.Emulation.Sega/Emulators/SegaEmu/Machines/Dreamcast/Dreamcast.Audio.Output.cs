@@ -17,7 +17,7 @@ internal static class DreamcastAudioOutput
     public static void Bind(SubmitSamples? submit)
     {
         _submit = submit;
-        AicaMachine.SampleOutput = submit is null ? null : ReceiveAicaSample;
+        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.SampleOutput = submit is null ? null : ReceiveAicaSample;
         Reset();
     }
 

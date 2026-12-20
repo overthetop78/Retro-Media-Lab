@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Reflection;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
@@ -129,7 +130,7 @@ public sealed partial class DreamcastBootTests
     {
         WithSyntheticBoot([0xAFFE, 0x0009], false, core =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             uint source = physicalEnd ? 0x0FFFFFE0u : 0x0CFFFFE0u;
             for (uint offset = 0; offset < (physicalEnd ? 32u : 64u); offset += 4)
                 bus.WriteMemory32(source + offset, vram == 0 && offset % 32 == 0 ? 0x80000000u : 0x12340000 + offset);
@@ -178,7 +179,7 @@ public sealed partial class DreamcastBootTests
     {
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(0x0C002000, 0x11223344);
             bus.WriteMemory32(0x0C003000, 0xAABBCCDD);
             bus.WriteMemory32(0xFFA00000, 0x0C002000);
@@ -208,7 +209,7 @@ public sealed partial class DreamcastBootTests
             int cycles = Convert.ToInt32(Enum.Parse(typeof(Sh4Machine).Assembly.GetType(
                 "RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7Register", throwOnError: true)!, "CYCL_CNT"));
             uint budget = (uint)arm.GetProperty("ArmCyclesPerSample", flags)!.GetValue(null)!;
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory8(0xA0702C00, 1);
             bus.WriteMemory32(0xA0800000, 0xE10FF000); // MRS r15,CPSR: rejected by the existing compiler.
             bus.WriteMemory8(0xA0702C00, 0);
@@ -257,7 +258,7 @@ public sealed partial class DreamcastBootTests
             : [0x0183, 0xE922, 0xAFFE, 0x0009];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0u, cpu.Registers[9]);
             Assert.Equal(address, cpu.ReadMemory32(0xFF00000C));
             Assert.Equal(0xE0u, cpu.ReadMemory32(0xFF000024));
@@ -270,7 +271,7 @@ public sealed partial class DreamcastBootTests
         }, beforeFrame: () =>
         {
             EnableSyntheticMmu();
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.Vbr = entry;
             cpu.Registers[1] = address;
             cpu.Registers[9] = 0;
@@ -289,7 +290,7 @@ public sealed partial class DreamcastBootTests
         const uint physical = 0x0C002000;
         WithSyntheticBoot([0x2122, 0xE922, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x11223344u, cpu.ReadMemory32(0xAC002004));
             Assert.Equal(0u, cpu.Registers[9]);
             Assert.Equal(address, cpu.ReadMemory32(0xFF00000C));
@@ -304,7 +305,7 @@ public sealed partial class DreamcastBootTests
         }, beforeFrame: () =>
         {
             EnableSyntheticMmu();
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.Vbr = entry;
             cpu.Registers[1] = address;
             cpu.Registers[2] = 0x55667788;
@@ -327,14 +328,14 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             Assert.Equal(new uint[] { 0xCD, 0xABCD, 0xFFFFFFCD, 0xFFFFABCD,
                 0x1234CDAB, 0xABCD1234, 1 }, registers[..7].ToArray());
             Assert.Equal(0xABCD1234u, registers[8]);
             Assert.Equal(0xABCD5678u, registers[9]);
         }, beforeFrame: () =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             registers[8] = 0x1234ABCD;
             registers[9] = 0x56789ABC;
         });
@@ -352,12 +353,12 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([setT, 0x4808, 0x0029, 0x4918, 0x0129, 0x4A28, 0x0229,
                 0x4B09, 0x0329, 0x4C19, 0x0429, 0x4D29, 0x0529, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+                Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
                 Assert.Equal(new uint[] { 0x048D159C, 0x23456700, 0x45670000,
                     0x2048D159, 0x00812345, 0x00008123 }, registers[8..14].ToArray());
                 foreach (uint observedT in registers[..6])
                     Assert.Equal(initialT ? 1u : 0u, observedT);
-            }, beforeFrame: () => Sh4FirmwareContext.Active.Registers[8..14].Fill(source));
+            }, beforeFrame: () => DreamcastBoard.Instance.Sh4.FirmwareContext.Registers[8..14].Fill(source));
         }
     }
 
@@ -372,7 +373,7 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([setT, 0x4824, 0x0029, setT, 0x4925, 0x0129,
                 0x4A00, 0x0229, 0x4B01, 0x0329, 0x4C21, 0x0429, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+                Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
                 Assert.Equal(new uint[] { 1, 0, 0, 1, 0 }, registers[..5].ToArray());
                 Assert.Equal(carry ? 5u : 4u, registers[8]);
                 Assert.Equal(carry ? 0xC0000001u : 0x40000001u, registers[9]);
@@ -381,7 +382,7 @@ public sealed partial class DreamcastBootTests
                 Assert.Equal(0xC0000001u, registers[12]);
             }, beforeFrame: () =>
             {
-                Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+                Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
                 registers[8] = registers[9] = registers[12] = 0x80000002;
                 registers[10] = 0x7FFFFFFF;
                 registers[11] = 0x80000001;
@@ -404,7 +405,7 @@ public sealed partial class DreamcastBootTests
 
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             Assert.Equal(0x80000000u, registers[1]);
             Assert.Equal(1u, registers[2]);
             Assert.Equal(1u, registers[3]);
@@ -422,7 +423,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0xAFFE, 0x0009], useDynarec, _ =>
         {
             const uint address = 0x8C000100;
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.Registers[0] = 0x12345678;
             cpu.WriteMemory32(address, 0x89ABCDEF);
             uint programCounter = cpu.ProgramCounter;
@@ -433,7 +434,7 @@ public sealed partial class DreamcastBootTests
             cpu.WriteMemory32(address, 0);
             DreamcastStateFiles.Restore(DreamcastEmulator.Instance, saved);
 
-            cpu = Sh4FirmwareContext.Active;
+            cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x12345678u, cpu.Registers[0]);
             Assert.Equal(programCounter, cpu.ProgramCounter);
             Assert.Equal(0x89ABCDEFu, cpu.ReadMemory32(address));
@@ -445,7 +446,7 @@ public sealed partial class DreamcastBootTests
     {
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             (uint Address, uint Initial, uint AfterWrite)[] registers =
             [
                 (0xA05F6840, 0, 1), (0xA05F6844, 0, 31), (0xA05F6848, 0, 15), (0xA05F684C, 0, 3),
@@ -470,7 +471,7 @@ public sealed partial class DreamcastBootTests
             const uint lowerWindow = 0x11000000;
             const uint upperWindow = 0x13000000;
             const uint bankedVram = 0xA5000000;
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
 
             bus.WriteMemory32(lowerWindow + 4, 0x5555AAAA);
             Assert.Equal(0x5555AAAAu, bus.ReadMemory32(bankedVram + 0x400000));
@@ -493,7 +494,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
             const uint pvr = 0xA05F8000;
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(7u, bus.ReadMemory32(pvr + 0x80));
             Assert.Equal(0x00090639u, bus.ReadMemory32(pvr + 0x110));
 
@@ -530,7 +531,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, true, _ =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             Assert.Equal((unchecked((uint)expected), afterFloat, afterFtrc),
                 (registers[7], registers[6], registers[8]));
         }, rom =>
@@ -559,13 +560,13 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([0x415A, 0xF10D, 0x405A, 0xF02D, 0xF01D, 0x085A, 0xF11D, 0x095A, 0x0A6A, 0xAFFE, 0x0009],
                 useDynarec, _ =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     Assert.Equal(high, cpu.Registers[8]);
                     Assert.Equal(low, cpu.Registers[9]);
                     Assert.Equal(cause | 0x20u, cpu.Registers[10] & 0x3F07Cu);
                 }, beforeFrame: () =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     cpu.SetBootStatus(0x600000F0, true, mode | 0x8020);
                     cpu.Registers[0] = unchecked((uint)value);
                     cpu.Registers[1] = 0;
@@ -598,14 +599,14 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0x425A, narrow ? (ushort)0xF0BD : (ushort)0xF0AD,
                 0x085A, 0xF01D, 0x095A, 0xF11D, 0x0A5A, 0x0B6A, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 ulong pair = ((ulong)cpu.Registers[9] << 32) | cpu.Registers[10];
                 Assert.Equal(narrow ? source : expected, pair);
                 Assert.Equal((uint)(narrow ? expected : source), cpu.Registers[8]);
                 Assert.Equal(flags | 0x20u, cpu.Registers[11] & 0x3F07Cu);
             }, beforeFrame: () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.SetBootStatus(0x600000F0, true, 0x88020u | mode);
                 cpu.Registers[0] = (uint)(source >> 32);
                 cpu.Registers[1] = (uint)source;
@@ -627,7 +628,7 @@ public sealed partial class DreamcastBootTests
             ushort opcode = store ? (ushort)0x2896 : (ushort)0x6986;
             WithSyntheticBoot([opcode], useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(store ? 0x60u : 0x40u, cpu.ReadMemory32(0xFF000024));
                 Assert.Equal(unmapped, cpu.ReadMemory32(0xFF00000C));
                 Assert.Equal(entry, cpu.Spc);
@@ -640,7 +641,7 @@ public sealed partial class DreamcastBootTests
             }, () =>
             {
                 EnableSyntheticMmu();
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.Vbr = entry;
                 cpu.Registers[8] = initialAddress;
                 cpu.Registers[9] = 0x88776655;
@@ -656,7 +657,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0x0009, 0xD8FF, 0x0009, 0xC7FF, 0x0009, 0x99FF, 0xAFFE, 0x0009],
             useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(0x87654321u, cpu.Registers[8]);
                 Assert.Equal(0xA0000404u, cpu.Registers[0]);
                 Assert.Equal(0xFFFF8001u, cpu.Registers[9]);
@@ -665,7 +666,7 @@ public sealed partial class DreamcastBootTests
             {
                 BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x400), 0x87654321);
                 BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x20C), 0x8001);
-            }, beforeFrame: () => Sh4FirmwareContext.Active.Registers[10] = 0x55555555);
+            }, beforeFrame: () => DreamcastBoard.Instance.Sh4.FirmwareContext.Registers[10] = 0x55555555);
     }
 
     [Theory]
@@ -686,7 +687,7 @@ public sealed partial class DreamcastBootTests
             ushort aliasedOpcode = (ushort)(0x6AA0 | (opcode & 15));
             WithSyntheticBoot([opcode, aliasedOpcode, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(address + width, cpu.Registers[8]);
                 Assert.Equal(expected, cpu.Registers[9]);
                 Assert.Equal(expected, cpu.Registers[10]);
@@ -694,7 +695,7 @@ public sealed partial class DreamcastBootTests
                 Assert.Equal(word, cpu.ReadMemory32(address));
             }, beforeFrame: () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.WriteMemory32(address, word);
                 cpu.Registers[8] = cpu.Registers[10] = address;
                 cpu.Registers[11] = 0x55AA55AAu;
@@ -710,13 +711,13 @@ public sealed partial class DreamcastBootTests
         const uint address = 0xAC001082;
         WithSyntheticBoot([0x2884, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(address - 1, cpu.Registers[8]);
             Assert.Equal(0x5A5A5A5Au, cpu.Registers[9]);
             Assert.Equal(0x44338211u, cpu.ReadMemory32(address - 2));
         }, beforeFrame: () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(address - 2, 0x44332211u);
             cpu.Registers[8] = address;
             cpu.Registers[9] = 0x5A5A5A5Au;
@@ -731,10 +732,10 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0xF08D, 0xF18D, 0xF013, 0xF09D, 0x096A, 0xF01D, 0x085A, 0xAFFE, 0x0009],
             useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(0x3F800000u, cpu.Registers[8]);
                 Assert.Equal(0x10060u, cpu.Registers[9] & 0x3F07Cu);
-            }, beforeFrame: () => Sh4FirmwareContext.Active.SetBootStatus(0x600000F0, true, 0x8020u));
+            }, beforeFrame: () => DreamcastBoard.Instance.Sh4.FirmwareContext.SetBootStatus(0x600000F0, true, 0x8020u));
     }
 
     [Theory]
@@ -753,7 +754,7 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0x425A, opcode, 0xAFFE, 0x0009],
                 useDynarec, _ =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     Assert.Equal(exception, cpu.ReadMemory32(0xFF000024));
                     Assert.Equal(entry + 10, cpu.Spc);
                     Assert.Equal(1u, cpu.Registers[8]);
@@ -767,7 +768,7 @@ public sealed partial class DreamcastBootTests
                         BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
                 }, () =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     cpu.SetBootStatus(0x600000F0, true, fpscr | 0x20u);
                     cpu.Vbr = entry;
                     cpu.Registers[0] = 0;
@@ -798,12 +799,12 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0xF03D, 0x085A, 0x096A, 0xAFFE, 0x0009],
                 useDynarec, _ =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     Assert.Equal(result, cpu.Registers[8]);
                     Assert.Equal(invalid ? 0x10060u : 0x20u, cpu.Registers[9] & 0x3F07Cu);
                 }, beforeFrame: () =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     cpu.SetBootStatus(0x600000F0, true, (wide ? 0x80000u : 0u) | 0x8020u);
                     cpu.Registers[0] = high;
                     cpu.Registers[1] = low;
@@ -824,7 +825,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xA001, truncate ? (ushort)0xF03D : (ushort)0xF02D,
             0x0009, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x120u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(entry + 6, cpu.Spc);
             Assert.Equal(fpul, cpu.Registers[8]);
@@ -837,7 +838,7 @@ public sealed partial class DreamcastBootTests
                 BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.SetBootStatus(0x600000F0, true, 0x8020u | (truncate ? 0x800u : 0x80u));
             cpu.Vbr = entry;
             cpu.Registers[0] = fr;
@@ -855,8 +856,8 @@ public sealed partial class DreamcastBootTests
         {
             const uint control = 0xFF80002C;
             const uint data = 0xFF800030;
-            Sh4Machine.SetCable(cable);
-            var bus = Sh4FirmwareContext.Active;
+            DreamcastBoard.Instance.Sh4.SetCable(cable);
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(cable << 8, bus.ReadMemory16(data) & 0x300);
 
             bus.WriteMemory16(data, 0x0102);
@@ -870,7 +871,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(cable << 8, bus.ReadMemory16(data) & 0x0303);
 
             core.SoftReset();
-            Assert.Equal(cable << 8, Sh4FirmwareContext.Active.ReadMemory16(data) & 0x300);
+            Assert.Equal(cable << 8, DreamcastBoard.Instance.Sh4.FirmwareContext.ReadMemory16(data) & 0x300);
         });
     }
 
@@ -888,7 +889,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, true, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(stackTop, cpu.Registers[1]);
             Assert.Equal(0x11u, cpu.ReadMemory32(stackTop - 4));
             Assert.Equal(0x22u, cpu.ReadMemory32(stackTop - 8));
@@ -922,7 +923,7 @@ public sealed partial class DreamcastBootTests
         ushort[] program = [0xD104, 0xD205, 0x0018, 0x6313, 0x412C, 0x432D, 0x0429, 0xAFFE, 0x0009];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             Assert.Equal(arithmetic, registers[1]);
             Assert.Equal(logical, registers[3]);
             Assert.Equal(unchecked((uint)count), registers[2]);
@@ -951,7 +952,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             Assert.Equal(carryIn ? 0u : uint.MaxValue, registers[1]);
             Assert.Equal(uint.MaxValue, registers[4]);
             Assert.Equal(carryIn ? uint.MaxValue : 0u, registers[3]);
@@ -962,7 +963,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(1u, registers[12]);
             Assert.Equal(0u, registers[8]);
             Assert.Equal(1u, registers[13]);
-        }, beforeFrame: () => Sh4FirmwareContext.Active.Registers[8] = 0x80000000u);
+        }, beforeFrame: () => DreamcastBoard.Instance.Sh4.FirmwareContext.Registers[8] = 0x80000000u);
     }
 
     [Theory]
@@ -987,7 +988,7 @@ public sealed partial class DreamcastBootTests
                     Assert.Equal(i == 0 ? 0 : 1, lines.Count(line => line.Contains("Write to area0_32") &&
                         line.Contains(address) && line.Contains("size=1")));
                 }
-            }, beforeFrame: () => Sh4FirmwareContext.Active.Gbr = 0xA0500000);
+            }, beforeFrame: () => DreamcastBoard.Instance.Sh4.FirmwareContext.Gbr = 0xA0500000);
         }
         finally
         {
@@ -1011,7 +1012,7 @@ public sealed partial class DreamcastBootTests
             ];
             WithSyntheticBoot(program, useDynarec, _ =>
             {
-                Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+                Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
                 Assert.Equal(new uint[] { 0x41, 0x80, 1, uint.MaxValue, 0x41,
                     initialT ? 1u : 0u, 1, 0 }, registers[..8].ToArray());
             });
@@ -1031,13 +1032,13 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             Assert.Equal(new uint[] { 1, 0, 1, 0, 1, 1, 0, 0 }, registers[..8].ToArray());
             Assert.Equal(0x80000000u, registers[8]);
             Assert.Equal(0x7FFFFFFFu, registers[9]);
         }, beforeFrame: () =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             registers[8] = 0x80000000;
             registers[9] = 0x7FFFFFFF;
         });
@@ -1051,7 +1052,7 @@ public sealed partial class DreamcastBootTests
         ushort[] program = [0xD007, 0xE101, 0x301F, 0x0229, 0x301B, 0x0329, 0x3005, 0x0028, 0x040A, 0x051A, 0xAFFE, 0x0009];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             Assert.Equal(0x7FFFFFFFu, registers[0]);
             Assert.Equal(1u, registers[2]);
             Assert.Equal(1u, registers[3]);
@@ -1079,13 +1080,13 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([opcode, 0x6893, 0xEA01, 0xAFFE, 0x0009, 0x0009,
                 0xEA02, 0xAFFE, 0x0009, 0xEA03, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(2u, cpu.Registers[10]);
                 Assert.Equal(alternateTarget, cpu.Registers[8]);
                 Assert.Equal(opcode == 0xB004 ? entry + 4 : previousPr, cpu.ProcedureRegister);
             }, beforeFrame: () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.ProcedureRegister = previousPr;
                 cpu.Registers[8] = initialTarget;
                 cpu.Registers[9] = alternateTarget;
@@ -1111,7 +1112,7 @@ public sealed partial class DreamcastBootTests
             uint alternate = relative ? 14u : entry + 18;
             WithSyntheticBoot(program, useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(entry + 4, cpu.ProcedureRegister);
                 Assert.Equal(alternate, cpu.Registers[8]);
                 Assert.Equal(0x11u, cpu.Registers[10]);
@@ -1119,7 +1120,7 @@ public sealed partial class DreamcastBootTests
                 Assert.Equal(0x33u, cpu.Registers[12]);
             }, beforeFrame: () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.Registers[8] = relative ? 8u : entry + 12;
                 cpu.Registers[9] = alternate;
             });
@@ -1146,10 +1147,10 @@ public sealed partial class DreamcastBootTests
                 WithSyntheticBoot([setT, opcode, reverseT, 0x7801, 0x0929, 0xAFFE, 0x0009],
                     useDynarec, _ =>
                     {
-                        var cpu = Sh4FirmwareContext.Active;
+                        var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                         Assert.Equal(taken ? 10u : 11u, cpu.Registers[8]);
                         Assert.Equal(expectedT ? 1u : 0u, cpu.Registers[9]);
-                    }, beforeFrame: () => Sh4FirmwareContext.Active.Registers[8] = 10);
+                    }, beforeFrame: () => DreamcastBoard.Instance.Sh4.FirmwareContext.Registers[8] = 10);
             }
         }
     }
@@ -1162,7 +1163,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0xE000, 0xE1FF, 0x200C, 0x8D01, 0x210C, 0xE202, 0xE203,
             0x0329, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0u, cpu.Registers[3]);
             Assert.Equal(3u, cpu.Registers[2]);
             Assert.Equal(0xA0000010u, cpu.ProgramCounter);
@@ -1175,7 +1176,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0x8D01, 0x0009, 0x8B01, 0xE201, 0x0000, 0xE203,
             0xAFFE, 0x0009], false, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(3u, cpu.Registers[2]);
             Assert.Equal(0xA000000Cu, cpu.ProgramCounter);
@@ -1187,7 +1188,7 @@ public sealed partial class DreamcastBootTests
     {
         WithSyntheticBoot([0xC701, 0x6103, 0x410B, 0x7102, 0x022A, 0xAFFE, 0x0009], true, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0xA000000Au, cpu.ProgramCounter);
             Assert.Equal(0xA000000Au, cpu.Registers[1]);
             Assert.Equal(0xA0000008u, cpu.Registers[2]);
@@ -1208,7 +1209,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             Assert.Equal(0xBF800000u, registers[1]);
             Assert.Equal(0x3F800000u, registers[2]);
             Assert.Equal(0x3F800000u, registers[3]);
@@ -1223,7 +1224,7 @@ public sealed partial class DreamcastBootTests
     {
         WithSyntheticBoot([delaySlot ? (ushort)0xA006 : (ushort)0x0009, 0xFFFF], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             uint resume = delaySlot ? 0xA0000000u : 0xA0000002u;
             Assert.Equal(delaySlot ? 0x1A0u : 0x180u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(0x102u, cpu.ProgramCounter);
@@ -1234,7 +1235,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100), 0x0042);
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x102), 0xAFFE);
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x104), 0x0009);
-        }, () => Sh4FirmwareContext.Active.SetBootStatus(0x600000F0, false, 0x00040001));
+        }, () => DreamcastBoard.Instance.Sh4.FirmwareContext.SetBootStatus(0x600000F0, false, 0x00040001));
     }
 
     [Theory]
@@ -1257,7 +1258,7 @@ public sealed partial class DreamcastBootTests
         const uint status = 0x600000F0;
         WithSyntheticBoot([branch, slot, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x1A0u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(entry, cpu.Spc);
             Assert.Equal(status | (branch == 0x8F01 ? 1u : 0u), cpu.Ssr);
@@ -1270,7 +1271,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x102), 0x0009);
         }, beforeFrame: () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.SetBootStatus(status, branch == 0x8F01, 0x00040001);
             cpu.Vbr = entry;
             cpu.Registers[15] = stack;
@@ -1292,7 +1293,7 @@ public sealed partial class DreamcastBootTests
         const uint entry = 0xA0000000;
         WithSyntheticBoot([delaySlot ? (ushort)0xB006 : (ushort)0xE82A, 0xF08D], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(delaySlot ? 0x820u : 0x800u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(delaySlot ? entry : entry + 2, cpu.Spc);
             Assert.Equal(entry + 0x100, cpu.ProgramCounter);
@@ -1306,7 +1307,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x102), 0x0009);
         }, beforeFrame: () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.SetBootStatus(0x600080F0, false, 0x00040001);
             cpu.Vbr = entry;
         });
@@ -1326,7 +1327,7 @@ public sealed partial class DreamcastBootTests
         uint status = supervisor ? 0x400000F0u : 0x000000F0u;
         WithSyntheticBoot([0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             if (supervisor || gbr)
             {
                 Assert.Equal(entry + 4, cpu.ProgramCounter);
@@ -1343,7 +1344,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x102), 0x0009);
         }, beforeFrame: () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory16(entry, 0xA000);
             cpu.WriteMemory16(entry + 2, gbr ? (ushort)0x0812 : (ushort)0x0802);
             cpu.WriteMemory16(entry + 4, 0xAFFE);
@@ -1370,7 +1371,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             Assert.Equal(address + (word ? 4u : 8u), registers[0]);
             Assert.Equal(word ? 0x7FFFu : 0x8000u, registers[4]);
             Assert.Equal(word ? 0x80000000u : 0u, registers[5]);
@@ -1381,7 +1382,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(44), word ? 0x7FFFFFFAu : 0xFFFFFFFAu);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Span<byte> operands = cpu.AddressSpace.GetMemory(address, word ? 4u : 8u);
             if (word)
             {
@@ -1416,7 +1417,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, comparison, 0x026A, 0x0329, 0xAFFE, 0x0009],
             useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(trap ? 0x120u : 0u, cpu.ReadMemory32(0xFF000024));
                 if (trap)
                     Assert.Equal(entry + 8, cpu.Spc);
@@ -1430,7 +1431,7 @@ public sealed partial class DreamcastBootTests
                 BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x106), 0x0009);
             }, () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.SetBootStatus(0x600000F0, true, 0x00040001 | (trap ? enableInvalid : 0));
                 cpu.Vbr = entry;
                 cpu.Registers[0] = signaling ? 0x7FC00000u : 0x7FBFFFFFu;
@@ -1464,7 +1465,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0x420A, 0x431A, 0x0058, mac, 0x040A, 0x051A, 0xAFFE, 0x0009],
             useDynarec, _ =>
             {
-                var registers = Sh4FirmwareContext.Active.Registers;
+                var registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
                 Assert.Equal(address + (alias ? 2 * stride : stride), registers[0]);
                 if (!alias)
                     Assert.Equal(address + 2 * stride, registers[1]);
@@ -1472,7 +1473,7 @@ public sealed partial class DreamcastBootTests
                 Assert.Equal(expectedMacl, registers[5]);
             }, beforeFrame: () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.Registers[0] = address;
                 cpu.Registers[1] = address + stride;
                 cpu.Registers[2] = mach;
@@ -1505,7 +1506,7 @@ public sealed partial class DreamcastBootTests
         ushort mac = word ? (ushort)0x401F : (ushort)0x001F;
         WithSyntheticBoot([0x420A, 0x431A, 0x0058, mac], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x40u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(faultAddress, cpu.ReadMemory32(0xFF00000C));
             Assert.Equal(entry + 6, cpu.Spc);
@@ -1522,7 +1523,7 @@ public sealed partial class DreamcastBootTests
         }, () =>
         {
             EnableSyntheticMmu();
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.Vbr = entry;
             cpu.Registers[0] = firstAddress;
             cpu.Registers[1] = faultAddress;
@@ -1548,7 +1549,7 @@ public sealed partial class DreamcastBootTests
              0x046A, 0x0529, 0x425A, 0xF00D, 0xF024, 0x066A, 0x0729, 0xAFFE, 0x0009],
             useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(trap ? 0x120u : 0u, cpu.ReadMemory32(0xFF000024));
                 Assert.Equal(entry + 16, cpu.ProcedureRegister);
                 Assert.Equal(causeInvalid | flagInvalid, cpu.Registers[4] & (causeInvalid | flagInvalid));
@@ -1568,7 +1569,7 @@ public sealed partial class DreamcastBootTests
                 BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x106), 0x0009);
             }, () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.SetBootStatus(0x600000F0, true, 0x000C0001 | (trap ? enableInvalid : 0));
                 cpu.Vbr = entry;
                 cpu.Registers[0] = 0x7FF7FFFF;
@@ -1590,12 +1591,12 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, (ushort)opcode, 0x026A, 0x0329, 0xAFFE, 0x0009],
             useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(0x00040041u, cpu.Registers[2]);
                 Assert.Equal(expectedT, cpu.Registers[3]);
             }, beforeFrame: () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.SetBootStatus(0x600000F0, false, fpscr);
                 cpu.Registers[0] = left;
                 cpu.Registers[1] = right;
@@ -1613,12 +1614,12 @@ public sealed partial class DreamcastBootTests
             [0x405A, 0xF00D, 0xF20D, 0x415A, 0xF10D, 0x425A, 0xF30D, (ushort)opcode,
              0x046A, 0x0529, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(0x000C0041u, cpu.Registers[4]);
                 Assert.Equal(expectedT, cpu.Registers[5]);
             }, beforeFrame: () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.SetBootStatus(0x600000F0, false, 0x000D0041);
                 cpu.Registers[0] = 0x3FF00000;
                 cpu.Registers[1] = 1;
@@ -1638,7 +1639,7 @@ public sealed partial class DreamcastBootTests
         const uint mmucr = 0xFF000010;
         WithSyntheticBoot([0x0038, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(virtualPage | 0x300u, cpu.ReadMemory32(entryAddress));
             Assert.Equal(physicalPageAndFlags, cpu.ReadMemory32(entryData));
 
@@ -1648,7 +1649,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(physicalPageAndFlags & ~0x100u, cpu.ReadMemory32(entryData));
         }, beforeFrame: () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(0xFF000000, virtualPage);
             cpu.WriteMemory32(0xFF000004, physicalPageAndFlags);
             cpu.WriteMemory32(mmucr, 5 << 10);
@@ -1663,7 +1664,7 @@ public sealed partial class DreamcastBootTests
         const uint virtualPage = 0x00400000;
         WithSyntheticBoot([0xD202, 0x422E, 0xD102, 0x412B, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x40u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(0xA0000402u, cpu.ProgramCounter);
             Assert.Equal(7u, cpu.Registers[3]);
@@ -1692,7 +1693,7 @@ public sealed partial class DreamcastBootTests
         const uint uncachedRam = 0xAC002000;
         WithSyntheticBoot([0xD101, 0x412B, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0xE3006212u, cpu.Registers[2]);
             Assert.Equal(0u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(virtualPage + 6, cpu.ProgramCounter);
@@ -1719,7 +1720,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(8), virtualPage);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(uncachedRam, 0xE3006212);
             cpu.WriteMemory16(uncachedRam + 4, 0x2132);
             cpu.WriteMemory16(uncachedRam + 6, 0xAFFE);
@@ -1743,7 +1744,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal((ushort)0xFF81, cpu.ReadMemory16(0xAC000004));
             Assert.Equal(0xFFFFFF80u, cpu.Registers[3]);
             Assert.Equal(0xFFFFFF81u, cpu.Registers[4]);
@@ -1766,11 +1767,11 @@ public sealed partial class DreamcastBootTests
             0x0058, 0x0302, 0x0018, 0x0402, 0x0019, 0x0502, 0x0009, 0x0602,
             0xAFFE, 0x0009], useDynarec, _ =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             Assert.Equal(new uint[] { 0x700083F3, 0x700083F1, 0x700083F0, 0x700083F2,
                 0x700083F3, 0x700080F2, 0x700080F2 }, registers[..7].ToArray());
             Assert.Equal(uint.MaxValue, registers[8]);
-        }, beforeFrame: () => Sh4FirmwareContext.Active.Registers[8] = uint.MaxValue);
+        }, beforeFrame: () => DreamcastBoard.Instance.Sh4.FirmwareContext.Registers[8] = uint.MaxValue);
     }
 
     [Theory]
@@ -1784,7 +1785,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0x493A, 0x4AFA, 0x4832, 0x48F2, 0x6B83,
             0x4836, 0x6C83, 0x48F6, 0x0D3A, 0x0EFA, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(first, cpu.ReadMemory32(top - 4));
             Assert.Equal(second, cpu.ReadMemory32(top - 8));
             Assert.Equal(top - 8, cpu.Registers[11]);
@@ -1796,7 +1797,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(first, cpu.Registers[14]);
         }, beforeFrame: () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.Registers[8] = top;
             cpu.Registers[9] = first;
             cpu.Registers[10] = second;
@@ -1811,7 +1812,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0xD007, 0xE255, 0x428E, 0x0009, 0x4007, 0x0182, 0x0202, 0xAFFE, 0x0009],
             useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(0x40000000u, cpu.Registers[2]);
                 Assert.Equal(0x55u, cpu.Registers[0]);
                 Assert.Equal(0xA0000028u, cpu.Registers[1]);
@@ -1834,7 +1835,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0xA0000014u, cpu.ProgramCounter);
             Assert.Equal(0x700000F0u, cpu.Registers[4]);
             Assert.Equal(7u, cpu.Registers[3]);
@@ -1843,7 +1844,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(7u, cpu.ReadMemory32(0xAC000000));
         }, rom => BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x18), 0x8C000000), () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0xA0000000u, cpu.ProgramCounter);
             cpu.WriteMemory16(0xA0000000, 0);
             Assert.Equal((ushort)0xE001, cpu.ReadMemory16(0));
@@ -1855,7 +1856,7 @@ public sealed partial class DreamcastBootTests
     {
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(0xA09FFFFC, 0x78563412);
             Assert.Equal(0x3412, bus.ReadMemory16(0x009FFFFC));
             Assert.Equal(0x78, bus.ReadMemory8(0x009FFFFF));
@@ -1890,7 +1891,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(new uint[] { 0x40, uint.MaxValue, 0x40, 0x41 }, observations);
         }, beforeFrame: () =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             uint[] armProgram =
             [
                 0xE59F0020, // LDR r0,[pc,#32] : timer A address
@@ -1956,7 +1957,7 @@ public sealed partial class DreamcastBootTests
                     sampleFlag | timerFlag, aicaExternal, aicaExternal, 0, sampleFlag,
                     sampleFlag | timerFlag, 1u << 30 },
                 observed);
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x320u, cpu.ReadMemory32(0xFF000028));
             Assert.Equal(resetPc + 4, cpu.Spc);
             Assert.Equal(0x2Au, cpu.Registers[3]);
@@ -1969,7 +1970,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(interruptVector + 4), 0x0009);
         }, () =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.Vbr = resetPc;
             bus.WriteMemory8(timerA + 1, 1);
             bus.WriteMemory8(timerA, 0xFF);
@@ -2028,7 +2029,7 @@ public sealed partial class DreamcastBootTests
             const uint dmaStart = 0xA05F7C18;
             const uint interruptStatus = 0xA05F6900;
             const uint dmaEnd = 1u << 11;
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(ram, 0x11223344);
             bus.WriteMemory32(ram + 60, 0x55667788);
             bus.WriteMemory32(0xFFA00040, 0x8201);
@@ -2060,7 +2061,7 @@ public sealed partial class DreamcastBootTests
         const uint dmaEnd = 1u << 11;
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(0xFFA00040, 0x8201);
             bus.WriteMemory32(boundary - 32, 0x11223344);
             bus.WriteMemory32(boundary, 0x55667788);
@@ -2101,7 +2102,7 @@ public sealed partial class DreamcastBootTests
         const uint completion = 1u << 20;
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             uint packetBase = wrap ? 0x8CFFFF60u : table;
             bus.WriteMemory32(table, wideShifted ? 4u : 0x00020080u);
             bus.WriteMemory32(table + 4, wideShifted ? 2u : 0u);
@@ -2130,7 +2131,7 @@ public sealed partial class DreamcastBootTests
         const uint completion = 1u << 20;
         WithSyntheticBoot([0xAFFE, 0x0009], false, core =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(table, 2);
             bus.WriteMemory32(tableRegister, table + 3);
             Assert.Equal(0x0C012000u, bus.ReadMemory32(tableRegister));
@@ -2210,14 +2211,14 @@ public sealed partial class DreamcastBootTests
         const uint dmaEnd = 1u << 11;
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(scanIn, bus.ReadMemory32(status) & (scanIn | dmaEnd));
             Assert.Equal(0u, bus.ReadMemory32(0xA05F7C18));
             Assert.Equal(0u, bus.ReadMemory32(palette));
             Assert.Equal(0u, bus.ReadMemory32(palette + 60));
         }, beforeFrame: () =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(0xFFA00040, 0x8201);
             bus.WriteMemory32(ram, 0x11223344);
             bus.WriteMemory32(ram + 60, 0x55667788);
@@ -2249,7 +2250,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0xD001, 0x400E, 0xAFFE, 0x0009], useDynarec, core =>
         {
             Assert.Equal(threadedRendering, DreamcastOptions.ThreadedRendering.Value);
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x320u, bus.ReadMemory32(0xFF000028));
             Assert.Equal(resetPc + 4, bus.Spc);
             Assert.Equal(1u, bus.Registers[3] & 0x3FF);
@@ -2337,7 +2338,7 @@ public sealed partial class DreamcastBootTests
 
             DreamcastStateFiles.Restore(DreamcastEmulator.Instance, saved);
             Assert.Equal(threadedRendering, DreamcastOptions.ThreadedRendering.Value);
-            bus = Sh4FirmwareContext.Active;
+            bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(savedField, (bus.ReadMemory32(scanStatus) >> 10) & 1);
             Assert.Equal(savedTrigger, bus.ReadMemory32(triggerPosition));
             Assert.Equal(0u, bus.ReadMemory32(normalInterrupts) & (allScanInterrupts | renderInterrupts));
@@ -2359,7 +2360,7 @@ public sealed partial class DreamcastBootTests
         }, () =>
         {
             Assert.Equal(threadedRendering, DreamcastOptions.ThreadedRendering.Value);
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.Vbr = resetPc;
             bus.WriteMemory32(blankInterruptLines, (3u << 16) | 1u);
             bus.WriteMemory32(0xA05F6930, scanIn);
@@ -2498,7 +2499,7 @@ public sealed partial class DreamcastBootTests
             const int mainClock = 200_000_000;
             const int lines = 4;
             const int fullClockLineCycles = 200;
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             uint readControl = bus.ReadMemory32(frameBufferReadControl);
             uint control = bus.ReadMemory32(scanControl) & ~interlace;
             bus.WriteMemory32(scanControl, control);
@@ -2520,7 +2521,7 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([0xAFFE, 0x0009], useDynarec, core =>
             {
                 Assert.Equal(threaded, DreamcastOptions.ThreadedRendering.Value);
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.WriteMemory32(0xA05F6930, 0);
                 cpu.WriteMemory32(0xA05F80D0, cpu.ReadMemory32(0xA05F80D0) & ~(1u << 4));
                 cpu.WriteMemory32(0xA05F8044, cpu.ReadMemory32(0xA05F8044) | (1u << 23));
@@ -2528,7 +2529,7 @@ public sealed partial class DreamcastBootTests
                 cpu.WriteMemory32(0xA05F80C8, 4);
                 cpu.WriteMemory32(0xA05F80CC, (16u << 16) | 8u);
                 cpu.WriteMemory32(0xA05F6900, 0x38);
-                ulong start = Sh4Machine.GetClockCycles();
+                ulong start = DreamcastBoard.Instance.Sh4.GetClockCycles();
                 var timers = new List<int>();
                 try
                 {
@@ -2539,7 +2540,7 @@ public sealed partial class DreamcastBootTests
                         int delay = line * 2000 + side * (schedulerTimeSlice + 1);
                         int id = cpu.RegisterTimer(++tag, (number, cycles, jitter, _) =>
                         {
-                            ulong elapsed = Sh4Machine.GetClockCycles() - start;
+                            ulong elapsed = DreamcastBoard.Instance.Sh4.GetClockCycles() - start;
                             Assert.Equal((ulong)(cycles + jitter), elapsed);
                             samples.Add((number, elapsed, cpu.ReadMemory32(0xA05F6900) & 0x38));
                             return 0;
@@ -2577,7 +2578,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(new uint[] { 0x1234FFFF, 0x12350000 }, readings);
         }, beforeFrame: () =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             uint initialHigh = bus.ReadMemory32(high);
             ushort initialLow = bus.ReadMemory16(low);
             bus.WriteMemory16(high, 0);
@@ -2621,7 +2622,7 @@ public sealed partial class DreamcastBootTests
             const uint currentIspPointer = pvr + 0x138;
             const uint listInit = pvr + 0x144;
             const uint initialObjectPointer = pvr + 0x164;
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(vram, 0xAABBCCDD);
             bus.WriteMemory32(borderColor, 0x00334455);
             uint scanBefore = bus.ReadMemory32(scanStatus);
@@ -2655,7 +2656,7 @@ public sealed partial class DreamcastBootTests
     {
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x17FD11DBu, bus.ReadMemory32(0xA05F8000));
             bus.WriteMemory32(0xA4000000, 0x07E0F800);
             bus.WriteMemory32(0xA4000004, 0x11223344);
@@ -2693,7 +2694,7 @@ public sealed partial class DreamcastBootTests
             Assert.True(red, "Le champ rouge est absent.");
             Assert.True(green, "Le champ vert est absent.");
 
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             byte[] expected = video.Pixels.ToArray();
             byte[]? borrowed = null;
             VideoFrame? refused = null;
@@ -2861,7 +2862,7 @@ public sealed partial class DreamcastBootTests
             }
         }, beforeFrame: () =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(readControl, 5);
             bus.WriteMemory32(0xA05F8050, 0);
             bus.WriteMemory32(0xA05F8054, 4);
@@ -2902,7 +2903,7 @@ public sealed partial class DreamcastBootTests
                 }, presentation));
                 void RequestScanout()
                 {
-                    var bus = Sh4FirmwareContext.Active;
+                    var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     bus.WriteMemory32(framebuffer, bus.ReadMemory32(framebuffer));
                     core.RunFrame();
                 }
@@ -2990,7 +2991,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0xA000001Au, cpu.ProgramCounter);
             Assert.Equal(0u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(0u, cpu.Registers[5]);
@@ -3006,7 +3007,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(36), 0xE1000420);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(0xFF000038, 0xFFFF000D);
             cpu.WriteMemory32(0xFF00003C, 0x0C);
             Assert.Equal(0x0Cu, cpu.ReadMemory32(0xFF000038));
@@ -3038,7 +3039,7 @@ public sealed partial class DreamcastBootTests
         const uint replacementInstructions = 0xAFFDE002;
         WithSyntheticBoot([0xD101, 0x412B, 0x0009], true, core =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(1u, cpu.Registers[0]);
             Assert.Equal(originalInstructions, cpu.ReadMemory32(ram));
 
@@ -3058,7 +3059,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(20), 0x0009);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(0xFF000038, 0x0C);
             cpu.WriteMemory32(ram, originalInstructions);
             cpu.WriteMemory16(ram + 4, 0x0009);
@@ -3073,7 +3074,7 @@ public sealed partial class DreamcastBootTests
         const uint physicalCode = 0x0C010000;
         WithSyntheticBoot([0xD101, 0x412B, 0x0009], true, core =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(3u, cpu.Registers[0]);
             object? original = FindCompiledBlock(physicalCode);
             Assert.NotNull(original);
@@ -3098,7 +3099,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(11u, cpu.Registers[0]);
         }, rom => BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(8), code), () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(code, 0x7002E001);
             cpu.WriteMemory32(code + 4, 0x0009AFFC);
         });
@@ -3123,7 +3124,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0xA8u, cpu.ReadMemory32(0xFF000020));
             Assert.Equal(0x160u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(0x40000000u, cpu.ReadMemory32(stack - 4));
@@ -3159,7 +3160,7 @@ public sealed partial class DreamcastBootTests
         const int interruptVector = 0x600;
         WithSyntheticBoot([0x002B, 0xE02A, 0xE063, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x320u, cpu.ReadMemory32(0xFF000028));
             Assert.Equal(returnAddress, cpu.Spc);
             Assert.Equal(returnAddress, cpu.Registers[10]);
@@ -3171,7 +3172,7 @@ public sealed partial class DreamcastBootTests
                 BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(interruptVector + i * 2), handler[i]);
         }, beforeFrame: () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.SetBootStatus(0x700000F0, false, 0x00040001);
             cpu.Vbr = entry;
             cpu.Spc = returnAddress;
@@ -3192,12 +3193,12 @@ public sealed partial class DreamcastBootTests
         const uint data = 0x12345678;
         WithSyntheticBoot([0x002B, 0x6082], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(userPage, cpu.ProgramCounter);
             Assert.Equal(data, cpu.Registers[0]);
         }, beforeFrame: () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory16(ram, 0xAFFE);
             cpu.WriteMemory16(ram + 2, 0x0009);
             cpu.WriteMemory32(ram + 16, data);
@@ -3227,7 +3228,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0xD103, 0xD204, 0x0018, 0x212C, 0xE400, 0x0329, 0xAFFE, 0x0009],
             useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal((uint)expected, cpu.Registers[3]);
                 Assert.Equal(left, cpu.Registers[1]);
                 Assert.Equal(operand, cpu.Registers[2]);
@@ -3256,7 +3257,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(dividend / divisor, cpu.Registers[1]);
             Assert.Equal(0xFFFFFFFFu, cpu.Registers[3]);
             Assert.Equal(0xFFFFFFEBu, cpu.Registers[4]);
@@ -3282,7 +3283,7 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([initialize, 0x0002, 0x3894, 0x6183, 0x0202,
                 0x3894, 0x6383, 0x0402, 0x3894, 0x6583, 0x0602, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+                Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
                 uint[] status = [registers[0] & 0x301, registers[2] & 0x301,
                     registers[4] & 0x301, registers[6] & 0x301];
                 uint[] partial = [registers[1], registers[3], registers[5]];
@@ -3293,7 +3294,7 @@ public sealed partial class DreamcastBootTests
                 Assert.Equal(divisor, registers[9]);
             }, beforeFrame: () =>
             {
-                Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+                Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
                 registers[8] = 1;
                 registers[9] = divisor;
             });
@@ -3315,7 +3316,7 @@ public sealed partial class DreamcastBootTests
         const uint high = 0x13572468;
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             Assert.Equal(new uint[] { 0x369EFFFA, high, 1, 0xFFFFFFFA, high, 1, 0x2FFFA, high },
                 registers[..8].ToArray());
             Assert.Equal(0x1234FFFEu, registers[8]);
@@ -3323,7 +3324,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(1u, registers[11]);
         }, beforeFrame: () =>
         {
-            Span<uint> registers = Sh4FirmwareContext.Active.Registers;
+            Span<uint> registers = DreamcastBoard.Instance.Sh4.FirmwareContext.Registers;
             registers[8] = 0x1234FFFE;
             registers[9] = 3;
             registers[10] = high;
@@ -3345,7 +3346,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x00040001u, cpu.Registers[6]);
             Assert.Equal(source + 12, cpu.Registers[1]);
             Assert.Equal(0x12345678u, cpu.ReadMemory32(destination));
@@ -3360,7 +3361,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(52), destination);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(source, 0x3F800000);
             cpu.WriteMemory32(source + 4, 0x12345678);
             cpu.WriteMemory32(source + 8, 0x400ABCDE);
@@ -3384,7 +3385,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(wide ? 0x3FD55555u : 0x3EAAAAAAu, cpu.Registers[4]);
             Assert.Equal(wide ? 0x55555555u : 0u, cpu.Registers[5]);
             const uint inexactCauseAndFlag = (1u << 12) | (1u << 2);
@@ -3395,7 +3396,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(100), fpscr);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(source, wide ? 0x3FF00000u : 0x3F800000u);
             cpu.WriteMemory32(source + 8, wide ? 0x40080000u : 0x40400000u);
         });
@@ -3420,7 +3421,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(6f, BitConverter.UInt32BitsToSingle(cpu.Registers[4]));
             Assert.Equal(8f, BitConverter.UInt32BitsToSingle(cpu.Registers[5]));
             Assert.Equal(12f, BitConverter.UInt32BitsToSingle(cpu.Registers[6]));
@@ -3429,7 +3430,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(0x00041005u, cpu.Registers[9]);
         }, rom => BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(96), source), () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             float[] operands = [1, 2, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 5, 0, 0, 1, 1, 2, 3, 1];
             for (int i = 0; i < operands.Length; i++)
                 cpu.WriteMemory32(source + (uint)i * 4, BitConverter.SingleToUInt32Bits(operands[i]));
@@ -3455,12 +3456,12 @@ public sealed partial class DreamcastBootTests
                 0xf419, 0xf519, 0xf619, 0xf719, alias ? (ushort)0xf0ed : (ushort)0xf1ed,
                 0xf31d, 0x085a, 0x096a, 0xaffe, 0x0009], useDynarec, _ =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     Assert.Equal(expected, cpu.Registers[8]);
                     Assert.Equal(enable | cause | 0x20u, cpu.Registers[9]);
                 }, rom => BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(96), 0x8c002000), () =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     cpu.SetBootStatus(0x600000f0, true, enable | 0x8020u);
                     for (int i = 0; i < 8; i++)
                         cpu.WriteMemory32(0x8c002000 + (uint)i * 4,
@@ -3480,7 +3481,7 @@ public sealed partial class DreamcastBootTests
             0xf319, 0xf1fd, 0xe701, 0xaffe, 0x0009];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x120u, cpu.ReadMemory32(0xff000024));
             Assert.Equal(0xa000002eu, cpu.Spc);
             Assert.Equal(0x3f800000u, cpu.Registers[8]);
@@ -3498,7 +3499,7 @@ public sealed partial class DreamcastBootTests
                 BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.SetBootStatus(0x600000f0, true, 0x40800);
             cpu.Vbr = 0xa0000000;
             float[] values = [1, 2, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 5, 0, 0, 1, 1, 2, 3, 1];
@@ -3520,7 +3521,7 @@ public sealed partial class DreamcastBootTests
                  0x495A, 0xFEFD, 0xFE1D, 0x065A, 0xFF1D, 0x075A, 0x056A, 0xAFFE, 0x0009],
                 useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(0xBF800000u, cpu.Registers[3]);
                 Assert.Equal(0u, cpu.Registers[4]);
                 Assert.Equal(0xBF800000u, cpu.Registers[6]);
@@ -3528,7 +3529,7 @@ public sealed partial class DreamcastBootTests
                 Assert.Equal(fpscr, cpu.Registers[5]);
             }, beforeFrame: () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.SetBootStatus(0x600000F0, false, fpscr);
                 cpu.Registers[8] = 0xABCDC000;
                 cpu.Registers[9] = 0x1234C000;
@@ -3551,7 +3552,7 @@ public sealed partial class DreamcastBootTests
             [0xD105, 0xD206, 0x416A, 0x425A, 0xFB0D, 0xE000, 0xFB7D, 0xFB1D, 0x035A, 0x046A, 0xAFFE, 0x0009],
             useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(expected, cpu.Registers[3]);
                 uint magnitude = input & 0x7fffffffu;
                 uint status = magnitude == 0 ? 0x8020u : magnitude < 0x7f800000u ? 0x1004u : 0u;
@@ -3580,7 +3581,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x3FF6A09Eu, cpu.Registers[6]);
             Assert.Equal(0x667F3BCCu, cpu.Registers[7]);
             Assert.Equal(0x000C1005u, cpu.Registers[8]); // sqrt(2) sets Cause.I and Flag.I.
@@ -3592,7 +3593,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(100), 0x000C0001);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(source, 0x40000000);
             cpu.WriteMemory32(source + 8, 0x3F800001);
             cpu.WriteMemory32(source + 12, 0x3F7FFFFE);
@@ -3622,13 +3623,13 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([0x405a, 0xf00d, 0xf07d, 0xf01d, 0x045a, 0x056a, 0x0629, 0xaffe, 0x0009],
                 useDynarec, _ =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     Assert.Equal(result, cpu.Registers[4]);
                     Assert.Equal(mode | status | 0x20u, cpu.Registers[5]);
                     Assert.Equal(1u, cpu.Registers[6]);
                 }, beforeFrame: () =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     cpu.SetBootStatus(0x600000f1, true, mode | 0x8020u);
                     cpu.Registers[0] = input;
                 });
@@ -3661,12 +3662,12 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([0x405a, 0xf00d, 0x415a, 0xf10d, 0x425a, 0xf20d,
                 0xf21e, 0xf21d, 0x085a, 0x096a, 0xaffe, 0x0009], useDynarec, _ =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     Assert.Equal(result, cpu.Registers[8]);
                     Assert.Equal(mode | status | 0x20u, cpu.Registers[9]);
                 }, beforeFrame: () =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     cpu.SetBootStatus(0x600000f0, true, mode | 0x8020u);
                     cpu.Registers[0] = left;
                     cpu.Registers[1] = right;
@@ -3685,7 +3686,7 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([0x405a, 0xf00d, 0x415a, 0xf10d, 0x425a, 0xf20d,
                 0xf21e, 0xe801, 0xaffe, 0x0009], useDynarec, _ =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     Assert.Equal(0x120u, cpu.ReadMemory32(0xff000024));
                     Assert.Equal(0xa000000cu, cpu.Spc);
                     Assert.Equal(0x3f800000u, cpu.Registers[9]);
@@ -3698,7 +3699,7 @@ public sealed partial class DreamcastBootTests
                         BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
                 }, () =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     cpu.SetBootStatus(0x600000f0, true, enable | 0x8020u);
                     cpu.Vbr = 0xa0000000;
                     cpu.Registers[0] = cpu.Registers[1] = cpu.Registers[2] = 0x3f800000;
@@ -3727,7 +3728,7 @@ public sealed partial class DreamcastBootTests
                     : [0x405a, 0xf00d, 0xf07d, 0xe801, 0xaffe, 0x0009],
                 useDynarec, _ =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     Assert.Equal(0x120u, cpu.ReadMemory32(0xff000024));
                     Assert.Equal(0xa0000004u, cpu.Spc);
                     Assert.Equal(input, cpu.Registers[4]);
@@ -3740,7 +3741,7 @@ public sealed partial class DreamcastBootTests
                         BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
                 }, () =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     cpu.SetBootStatus(0x600000f0, true, enable | 0x8020u);
                     cpu.Vbr = 0xa0000000;
                     cpu.Registers[0] = input;
@@ -3768,7 +3769,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0xBFF80000u, cpu.Registers[4]);
             Assert.Equal(0u, cpu.Registers[5]);
             uint expectedFpul = enableInexact ? 0xBFC00000u : rounding == 0 ? 0x3F800001u : 0x3F800000u;
@@ -3787,7 +3788,7 @@ public sealed partial class DreamcastBootTests
                 BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.SetBootStatus(0x600000F0, true, fpscr);
             cpu.Vbr = 0xA0000000;
             cpu.WriteMemory32(source, 0x3FF00000);
@@ -3807,7 +3808,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0xD207, 0x426A, 0xF09D, 0xF18D, 0x7B01, branchOrNop, 0xF013, 0x7A01,
             0xF01D, 0x085A, 0x096A, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x7F800000u, cpu.Registers[8]);
             Assert.Equal(fpscr | (1u << 15) | (1u << 5), cpu.Registers[9]);
             Assert.Equal(delaySlot ? 0u : 1u, cpu.Registers[10]);
@@ -3827,7 +3828,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0xF09D, 0xF18D, delaySlot ? (ushort)0xA001 : (ushort)0x0009,
             0xF013, 0x0009, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x120u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(entry + (delaySlot ? 4u : 6u), cpu.Spc);
             Assert.Equal(0x3F800000u, cpu.Registers[8]);
@@ -3839,7 +3840,7 @@ public sealed partial class DreamcastBootTests
                 BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.SetBootStatus(0x600000F0, true, 0x00040401);
             cpu.Vbr = entry;
         });
@@ -3855,12 +3856,12 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0x425A, 0xF20D, 0x435A, 0xF30D,
             0xF023, 0xF01D, 0x085A, 0xF11D, 0x095A, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(wide ? 0xBFF80000u : 0xBFC00001u, cpu.Registers[8]);
             Assert.Equal(1u, cpu.Registers[9]);
         }, beforeFrame: () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.SetBootStatus(0x600000F0, true, wide ? 0x000C0000u : 0x00040000u);
             cpu.Registers[0] = wide ? 0xC0080000u : 0xC0400001u;
             cpu.Registers[1] = 1;
@@ -3895,13 +3896,13 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF20D, 0x425A, 0xF10D, 0xF30D,
             0xF023, 0xF01D, 0x085A, 0xF11D, 0x095A, 0x0A6A, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(wide ? 0x7FF7FFFFu : 0x7FBFFFFFu, cpu.Registers[8]);
             Assert.Equal(wide ? uint.MaxValue : 0u, cpu.Registers[9]);
             Assert.Equal(operands == 2 ? 0x20u : 0x10060u, cpu.Registers[10] & 0x3F07Cu);
         }, beforeFrame: () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.SetBootStatus(0x600000F0, true, (wide ? 0x000C0000u : 0x00040000u) | 0x8020u);
             uint magnitude = operands == 1 ? (wide ? 0x7FF00000u : 0x7F800000u) : 0;
             cpu.Registers[0] = magnitude | 0x80000000u;
@@ -3938,7 +3939,7 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF20D, 0x425A, 0xF10D, 0xF30D,
                 0xF023, 0xF01D, 0x085A, 0x096A, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(expected, cpu.Registers[8]);
                 Assert.Equal(cause | 0x40u, cpu.Registers[9] & 0x3F07Cu);
                 Assert.Equal(cause == 0x20000 ? 0x120u : 0u, cpu.ReadMemory32(0xFF000024));
@@ -3949,7 +3950,7 @@ public sealed partial class DreamcastBootTests
                     BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
             }, () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.SetBootStatus(0x600000F0, true, 0x10040u | (wide ? 0x80000u : 0u) | (dn ? 0x40000u : 0u));
                 cpu.Vbr = 0xA0000000;
                 cpu.Registers[0] = n;
@@ -3973,7 +3974,7 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0xA001, opcode, 0x0009, 0xAFFE, 0x0009],
                 useDynarec, _ =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     Assert.Equal(0x120u, cpu.ReadMemory32(0xFF000024));
                     Assert.Equal(entry + 8, cpu.Spc);
                     Assert.Equal(inexact ? leftInexact : 0x3F800000u, cpu.Registers[8]);
@@ -3985,7 +3986,7 @@ public sealed partial class DreamcastBootTests
                         BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
                 }, () =>
                 {
-                    var cpu = Sh4FirmwareContext.Active;
+                    var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                     cpu.SetBootStatus(0x600000F0, true, 0x480A0u);
                     cpu.Vbr = entry;
                     cpu.Registers[0] = inexact ? leftInexact : 0x3F800000u;
@@ -4019,13 +4020,13 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF20D, 0x425A, 0xF10D, 0xF30D,
                 0xF023, 0xF01D, 0x085A, 0xF11D, 0x095A, 0x0A6A, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(expected, cpu.Registers[8]);
                 Assert.Equal(low, cpu.Registers[9]);
                 Assert.Equal(status | 0x20u, cpu.Registers[10] & 0x3F07Cu);
             }, beforeFrame: () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.SetBootStatus(0x600000F0, true, (wide ? 0x80000u : 0u) | (flushSubnormal ? 0x40000u : 0u) | 0x8020u);
                 cpu.Registers[0] = n;
                 cpu.Registers[1] = d;
@@ -4056,13 +4057,13 @@ public sealed partial class DreamcastBootTests
             WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0xF06D, 0xF01D, 0x085A,
                 0xF11D, 0x095A, 0x0A6A, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(high, cpu.Registers[8]);
                 Assert.Equal(low, cpu.Registers[9]);
                 Assert.Equal(status | 0x20u, cpu.Registers[10] & 0x3F07Cu);
             }, beforeFrame: () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.SetBootStatus(0x600000F0, true, (wide ? 0x80000u : 0u) | 0x8020u);
                 cpu.Registers[0] = operand;
                 cpu.Registers[1] = 0;
@@ -4097,13 +4098,13 @@ public sealed partial class DreamcastBootTests
                 0x435A, 0xF30D, 0xF022, 0xF01D, 0x085A, 0xF11D, 0x095A,
                 0x0A6A, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(status | 0x20u, cpu.Registers[10] & 0x3F07Cu);
                 Assert.Equal(high, cpu.Registers[8]);
                 Assert.Equal(low, cpu.Registers[9]);
             }, beforeFrame: () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.SetBootStatus(0x600000F0, true, (wide ? 0x80000u : 0u) | 0x8020u | mode);
                 cpu.Registers[0] = left;
                 cpu.Registers[1] = 0;
@@ -4146,13 +4147,13 @@ public sealed partial class DreamcastBootTests
                 0x435A, 0xF30D, subtract ? (ushort)0xF021 : (ushort)0xF020, 0xF01D, 0x085A, 0xF11D, 0x095A,
                 0x0A6A, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(status | 0x20u, cpu.Registers[10] & 0x3F07Cu);
                 Assert.Equal(high, cpu.Registers[8]);
                 Assert.Equal(low, cpu.Registers[9]);
             }, beforeFrame: () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.SetBootStatus(0x600000F0, true, (wide ? 0x80000u : 0u) | 0x8020u | mode);
                 cpu.Registers[0] = left;
                 cpu.Registers[1] = 0;
@@ -4169,7 +4170,7 @@ public sealed partial class DreamcastBootTests
         const uint operandRam = 0x7C00001C;
         WithSyntheticBoot([0xAFFE, 0x0009], false, core =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(operandRam, uint.MaxValue);
             Assert.Equal(0u, bus.ReadMemory32(operandRam));
 
@@ -4188,7 +4189,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(0x55667788u, bus.ReadMemory32(0x7E00001C));
             Assert.Equal(0x55667788u, bus.ReadMemory32(0x7F00001C));
             core.HardReset();
-            Assert.Equal(0u, Sh4FirmwareContext.Active.ReadMemory32(cacheControl));
+            Assert.Equal(0u, DreamcastBoard.Instance.Sh4.FirmwareContext.ReadMemory32(cacheControl));
         });
     }
 
@@ -4205,7 +4206,7 @@ public sealed partial class DreamcastBootTests
             uint target = fault ? 0x0040001Cu : ram;
             WithSyntheticBoot([0x08C3, 0xE922, 0xAFFE, 0x0009], useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(0x11111111u, cpu.ReadMemory32(ram - 4));
                 Assert.Equal(fault ? 0x22222222u : value, cpu.ReadMemory32(ram));
                 Assert.Equal(0x33333333u, cpu.ReadMemory32(ram + 4));
@@ -4226,7 +4227,7 @@ public sealed partial class DreamcastBootTests
             }, beforeFrame: () =>
             {
                 EnableSyntheticMmu();
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.Vbr = entry;
                 cpu.Registers[0] = value;
                 cpu.Registers[8] = target;
@@ -4252,7 +4253,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, useDynarec, core =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal((byte)0x82, cpu.ReadMemory8(mirror));
             Assert.Equal((byte)0x80, cpu.ReadMemory8(mirror + 32));
             Assert.Equal(0u, cpu.Registers[2]);
@@ -4263,7 +4264,7 @@ public sealed partial class DreamcastBootTests
             core.RunFrame();
             Assert.Equal(3u, cpu.Registers[4]);
         }, rom => BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(28), address),
-            () => Sh4FirmwareContext.Active.WriteMemory32(0xFF00001C, 5));
+            () => DreamcastBoard.Instance.Sh4.FirmwareContext.WriteMemory32(0xFF00001C, 5));
     }
 
     [Fact]
@@ -4275,7 +4276,7 @@ public sealed partial class DreamcastBootTests
         const uint tag = 0x0C004000;
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(0xFF00001C, 5);
             bus.WriteMemory32(tags, tag | 3);
             bus.WriteMemory32(data, 0x11223344);
@@ -4314,7 +4315,7 @@ public sealed partial class DreamcastBootTests
         const int vector = 0x600;
         WithSyntheticBoot([0xD001, 0x400E, 0xAFFE, 0x0009], false, core =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(source, 0x12345678);
             bus.WriteMemory32(dma, invalidDestination);
             Assert.Equal(invalidAddress, bus.ReadMemory32(errorStatus) & invalidAddress);
@@ -4345,7 +4346,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(vector), 0xE301);
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(vector + 2), 0xAFFE);
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(vector + 4), 0x0009);
-        }, () => Sh4FirmwareContext.Active.Vbr = resetPc);
+        }, () => DreamcastBoard.Instance.Sh4.FirmwareContext.Vbr = resetPc);
     }
 
     [Fact]
@@ -4358,7 +4359,7 @@ public sealed partial class DreamcastBootTests
         const uint instructionCacheTag = 0xF0000000;
         WithSyntheticBoot([0xD101, 0x412B, 0x0009], false, core =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(1u, cpu.Registers[0]);
             Assert.Equal(physicalCode | 1, cpu.ReadMemory32(instructionCacheTag));
 
@@ -4374,7 +4375,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(2u, cpu.Registers[0]);
         }, rom => BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(8), cachedCode), () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(uncachedCode, 0xAFFDE001);
             cpu.WriteMemory16(uncachedCode + 4, 0x0009);
             cpu.WriteMemory32(cacheControl, 0x0100);
@@ -4397,7 +4398,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(instructions, false, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(1u, cpu.Registers[6]);
             Assert.Equal(1u, cpu.Registers[2]);
             Assert.Equal(0x12u, cpu.Registers[7]);
@@ -4412,7 +4413,7 @@ public sealed partial class DreamcastBootTests
                 BinaryPrimitives.ReadUInt32LittleEndian(cpu.AddressSpace.GetMemory(uncachedAddress & 0x1FFFFFFF, 4)));
         }, rom => BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(64), cachedAddress), () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.Registers[5] = uncachedAddress;
             cpu.WriteMemory32(uncachedAddress, 1);
             cpu.WriteMemory32(0xFF00001C, 5);
@@ -4430,7 +4431,7 @@ public sealed partial class DreamcastBootTests
         const uint instructionPair = 0xE3006212;
         WithSyntheticBoot([0xD101, 0x412B, 0x0009], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(instructionPair, cpu.Registers[2]);
             Assert.Equal(0xC0u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(virtualPage, cpu.ReadMemory32(0xFF00000C));
@@ -4444,7 +4445,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x102), 0x0009);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.Vbr = 0xA0000000;
             cpu.WriteMemory32(uncachedRam, instructionPair);
             cpu.WriteMemory16(uncachedRam + 4, 0x2132);
@@ -4466,7 +4467,7 @@ public sealed partial class DreamcastBootTests
         const uint tag = 0x0C004000;
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(0xFF00001C, 5);
             bus.WriteMemory32(cachedRam, 0x11223344);
             Assert.Equal(tag | 3, bus.ReadMemory32(tags));
@@ -4500,7 +4501,7 @@ public sealed partial class DreamcastBootTests
         ushort install = useLdtlb ? (ushort)0x0038 : (ushort)0x0009;
         WithSyntheticBoot([install, 0xD101, 0x412B, 0x0009], true, core =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(1u, cpu.Registers[0]);
             Assert.Equal(virtualPage + 2, cpu.ProgramCounter);
             object? originalBlock = FindCompiledBlock(firstPage);
@@ -4523,7 +4524,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(0u, cpu.ReadMemory32(0xFF000024));
         }, rom => BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(8), virtualPage), () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(uncachedAlias | firstPage, 0xAFFEE001);
             cpu.WriteMemory16((uncachedAlias | firstPage) + 4, 0x0009);
             cpu.WriteMemory32(uncachedAlias | secondPage, 0xAFFEE004);
@@ -4551,7 +4552,7 @@ public sealed partial class DreamcastBootTests
         const uint loop = 0xA0000004;
         WithSyntheticBoot([0xF09D, 0xF19D, 0xF010, 0x7201, 0xAFFC, 0x0009], true, core =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(loop, cpu.ProgramCounter);
             uint firstCount = cpu.Registers[2];
             Assert.NotEqual(0u, firstCount);
@@ -4579,7 +4580,7 @@ public sealed partial class DreamcastBootTests
         const uint loop = 0xA0000000;
         WithSyntheticBoot([0xAFFE, 0xF01C], true, core =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(loop, cpu.ProgramCounter);
             object? block = FindCompiledBlock(loop);
             Assert.NotNull(block);
@@ -4598,7 +4599,7 @@ public sealed partial class DreamcastBootTests
         const uint utlbData = 0xF7000000;
         WithSyntheticBoot([0xA000, 0x0038, 0xAFFE, 0x0009], true, core =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(entry + 4, cpu.ProgramCounter);
             Assert.Equal(0x0C001174u, cpu.ReadMemory32(utlbData));
             object? block = FindCompiledBlock(entry);
@@ -4611,7 +4612,7 @@ public sealed partial class DreamcastBootTests
             Assert.Same(block, FindCompiledBlock(entry));
         }, beforeFrame: () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(pteh, 0x00345027);
             cpu.WriteMemory32(ptel, 0x0C001174);
             cpu.WriteMemory32(0xFF000010, 0);
@@ -4629,7 +4630,7 @@ public sealed partial class DreamcastBootTests
         ];
         WithSyntheticBoot(program, true, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0xBu, cpu.ReadMemory32(framebufferControl));
             Assert.Equal(0xA0000008u, cpu.ProcedureRegister);
             Assert.Equal(0xA000000Eu, cpu.ProgramCounter);
@@ -4650,7 +4651,7 @@ public sealed partial class DreamcastBootTests
         const uint replacement = 0xAFFDE009;
         WithSyntheticBoot([0xD101, 0x412B, 0x0009], true, core =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(1u, cpu.Registers[0]);
             object? block = FindCompiledBlock(physicalCode);
             Assert.NotNull(block);
@@ -4671,7 +4672,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(40), replacement);
         }, () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.WriteMemory32(entry, original);
             cpu.WriteMemory16(entry + 4, 0x0009);
         });
@@ -4684,7 +4685,7 @@ public sealed partial class DreamcastBootTests
         const uint literal = 0xDEADBEEF;
         WithSyntheticBoot([0xD101, 0xAFFD, 0x0009], true, core =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(literal, cpu.Registers[1]);
             Assert.Equal(entry, cpu.ProgramCounter);
             object? block = FindCompiledBlock(entry);
@@ -4713,7 +4714,7 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0xD105, 0x410E, 0x0009, 0x001B, 0xE32A, 0xAFFE, 0x0009],
             useDynarec, _ =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 Assert.Equal(0u, resultBeforeInterrupt);
                 Assert.Equal(interruptEvent, cpu.ReadMemory32(0xFF000028));
                 Assert.Equal(resetPc + 8, cpu.Registers[10]);
@@ -4728,7 +4729,7 @@ public sealed partial class DreamcastBootTests
                 BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(vector + 16), normalInterrupts);
             }, () =>
             {
-                var cpu = Sh4FirmwareContext.Active;
+                var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
                 cpu.Vbr = resetPc;
                 cpu.WriteMemory32(0xA05F80CC, (3u << 16) | 2u);
                 cpu.WriteMemory32(maskRegister, 1u << 3);
@@ -4750,7 +4751,7 @@ public sealed partial class DreamcastBootTests
         const uint resetPc = 0xA0000000;
         WithSyntheticBoot([0xD100, 0x6012], useDynarec, _ =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x40u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(address, cpu.ReadMemory32(0xFF00000C));
             Assert.Equal(resetPc + 2, cpu.Spc);
@@ -4765,7 +4766,7 @@ public sealed partial class DreamcastBootTests
         }, () =>
         {
             EnableSyntheticMmu();
-            Sh4FirmwareContext.Active.Vbr = resetPc;
+            DreamcastBoard.Instance.Sh4.FirmwareContext.Vbr = resetPc;
         });
     }
 
@@ -4781,7 +4782,7 @@ public sealed partial class DreamcastBootTests
             : [0x7201, 0xAFFD, 0x0009];
         WithSyntheticBoot(program, true, core =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             object block = Assert.IsAssignableFrom<object>(FindCompiledBlock(entry));
             object? guestCycles = block.GetType().GetProperty("GuestCycles")!.GetValue(block);
             Assert.Equal(expectedCycles, Assert.IsType<uint>(guestCycles));
@@ -4808,7 +4809,7 @@ public sealed partial class DreamcastBootTests
         const uint completion = 1u << 15;
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             uint source = toSystem ? wave : system;
             uint destination = toSystem ? system : wave;
             Assert.Equal(0x12u, bus.ReadMemory32(dma + 0x80));
@@ -4863,7 +4864,7 @@ public sealed partial class DreamcastBootTests
         const uint system = 0x0C002000;
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(scanIn, bus.ReadMemory32(interrupts) & scanIn);
             Assert.Equal(0u, bus.ReadMemory32(interrupts) & completion);
             Assert.Equal(0u, bus.ReadMemory32(wave));
@@ -4871,7 +4872,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(0u, bus.ReadMemory32(dma + 24));
         }, beforeFrame: () =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(system, 0x10203040);
             bus.WriteMemory32(dma, wave);
             bus.WriteMemory32(dma + 4, system);
@@ -4905,7 +4906,7 @@ public sealed partial class DreamcastBootTests
 
         (uint, uint, uint, uint, uint, uint, uint, uint) Snapshot()
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             return (bus.ReadMemory32(dma + 24), bus.ReadMemory32(interruptStatus) & completion,
                 bus.ReadMemory32(dma + 8), bus.ReadMemory32(dma + 4), bus.ReadMemory32(dma),
                 bus.ReadMemory32(dma + 28) & 0x11u, bus.ReadMemory32(wave), bus.ReadMemory32(wave + length - 4));
@@ -4919,7 +4920,7 @@ public sealed partial class DreamcastBootTests
             // ReadSbAdst returns one once after completion, consuming its polling latch.
             Assert.Equal((1u, completion, 0u, system + length, wave + length, 0x11u, 0x10203040u, 0xABCDEF01u), afterCompletion);
             Assert.Equal(1u, suspensionBeforeCompletion);
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0u, bus.ReadMemory32(dma + 24));
             Assert.Equal(0x11u, bus.ReadMemory32(dma + 28) & 0x11u);
             Assert.Equal(0x10203040u, bus.ReadMemory32(wave));
@@ -4938,7 +4939,7 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(vector + 4), 0x0009);
         }, () =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.Vbr = resetPc;
             bus.WriteMemory32(0xA05F6930, completion);
             bus.WriteMemory32(system, 0x10203040);
@@ -4983,7 +4984,7 @@ public sealed partial class DreamcastBootTests
         uint timeout = 1u << (23 + channel);
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            var bus = Sh4FirmwareContext.Active;
+            var bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             bus.WriteMemory32(ram, 0x12345678);
             bus.WriteMemory32(0xA05F78BC, 0x4659007F);
             bus.WriteMemory32(0xA05F7890, length);
@@ -5021,7 +5022,7 @@ public sealed partial class DreamcastBootTests
 
     private static void EnableSyntheticMmu()
     {
-        var cpu = Sh4FirmwareContext.Active;
+        var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
         cpu.SetBootStatus(0x600000F0, false, 0x00040001);
         ReadOnlySpan<byte> kernelSignature = System.Text.Encoding.Unicode.GetBytes("SH-4 Kernel");
         kernelSignature.CopyTo(cpu.AddressSpace.GetMemory(0x8C0110A8, (uint)kernelSignature.Length));
@@ -5059,7 +5060,7 @@ public sealed partial class DreamcastBootTests
                     Assert.InRange(third.Jitter, 0, 448);
                 });
             delivered.Clear();
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             int current = -1, last = -1, replacement = -1;
             current = cpu.RegisterTimer(4, (tag, interval, jitter, argument) =>
             {
@@ -5085,7 +5086,7 @@ public sealed partial class DreamcastBootTests
             }
         }, beforeFrame: () =>
         {
-            var cpu = Sh4FirmwareContext.Active;
+            var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             int first = cpu.RegisterTimer(1, Callback);
             int second = cpu.RegisterTimer(2, Callback);
             int third = cpu.RegisterTimer(3, Callback);
@@ -5166,7 +5167,7 @@ public sealed partial class DreamcastBootTests
     [InlineData(512)]
     public void AicaPartialAudioResumesAtTheExactStereoSample(int cut)
     {
-        var previousSink = AicaMachine.SampleOutput;
+        var previousSink = global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.SampleOutput;
         var field = typeof(DreamcastAudioOutput).GetField("_submit", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
         var previous = (DreamcastAudioOutput.SubmitSamples?)field.GetValue(null);
         using var original = new MemoryStream();
@@ -5203,7 +5204,7 @@ public sealed partial class DreamcastBootTests
             original.Position = 0;
             using var reader = new BinaryReader(original, System.Text.Encoding.UTF8, true);
             DreamcastAudioOutput.ReadPendingSamples(reader);
-            AicaMachine.SampleOutput = previousSink;
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.SampleOutput = previousSink;
         }
     }
 
@@ -5211,7 +5212,7 @@ public sealed partial class DreamcastBootTests
     public void VmuToneKeepsItsWaveformAndStateAndMixesOutsideTheAicaSignal()
     {
         bool enabled = DreamcastMapleVmu.SoundEnabled;
-        var previousSink = AicaMachine.SampleOutput;
+        var previousSink = global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.SampleOutput;
         var field = typeof(DreamcastAudioOutput).GetField("_submit", BindingFlags.Static | BindingFlags.NonPublic)!;
         var previous = (DreamcastAudioOutput.SubmitSamples?)field.GetValue(null);
         using var originalTone = new MemoryStream();
@@ -5240,7 +5241,7 @@ public sealed partial class DreamcastBootTests
 
             var mixed = new List<short>();
             DreamcastAudioOutput.Bind(block => mixed.AddRange(block.ToArray()));
-            for (int i = 0; i < 1024; i++) AicaMachine.SampleOutput!(0, 0); // Hardware output can be completely silent.
+            for (int i = 0; i < 1024; i++) global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.SampleOutput!(0, 0); // Hardware output can be completely silent.
             Assert.Equal(2048, mixed.Count);
             Assert.Contains(mixed, sample => sample != 0);
             for (int i = 0; i < mixed.Count; i += 2) Assert.Equal(mixed[i], mixed[i + 1]);
@@ -5256,7 +5257,7 @@ public sealed partial class DreamcastBootTests
             DreamcastAudioOutput.Bind(previous);
             originalOutput.Position = 0;
             using (var reader = new BinaryReader(originalOutput, System.Text.Encoding.UTF8, true)) DreamcastAudioOutput.ReadPendingSamples(reader);
-            AicaMachine.SampleOutput = previousSink;
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.SampleOutput = previousSink;
         }
     }
 

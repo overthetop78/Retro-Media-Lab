@@ -6,7 +6,15 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 /// must remain the same for this CPU's lifetime; their contents remain live. Policy[0]
 /// is nonzero only while this layout applies. The CPU pins each array during Execute.</remarks>
 public readonly record struct Sh2NativeReadCache(ReadOnlyMemory<byte> Cache, ReadOnlyMemory<uint> Tags,
-    ReadOnlyMemory<byte> Valid, ReadOnlyMemory<byte> Control, ReadOnlyMemory<byte> Policy, Memory<byte> Lru);
+    ReadOnlyMemory<byte> Valid, ReadOnlyMemory<byte> Control, ReadOnlyMemory<byte> Policy, Memory<byte> Lru)
+{
+    // This optional contract describes one exact layout, not every SH-2 cache.
+    internal const int WayCount = 4;
+    internal const int SetCount = 64;
+    internal const int LineBytes = 16;
+    internal const int LineCount = WayCount * SetCount;
+    internal const int CapacityBytes = LineCount * LineBytes;
+}
 
 public interface ISh2NativeReadCacheBus
 {

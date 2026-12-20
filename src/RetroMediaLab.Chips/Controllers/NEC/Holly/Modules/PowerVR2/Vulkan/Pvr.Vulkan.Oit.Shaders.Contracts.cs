@@ -6,6 +6,14 @@ internal enum PvrVulkanOitPass { Depth, Color, Oit }
 
 internal sealed partial class PvrVulkanOitShaders
 {
+    private readonly PvrVulkanContext _context;
+
+    internal PvrVulkanOitShaders(PvrVulkanContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
+
     internal readonly record struct VertexShaderParams(bool Gouraud, bool Naomi2, bool LightOn, bool TwoVolume, bool Texture, bool DivPosZ)
     {
         internal uint Hash() => (Gouraud ? 1u : 0u) | ((Naomi2 ? 1u : 0u) << 1) | ((LightOn ? 1u : 0u) << 2)

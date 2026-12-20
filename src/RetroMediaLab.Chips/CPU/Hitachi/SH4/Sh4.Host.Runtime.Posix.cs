@@ -12,20 +12,12 @@ internal static unsafe class Sh4PosixHostRuntime
 #if SH4_APPLE
     private static Sh4PosixSignalAction _nextBusHandler;
 #endif
-#if !SH4_APPLE
-    private static readonly byte[] ThreadNameBuffer = new byte[17];
-#endif
 
     [UnmanagedCallersOnly]
     internal static void FaultHandler(int signal, Sh4PosixSignalInfo* info, void* signalContext)
     {
         nuint address = info->Address;
-        if (Sh4DreamcastRuntime.AddressSpace.ExternalMemoryMap.HandleWriteFault(address))
-            return;
-        if (Sh4BlockManager.HandleRamWriteAccess(address))
-            return;
-        if (Sh4DreamcastRuntime.AddressSpace.ExternalMemoryMap.HandlePeripheralWriteFault(address))
-            return;
+        if (Sh4FaultMemoryRegistry.Handle(address)) return;
 
 #if !SH4_DYNAREC_NONE
 Sh4HostContext context = default;
@@ -114,12 +106,16 @@ Trace.TraceError($"SIGSEGV @ 0x{context.ProgramCounter:x} invalid access to 0x{a
     [UnmanagedCallersOnly]
     private static void SigintHandler(int signal)
     {
-        Sh4DreamcastRuntime.Exit();
+        _requestHostExit();
     }
 #endif
 
-    internal static void Setup()
+    private static Action _requestHostExit = null!;
+
+    internal static void Setup(Action requestHostExit)
     {
+        ArgumentNullException.ThrowIfNull(requestHostExit);
+        _requestHostExit = requestHostExit;
         LinuxFixPersonality();
         EnableRunFast();
         InstallFaultHandler();
@@ -136,13 +132,15 @@ Trace.TraceError($"SIGSEGV @ 0x{context.ProgramCounter:x} invalid access to 0x{a
     {
         if (OperatingSystem.IsLinux() || OperatingSystem.IsAndroid())
         {
-            fixed (byte* buffer = ThreadNameBuffer)
+            if (Strlen(name) > 16)
             {
-                if (Strlen(name) > 16)
-                {
-                    new ReadOnlySpan<byte>(name, 16).CopyTo(new Span<byte>(buffer, 16));
-                    name = buffer;
-                }
+                byte* buffer = stackalloc byte[17];
+                new ReadOnlySpan<byte>(name, 16).CopyTo(new Span<byte>(buffer, 16));
+                buffer[16] = 0;
+                PthreadSetName(PthreadSelf(), buffer);
+            }
+            else
+            {
                 PthreadSetName(PthreadSelf(), name);
             }
         }

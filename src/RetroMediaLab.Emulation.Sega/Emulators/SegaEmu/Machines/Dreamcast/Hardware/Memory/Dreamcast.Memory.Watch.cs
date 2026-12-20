@@ -10,70 +10,73 @@ internal sealed unsafe partial class DreamcastMemoryMap
     private static uint PageSize => (uint)Environment.SystemPageSize;
     private static uint PageMask => (uint)Environment.SystemPageSize - 1;
 
-    internal sealed class VramWatcher : Sh4Machine.MemoryWatcher
+    internal sealed class VramWatcher(DreamcastMemoryMap owner) : Sh4Machine.MemoryWatcher
     {
+        private readonly DreamcastMemoryMap _owner = owner;
         protected override void ProtectMemory(uint address, uint size)
         {
-            ProtectVram(address, Math.Min(Sh4Machine.Platform.VramSize - address, size) & ~PageMask);
+            _owner.ProtectVram(address, Math.Min(_owner._sh4.Platform.VramSize - address, size) & ~PageMask);
         }
 
         protected override void UnprotectMemory(uint address, uint size)
         {
-            UnprotectVram(address, Math.Min(Sh4Machine.Platform.VramSize - address, size) & ~PageMask);
+            _owner.UnprotectVram(address, Math.Min(_owner._sh4.Platform.VramSize - address, size) & ~PageMask);
         }
 
-        protected override uint GetMemoryOffset(nuint pointer) => Sh4Machine.GetProtectedMemoryOffset(pointer);
+        protected override uint GetMemoryOffset(nuint pointer) => _owner._sh4.GetProtectedMemoryOffset(pointer);
 
-        protected override byte* GetMemoryPage(uint address) => HollyChip.VideoRamPointer + address;
+        protected override byte* GetMemoryPage(uint address) => _owner._holly.VideoRamPointer + address;
     }
 
-    internal sealed partial class AicaRamWatcher : Sh4Machine.MemoryWatcher
+    internal sealed partial class AicaRamWatcher(DreamcastMemoryMap owner) : Sh4Machine.MemoryWatcher
     {
+        private readonly DreamcastMemoryMap _owner = owner;
         protected override partial void ProtectMemory(uint address, uint size);
 
         protected override partial void UnprotectMemory(uint address, uint size);
 
         protected override partial uint GetMemoryOffset(nuint pointer);
 
-        protected override byte* GetMemoryPage(uint address) => AicaInterface.Ram + address;
+        protected override byte* GetMemoryPage(uint address) => _owner._aica.Ram + address;
     }
 
-    internal sealed partial class ElanRamWatcher : Sh4Machine.MemoryWatcher
+    internal sealed partial class ElanRamWatcher(DreamcastMemoryMap owner) : Sh4Machine.MemoryWatcher
     {
+        private readonly DreamcastMemoryMap _owner = owner;
         protected override partial void ProtectMemory(uint address, uint size);
 
         protected override partial void UnprotectMemory(uint address, uint size);
 
         protected override partial uint GetMemoryOffset(nuint pointer);
 
-        protected override byte* GetMemoryPage(uint address) => HollyChip.GraphicsElanRam + address;
+        protected override byte* GetMemoryPage(uint address) => _owner._holly.GraphicsElanRam + address;
     }
 
     public bool HandleWriteFault(nuint address)
     {
-        if (!Sh4Machine.RollbackEnabled)
+        if (!_sh4.RollbackEnabled)
             return false;
-        if (Sh4Machine.HandleWatchedRamWrite(address))
+        if (_sh4.HandleWatchedRamWrite(address))
         {
-            Sh4Machine.HandleRamWriteAccess(address);
+            _sh4.HandleRamWriteAccess(address);
             return true;
         }
         if (Vram.Hit(address))
         {
-            HollyChip.HandleGraphicsMemoryWrite(address);
+            _holly.HandleGraphicsMemoryWrite(address);
             return true;
         }
-        if ((Sh4Machine.Platform.System == Sh4PlatformSystem.Naomi2) && ElanRam.Hit(address))
+        if ((_sh4.Platform.System == Sh4PlatformSystem.Naomi2) && ElanRam.Hit(address))
             return true;
         return Aram.Hit(address);
     }
 
     public void ProtectWatchedMemory()
     {
-        if (!Sh4Machine.RollbackEnabled)
+        if (!_sh4.RollbackEnabled)
             return;
         Vram.Protect();
-        Sh4Machine.ProtectWatchedRam();
+        _sh4.ProtectWatchedRam();
         Aram.Protect();
         ElanRam.Protect();
     }
@@ -81,7 +84,7 @@ internal sealed unsafe partial class DreamcastMemoryMap
     public void UnprotectWatchedMemory()
     {
         Vram.Unprotect();
-        Sh4Machine.UnprotectWatchedRam();
+        _sh4.UnprotectWatchedRam();
         Aram.Unprotect();
         ElanRam.Unprotect();
     }
@@ -89,7 +92,7 @@ internal sealed unsafe partial class DreamcastMemoryMap
     public void ResetMemoryWatch()
     {
         Vram.Reset();
-        Sh4Machine.ResetRamWatch();
+        _sh4.ResetRamWatch();
         Aram.Reset();
         ElanRam.Reset();
     }

@@ -23,7 +23,7 @@ internal sealed partial class MegaDriveIIMachine
             else _eightBitMainTiming.Cycles = value;
         }
     }
-    private int SubCycles { get => _cd.Cpu.Cycles; set => _cd.Cpu.Cycles = value; }
+    private int SubCycles { get => _cd.SubCycles; set => _cd.SubCycles = value; }
 
     private int MainRefreshDeadline
     {
@@ -34,7 +34,7 @@ internal sealed partial class MegaDriveIIMachine
             else _eightBitMainTiming.RefreshDeadline = value;
         }
     }
-    private int SubRefreshDeadline { get => _cd.Cpu.RefreshDeadline; set => _cd.Cpu.RefreshDeadline = value; }
+    private int SubRefreshDeadline { get => _cd.SubRefreshDeadline; set => _cd.SubRefreshDeadline = value; }
 
     private uint MainRunDeadline
     {
@@ -45,10 +45,10 @@ internal sealed partial class MegaDriveIIMachine
             else _eightBitMainTiming.RunDeadline = value;
         }
     }
-    private uint SubRunDeadline { get => _cd.Cpu.RunDeadline; set => _cd.Cpu.RunDeadline = value; }
+    private uint SubRunDeadline { get => _cd.SubRunDeadline; set => _cd.SubRunDeadline = value; }
 
     private uint MainProgramCounter => _mainCpuComponent?.ProgramCounter ?? 0;
-    private uint SubProgramCounter => _cd.Cpu.ProgramCounter;
+    private uint SubProgramCounter => _cd.SubProgramCounter;
     private uint MainSuspensionMask
     {
         get => _mainCpuComponent is { } processor ? processor.SuspensionMask : _eightBitMainTiming.SuspensionMask;
@@ -58,7 +58,7 @@ internal sealed partial class MegaDriveIIMachine
             else _eightBitMainTiming.SuspensionMask = value;
         }
     }
-    private uint SubSuspensionMask { get => _cd.Cpu.SuspensionMask; set => _cd.Cpu.SuspensionMask = value; }
+    private uint SubSuspensionMask { get => _cd.SubSuspensionMask; set => _cd.SubSuspensionMask = value; }
 
     private uint MainAddressErrorControl
     {
@@ -69,7 +69,7 @@ internal sealed partial class MegaDriveIIMachine
             else _eightBitMainTiming.AddressErrorControl = value;
         }
     }
-    private uint SubAddressErrorControl { get => _cd.Cpu.AddressErrorControl; set => _cd.Cpu.AddressErrorControl = value; }
+    private uint SubAddressErrorControl { get => _cd.SubAddressErrorControl; set => _cd.SubAddressErrorControl = value; }
 
     private uint MainPollingProgramCounter
     {
@@ -80,7 +80,7 @@ internal sealed partial class MegaDriveIIMachine
             else _eightBitMainTiming.PollingProgramCounter = value;
         }
     }
-    private uint SubPollingProgramCounter { get => _cd.Cpu.PollingProgramCounter; set => _cd.Cpu.PollingProgramCounter = value; }
+    private uint SubPollingProgramCounter { get => _cd.SubPollingProgramCounter; set => _cd.SubPollingProgramCounter = value; }
 
     private uint MainPollingDeadline
     {
@@ -91,7 +91,7 @@ internal sealed partial class MegaDriveIIMachine
             else _eightBitMainTiming.PollingDeadline = value;
         }
     }
-    private uint SubPollingDeadline { get => _cd.Cpu.PollingDeadline; set => _cd.Cpu.PollingDeadline = value; }
+    private uint SubPollingDeadline { get => _cd.SubPollingDeadline; set => _cd.SubPollingDeadline = value; }
 
     private uint MainPollingFlags
     {
@@ -102,6 +102,6 @@ internal sealed partial class MegaDriveIIMachine
             else _eightBitMainTiming.PollingFlags = value;
         }
     }
-    private uint SubPollingFlags { get => _cd.Cpu.PollingFlags; set => _cd.Cpu.PollingFlags = value; }
+    private uint SubPollingFlags { get => _cd.SubPollingFlags; set => _cd.SubPollingFlags = value; }
 
 }

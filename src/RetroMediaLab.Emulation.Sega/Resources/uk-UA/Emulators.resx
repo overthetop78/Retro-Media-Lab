@@ -3830,4 +3830,6 @@
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.mame (ym2612)"><value>MAME (YM2612)</value></data>
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.nuked (ym2612)"><value>Наука (uked)YM2612)</value></data>
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.nuked (ym3438)"><value>Наука (uked)YM3438)</value></data>
+  <data name="Emulation.Option.segaemu.CpuMultithreading"><value>Запуск процесорів паралельно</value></data>
+  <data name="Emulation.Option.segaemu.MegaCdSubCpuThread"><value>Виконувати допоміжний процесор в окремому потоці</value></data>
 </root>

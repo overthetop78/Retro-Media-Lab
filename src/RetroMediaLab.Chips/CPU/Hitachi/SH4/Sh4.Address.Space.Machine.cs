@@ -4,23 +4,41 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed unsafe partial class Sh4AddressSpace
 {
-    internal Sh4AddressSpace()
+    private Sh4FaultMemoryRegistry.Registration? _faultRegistration;
+    internal Sh4AddressSpace(Sh4Configuration configuration, Sh4Platform platform,
+        Sh4Debugger debugger, Action resetCodeCache)
     {
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(platform);
+        ArgumentNullException.ThrowIfNull(debugger);
+        ArgumentNullException.ThrowIfNull(resetCodeCache);
+        Configuration = configuration;
+        Platform = platform;
+        Debugger = debugger;
+        VirtualMemory = new Sh4VirtualMemory(Platform.GetWritableDataPath);
+        MemoryWatch = new Sh4MemoryWatch(this);
         RecompilerContext = new Sh4Context(0, this);
         Scheduler = new Sh4Scheduler(RecompilerContext);
-        Interrupts = new Sh4Interrupts(RecompilerContext, Sh4DreamcastRuntime.Debugger);
+        Interrupts = new Sh4Interrupts(RecompilerContext, Debugger);
+        SerialFifoRegisters = new Sh4SerialFifoRegisters(this);
+        SerialFifoPort = new Sh4SerialFifoPort(SerialFifoRegisters, Scheduler, Interrupts, Configuration);
         BusStateRegisters = new Sh4BusStateController(Platform);
-        CacheRegisters = new Sh4CacheAndTlbController(RecompilerContext, this, Sh4DreamcastRuntime.ResetCodeCache,
+        CacheRegisters = new Sh4CacheAndTlbController(RecompilerContext, this, resetCodeCache,
             Configuration, InstructionCache, OperandCache);
-        Mmu = new Sh4Mmu(RecompilerContext, this, Sh4DreamcastRuntime.Debugger);
+        Mmu = new Sh4Mmu(RecompilerContext, this, Debugger);
         DmaRegisters = new Sh4DmaRegisters(this, Interrupts);
         InterruptRegisters = new Sh4InterruptControllerRegisters(Interrupts);
         TimerRegisters.Attach(RecompilerContext, Scheduler, Interrupts);
     }
 
-    internal Sh4Platform Platform => Sh4DreamcastRuntime.Platform;
-    internal Sh4Configuration Configuration => Sh4DreamcastRuntime.Configuration;
-    internal Sh4Debugger Debugger => Sh4DreamcastRuntime.Debugger;
+    internal Sh4Platform Platform { get; }
+    internal Sh4Configuration Configuration { get; }
+    internal Sh4Debugger Debugger { get; }
+    internal Sh4VirtualMemory VirtualMemory { get; }
+    internal Sh4RecompilerDriver? Recompiler { get; set; }
+    internal Action<Sh4Context, uint> FirmwareTrap { get; set; } = null!;
+    internal bool HandleRamWriteAccess(nuint pointer) => Recompiler?.BlockManager.RamWriteAccess(pointer) ?? false;
+    internal Sh4MemoryWatch MemoryWatch { get; }
     internal Sh4Context RecompilerContext { get; }
     internal Sh4Scheduler Scheduler { get; }
     internal Sh4Interrupts Interrupts { get; }
@@ -43,7 +61,14 @@ internal sealed unsafe partial class Sh4AddressSpace
     {
         var controlBlock = new Sh4RecompilerControlBlock(RecompilerControlBlock);
         RecompilerContext.BindNativeAddress((nuint)Unsafe.AsPointer(ref controlBlock.Context));
-        Sh4Context.ExchangeActive(RecompilerContext);
+        _faultRegistration ??= Sh4FaultMemoryRegistry.Register(this);
+    }
+
+    internal void UnbindRecompilerContext()
+    {
+        _faultRegistration?.Dispose();
+        _faultRegistration = null;
+        RecompilerContext.BindNativeAddress(0);
     }
 
     internal void FlushMmuTable() => Mmu.FlushTable();

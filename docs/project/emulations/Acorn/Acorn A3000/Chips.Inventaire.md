@@ -30,8 +30,30 @@ Montage AcornEmu. Les variantes et extensions sont indiquées dans les lignes co
 
 - Les montages ARM2 et ARM3 possèdent chacun leur board et leurs raccordements. La factory conserve le choix CPU existant et sélectionne la board correspondante ; aucun modèle CPU n’est sélectionné à l’intérieur de la board. La ligne audio MEMC → IOC utilise le masque IRQB propre à la board. Aucun build ni test exécuté.
 
+## Intérêt du multithreading
+
+Analyse statique du montage et des responsabilités des unités. « Potentiel » désigne un travail à permettre et à raccorder, pas un gain mesuré ni un raccordement déjà terminé. La machine choisit les travaux selon l’option utilisateur ; les modules intégrés restent accessibles uniquement par leur puce propriétaire.
+
+| Unité | Intérêt d’un worker | Motif et conditions |
+| --- | --- | --- |
+| CpuArm26 (ARM2 ou ARM3 selon modèle Archimedes ; ARM2 pour A3000) | Pas de gain parallèle avec ce CPU seul | Un worker peut héberger le CPU, mais déplacer sa boucle seul ne réduit pas le travail. Un gain suppose un rendu ou un traitement audio indépendant en parallèle. |
+| Vl86C110 — VLSI Technology MEMC ; révision choisie par le montage | Pas de worker mémoire isolé | La translation et l’arbitrage doivent répondre au bus ; les lots vidéo/audio peuvent être préparés séparément avec leurs échéances. |
+| Vl86C410 — VLSI Technology IOC | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Vl86C310 — VLSI Technology VIDC | Intérêt potentiel pour le rendu par lots | Rendu sur snapshots de VRAM, palette et registres ; garder les effets de registres, interruptions et DMA aux rendez-vous machine. Gain à mesurer. |
+| ArchimedesKeyboard — contrôleur de clavier ; référence physique non identifiée par ce nom logiciel | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Pcf8583 — Philips PCF8583 | Aucun intérêt isolé identifié | Compteurs, alarmes et registres : traiter les échéances dans l’ordonnanceur, sans worker par timer. |
+| Wd1770Drive (Western Digital WD1772 sélectionné) | Pas de worker dédié aux petits événements | Registres, DRQ, IRQ et séquencement restent liés aux accès bus ; regrouper d’éventuels gros traitements ou lectures de médias sans réveil par octet. Gain du contrôleur seul non établi. |
+| Mos6551 (Rockwell 65C51 sélectionné), selon port série | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Hd63463 — Hitachi HD63463, option ST506 | Pas de worker dédié aux petits événements | Registres, DRQ, IRQ et séquencement restent liés aux accès bus ; regrouper d’éventuels gros traitements ou lectures de médias sans réveil par octet. Gain du contrôleur seul non établi. |
+
 ## Sources du montage
 
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/A3000/A3000.Board.cs`
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/A3000/A3000.Arm3.Board.cs`
+## Raccordement ARM26 au dynarec
 
+- Le frontend ARM26 utilise `IRegionFrontend`, `RegionBuilder` et `NativeRuntime`. Les quinze services typés conservent les accès au bus, les exceptions et les temporisations du cœur. Le budget du moteur compte les instructions ; les cycles matériels restent avancés par le CPU et son bus.
+- La première traduction utilise les mots déjà présents dans le pipeline ; les observations permettent de capturer les séquences suivantes. Aucun accès au bus n’est ajouté pour lire le code à compiler.
+- Les invalidations demandées par un helper sont appliquées après le retour de l’instruction native. Le prochain début d’instruction restitue la main avant d’exécuter davantage de code invalidé.
+- Le frontend possède les ressources du runtime et les libère sur son thread propriétaire. Le stockage des registres reste celui de la puce. Aucun worker n’est créé par le CPU ; le raccordement multithreading de la machine reste à traiter.
+- Portage source effectué, sans compilation, test ni mesure de performances. Son fonctionnement natif reste à valider sur instruction utilisateur.

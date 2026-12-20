@@ -88,7 +88,8 @@ internal sealed partial class DreamcastEmulator
     }
 
     private volatile State _state = State.Uninitialized;
-    private Task? _threadResult;
+    private DreamcastExecutionWorker? _continuousProducer;
+    private long _continuousGeneration;
     private bool _resetRequested;
     private bool _singleStep;
     private ulong _startTime;

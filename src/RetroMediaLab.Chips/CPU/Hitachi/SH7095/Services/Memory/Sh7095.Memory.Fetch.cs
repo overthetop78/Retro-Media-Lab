@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -10,7 +10,7 @@ public sealed partial class Sh7095
 
     public ushort Fetch16(uint address, out int waitStates)
     {
-        uint area = DecodeCompatibleRegion(address), physical = address & C.PhysicalAddressMask;
+        uint area = DecodeCompatibleRegion(address), physical = address & Sh7095Constants.PhysicalAddressMask;
         if (_physicalBus is not null && IsPhysicalAddress(address)
             && (_memoryMode == Sh7095MemoryMode.DirectMapped || area != 0 || (_io[0x92] & 1) == 0))
         {

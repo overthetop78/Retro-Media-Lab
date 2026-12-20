@@ -12,7 +12,16 @@ internal abstract unsafe partial class PvrVulkanBaseDrawer
     internal void SetCommandPool(PvrVulkanCommandPool commandPool) => CommandPool = commandPool;
     internal void SetRendContext(RenderContext context) => RendContext = context;
 
-    protected PvrVulkanContext GetContext() => PvrVulkanContext.Instance;
+    private readonly PvrVulkanContext _context;
+
+    protected PvrVulkanBaseDrawer(PvrVulkanContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        Matrices = new PvrTransformMatrix(context.Module, context.DisplaySettings);
+    }
+
+    protected PvrVulkanContext GetContext() => _context;
 
     protected void SetScissor(CommandBuffer commandBuffer, in Rect2D scissor)
     {
@@ -40,12 +49,12 @@ internal abstract unsafe partial class PvrVulkanBaseDrawer
                 while (newSize < size)
                     newSize *= 2;
                 PvrRuntime.Log.Info("Increasing main buffer size {0} -> {1}", buffer.BufferSize, newSize);
-                buffer = new PvrVulkanBuffer(newSize, usage);
+                buffer = new PvrVulkanBuffer(GetContext(), newSize, usage);
             }
         }
         else
         {
-            buffer = new PvrVulkanBuffer(Math.Max(512u * 1024, size), usage);
+            buffer = new PvrVulkanBuffer(GetContext(), Math.Max(512u * 1024, size), usage);
         }
 
         CommandPool!.AddToFlight(new BufferHolder(buffer, this));
@@ -62,12 +71,12 @@ internal abstract unsafe partial class PvrVulkanBaseDrawer
     {
         Unsafe.SkipInit(out T values);
         var uniforms = (PvrVulkanFragmentShaderUniforms*)&values;
-        FOG_COL_VERT.GetRGBColor(new Span<float>(uniforms->FogColVert, 3));
-        FOG_COL_RAM.GetRGBColor(new Span<float>(uniforms->FogColRam, 3));
-        uniforms->FogDensity = FOG_DENSITY.Get() * HollyChip.GraphicsExtraDepthScale;
+        GetContext().Module.Registers.FOG_COL_VERT.GetRGBColor(new Span<float>(uniforms->FogColVert, 3));
+        GetContext().Module.Registers.FOG_COL_RAM.GetRGBColor(new Span<float>(uniforms->FogColRam, 3));
+        uniforms->FogDensity = GetContext().Module.Registers.FOG_DENSITY.Get() * GetContext().Module.ExtraDepthScale;
         RendContext!.FogClampMin.GetRGBAColor(new Span<float>(uniforms->ColorClampMin, 4));
         RendContext.FogClampMax.GetRGBAColor(new Span<float>(uniforms->ColorClampMax, 4));
-        uniforms->AlphaTestValue = (PT_ALPHA_REF & 0xff) / 255f;
+        uniforms->AlphaTestValue = (GetContext().Module.Registers.PT_ALPHA_REF & 0xff) / 255f;
         return values;
     }
 
@@ -179,7 +188,7 @@ internal abstract unsafe partial class PvrVulkanBaseDrawer
 
     protected Rect2D BaseScissor;
     protected Rect2D CurrentScissor;
-    protected readonly PvrTransformMatrix Matrices = new();
+    protected readonly PvrTransformMatrix Matrices;
     protected PvrVulkanCommandPool? CommandPool;
     protected readonly List<PvrVulkanBuffer> MainBuffers = [];
     protected RenderContext? RendContext;
@@ -187,6 +196,8 @@ internal abstract unsafe partial class PvrVulkanBaseDrawer
 
 internal abstract unsafe partial class PvrVulkanDrawer : PvrVulkanBaseDrawer
 {
+    protected PvrVulkanDrawer(PvrVulkanContext context) : base(context) { }
+
     internal virtual void Term()
     {
         try
@@ -211,9 +222,9 @@ internal abstract unsafe partial class PvrVulkanDrawer : PvrVulkanBaseDrawer
     {
         _descriptorSets.NextFrame();
         _imageIndex = (int)((_imageIndex + 1) % GetSwapChainSize());
-        if (_perStripSorting != HollyChip.GraphicsPerStripSorting)
+        if (_perStripSorting != GetContext().Module.PerStripSorting)
         {
-            _perStripSorting = HollyChip.GraphicsPerStripSorting;
+            _perStripSorting = GetContext().Module.PerStripSorting;
             _pipelineManager!.Reset();
         }
     }
@@ -222,7 +233,7 @@ internal abstract unsafe partial class PvrVulkanDrawer : PvrVulkanBaseDrawer
     {
         _pipelineManager = pipelineManager;
         SamplerManager = samplerManager;
-        _descriptorSets.Init(samplerManager, pipelineManager.GetPipelineLayout(), pipelineManager.GetPerFrameDSLayout(),
+        _descriptorSets.Init(GetContext(), samplerManager, pipelineManager.GetPipelineLayout(), pipelineManager.GetPerFrameDSLayout(),
             pipelineManager.GetPerPolyDSLayout());
     }
 
@@ -257,6 +268,8 @@ internal abstract unsafe partial class PvrVulkanDrawer : PvrVulkanBaseDrawer
 
 internal unsafe sealed partial class PvrVulkanScreenDrawer : PvrVulkanDrawer
 {
+    internal PvrVulkanScreenDrawer(PvrVulkanContext context) : base(context) { }
+
     internal override void Term()
     {
         try
@@ -316,6 +329,8 @@ internal unsafe sealed partial class PvrVulkanScreenDrawer : PvrVulkanDrawer
 
 internal unsafe sealed partial class PvrVulkanTextureDrawer : PvrVulkanDrawer
 {
+    internal PvrVulkanTextureDrawer(PvrVulkanContext context) : base(context) { }
+
     internal override void Term()
     {
         try

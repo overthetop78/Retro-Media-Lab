@@ -2,6 +2,8 @@
 
 Montage SegaEmu. Les extensions et les variantes sont indiquées dans les lignes concernées.
 
+Le Z80 utilisé par ce montage conserve son frontend `Instruction`. Les tables de flags, la classification des opcodes et la traduction ALU native sont partagées sous `CPU/Zilog/Z80/Common/` avec le frontend `Bus`. Les états, transactions et continuations restent propres à chaque mode d’exécution. Le moteur natif est celui de `Chips/Common/Dynarec` ; aucun worker n’est créé par le CPU. Reprise des sources non compilée et non testée.
+
 | Fonction | Puce représentée et identité matérielle | Modules contenus dans la puce |
 | --- | --- | --- |
 | CPU | CpuZ80 — Zilog Z80 ; seconde source/révision physique selon carte | ALU, registres, interruptions et contrôle du bus. |
@@ -26,6 +28,17 @@ Conserver le PSG discret séparé du VDP. Le moteur commun Vdp ne doit pas faire
 - SC3000.Board.cs et ses partials possèdent les instances, mappings, ordonnanceurs et état dans Machines/Sc3000, sans dériver de SegaBoard. Les raccordements PPI, clavier et cassette existants sont conservés.
 - SF7000 possède désormais son assemblage indépendant. SC3000 est scellé ; aucune machine n’hérite de sa board. Les bancs SC3000/SF7000 sont adaptés aux types CPU propres, sans exécution ni modification des builds de référence.
 - Les commandes cassette et les touches sont exposées au moteur d’émulation par ISegaComputer, sans partager les instances de composants entre machines.
+
+## Intérêt du multithreading
+
+Analyse statique du montage et des responsabilités des unités. « Potentiel » désigne un travail à permettre et à raccorder, pas un gain mesuré ni un raccordement déjà terminé. La machine choisit les travaux selon l’option utilisateur ; les modules intégrés restent accessibles uniquement par leur puce propriétaire.
+
+| Unité | Intérêt d’un worker | Motif et conditions |
+| --- | --- | --- |
+| CpuZ80 — Zilog Z80 ; seconde source/révision physique selon carte | Pas de gain parallèle avec ce CPU seul | Un worker peut héberger le CPU, mais déplacer sa boucle seul ne réduit pas le travail. Un gain suppose un rendu ou un traitement audio indépendant en parallèle. |
+| Vdp en mode TMS (Texas Instruments TMS9918/TMS9928/TMS9929 selon variante) | Intérêt potentiel pour le rendu par lots | Rendu sur snapshots de VRAM, palette et registres ; garder les effets de registres, interruptions et DMA aux rendez-vous machine. Gain à mesurer. |
+| SegaPsg, profil Discrete (Texas Instruments SN76489, variante à préciser selon carte) | Aucun intérêt identifié comme worker seul | Peu de générateurs et mises à jour courtes ; l’intégrer à un lot audio avec d’autres traitements plutôt qu’un thread par PSG. |
+| Ppi8255 — Intel 8255 | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
 
 ## Sources du montage
 

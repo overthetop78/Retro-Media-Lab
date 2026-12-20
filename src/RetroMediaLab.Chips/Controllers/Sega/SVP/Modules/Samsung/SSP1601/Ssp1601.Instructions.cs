@@ -1,3 +1,4 @@
+using System.Threading;
 namespace RetroMediaLab.Chips.Controllers.Sega.SVP.Modules.Samsung.SSP1601;
 
 internal sealed partial class Ssp1601
@@ -8,6 +9,7 @@ internal sealed partial class Ssp1601
         lock (_executionGate)
         {
             EnsurePortableIdle();
+            if (Interlocked.Exchange(ref _stopRequested, 0) != 0) return;
             _executing = true;
             try
             {
@@ -25,12 +27,16 @@ internal sealed partial class Ssp1601
                     {
                         if (!ExecuteAcquiredInstruction((int)Fetch())) continue;
                     }
-                    while (--_cycles > 0 && !_bus.ShouldYield);
+                    while (--_cycles > 0 && Volatile.Read(ref _stopRequested) == 0 && !_bus.ShouldYield);
                 }
                 ReadProduct();
                 SetHigh(6, (uint)_pc);
             }
-            finally { _executing = false; }
+            finally
+            {
+                Interlocked.Exchange(ref _stopRequested, 0);
+                _executing = false;
+            }
         }
     }
 

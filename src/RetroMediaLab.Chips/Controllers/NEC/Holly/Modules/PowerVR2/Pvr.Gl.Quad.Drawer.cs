@@ -34,24 +34,26 @@ void main()
 
 """;
 
-    internal PvrGlQuadDrawer()
+    internal PvrGlQuadDrawer(PvrGlGraphicsContext context)
     {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
         bool initialized = false;
         try
         {
-            var fragmentShader = new PvrOpenGlSource();
+            var fragmentShader = new PvrOpenGlSource(context.ShaderVersionHeader, context.ShaderTarget);
             fragmentShader.AddSource(PvrGles.PixelCompatShader).AddSource(FragmentShader);
-            var vertexShader = new PvrOpenGlSource();
+            var vertexShader = new PvrOpenGlSource(context.ShaderVersionHeader, context.ShaderTarget);
             vertexShader.AddConstant("ROTATE", 0).AddSource(PvrGles.VertexCompatShader).AddSource(VertexShader);
 
             string fragmentGlsl = fragmentShader.Generate();
-            _shader = PvrGles.CompileAndLink(vertexShader.Generate(), fragmentGlsl);
+            _shader = PvrGles.CompileAndLink(context, vertexShader.Generate(), fragmentGlsl);
             int texture = PvrGl.GetUniformLocation(_shader, "tex");
             PvrGl.Uniform1i(texture, 0);
             _tintUniform = PvrGl.GetUniformLocation(_shader, "tint");
 
             vertexShader.SetConstant("ROTATE", 1);
-            _rot90Shader = PvrGles.CompileAndLink(vertexShader.Generate(), fragmentGlsl);
+            _rot90Shader = PvrGles.CompileAndLink(context, vertexShader.Generate(), fragmentGlsl);
             texture = PvrGl.GetUniformLocation(_rot90Shader, "tex");
             PvrGl.Uniform1i(texture, 0);
             _rot90TintUniform = PvrGl.GetUniformLocation(_rot90Shader, "tint");
@@ -83,7 +85,7 @@ void main()
                 _quadBufferSwapY.Update(vertices, sizeof(float) * 20);
             }
             _quadBufferCustom = new PvrGlBuffer(PvrGl.ArrayBuffer);
-            PvrGl.Check();
+            PvrGl.Check(_context.Module);
             initialized = true;
         }
         finally
@@ -116,9 +118,9 @@ void main()
             }
             finally
             {
-                PvrGlCache.Instance.DeleteProgram(_shader);
+                PvrGl.CommandCache.DeleteProgram(_shader);
                 _shader = 0;
-                PvrGlCache.Instance.DeleteProgram(_rot90Shader);
+                PvrGl.CommandCache.DeleteProgram(_rot90Shader);
                 _rot90Shader = 0;
             }
         }
@@ -126,7 +128,7 @@ void main()
 
     internal void Draw(uint textureId, bool rotate = false, bool swapY = false, float* coords = null, float* color = null)
     {
-        PvrGlCache cache = PvrGlCache.Instance;
+        PvrGlCache cache = PvrGl.CommandCache;
         cache.Disable(PvrGl.ScissorTest);
         cache.Disable(PvrGl.DepthTest);
         cache.Disable(PvrGl.StencilTest);
@@ -145,14 +147,14 @@ void main()
         if (coords == null)
         {
             if (swapY)
-                _quadVertexArraySwapY.Bind(_quadBufferSwapY!, _quadIndexBuffer!);
+                _quadVertexArraySwapY.Bind(_context, _quadBufferSwapY!, _quadIndexBuffer!);
             else
-                _quadVertexArray.Bind(_quadBuffer!, _quadIndexBuffer!);
+                _quadVertexArray.Bind(_context, _quadBuffer!, _quadIndexBuffer!);
         }
         else
         {
             _quadBufferCustom!.Update(coords, sizeof(float) * 4 * 5);
-            _quadVertexArrayCustom.Bind(_quadBufferCustom, _quadIndexBuffer!);
+            _quadVertexArrayCustom.Bind(_context, _quadBufferCustom, _quadIndexBuffer!);
         }
 
         try
@@ -161,8 +163,8 @@ void main()
         }
         finally
         {
-            PvrGlVertexArray.Unbind();
+            PvrGlVertexArray.Unbind(_context);
         }
-        PvrGl.Check();
+        PvrGl.Check(_context.Module);
     }
 }

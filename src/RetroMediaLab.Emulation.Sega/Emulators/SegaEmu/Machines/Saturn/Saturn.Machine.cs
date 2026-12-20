@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
 using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
@@ -21,14 +22,14 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
-internal sealed class SaturnMachine : IDisposable
+internal sealed partial class SaturnMachine : IDisposable
 {
     internal sealed record MemoryConnections(
         SaturnMemory Memory,
-        SaturnCartridge<Sh2Core> Cartridge);
+        SaturnCartridge Cartridge);
 
     internal sealed record CdInitialization(
-        SaturnCartridge<Sh2Core>.CartridgeType CartridgeType,
+        SaturnCartridge.CartridgeType CartridgeType,
         int CoreId,
         string? ImagePath,
         string? MpegPath,
@@ -66,14 +67,12 @@ internal sealed class SaturnMachine : IDisposable
     private readonly Sh2Core _slave;
     private readonly Sh2Bus _masterMemory;
     private readonly Sh2Bus _slaveMemory;
-    private readonly Sh2Core? _sh1;
-    private readonly ISh7034? _sh1Onchip;
-    private readonly Sh2Bus? _sh1Memory;
+    private readonly ISh7034? _sh7034;
     private readonly SaturnCdDrive? _cdDrive;
     private readonly Ygr019a? _ygr;
     private readonly SaturnCdAudio _cdAudio;
     private readonly SaturnScspHost _scspHost;
-    private readonly SaturnBios? _biosEmulator;
+    private readonly SaturnBios<SaturnLegacyBiosCpu, SaturnLegacyBiosMemory>? _biosEmulator;
     private readonly bool _emulateBios;
     private readonly bool _useCdBlockLle;
     private readonly bool _useNewScsp;
@@ -116,8 +115,11 @@ internal sealed class SaturnMachine : IDisposable
         bool useDspDynarec = false,
         bool useScuDspDynarec = false,
         bool useSoundCpuDynarec = false,
-        bool useCpuDynarec = false)
+        bool useCpuDynarec = false,
+        bool useCpuThreads = false)
     {
+        _useCpuWorkers = useCpuThreads;
+        _cpuBusGate = useCpuThreads ? new object() : null;
         _connections = connections;
         _memory = memory.Memory;
         _emulateBios = bios is null;
@@ -138,7 +140,11 @@ internal sealed class SaturnMachine : IDisposable
         _memory.BackupRamWritten = false;
 
         Scu = new Scu(
-            new SaturnScuBus(_masterMemory, connections.NotifySh2Write, _master.SendInterrupt),
+            new SaturnScuBus(new Sh2MemoryHandlers(
+                _masterMemory.MappedMemoryReadByteNocache, _masterMemory.MappedMemoryWriteByteNocache,
+                _masterMemory.MappedMemoryReadWordNocache, _masterMemory.MappedMemoryWriteWordNocache,
+                _masterMemory.MappedMemoryReadLongNocache, _masterMemory.MappedMemoryWriteLongNocache),
+                _masterMemory.CheckWait, connections.NotifySh2Write, SendMasterInterrupt),
             useCdBlockLle || useScuDmaTiming);
 
         CdInitialization cd = connections.Cd;
@@ -176,33 +182,22 @@ internal sealed class SaturnMachine : IDisposable
                         throw new InvalidDataException("Failed to load the Saturn MPEG ROM.");
                 }
 
-                _sh1 = new Sh2Core(cacheEmulationEnabled: true, dmaTimingEnabled: false);
-                _sh1.UseDynarec = useCpuDynarec;
                 var ygrChip = new Ygr019a(
-                    () => _sh1!.SendInterrupt(
+                    () => _sh7034!.SendInterrupt(
                         SaturnYgrBus.CommandInterruptVector,
-                        (_sh1Onchip!.Iprb >> SaturnYgrBus.CommandInterruptPriorityShift)
+                        (_sh7034!.Iprb >> SaturnYgrBus.CommandInterruptPriorityShift)
                             & SaturnYgrBus.InterruptPriorityMask),
-                    () => _sh1!.SendInterrupt(
+                    () => _sh7034!.SendInterrupt(
                         SaturnYgrBus.CdInterruptVector,
-                        _sh1Onchip!.Iprb & SaturnYgrBus.InterruptPriorityMask),
+                        _sh7034!.Iprb & SaturnYgrBus.InterruptPriorityMask),
                     Scu.SetCdInterruptLine);
                 _ygr = ygrChip;
                 ygr = new SaturnYgrBus(ygrChip,
                     connections.MpegCard.ReadWord, connections.MpegCard.WriteWord);
-                _sh1Onchip = _memory.CreateSh7034(ygr, _sh1.SendInterrupt);
-                connections.MpegCard.ConnectSh1(_sh1Onchip);
-                _sh1Memory = new Sh2Bus(_sh1, connections.NotifySh2Write,
-                    new RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts.Sh1BusConnections(
-                        address => _sh1Onchip.Read8(address),
-                        address => _sh1Onchip.Read16(address),
-                        address => _sh1Onchip.Read32(address),
-                        (address, value) => _sh1Onchip.Write8(address, value),
-                        (address, value) => _sh1Onchip.Write16(address, value),
-                        (address, value) => _sh1Onchip.Write32(address, value),
-                        cycles => _sh1Onchip.ExecuteDma(cycles),
-                        (cycles, device) => _sh1Onchip.RunOnchipCycles(cycles, device)));
-                _cdDrive = new SaturnCdDrive(CdBlock, _sh1Onchip, _memory, ygrChip, ReceiveCdda);
+                _sh7034 = _memory.CreateSh7034(ygr);
+                _sh7034.UseDynarec = useCpuDynarec;
+                connections.MpegCard.ConnectSh1(_sh7034);
+                _cdDrive = new SaturnCdDrive(CdBlock, _sh7034, _memory, ygrChip, ReceiveCdda);
             }
 
             if (CdBlock.Initialize((int)cd.CartridgeType, cd.CoreId, cd.ImagePath, cd.MpegPath, cd.ModemIp, cd.ModemPort) != 0)
@@ -216,7 +211,7 @@ internal sealed class SaturnMachine : IDisposable
                     ReleaseExternalBlock = _cdAudio.CompleteRead,
                 }, engine, useThreads);
             Scsp = _scspHost.Chip;
-            Scsp.UseDspDynarec = useDspDynarec;
+            _scspHost.UseDspDynarec = useDspDynarec;
             _scspHost.UseSoundCpuDynarec = useSoundCpuDynarec;
             if (useScsp2) _scspHost.SetFrameAccurate(true);
 
@@ -225,7 +220,7 @@ internal sealed class SaturnMachine : IDisposable
             Vdp2 = new Vdp2(new Vdp2.Connections(
                 () => LineCount, Video, Vdp1,
                 Scu.SendVBlankIn, Scu.SendHBlankIn, Scu.SendVBlankOut,
-                () => _slaveRunning, _slave.SendInterrupt));
+                () => _slaveRunning, SendSlaveInterrupt));
 
             _smpcRegion = region;
             DateTime rtcTime = connections.MovieActive()
@@ -235,7 +230,7 @@ internal sealed class SaturnMachine : IDisposable
                     : DateTime.Now;
             Smpc = new Smpc(new SaturnSmpcBus(
                 StartSlave, StopSlave, _scspHost.StartSoundCpu, _scspHost.StopSoundCpu,
-                Vdp1.Reset, Vdp2.Reset, ResetScu, ResetScsp, _master.Nmi,
+                Vdp1.Reset, Vdp2.Reset, ResetScu, ResetScsp, SendMasterNmi,
                 Scu.SendSystemManager,
                 () => SaturnPeripheral.Flush(connections.Peripheral.Port1),
                 () => SaturnPeripheral.Flush(connections.Peripheral.Port2),
@@ -244,17 +239,19 @@ internal sealed class SaturnMachine : IDisposable
                 connections.Peripheral.Port1, connections.Peripheral.Port2), region, rtcTime);
 
             _memory.MappedMemoryInit(
-                _masterMemory, _master, _slaveMemory, _slave,
-                sh => CreateCartridgeHandlers(memory.Cartridge, sh), new SaturnMemory.Peripherals(
+                _masterMemory, _slaveMemory,
+                CreateCartridgeHandlers(memory.Cartridge), new SaturnMemory.Peripherals(
                     Smpc, CdBlock, ygr,
-                    new Sh2Bus.MemoryHandlers(
-                        Scsp.SoundRamReadByte, Scsp.SoundRamWriteByte,
-                        Scsp.SoundRamReadWord, Scsp.SoundRamWriteWord,
-                        Scsp.SoundRamReadLong, Scsp.SoundRamWriteLong),
-                    new Sh2Bus.MemoryHandlers(
-                        Scsp.ReadByte, _scspHost.WriteByte, Scsp.ReadWord, _scspHost.WriteWord, Scsp.ReadLong, _scspHost.WriteLong),
-                    Vdp1, Vdp2, Scu, Scsp),
-                _sh1Memory);
+                    new Sh2MemoryHandlers(
+                        _scspHost.SoundRamReadByte, _scspHost.SoundRamWriteByte,
+                        _scspHost.SoundRamReadWord, _scspHost.SoundRamWriteWord,
+                        _scspHost.SoundRamReadLong, _scspHost.SoundRamWriteLong),
+                    new Sh2MemoryHandlers(
+                        _scspHost.ReadByte, _scspHost.WriteByte, _scspHost.ReadWord, _scspHost.WriteWord,
+                        _scspHost.ReadLong, _scspHost.WriteLong),
+                    Vdp1, Vdp2, Scu, Scsp, _scspHost.SynchronizeSoundCpu),
+                CaptureMasterCpu, CaptureSlaveCpu, _sh7034, connections.NotifySh2Write,
+                cpuBusGate: _cpuBusGate);
             SetVideoFormat(pal ?? (((byte)region & 0x08) != 0));
             ChangeTiming(0);
             if (bios is not null && !_memory.LoadBios(bios))
@@ -264,9 +261,10 @@ internal sealed class SaturnMachine : IDisposable
 
             if (_emulateBios)
             {
-                _biosEmulator = new SaturnBios(_memory, memory.Cartridge, Smpc, connections.FlushBackups);
-                _masterMemory.SetEmulatedBios(_biosEmulator.HandleFunction, isSlave: false);
-                _slaveMemory.SetEmulatedBios(_biosEmulator.HandleFunction, isSlave: true);
+                _biosEmulator = new SaturnBios<SaturnLegacyBiosCpu, SaturnLegacyBiosMemory>(_memory, () => memory.Cartridge.CartridgeId,
+                    memory.Cartridge.FormatBackup, Smpc, connections.FlushBackups);
+                _masterMemory.SetEmulatedBios(HandleCpuBios, isSlave: false);
+                _slaveMemory.SetEmulatedBios(HandleCpuBios, isSlave: true);
             }
 
             Reset();
@@ -301,13 +299,19 @@ internal sealed class SaturnMachine : IDisposable
 
     public void Dispose()
     {
+        try { CloseCpuWorkers(); }
+        finally { DisposeMachineResources(); }
+    }
+
+    private void DisposeMachineResources()
+    {
         try
         {
             try { _master.Dispose(); }
             finally
             {
                 try { _slave.Dispose(); }
-                finally { _sh1?.Dispose(); }
+                finally { _sh7034?.Dispose(); }
             }
         }
         finally
@@ -453,15 +457,15 @@ internal sealed class SaturnMachine : IDisposable
         }
 
         CdBlock.SetupQuickLoad();
-        Sh2State registers = _master.State;
+        SaturnLegacyBiosCpu registers = new(_master);
         for (int i = 0; i < 15; i++)
-            registers.R[i] = 0;
-        registers.R[15] = 0x06002000;
-        registers.SR.All = 0;
+            registers[i] = 0;
+        registers[15] = 0x06002000;
+        registers.StatusRegister = 0;
         registers.GBR = 0;
         registers.VBR = 0x06000000;
-        registers.MACH = 0;
-        registers.MACL = 0;
+        registers.MultiplyAccumulatorHigh = 0;
+        registers.MultiplyAccumulatorLow = 0;
         registers.PR = 0;
 
         Scu.SetupQuickLoad();
@@ -592,18 +596,20 @@ internal sealed class SaturnMachine : IDisposable
         }
         _connections.NotifySh2Write(address, blocks << 11);
 
-        _master.State.PC = 0x06002E00;
-        _master.State.R[15] = CdBlock.GetMasterStackAddress();
+        registers.PC = 0x06002E00;
+        registers[15] = CdBlock.GetMasterStackAddress();
         return true;
     }
 
     public void ResetNoLoad()
     {
+        CloseCpuWorkers();
+        _masterSignals.Clear();
         _master.Reset();
         StopSlave();
         _memory.ClearWorkRam();
 
-        _sh1?.Reset();
+        _sh7034?.ResetCpu();
         _ygr?.Reset();
         CdBlock.Reset();
         ResetScu();
@@ -617,10 +623,10 @@ internal sealed class SaturnMachine : IDisposable
         _master.PowerOn(_masterMemory);
         if (_useCdBlockLle)
         {
-            _sh1Onchip!.Initialize();
+            _sh7034!.Initialize();
             _cdDrive!.Reset();
             _connections.MpegCard.Initialize();
-            _sh1!.PowerOn(_sh1Memory!);
+            _sh7034!.PowerOnCpu();
         }
     }
 
@@ -637,6 +643,12 @@ internal sealed class SaturnMachine : IDisposable
     public void ResetButton() => Smpc.ResetButton();
 
     private void StartSlave()
+    {
+        if (_slaveWorker is { } worker) worker.InvokeOwner(_ => StartSlaveCore());
+        else StartSlaveCore();
+    }
+
+    private void StartSlaveCore()
     {
         if (_emulateBios)
         {
@@ -658,11 +670,12 @@ internal sealed class SaturnMachine : IDisposable
             _slaveMemory.Write32(0xFFFFFF0C, 0x0000006E);
             _slaveMemory.Write32(0xFFFFFE10, 0x00000081);
 
-            _slave.State.R[15] = CdBlock.GetSlaveStackAddress();
-            _slave.State.VBR = 0x06000400;
-            _slave.State.PC = _masterMemory.Read32(0x06000250);
+            SaturnLegacyBiosCpu registers = new(_slave);
+            registers[15] = CdBlock.GetSlaveStackAddress();
+            registers.VBR = 0x06000400;
+            registers.PC = _masterMemory.Read32(0x06000250);
             if (_masterMemory.Read32(0x060002AC) != 0)
-                _slave.State.R[15] = _masterMemory.Read32(0x060002AC);
+                registers[15] = _masterMemory.Read32(0x060002AC);
         }
         else
         {
@@ -674,6 +687,13 @@ internal sealed class SaturnMachine : IDisposable
 
     private void StopSlave()
     {
+        if (_slaveWorker is { } worker) worker.InvokeOwner(_ => StopSlaveCore());
+        else StopSlaveCore();
+    }
+
+    private void StopSlaveCore()
+    {
+        _slaveSignals.Clear();
         _slave.Reset();
         _slaveRunning = false;
     }
@@ -765,9 +785,7 @@ internal sealed class SaturnMachine : IDisposable
 
                 if (!PlayingSsf)
                 {
-                    _master.Execute(_masterMemory, sh2Cycles);
-                    if (_slaveRunning)
-                        _slave.Execute(_slaveMemory, sh2Cycles);
+                    ExecuteCpuPair(sh2Cycles);
                 }
                 if (_useScsp2)
                     _scspHost.ExecuteNewScsp(1);
@@ -786,16 +804,12 @@ internal sealed class SaturnMachine : IDisposable
 
                 if (!PlayingSsf)
                 {
-                    _master.Execute(_masterMemory, sh2Cycles - decilineCycles);
-                    if (_slaveRunning)
-                        _slave.Execute(_slaveMemory, sh2Cycles - decilineCycles);
+                    ExecuteCpuPair(sh2Cycles - decilineCycles);
                 }
                 Vdp2.HBlankIn();
                 if (!PlayingSsf)
                 {
-                    _master.Execute(_masterMemory, decilineCycles);
-                    if (_slaveRunning)
-                        _slave.Execute(_slaveMemory, decilineCycles);
+                    ExecuteCpuPair(decilineCycles);
                 }
                 if (_useScsp2)
                     _scspHost.ExecuteNewScsp(10);
@@ -875,7 +889,7 @@ internal sealed class SaturnMachine : IDisposable
             {
                 _savedSh1Cycles += sh1CyclesPerDeciline;
                 uint sh1IntegerPart = _savedSh1Cycles >> ScspFractionalBits;
-                _sh1!.ExecuteSh1(_sh1Memory!, sh1IntegerPart, _cdDrive!);
+                _sh7034!.ExecuteCpu(sh1IntegerPart, _cdDrive!);
                 _savedSh1Cycles -= sh1IntegerPart << ScspFractionalBits;
 
                 _savedCddCycles += cddCyclesPerDeciline;
@@ -899,29 +913,29 @@ internal sealed class SaturnMachine : IDisposable
         ChangeTiming(_sh2FrequencyType);
     }
 
-    private static (Sh2Bus.MemoryHandlers Cs0, Sh2Bus.MemoryHandlers Cs1, Sh2Bus.MemoryHandlers Cs2) CreateCartridgeHandlers(SaturnCartridge<Sh2Core> cartridge, Sh2Core sh)
+    private static (Sh2MemoryHandlers Cs0, Sh2MemoryHandlers Cs1, Sh2MemoryHandlers Cs2) CreateCartridgeHandlers(SaturnCartridge cartridge)
     {
         return (
-            new Sh2Bus.MemoryHandlers(
-                address => cartridge.ReadCs0Byte(sh, address),
-                (address, value) => cartridge.WriteCs0Byte(sh, address, value),
-                address => cartridge.ReadCs0Word(sh, address),
-                (address, value) => cartridge.WriteCs0Word(sh, address, value),
-                address => cartridge.ReadCs0Long(sh, address),
-                (address, value) => cartridge.WriteCs0Long(sh, address, value)),
-            new Sh2Bus.MemoryHandlers(
-                address => cartridge.ReadCs1Byte(sh, address),
-                (address, value) => cartridge.WriteCs1Byte(sh, address, value),
-                address => cartridge.ReadCs1Word(sh, address),
-                (address, value) => cartridge.WriteCs1Word(sh, address, value),
-                address => cartridge.ReadCs1Long(sh, address),
-                (address, value) => cartridge.WriteCs1Long(sh, address, value)),
-            new Sh2Bus.MemoryHandlers(
-                address => cartridge.ReadCs2Byte(sh, address),
-                (address, value) => cartridge.WriteCs2Byte(sh, address, value),
-                address => cartridge.ReadCs2Word(sh, address),
-                (address, value) => cartridge.WriteCs2Word(sh, address, value),
-                address => cartridge.ReadCs2Long(sh, address),
-                (address, value) => cartridge.WriteCs2Long(sh, address, value)));
+            new Sh2MemoryHandlers(
+                cartridge.ReadCs0Byte,
+                cartridge.WriteCs0Byte,
+                cartridge.ReadCs0Word,
+                cartridge.WriteCs0Word,
+                cartridge.ReadCs0Long,
+                cartridge.WriteCs0Long),
+            new Sh2MemoryHandlers(
+                cartridge.ReadCs1Byte,
+                cartridge.WriteCs1Byte,
+                cartridge.ReadCs1Word,
+                cartridge.WriteCs1Word,
+                cartridge.ReadCs1Long,
+                cartridge.WriteCs1Long),
+            new Sh2MemoryHandlers(
+                cartridge.ReadCs2Byte,
+                cartridge.WriteCs2Byte,
+                cartridge.ReadCs2Word,
+                cartridge.WriteCs2Word,
+                cartridge.ReadCs2Long,
+                cartridge.WriteCs2Long));
     }
 }

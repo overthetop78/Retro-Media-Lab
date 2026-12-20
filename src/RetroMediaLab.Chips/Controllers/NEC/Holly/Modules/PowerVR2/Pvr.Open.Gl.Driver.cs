@@ -5,9 +5,15 @@ internal sealed unsafe partial class PvrOpenGlDriver
     private const uint TextureBorderColor = 0x1004;
     private const int ClampToBorder = 0x812d;
 
-    internal PvrOpenGlDriver()
+    private readonly PvrGlGraphicsContext _context;
+    private readonly IPvrOpenGlOverlayRenderer? _overlay;
+
+    internal PvrOpenGlDriver(PvrGlGraphicsContext context, IPvrOpenGlOverlayRenderer? overlay) : base(context.Module)
     {
-        PvrHostOverlay.OpenGl?.Init();
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        _overlay = overlay;
+        _overlay?.Init();
     }
 
     public override void Dispose()
@@ -19,18 +25,18 @@ internal sealed unsafe partial class PvrOpenGlDriver
                 textureIds.Add(unchecked((uint)(nuint)entry.Value));
             if (textureIds.Count != 0)
                 fixed (uint* ids = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(textureIds))
-                    PvrGlCache.Instance.DeleteTextures(textureIds.Count, ids);
+                    PvrGl.CommandCache.DeleteTextures(textureIds.Count, ids);
         }
         finally
         {
             _textures.Clear();
-            PvrHostOverlay.OpenGl?.Shutdown();
+            _overlay?.Shutdown();
         }
     }
 
     internal override void NewFrame()
     {
-        PvrHostOverlay.OpenGl?.NewFrame();
+        _overlay?.NewFrame();
     }
 
     internal override void RenderDrawData(nint drawData, bool guiOpen)
@@ -38,12 +44,12 @@ internal sealed unsafe partial class PvrOpenGlDriver
         if (guiOpen)
         {
             PvrGl.BindFramebuffer(PvrGl.Framebuffer, 0);
-            PvrGlCache.Instance.Disable(PvrGl.ScissorTest);
-            PvrGlCache.Instance.ClearColor(0, 0, 0, 0);
+            PvrGl.CommandCache.Disable(PvrGl.ScissorTest);
+            PvrGl.CommandCache.ClearColor(0, 0, 0, 0);
             PvrGl.Clear(PvrGl.ColorBufferBit);
-            PvrRenderer.Backend?.RenderLastFrame();
+            _context.Renderer?.RenderLastFrame();
         }
-        PvrHostOverlay.OpenGl?.RenderDrawData(drawData);
+        _overlay?.RenderDrawData(drawData);
         if (guiOpen)
             _frameRendered = true;
     }
@@ -51,7 +57,7 @@ internal sealed unsafe partial class PvrOpenGlDriver
     internal override void Present()
     {
         if (_frameRendered)
-            PvrGlGraphicsContext.Instance.Swap();
+            _context.Swap();
         _frameRendered = false;
     }
 
@@ -59,8 +65,8 @@ internal sealed unsafe partial class PvrOpenGlDriver
     {
         uint oldId = unchecked((uint)(nuint)GetTexture(name));
         if (oldId != 0)
-            PvrGlCache.Instance.DeleteTextures(1, &oldId);
-        PvrGlCache cache = PvrGlCache.Instance;
+            PvrGl.CommandCache.DeleteTextures(1, &oldId);
+        PvrGlCache cache = PvrGl.CommandCache;
         uint texture = cache.GenTexture();
         cache.BindTexture(PvrGl.Texture2D, texture);
         if (nearestSampling)
@@ -73,7 +79,7 @@ internal sealed unsafe partial class PvrOpenGlDriver
             cache.TexParameteri(PvrGl.Texture2D, PvrGl.TextureMinFilter, PvrGl.Linear);
             cache.TexParameteri(PvrGl.Texture2D, PvrGl.TextureMagFilter, PvrGl.Linear);
         }
-        if (PvrGles.Gl.BorderClampSupported)
+        if (_context.Capabilities.BorderClampSupported)
         {
             float* color = stackalloc float[4] { 0, 0, 0, 0 };
             PvrGl.TexParameterfv(PvrGl.Texture2D, TextureBorderColor, color);
@@ -95,7 +101,7 @@ internal sealed unsafe partial class PvrOpenGlDriver
         if (_textures.TryGetValue(name, out nint value))
         {
             uint id = unchecked((uint)(nuint)value);
-            PvrGlCache.Instance.DeleteTextures(1, &id);
+            PvrGl.CommandCache.DeleteTextures(1, &id);
             _textures.Remove(name);
         }
     }

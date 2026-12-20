@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -57,9 +58,24 @@ internal static class DreamcastOptions
         }
     }
 
-    internal static readonly Option<bool> DynarecEnabled = new(true, value => Sh4Machine.SetDynarecEnabled(value));
-    internal static readonly Option<int> Sh4Clock = new(200, value => Sh4Machine.SetClock(value));
-    internal static readonly Option<int> Cable = new(3, value => Sh4Machine.SetCable(value));
+    internal static void ApplyGraphicsOptions()
+    {
+        if (DreamcastBoard.Instance.Holly is not { } holly)
+            return;
+        holly.GraphicsThreadedRendering = ThreadedRendering.Value;
+        holly.GraphicsVblankPacing = VblankPacing.Value;
+        holly.GraphicsNativeDepthInterpolation = NativeDepthInterpolation.Value;
+        holly.GraphicsPerPixelLayers = PerPixelLayers.Value;
+        holly.GraphicsEmulateFramebuffer = EmulateFramebuffer.Value;
+        holly.GraphicsRenderToTextureBuffer = RenderToTextureBuffer.Value;
+        holly.GraphicsScreenStretching = ScreenStretching.Value;
+        holly.GraphicsExtraDepthScale = ExtraDepthScale.Value;
+        holly.GraphicsTranslucentPolygonDepthMask = TranslucentPolygonDepthMask.Value;
+    }
+
+    internal static readonly Option<bool> DynarecEnabled = new(true, value => DreamcastBoard.Instance.Sh4.SetDynarecEnabled(value));
+    internal static readonly Option<int> Sh4Clock = new(200, value => DreamcastBoard.Instance.Sh4.SetClock(value));
+    internal static readonly Option<int> Cable = new(3, value => DreamcastBoard.Instance.Sh4.SetCable(value));
     internal static readonly Option<int> Region = new(1);
     internal static readonly Option<int> Broadcast = new(0);
     internal static readonly Option<int> Language = new(1);
@@ -67,22 +83,22 @@ internal static class DreamcastOptions
     internal static readonly Option<bool> AutoSaveState = new(false);
     internal static readonly Option<int> SavestateSlot = new(0);
     internal static readonly Option<bool> ForceFreePlay = new(true);
-    internal static readonly Option<bool> RenderToTextureBuffer = new(false, value => HollyChip.GraphicsRenderToTextureBuffer = value);
-    internal static readonly Option<bool> TranslucentPolygonDepthMask = new(false, value => HollyChip.GraphicsTranslucentPolygonDepthMask = value);
-    internal static readonly Option<float> ExtraDepthScale = new(1f, value => HollyChip.GraphicsExtraDepthScale = value);
-    internal static readonly Option<int> ScreenStretching = new(100, value => HollyChip.GraphicsScreenStretching = value);
+    internal static readonly Option<bool> RenderToTextureBuffer = new(false, _ => ApplyGraphicsOptions());
+    internal static readonly Option<bool> TranslucentPolygonDepthMask = new(false, _ => ApplyGraphicsOptions());
+    internal static readonly Option<float> ExtraDepthScale = new(1f, _ => ApplyGraphicsOptions());
+    internal static readonly Option<int> ScreenStretching = new(100, _ => ApplyGraphicsOptions());
     internal static readonly Option<bool> WidescreenGameHacks = new(false);
-    internal static readonly Option<bool> ThreadedRendering = new(true, value => HollyChip.GraphicsThreadedRendering = value);
-    internal static readonly Option<bool> VblankPacing = new(false, value => HollyChip.GraphicsVblankPacing = value);
-    internal static readonly Option<int> PerPixelLayers = new(32, value => HollyChip.GraphicsPerPixelLayers = value);
-    internal static readonly Option<bool> NativeDepthInterpolation = new(false, value => HollyChip.GraphicsNativeDepthInterpolation = value);
-    internal static readonly Option<bool> EmulateFramebuffer = new(false, value => HollyChip.GraphicsEmulateFramebuffer = value);
+    internal static readonly Option<bool> ThreadedRendering = new(true, _ => ApplyGraphicsOptions());
+    internal static readonly Option<bool> VblankPacing = new(false, _ => ApplyGraphicsOptions());
+    internal static readonly Option<int> PerPixelLayers = new(32, _ => ApplyGraphicsOptions());
+    internal static readonly Option<bool> NativeDepthInterpolation = new(false, _ => ApplyGraphicsOptions());
+    internal static readonly Option<bool> EmulateFramebuffer = new(false, _ => ApplyGraphicsOptions());
     internal static readonly Option<bool> GDB = new(false);
     internal static readonly Option<bool> GDBWaitForConnection = new(false);
     internal static readonly Option<bool> UseReios = new(false);
     internal static readonly Option<bool> RamMod32MB = new(false);
     internal static readonly Option<bool> EmulateBba = new(false, DreamcastNetwork.SetBroadbandAdapterEnabled);
-    internal static readonly Option<bool> GGPOEnable = new(false, Sh4Machine.SetRollbackEnabled);
+    internal static readonly Option<bool> GGPOEnable = new(false, DreamcastBoard.Instance.Sh4.SetRollbackEnabled);
     internal static readonly Option<int> MultiboardSlaves = new(1, MapleMachine.SetMultiboardSlaves);
     internal static readonly Option<bool> UseDCNet = new(true, DreamcastNetwork.SetDcNetEnabled);
     internal static readonly Option<string> DCNetServer = new(string.Empty);

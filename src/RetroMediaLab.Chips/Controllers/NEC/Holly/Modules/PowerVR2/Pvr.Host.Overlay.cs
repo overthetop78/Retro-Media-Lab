@@ -51,10 +51,18 @@ internal interface IPvrVulkanOverlayRenderer : IPvrOverlayRenderer
     void RemoveTexture(DescriptorSet descriptorSet);
 }
 
-internal static class PvrHostOverlay
+internal sealed class PvrHostOverlay
 {
-    internal static IPvrOverlay? Frontend { get; set; }
-    internal static IPvrDx11OverlayRenderer? Direct3D11 { get; set; }
-    internal static IPvrOpenGlOverlayRenderer? OpenGl { get; set; }
-    internal static IPvrVulkanOverlayRenderer? Vulkan { get; set; }
+    internal void Clear()
+    {
+        Frontend = null;
+        Direct3D11 = null;
+        OpenGl = null;
+        Vulkan = null;
+    }
+
+    internal IPvrOverlay? Frontend { get; set; }
+    internal IPvrDx11OverlayRenderer? Direct3D11 { get; set; }
+    internal IPvrOpenGlOverlayRenderer? OpenGl { get; set; }
+    internal IPvrVulkanOverlayRenderer? Vulkan { get; set; }
 }

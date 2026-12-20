@@ -1,4 +1,4 @@
-using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -16,6 +16,7 @@ public sealed partial class CpuArm26 : IDisposable
             ObjectDisposedException.ThrowIf(_nativeDisposed, this);
             if (value == _dynarecRequested)
                 return;
+            if (value) _ = Dynarec.HostTarget.Current;
             if (!value)
             {
                 // Ne détacher qu'après fermeture effective ; un appel depuis le
@@ -34,7 +35,7 @@ public sealed partial class CpuArm26 : IDisposable
     {
         ObjectDisposedException.ThrowIf(_nativeDisposed, this);
         ArgumentNullException.ThrowIfNull(canContinue);
-        if (!_dynarecRequested || !Native.Platform.IsSupported)
+        if (!_dynarecRequested)
         {
             while (canContinue())
                 ExecuteOneInterpreted();
@@ -54,6 +55,15 @@ public sealed partial class CpuArm26 : IDisposable
 
     private void InvalidatePortableCode()
         => _portableFrontend?.Invalidate();
+
+    /// <summary>Releases native resources on their owner thread while retaining the CPU state and execution mode.</summary>
+    public void ReleaseExecutionResources()
+    {
+        ObjectDisposedException.ThrowIf(_nativeDisposed, this);
+        if (_portableFrontend is not { } frontend) return;
+        frontend.Dispose();
+        _portableFrontend = null;
+    }
 
     public void Dispose()
     {

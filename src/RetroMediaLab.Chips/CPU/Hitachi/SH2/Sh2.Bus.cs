@@ -1,4 +1,5 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
+using MemoryHandlers = RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts.Sh2MemoryHandlers;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
@@ -8,13 +9,6 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
         Action<int, int> sendInterrupt,
         Action<uint, uint> writeNotify) : ISh2Bus
     {
-    public readonly record struct MemoryHandlers(
-        Func<uint, byte> ReadByte,
-        Action<uint, byte> WriteByte,
-        Func<uint, ushort> ReadWord,
-        Action<uint, ushort> WriteWord,
-        Func<uint, uint> ReadLong,
-        Action<uint, uint> WriteLong);
 
     private static readonly MemoryHandlers Unhandled = new(static _ => 0, static (_, _) => { }, static _ => 0, static (_, _) => { }, static _ => 0, static (_, _) => { });
 
@@ -32,13 +26,12 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
         }
 
         private Sh2Cache? _cache;
-        private Func<Sh2State, Sh2Bus, bool, bool>? _bios;
+        private Func<Sh2Core, Sh2Bus, bool, bool>? _bios;
         private bool _biosIsSlave;
         public Sh1BusConnections? Sh1 { get; init; }
         public Func<Sh2Bus, uint, ushort>[] InstructionFetchList { get; set; } = null!;
         public Func<uint, uint> ReadCacheRefill { get; set; } = null!;
         public Func<uint, uint, bool, int, uint> DmaAccess { get; set; } = null!;
-        public Action CaptureDmaSlave { get; set; } = null!;
         public ushort ReadDataArrayInstruction(uint address) => core.DataArrayReadWord(address);
 
         private Sh2ExternalBusConnections _externalBus = null!;
@@ -47,7 +40,6 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
         internal uint WaitAddressMask => _waitAddressMask;
         private uint _waitAddressValue;
         internal uint WaitAddressValue => _waitAddressValue;
-        public Sh2Core Core => core;
         public Func<int> ReadDivisionInterruptPriority { get; set; } = () => core.DivisionInterruptPriority;
         private readonly Func<uint, byte>[] _readByteList = new Func<uint, byte>[0x1000];
         private readonly Action<uint, byte>[] _writeByteList = new Action<uint, byte>[0x1000];
@@ -71,14 +63,14 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
         public bool CacheEmulationEnabled => core.CacheEmulationEnabled;
 
-        public void SetEmulatedBios(Func<Sh2State, Sh2Bus, bool, bool> bios, bool isSlave)
+        public void SetEmulatedBios(Func<Sh2Core, Sh2Bus, bool, bool> bios, bool isSlave)
         {
             _bios = bios;
             _biosIsSlave = isSlave;
         }
 
-        internal bool HandleBiosFunction(Sh2State state) =>
-            _bios?.Invoke(state, this, _biosIsSlave) == true;
+        internal bool HandleBiosFunction() =>
+            _bios?.Invoke(core, this, _biosIsSlave) == true;
 
         public void ExecuteSh2Peripherals(uint cycles)
         {

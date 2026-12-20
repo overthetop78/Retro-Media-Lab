@@ -252,7 +252,7 @@ La mise au point du comparateur a egalement montre que le pilote doit declarer l
 
 CompareBlocks, deuxieme bloc 8C0465A0, 12 cycles : registres et RAM identiques a l oracle, mais 25 cycles architecturaux pour 13 cycles publies au moteur. L ecriture 2016 en 8C0465A4 touche une page de code et provoque CodeChanged en 8C0465A6. Le bloc complet est predebite alors que tous les checkpoints publient zero cycle. Correction ciblee : reprendre les prefixes du decodeur existant, conserver le predebit et rembourser le reliquat non execute aux sorties ordinaires. Le branchement et son delay slot restent indivisibles ; les callbacks portent leur position relative. Les chemins d exception conservent leur traitement anterieur, sans remboursement supplementaire. La revision ABI native passe a 2, sans changement du format de sauvegarde machine. Aucun gain FPS revendique avant validation.
 
-### `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.BlockManager.Contracts.cs`
+### `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Block.Manager.Contracts.cs`
 
 Avant :
 ```csharp

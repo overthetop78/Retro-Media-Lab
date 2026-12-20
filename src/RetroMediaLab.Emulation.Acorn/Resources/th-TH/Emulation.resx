@@ -86,4 +86,5 @@
   <data name="Emulation.Acorn.Arm26.Execution"><value>โหมดการประมวลผล</value></data>
   <data name="Emulation.Acorn.Arm26.Interpreter"><value>อินเทอร์พรีเตอร์</value></data>
   <data name="Emulation.Acorn.Arm26.Dynarec"><value>ตัวคอมไพล์ซ้ำเป็นโค้ดเครื่อง (ทดลอง)</value></data>
+  <data name="Emulation.Acorn.Coprocessor.Threading"><value>เรียกใช้ตัวประมวลผลร่วมในเธรดแยกต่างหาก</value></data>
 </root>

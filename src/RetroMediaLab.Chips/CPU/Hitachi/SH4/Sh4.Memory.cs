@@ -8,18 +8,18 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed partial class Sh4AddressSpace
 {
-    internal static readonly RamRegion MainRam = new();
+    internal readonly RamRegion MainRam = new();
 
-    private static Func<uint, byte> _readMemory8 = null!;
-    private static Func<uint, ushort> _readMemory16 = null!;
-    private static Func<uint, ushort> _readInstruction16 = null!;
-    private static Func<uint, uint> _readMemory32 = null!;
-    private static Func<uint, ulong> _readMemory64 = null!;
+    private Func<uint, byte> _readMemory8 = null!;
+    private Func<uint, ushort> _readMemory16 = null!;
+    private Func<uint, ushort> _readInstruction16 = null!;
+    private Func<uint, uint> _readMemory32 = null!;
+    private Func<uint, ulong> _readMemory64 = null!;
 
-    private static Action<uint, byte> _writeMemory8 = null!;
-    private static Action<uint, ushort> _writeMemory16 = null!;
-    private static Action<uint, uint> _writeMemory32 = null!;
-    private static Action<uint, ulong> _writeMemory64 = null!;
+    private Action<uint, byte> _writeMemory8 = null!;
+    private Action<uint, ushort> _writeMemory16 = null!;
+    private Action<uint, uint> _writeMemory32 = null!;
+    private Action<uint, ulong> _writeMemory64 = null!;
 
     internal void MapDefaultMemory()
     {
@@ -173,7 +173,7 @@ internal sealed partial class Sh4AddressSpace
     }
 
 #if SH4_STRICT_MODE
-    private static bool _interpreterMemoryActive;
+    private bool _interpreterMemoryActive;
 #endif
 
     internal void SetMemoryHandlers()
@@ -235,9 +235,7 @@ internal sealed partial class Sh4AddressSpace
         }
         finally
         {
-            Sh4RecompilerDriver? driver = Sh4RecompilerDriver.Current;
-            if (driver is not null && ReferenceEquals(driver.AddressSpace, this))
-                driver.RefreshFastRamMode();
+            Recompiler?.RefreshFastRamMode();
         }
     }
 

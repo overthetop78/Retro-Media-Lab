@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-public static partial class Sh4Machine
+public sealed partial class Sh4Machine
 {
     [StructLayout(LayoutKind.Sequential)]
     public struct MemoryMapping

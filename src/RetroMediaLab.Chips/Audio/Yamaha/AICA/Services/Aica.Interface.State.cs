@@ -4,24 +4,24 @@ using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-public static unsafe partial class AicaInterface
+internal sealed unsafe partial class AicaInterface
 {
-    internal static partial void Serialize(BinaryWriter writer, bool rollback)
+    internal partial void Serialize(BinaryWriter writer, bool rollback)
     {
-        writer.Write(AicaArmMemory.AicaInterrupt);
-        writer.Write(AicaArmMemory.AicaRegisterL);
-        writer.Write(AicaArmMemory.E68kOutput);
-        writer.Write(AicaArmMemory.E68kRegisterL);
-        writer.Write(AicaArmMemory.E68kRegisterM);
-        writer.Write(MemoryMarshal.AsBytes(Arm7Di.Reg[..((int)Arm7Register.RN_ARM_REG_COUNT - 1)]));
-        writer.Write(Arm7Di.ArmIrqEnable);
-        writer.Write(Arm7Di.ArmFiqEnable);
-        writer.Write(Arm7Di.ArmMode);
-        writer.Write(Arm7Di.Enabled);
-        writer.Write(Arm7Di.Arm7ClockTicks);
+        writer.Write(_aica.ArmMemory.AicaInterrupt);
+        writer.Write(_aica.ArmMemory.AicaRegisterL);
+        writer.Write(_aica.ArmMemory.E68kOutput);
+        writer.Write(_aica.ArmMemory.E68kRegisterL);
+        writer.Write(_aica.ArmMemory.E68kRegisterM);
+        writer.Write(MemoryMarshal.AsBytes(_aica.Arm.Reg[..((int)Arm7Register.RN_ARM_REG_COUNT - 1)]));
+        writer.Write(_aica.Arm.ArmIrqEnable);
+        writer.Write(_aica.Arm.ArmFiqEnable);
+        writer.Write(_aica.Arm.ArmMode);
+        writer.Write(_aica.Arm.Enabled);
+        writer.Write(_aica.Arm.Arm7ClockTicks);
 
-        AicaDsp.State.Serialize(writer);
-        foreach (AicaTimer timer in Aica.Timers)
+        _aica.Dsp.State.Serialize(writer);
+        foreach (AicaTimer timer in _aica.Timers)
         {
             writer.Write(timer.CStep);
             writer.Write(timer.MStep);
@@ -31,48 +31,48 @@ public static unsafe partial class AicaInterface
             RamRegion.Serialize(writer);
         writer.Write(_vreg);
         writer.Write(_armReset);
-        AicaRtc.Serialize(writer);
-        writer.Write(AicaMemory.RegisterBytes);
-        AicaSoundGenerator.SerializeChannels(writer);
+        _aica.Rtc.Serialize(writer);
+        writer.Write(_aica.Memory.RegisterBytes);
+        _aica.SoundGenerator.SerializeChannels(writer);
     }
 
-    internal static partial void Deserialize(BinaryReader reader, int version, bool rollback)
+    internal partial void Deserialize(BinaryReader reader, int version, bool rollback)
     {
-        AicaArmMemory.AicaInterrupt = reader.ReadBoolean();
-        AicaArmMemory.AicaRegisterL = reader.ReadUInt32();
-        AicaArmMemory.E68kOutput = reader.ReadBoolean();
-        AicaArmMemory.E68kRegisterL = reader.ReadUInt32();
-        AicaArmMemory.E68kRegisterM = reader.ReadUInt32();
-        reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(Arm7Di.Reg[..((int)Arm7Register.RN_ARM_REG_COUNT - 1)]));
-        Arm7Di.ArmIrqEnable = reader.ReadBoolean();
-        Arm7Di.ArmFiqEnable = reader.ReadBoolean();
-        Arm7Di.ArmMode = reader.ReadInt32();
-        Arm7Di.Enabled = reader.ReadBoolean();
+        _aica.ArmMemory.AicaInterrupt = reader.ReadBoolean();
+        _aica.ArmMemory.AicaRegisterL = reader.ReadUInt32();
+        _aica.ArmMemory.E68kOutput = reader.ReadBoolean();
+        _aica.ArmMemory.E68kRegisterL = reader.ReadUInt32();
+        _aica.ArmMemory.E68kRegisterM = reader.ReadUInt32();
+        reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(_aica.Arm.Reg[..((int)Arm7Register.RN_ARM_REG_COUNT - 1)]));
+        _aica.Arm.ArmIrqEnable = reader.ReadBoolean();
+        _aica.Arm.ArmFiqEnable = reader.ReadBoolean();
+        _aica.Arm.ArmMode = reader.ReadInt32();
+        _aica.Arm.Enabled = reader.ReadBoolean();
         if (version >= 814)
-            Arm7Di.Arm7ClockTicks = reader.ReadInt32();
+            _aica.Arm.Arm7ClockTicks = reader.ReadInt32();
         else
-            Arm7Di.Arm7ClockTicks = 0;
+            _aica.Arm.Arm7ClockTicks = 0;
 
-        AicaDsp.State.Deserialize(reader, version, rollback);
+        _aica.Dsp.State.Deserialize(reader, version, rollback);
         for (int i = 0; i < 3; i++)
         {
-            Aica.Timers[i].CStep = reader.ReadInt32();
-            Aica.Timers[i].MStep = reader.ReadUInt32();
+            _aica.Timers[i].CStep = reader.ReadInt32();
+            _aica.Timers[i].MStep = reader.ReadUInt32();
         }
 
         if (!rollback)
         {
             RamRegion.Deserialize(reader);
-            int padding = AicaConfiguration.Host.LegacyStatePadding(version);
+            int padding = _aica.Configuration.Host.LegacyStatePadding(version);
             if (padding != 0)
                 reader.BaseStream.ReadExactly(new byte[padding]);
         }
 
         _vreg = reader.ReadUInt32();
         _armReset = reader.ReadUInt32();
-        AicaRtc.Deserialize(reader);
-        reader.BaseStream.ReadExactly(AicaMemory.RegisterBytes);
-        AicaSoundGenerator.DeserializeChannels(reader, version);
-        Aica.ResynchronizeMainInterrupt();
+        _aica.Rtc.Deserialize(reader);
+        reader.BaseStream.ReadExactly(_aica.Memory.RegisterBytes);
+        _aica.SoundGenerator.DeserializeChannels(reader, version);
+        _aica.ResynchronizeMainInterrupt();
     }
 }

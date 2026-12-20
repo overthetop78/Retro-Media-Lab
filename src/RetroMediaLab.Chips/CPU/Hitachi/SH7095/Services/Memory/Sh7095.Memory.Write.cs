@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -7,7 +7,7 @@ public sealed partial class Sh7095
 {
     public void Write8(uint address, byte value)
     {
-        if (address >= C.InternalRegisterStart)
+        if (address >= Sh7095Constants.InternalRegisterStart)
         {
             if (IsUbcRegister(address)) return;
             if (!SynchronizeRegisterAccess()) return;
@@ -32,7 +32,7 @@ public sealed partial class Sh7095
         {
             WriteAddressArray(address); return;
         }
-        uint physical = address & C.PhysicalAddressMask;
+        uint physical = address & Sh7095Constants.PhysicalAddressMask;
         if (_memoryMode == Sh7095MemoryMode.DirectMapped && area < 2) { if (_physicalBus is not null && IsPhysicalAddress(address)) WritePhysicalBus(address, 1, value); else _external.Write8(physical, value); return; }
         int cached = FindLine(physical);
         if (cached >= 0)
@@ -52,7 +52,7 @@ public sealed partial class Sh7095
     public void Write16(uint a, ushort v)
     {
         if (_physicalBus is not null && a is >= 0xffff8000 and < 0xffffc000 && (a & 1) == 0) { WriteSdramMode(a); return; }
-        if (a >= C.InternalRegisterStart)
+        if (a >= Sh7095Constants.InternalRegisterStart)
         {
             if (a is 0xffffff08 or 0xffffff0a or 0xffffff0c or 0xffffff0e)
             {
@@ -121,7 +121,7 @@ public sealed partial class Sh7095
             return;
         }
         // Preserve the existing big-endian longword storage; exception/control semantics are a separate UBC stage.
-        if (a >= C.InternalRegisterStart)
+        if (a >= Sh7095Constants.InternalRegisterStart)
         {
             if (IsDivisionRegister(a)) { WriteDivisionRegister(a, v); return; }
             if (IsUbcRegister32(a)) { WriteUbc32((int)(a & 511), v); return; }

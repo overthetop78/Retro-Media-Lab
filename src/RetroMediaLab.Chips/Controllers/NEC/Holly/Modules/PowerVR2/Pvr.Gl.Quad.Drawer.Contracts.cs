@@ -2,9 +2,11 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2;
 
 internal unsafe sealed partial class PvrGlQuadDrawer : IDisposable
 {
+    private readonly PvrGlGraphicsContext _context;
+
     private sealed class VertexArray : PvrGlVertexArray
     {
-        protected override void DefineVtxAttribs()
+        protected override void DefineVtxAttribs(PvrGlGraphicsContext graphicsContext)
         {
             PvrGl.EnableVertexAttribArray(PvrGles.VertexPosArray);
             PvrGl.VertexAttribPointer(PvrGles.VertexPosArray, 3, PvrGl.Float, 0, sizeof(float) * 5, 0);

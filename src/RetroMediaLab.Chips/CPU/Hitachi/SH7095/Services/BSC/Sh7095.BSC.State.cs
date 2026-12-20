@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -8,7 +8,7 @@ public sealed partial class Sh7095
 {
     private void SavePhysicalBusState(Span<byte> context)
     {
-        Span<byte> data = context.Slice(C.PhysicalBusOffset, C.PhysicalBusStateBytes);
+        Span<byte> data = context.Slice(Sh7095Constants.PhysicalBusOffset, Sh7095Constants.PhysicalBusStateBytes);
         ref var t = ref _busTransaction;
         data[0] = (byte)t.Phase; data[1] = (byte)t.Memory; data[2] = (byte)t.Type;
         data[3] = t.Area; data[4] = t.Width; data[5] = t.Length; data[6] = t.Completed; data[7] = t.BeatBytes;
@@ -46,7 +46,7 @@ public sealed partial class Sh7095
 
     private void LoadPhysicalBusState(ReadOnlySpan<byte> context)
     {
-        ReadOnlySpan<byte> data = context.Slice(C.PhysicalBusOffset, C.PhysicalBusStateBytes);
+        ReadOnlySpan<byte> data = context.Slice(Sh7095Constants.PhysicalBusOffset, Sh7095Constants.PhysicalBusStateBytes);
         ref var t = ref _busTransaction;
         t.Phase = (Sh7095BscPhase)data[0]; t.Memory = (Sh7095BscMemory)data[1]; t.Type = (Sh7095BusCycleType)data[2];
         t.Area = data[3]; t.Width = data[4]; t.Length = data[5]; t.Completed = data[6]; t.BeatBytes = data[7];
@@ -81,7 +81,7 @@ public sealed partial class Sh7095
 
     private static bool CanLoadPhysicalBusState(ReadOnlySpan<byte> context)
     {
-        ReadOnlySpan<byte> data = context.Slice(C.PhysicalBusOffset, C.PhysicalBusStateBytes);
+        ReadOnlySpan<byte> data = context.Slice(Sh7095Constants.PhysicalBusOffset, Sh7095Constants.PhysicalBusStateBytes);
         if (data[0] > (byte)Sh7095BscPhase.CommandPrecharge || data[1] > (byte)Sh7095BscMemory.PseudoSram
             || data[2] > (byte)Sh7095BusCycleType.DmaSingleWrite || data[3] > 3 || (data[9] & ~3) != 0
             || data[76] > 1 || data[77] > 1 || data[78] > 3 || data[92] > 1 || data[93] > 15 || data[79] > 1 || (data[95] & ~12) != 0 || data[176] > 1 || data[177] > 2 || data[178] > 1 || data[179] > 1) return false;
@@ -102,7 +102,7 @@ public sealed partial class Sh7095
                 || !RecoveryInRange(BinaryPrimitives.ReadUInt64LittleEndian(data[(144 + 8 * i)..]), ticks)) return false;
         }
         if (data[77] == 0 && data.Slice(78, 102).IndexOfAnyExcept((byte)0) >= 0) return false;
-        if (data[178] != 0 && (data[177] == 0 || BinaryPrimitives.ReadUInt64LittleEndian(context[C.WatchdogInternalResetOffset..]) != 0)) return false;
+        if (data[178] != 0 && (data[177] == 0 || BinaryPrimitives.ReadUInt64LittleEndian(context[Sh7095Constants.WatchdogInternalResetOffset..]) != 0)) return false;
         if (data[177] != 0 && data[0] is (byte)Sh7095BscPhase.Idle or (byte)Sh7095BscPhase.AwaitingBus) return false;
         if (data[0] == 0) return true;
         ulong next = BinaryPrimitives.ReadUInt64LittleEndian(data[56..]);

@@ -1,5 +1,11 @@
 # **SH7095 — Audit complémentaire complet**
 
+## Appartenance du cœur SH-2 — reprise des sources
+
+Le cœur utilisé par `Sh7095` est déplacé sous `CPU/Hitachi/SH7095/Modules/SH2/`, avec sa table d’opcodes, ses constantes et sa traduction native. Le type du cœur, l’instance `Cpu` et le bus interne `CpuBus` ne sont plus publics. Les accès de la 32X passent par l’API du SH7095 dans `Services/Sh7095.Cpu.Access.cs` ; les échanges entre le cœur, le cache et les périphériques restent internes à la puce.
+
+Les algorithmes et le format des contextes sont conservés. Les références des tests existants sont actualisées pour le déplacement. Aucune compilation, aucun test ni benchmark exécuté pour cette reprise. Les résultats historiques ci-dessous ne valident pas ces modifications.
+
 Référence du code : commit [`5757e7d`](https://github.com/overthetop78/Retro-Media-Lab/commit/5757e7dc3bafcdb1b2dab365b343b11bc3bd5cea?utm_source=chatgpt.com).
 
 Au-delà des corrections précédentes, j'ai identifié des problèmes dans les chemins communs à l'interpréteur et au dynarec, notamment dans le cache matériel, la gestion des versions du code et les accès mémoire.

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -8,7 +8,7 @@ public sealed partial class Sh7095
 {
     public byte Read8(uint address)
     {
-        if (address >= C.InternalRegisterStart)
+        if (address >= Sh7095Constants.InternalRegisterStart)
         {
             int offset = (int)(address & 511);
             if (IsUbcRegister(address)) return ReadUnsupportedUbcByte(offset);
@@ -22,7 +22,7 @@ public sealed partial class Sh7095
         uint area = DecodeCompatibleRegion(address);
         if (area == 6) return _cache[address & 4095];
         if (area == 3) return (byte)(ReadAddressArray(address) >> ((3 - (int)(address & 3)) * 8));
-        uint physical = address & C.PhysicalAddressMask;
+        uint physical = address & Sh7095Constants.PhysicalAddressMask;
         if (_memoryMode == Sh7095MemoryMode.DirectMapped && area < 2)
             return _physicalBus is not null && IsPhysicalAddress(address) ? (byte)ReadPhysicalBus(address, 1, Sh7095BusCycleType.DataRead) : _external.Read8(physical);
         if (area == 0 && (_io[0x92] & 1) != 0)
@@ -42,7 +42,7 @@ public sealed partial class Sh7095
 
     public ushort Read16(uint a)
     {
-        if (a >= C.InternalRegisterStart && IsUbcRegister16(a)) return ReadUbc16((int)(a & 511));
+        if (a >= Sh7095Constants.InternalRegisterStart && IsUbcRegister16(a)) return ReadUbc16((int)(a & 511));
         if (a is >= 0xffffffe2 and <= 0xfffffffa && (a & 3) == 2)
         { if (!SynchronizeRegisterAccess()) return 0; return (ushort)ReadBscRegister(a - 2); }
         uint region = DecodeCompatibleRegion(a);
@@ -63,7 +63,7 @@ public sealed partial class Sh7095
             if (line < 0)
             {
                 if ((_io[0x92] & 4) != 0) return _physicalBus is not null && IsPhysicalAddress(a)
-                    ? (ushort)ReadPhysicalBus(a, 2, Sh7095BusCycleType.DataRead) : _external.Read16(a & C.PhysicalAddressMask);
+                    ? (ushort)ReadPhysicalBus(a, 2, Sh7095BusCycleType.DataRead) : _external.Read16(a & Sh7095Constants.PhysicalAddressMask);
                 line = LoadCacheLine(a);
             }
             else TouchCacheLine(line);
@@ -78,7 +78,7 @@ public sealed partial class Sh7095
     {
         if (a >= 0xffffff80 && IsDmaChannelRegister(a)) { if (!SynchronizeRegisterAccess()) return 0; return ReadDmaChannelRegister(a); }
         if (a == 0xffffffb0) { if (!SynchronizeRegisterAccess()) return 0; return ReadDmaOperation(); }
-        if (a >= C.InternalRegisterStart && IsUbcRegister32(a)) return Io32((int)(a & 511));
+        if (a >= Sh7095Constants.InternalRegisterStart && IsUbcRegister32(a)) return Io32((int)(a & 511));
         if (IsBscRegister(a)) { if (!SynchronizeRegisterAccess()) return 0; return ReadBscRegister(a); }
         uint region = DecodeCompatibleRegion(a);
         if (a is >= 0xfffffe00 and <= 0xfffffffc)
@@ -99,7 +99,7 @@ public sealed partial class Sh7095
             if (line < 0)
             {
                 if ((_io[0x92] & 4) != 0) return _physicalBus is not null && IsPhysicalAddress(a)
-                    ? ReadPhysicalBus(a, 4, Sh7095BusCycleType.DataRead) : _external.Read32(a & C.PhysicalAddressMask);
+                    ? ReadPhysicalBus(a, 4, Sh7095BusCycleType.DataRead) : _external.Read32(a & Sh7095Constants.PhysicalAddressMask);
                 line = LoadCacheLine(a);
             }
             else TouchCacheLine(line);

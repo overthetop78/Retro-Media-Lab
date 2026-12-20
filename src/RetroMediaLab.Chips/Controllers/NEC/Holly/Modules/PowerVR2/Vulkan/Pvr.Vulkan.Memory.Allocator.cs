@@ -22,10 +22,9 @@ internal sealed unsafe partial class PvrVulkanMemoryAllocator
     private static readonly VmaDeviceMemoryCallbacks MemoryCallbacks = new(&OnAllocate, &OnFree);
 #endif
 
-    internal void Init(PhysicalDevice physicalDevice, Device device, Instance instance)
+    internal void Init(PvrVulkanContext context, PhysicalDevice physicalDevice, Device device, Instance instance)
     {
         Debug.Assert(_allocator == 0);
-        PvrVulkanContext context = PvrVulkanContext.Instance;
         VmaAllocatorCreateInfo createInfo = new()
         {
             Flags = VmaAllocatorCreateFlags.ExternallySynchronizedBit

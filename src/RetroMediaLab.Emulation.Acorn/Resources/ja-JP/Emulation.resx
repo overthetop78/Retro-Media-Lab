@@ -86,4 +86,5 @@
   <data name="Emulation.Acorn.Arm26.Execution"><value>実行モード</value></data>
   <data name="Emulation.Acorn.Arm26.Interpreter"><value>インタープリター</value></data>
   <data name="Emulation.Acorn.Arm26.Dynarec"><value>ネイティブ再コンパイラー（実験的）</value></data>
+  <data name="Emulation.Acorn.Coprocessor.Threading"><value>コプロセッサを別スレッドで実行</value></data>
 </root>

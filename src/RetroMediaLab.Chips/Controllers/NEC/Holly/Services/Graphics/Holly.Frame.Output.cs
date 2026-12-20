@@ -31,9 +31,17 @@ public readonly record struct PvrOpenGlFrameOffer(uint Texture, nint Fence, int 
 
 public sealed class PvrFrameOutput : IDisposable
 {
-    private bool _initialized;
+    private readonly PvrGraphicsModule _module;
+    private readonly PvrDisplaySettings _displaySettings = new();
 
-    public double VerticalRefreshRate => PvrScanGenerator.VerticalRefreshRate;
+    internal PvrFrameOutput(PvrGraphicsModule module) => _module = module;
+
+    private bool _initialized;
+    private PvrGraphicsContext? _graphicsContext;
+    private PvrVulkanContext? _vulkanContext;
+    private PvrRenderBackend? Renderer => _graphicsContext?.Renderer;
+
+    public double VerticalRefreshRate => _module.ScanGenerator.VerticalRefreshRate;
 
     public void Initialize(int width, int height) => Initialize(width, height, PvrFrameBackend.Direct3D11);
 
@@ -53,35 +61,38 @@ public sealed class PvrFrameOutput : IDisposable
         bool ready = false;
         try
         {
-            PvrRuntime.Display.Width = width;
-            PvrRuntime.Display.Height = height;
+            _displaySettings.Width = width;
+            _displaySettings.Height = height;
             switch (backend)
             {
                 case PvrFrameBackend.Direct3D11:
                 case PvrFrameBackend.Direct3D11Oit:
                     bool oit = backend == PvrFrameBackend.Direct3D11Oit;
-                    HollyChip.GraphicsRendererType = oit ? PvrRenderType.DirectX11Oit : PvrRenderType.DirectX11;
-                    PvrDx11Context.Create(window);
-                    PvrRenderer.Backend = oit ? PvrDx11OitRenderer.Create() : PvrDx11Renderer.Create();
+                    _module.RendererType = oit ? PvrRenderType.DirectX11Oit : PvrRenderType.DirectX11;
+                    PvrDx11Context dxContext = PvrDx11Context.Create(_module, _displaySettings, window);
+                    _graphicsContext = dxContext;
+                    _graphicsContext!.Renderer = _module.Renderer.Backend = oit ? PvrDx11OitRenderer.Create(dxContext) : PvrDx11Renderer.Create(dxContext);
                     break;
                 case PvrFrameBackend.OpenGl:
                 case PvrFrameBackend.OpenGlOit:
                     bool glOit = backend == PvrFrameBackend.OpenGlOit;
-                    HollyChip.GraphicsRendererType = glOit ? PvrRenderType.OpenGLOit : PvrRenderType.OpenGL;
-                    _ = new PvrGlGraphicsContext(window, 0, getOpenGlProcAddress!, static () => { }, static _ => { });
-                    PvrRenderer.Backend = glOit ? PvrGl4.CreateRenderer() : PvrGles.CreateRenderer();
+                    _module.RendererType = glOit ? PvrRenderType.OpenGLOit : PvrRenderType.OpenGL;
+                    PvrGlGraphicsContext glContext = new(_module, _displaySettings, window, 0, getOpenGlProcAddress!, static () => { }, static _ => { });
+                    _graphicsContext = glContext;
+                    _graphicsContext!.Renderer = _module.Renderer.Backend = glOit ? PvrGl4.CreateRenderer(glContext) : PvrGles.CreateRenderer(glContext);
                     break;
                 case PvrFrameBackend.Vulkan:
                 case PvrFrameBackend.VulkanOit:
                     bool vkOit = backend == PvrFrameBackend.VulkanOit;
-                    HollyChip.GraphicsRendererType = vkOit ? PvrRenderType.VulkanOit : PvrRenderType.Vulkan;
-                    PvrVulkanContext.Create(window, 0);
-                    if (vkOit && !PvrVulkanContext.Instance.HasPerPixel)
+                    _module.RendererType = vkOit ? PvrRenderType.VulkanOit : PvrRenderType.Vulkan;
+                    PvrVulkanContext vkContext = _vulkanContext = PvrVulkanContext.Create(_module, _displaySettings, window, 0);
+                    _graphicsContext = vkContext;
+                    if (vkOit && !vkContext.HasPerPixel)
                         throw new PvrRendererException("Vulkan OIT requires fragment stores and atomic operations.");
-                    PvrRenderer.Backend = vkOit ? PvrVulkanOitRenderer.Create() : PvrVulkanRenderer.Create();
+                    _graphicsContext!.Renderer = _module.Renderer.Backend = vkOit ? PvrVulkanOitRenderer.Create(vkContext) : PvrVulkanRenderer.Create(vkContext);
                     break;
             }
-            if (!PvrRenderer.Init())
+            if (!_module.Renderer.Init(_graphicsContext!))
                 throw new PvrRendererException($"{backend} initialization failed");
             _initialized = true;
             ready = true;
@@ -100,7 +111,7 @@ public sealed class PvrFrameOutput : IDisposable
         if (!_initialized)
             return false;
 
-        var renderer = PvrRenderer.Backend;
+        var renderer = Renderer;
         try
         {
             return renderer?.GetLastFrame(rgb, ref width, ref height) == true;
@@ -108,7 +119,7 @@ public sealed class PvrFrameOutput : IDisposable
         finally
         {
             if (renderer is PvrVulkanRenderer)
-                PvrVulkanContext.Instance.Present();
+                _vulkanContext!.Present();
         }
     }
 
@@ -116,7 +127,7 @@ public sealed class PvrFrameOutput : IDisposable
     public bool TryPresentSharedD3D11Frame(Func<nint, int, int, bool> present)
     {
         ArgumentNullException.ThrowIfNull(present);
-        return _initialized && PvrRenderer.Backend is PvrDx11Renderer renderer
+        return _initialized && Renderer is PvrDx11Renderer renderer
             && renderer.TryPresentSharedFrame(present);
     }
 
@@ -124,7 +135,7 @@ public sealed class PvrFrameOutput : IDisposable
     public bool TryPresentSharedD3D11Frame(Func<PvrD3D11FrameOffer, bool> present)
     {
         ArgumentNullException.ThrowIfNull(present);
-        return _initialized && PvrRenderer.Backend is PvrDx11Renderer renderer
+        return _initialized && Renderer is PvrDx11Renderer renderer
             && renderer.TryPresentSharedFrame(present);
     }
 
@@ -132,7 +143,7 @@ public sealed class PvrFrameOutput : IDisposable
     public bool TryPresentSharedOpenGlFrame(Func<uint, nint, int, int, bool> present)
     {
         ArgumentNullException.ThrowIfNull(present);
-        return _initialized && PvrRenderer.Backend is PvrOpenGlRenderer renderer
+        return _initialized && Renderer is PvrOpenGlRenderer renderer
             && renderer.TryPresentSharedFrame(present);
     }
 
@@ -140,25 +151,25 @@ public sealed class PvrFrameOutput : IDisposable
     public bool TryPresentSharedOpenGlFrame(Func<PvrOpenGlFrameOffer, bool> present)
     {
         ArgumentNullException.ThrowIfNull(present);
-        return _initialized && PvrRenderer.Backend is PvrOpenGlRenderer renderer
+        return _initialized && Renderer is PvrOpenGlRenderer renderer
             && renderer.TryPresentSharedFrame(present);
     }
 
     // Select before rendering so acquisition and presentation use the same path.
     public void PrepareSharedVulkanPresentation(bool available)
     {
-        if (_initialized && PvrRenderer.Backend is PvrVulkanRenderer)
-            PvrVulkanContext.Instance.PrepareSharedPresentation(available);
+        if (_initialized && Renderer is PvrVulkanRenderer)
+            _vulkanContext!.PrepareSharedPresentation(available);
     }
 
     // True means the consumer has queued the ready wait and will signal Released after returning ownership.
     public bool TryPresentSharedVulkanFrame(Func<PvrVulkanFrameOffer, bool> present)
     {
         ArgumentNullException.ThrowIfNull(present);
-        if (!_initialized || PvrRenderer.Backend is not PvrVulkanRenderer)
+        if (!_initialized || Renderer is not PvrVulkanRenderer)
             return false;
 
-        var context = PvrVulkanContext.Instance;
+        var context = _vulkanContext!;
         if (!context.TryPresentSharedFrame(present))
             return false;
         context.Present();
@@ -170,13 +181,13 @@ public sealed class PvrFrameOutput : IDisposable
     // The provider owns the array; only Width * Height * sizeof(uint) bytes are written.
     public byte[]? ReadVideoFrame(out int width, out int height, Func<int, byte[]>? getDestination)
     {
-        if (_initialized && PvrRenderer.Backend is PvrDx11Renderer renderer)
+        if (_initialized && Renderer is PvrDx11Renderer renderer)
             return renderer.ReadVideoFrame(out width, out height, getDestination);
-        if (_initialized && PvrRenderer.Backend is PvrOpenGlRenderer openGl)
+        if (_initialized && Renderer is PvrOpenGlRenderer openGl)
             return openGl.ReadVideoFrame(out width, out height, getDestination);
-        if (_initialized && PvrRenderer.Backend is PvrVulkanRenderer)
+        if (_initialized && Renderer is PvrVulkanRenderer)
         {
-            var context = PvrVulkanContext.Instance;
+            var context = _vulkanContext!;
             try
             {
                 return context.ReadVideoFrame(out width, out height, getDestination);
@@ -198,15 +209,15 @@ public sealed class PvrFrameOutput : IDisposable
         ReadQueuedVideoFrame(requestedSequence, requestedTimestamp, out pixels, out width, out height,
             out sequence, out timestamp, getDestination) != PvrFrameReadbackStatus.Unsupported;
 
-    public int PendingReadbackFrames => !_initialized ? 0 : PvrRenderer.Backend switch
+    public int PendingReadbackFrames => !_initialized ? 0 : Renderer switch
     {
         PvrOpenGlRenderer gl => gl.PendingFrameReadbacks,
         PvrDx11Renderer dx => dx.PendingFrameReadbacks,
-        PvrVulkanRenderer => PvrVulkanContext.Instance.PendingFrameReadbacks,
+        PvrVulkanRenderer => _vulkanContext!.PendingFrameReadbacks,
         _ => 0
     };
     public long RecoveredReadbackFrames { get; private set; }
-    public int? PendingOpenGlReadbackFrames => _initialized && PvrRenderer.Backend is PvrOpenGlRenderer gl
+    public int? PendingOpenGlReadbackFrames => _initialized && Renderer is PvrOpenGlRenderer gl
         ? gl.PendingFrameReadbacks : null;
 
     public long RejectedReadbackRequests { get; private set; }
@@ -220,9 +231,9 @@ public sealed class PvrFrameOutput : IDisposable
         width = height = 0;
         sequence = 0;
         timestamp = default;
-        if (_initialized && PvrRenderer.Backend is PvrVulkanRenderer)
+        if (_initialized && Renderer is PvrVulkanRenderer)
         {
-            var context = PvrVulkanContext.Instance;
+            var context = _vulkanContext!;
             try
             {
                 pixels = context.ReadQueuedVideoFrame(out width, out height, out sequence, out timestamp, getDestination);
@@ -234,7 +245,7 @@ public sealed class PvrFrameOutput : IDisposable
             }
             finally { context.Present(); }
         }
-        if (_initialized && PvrRenderer.Backend is PvrOpenGlRenderer openGl && openGl.SupportsQueuedReadback)
+        if (_initialized && Renderer is PvrOpenGlRenderer openGl && openGl.SupportsQueuedReadback)
         {
             pixels = openGl.ReadQueuedVideoFrame(out width, out height, out sequence, out timestamp, getDestination);
             bool glBackpressured = pixels is null && openGl.IsFrameReadbackQueueFull;
@@ -243,7 +254,7 @@ public sealed class PvrFrameOutput : IDisposable
                     getDestination, wait: true);
             return ReadbackStatus(openGl.EnqueueFrameReadback(requestedSequence, requestedTimestamp), pixels, glBackpressured);
         }
-        if (!_initialized || PvrRenderer.Backend is not PvrDx11Renderer renderer)
+        if (!_initialized || Renderer is not PvrDx11Renderer renderer)
             return PvrFrameReadbackStatus.Unsupported;
         pixels = renderer.ReadQueuedVideoFrame(out width, out height, out sequence, out timestamp, getDestination);
         bool backpressured = pixels is null && renderer.IsFrameReadbackQueueFull;
@@ -272,12 +283,12 @@ public sealed class PvrFrameOutput : IDisposable
 
     public void InvalidateFrameReadbacks()
     {
-        if (_initialized && PvrRenderer.Backend is PvrDx11Renderer renderer)
+        if (_initialized && Renderer is PvrDx11Renderer renderer)
             renderer.InvalidateFrameReadbacks();
-        else if (_initialized && PvrRenderer.Backend is PvrOpenGlRenderer openGl)
+        else if (_initialized && Renderer is PvrOpenGlRenderer openGl)
             openGl.InvalidateFrameReadbacks();
-        else if (_initialized && PvrRenderer.Backend is PvrVulkanRenderer)
-            PvrVulkanContext.Instance.InvalidateFrameReadbacks();
+        else if (_initialized && Renderer is PvrVulkanRenderer)
+            _vulkanContext!.InvalidateFrameReadbacks();
     }
 
     public void Dispose()
@@ -288,15 +299,27 @@ public sealed class PvrFrameOutput : IDisposable
         ReleaseRenderer();
     }
 
-    private static void ReleaseRenderer()
+    private void ReleaseRenderer()
     {
         try
         {
-            PvrRenderer.Term();
+            _module.Renderer.Term(Renderer);
         }
         finally
         {
-            PvrGraphicsContext.Term();
+            try
+            {
+                if (_graphicsContext is { } context)
+                {
+                    context.Renderer = null;
+                    context.Dispose();
+                }
+            }
+            finally
+            {
+                _vulkanContext = null;
+                _graphicsContext = null;
+            }
         }
     }
 }

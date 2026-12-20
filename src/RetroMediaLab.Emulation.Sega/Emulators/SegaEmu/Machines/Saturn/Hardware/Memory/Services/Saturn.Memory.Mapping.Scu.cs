@@ -16,7 +16,9 @@ public sealed partial class SaturnMemory
                     case 0x05E80000 >> 19: return peripherals.Vdp2.DmaRam[(int)(address & 0x7FFFF)..];
                     default: return default;
                 }
-            case 0x22: return peripherals.SoundChip is { } sound ? sound.DmaSoundRam[(int)(address & 0x7FFFF)..] : default;
+            case 0x22:
+                peripherals.SynchronizeSound?.Invoke();
+                return peripherals.SoundChip is { } sound ? sound.DmaSoundRam[(int)(address & 0x7FFFF)..] : default;
             case 0x23: return peripherals.Vdp2.DmaColorRam[(int)(address & 0xFFF)..];
             case 0x24:
                 if (page == (0x00200000 >> 19))

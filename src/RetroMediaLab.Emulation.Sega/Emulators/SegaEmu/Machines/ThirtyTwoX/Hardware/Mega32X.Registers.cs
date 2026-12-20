@@ -5,7 +5,7 @@ internal sealed partial class Mega32X
     private long PwmTimestamp(int cpu)
     {
         if (cpu < 0) return (long)_mainCycles() * 3;
-        long time = checked((long)_cpuOriginMaster * 3 + (long)_cpus[cpu]!.Cpu.Cycles * 7 - (long)_epoch * 3);
+        long time = checked((long)_cpuOriginMaster * 3 + (long)_cpus[cpu]!.Cycles * 7 - (long)_epoch * 3);
         return Math.Max(0, time);
     }
     private ushort ReadRegisters(int offset, int cpu)

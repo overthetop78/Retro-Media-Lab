@@ -14,14 +14,17 @@ internal interface IPvrElan
     void Deserialize(BinaryReader reader, int version, bool rollback);
 }
 
-internal static unsafe class PvrElan
+internal sealed unsafe class PvrElan
 {
-    internal static IPvrElan? Device { get; set; }
-    internal static byte* Ram { get; set; }
+    private readonly PvrGraphicsModule _module;
+    internal PvrElan(PvrGraphicsModule module) => _module = module;
 
-    internal static uint RamSize => global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsIsNaomi2 ? 32u * 1024 * 1024 : 0;
+    internal IPvrElan? Device { get; set; }
+    internal byte* Ram { get; set; }
 
-    internal static IPvrElan? ForPlatform => global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsIsNaomi2
+    internal uint RamSize => _module.IsGeometryEnabled ? 32u * 1024 * 1024 : 0;
+
+    internal IPvrElan? ForPlatform => _module.IsGeometryEnabled
         ? Device ?? throw new NotSupportedException(HollyGraphicsConstants.UnsupportedGeometryPlatform)
         : null;
 }

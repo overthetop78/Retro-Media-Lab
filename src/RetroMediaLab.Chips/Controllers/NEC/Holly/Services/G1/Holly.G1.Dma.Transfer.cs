@@ -3,7 +3,7 @@ using static RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.Holly;
 
-public sealed unsafe partial class HollyG1Port
+internal sealed unsafe partial class HollyG1Port
 {
     internal bool FastLoad { get; set; }
     private uint TransferLength => _holly.SB_GDLEN == 0 ? MaximumDmaLength

@@ -11,6 +11,7 @@ public interface IHollyHost : IHollyMemory, IHollyInterrupt, IHollyClock
     void ResetSystemPorts(bool hard);
     void TerminateSystemPorts();
     void BindSoundInterrupt(Action<bool>? callback);
-    void BindExternalInterrupts(Action<HollyInterruptId, bool, bool>? callback, Action? inputLatch, Action? vblankOut);
+    void BindExternalInterrupts(Action<HollyInterruptId, bool, bool>? callback);
+    void NotifyGraphicsVblank();
     void SynchronizeExternalInterrupts();
 }

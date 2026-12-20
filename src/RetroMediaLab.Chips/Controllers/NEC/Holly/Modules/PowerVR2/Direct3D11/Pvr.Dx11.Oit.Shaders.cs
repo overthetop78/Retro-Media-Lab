@@ -771,7 +771,7 @@ void main(in MVPixel inpix)
         ModifierVolume
     }
 
-    private static readonly ShaderMacro[] VertexMacros =
+    private readonly ShaderMacro[] VertexMacros =
     [
         new("pp_Gouraud", "1"),
         new("pp_TwoVolumes", "0"),
@@ -801,7 +801,7 @@ void main(in MVPixel inpix)
         Pass
     }
 
-    private static readonly ShaderMacro[] PixelMacros =
+    private readonly ShaderMacro[] PixelMacros =
     [
         new("pp_Gouraud", "1"),
         new("pp_TwoVolumes", "0"),
@@ -825,7 +825,7 @@ void main(in MVPixel inpix)
         bool offset, uint fogCtrl, bool bumpMap, bool fogClamping,
         int palette, bool gouraud, bool alphaTest, bool clipInside, bool twoVolumes, Pass pass)
     {
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !Module.IsGeometryEnabled && Module.NativeDepthInterpolation;
         uint hash = (texture ? 1u : 0u)
             | ((useAlpha ? 1u : 0u) << 1)
             | ((ignoreTexA ? 1u : 0u) << 2)
@@ -844,9 +844,9 @@ void main(in MVPixel inpix)
         _shaders.TryGetValue(hash, out ID3D11PixelShader? shader);
         if (shader == null)
         {
-            PvrRuntime.Verify(shadInstr < MacroValues.Length);
-            PvrRuntime.Verify(fogCtrl < MacroValues.Length);
-            PvrRuntime.Verify((int)pass < MacroValues.Length);
+            Module.Verify(shadInstr < MacroValues.Length);
+            Module.Verify(fogCtrl < MacroValues.Length);
+            Module.Verify((int)pass < MacroValues.Length);
             PixelMacros[(int)PixelMacro.Gouraud].Definition = MacroValues[gouraud ? 1 : 0];
             PixelMacros[(int)PixelMacro.Texture].Definition = MacroValues[texture ? 1 : 0];
             PixelMacros[(int)PixelMacro.UseAlpha].Definition = MacroValues[useAlpha ? 1 : 0];
@@ -863,14 +863,14 @@ void main(in MVPixel inpix)
             PixelMacros[(int)PixelMacro.DivPosZ].Definition = MacroValues[divPosZ ? 1 : 0];
             PixelMacros[(int)PixelMacro.Pass].Definition = MacroValues[(int)pass];
             _shaders[hash] = shader = CompilePS(PixelShader, "main", PixelMacros);
-            PvrRuntime.Verify(shader != null);
+            Module.Verify(shader != null);
         }
         return shader;
     }
 
     internal ID3D11VertexShader? GetVertexShader(bool gouraud, bool naomi2, bool positionOnly, bool lightOn, bool twoVolumes = true)
     {
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !Module.IsGeometryEnabled && Module.NativeDepthInterpolation;
         uint hash = (gouraud ? 1u : 0u)
             | ((naomi2 ? 1u : 0u) << 1)
             | ((positionOnly ? 1u : 0u) << 2)
@@ -905,7 +905,7 @@ void main(in MVPixel inpix)
 
     internal ID3D11VertexShader? GetMVVertexShader(bool naomi2)
     {
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !Module.IsGeometryEnabled && Module.NativeDepthInterpolation;
         ref ID3D11VertexShader? shader = ref _modVolVertexShaders[(naomi2 ? 1 : 0) | ((divPosZ ? 1 : 0) << 1)];
         if (shader == null)
         {
@@ -929,7 +929,7 @@ void main(in MVPixel inpix)
 
     internal ID3D11PixelShader? GetModVolShader()
     {
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !Module.IsGeometryEnabled && Module.NativeDepthInterpolation;
         ref ID3D11PixelShader? shader = ref _modVolShaders[divPosZ ? 1 : 0];
         if (shader == null)
         {
@@ -941,7 +941,7 @@ void main(in MVPixel inpix)
 
     private void CheckMaxLayers()
     {
-        int layers = Math.Clamp(HollyChip.GraphicsPerPixelLayers, 1, 256);
+        int layers = Math.Clamp(Module.PerPixelLayers, 1, 256);
         if (_maxLayers != layers)
         {
             ReleaseShaders(_finalShaders);
@@ -978,7 +978,7 @@ void main(in MVPixel inpix)
     internal ID3D11PixelShader? GetTrModVolShader(int type)
     {
         CheckMaxLayers();
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !Module.IsGeometryEnabled && Module.NativeDepthInterpolation;
         ref ID3D11PixelShader? shader = ref _trModVolShaders[type | ((divPosZ ? 1 : 0) << 3)];
         if (shader == null)
         {
@@ -1056,11 +1056,11 @@ void main(in MVPixel inpix)
     }
 
 
-    internal void Init(ID3D11Device device, PvrDx11ShaderCompiler d3dCompile)
+    internal void Init(ID3D11Device device, PvrDx11ShaderCompiler d3dCompile, bool hasShaderCache)
     {
         _device = device;
         _d3dCompile = d3dCompile;
-        EnableCache(!PvrDx11Context.Instance.HasShaderCache());
+        EnableCache(!hasShaderCache);
         LoadCache(CacheFile);
     }
 

@@ -3830,4 +3830,6 @@
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.mame (ym2612)"><value>MAME (YM2612)</value></data>
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.nuked (ym2612)"><value>营养( N)YM2612)</value></data>
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.nuked (ym3438)"><value>营养( N)YM3438)</value></data>
+  <data name="Emulation.Option.segaemu.CpuMultithreading"><value>并行运行处理器</value></data>
+  <data name="Emulation.Option.segaemu.MegaCdSubCpuThread"><value>在独立线程中运行辅助处理器</value></data>
 </root>

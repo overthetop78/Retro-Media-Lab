@@ -6,77 +6,77 @@ internal static partial class PvrCore
 {
     private const int SaveVersion29 = 824;
 
-    internal static partial void Reset(bool hard)
+    internal static partial void Reset(PvrYuvDecoder yuv, bool hard)
     {
-        PvrRegisters.Reset(hard);
-        PvrScanGenerator.Reset(hard);
+        yuv.Module.Registers.Reset(hard);
+        yuv.Module.ScanGenerator.Reset(hard);
         if (hard)
-            PvrRenderer.Reset();
-        PowerVr2Ta.TerminateContexts();
-        PvrElan.ForPlatform?.Reset(hard);
+            yuv.Module.Renderer.Reset();
+        yuv.Module.Contexts.TerminateContexts();
+        yuv.Module.Geometry.ForPlatform?.Reset(hard);
         if (hard)
         {
-            PowerVr2Ta.ParseReset();
-            PvrMemory.YuvReset();
-            PowerVr2Ta.TaRenderPass = 0;
+            yuv.Module.Parser.ParseReset();
+            yuv.Reset();
+            yuv.Module.Contexts.RenderPass = 0;
         }
     }
 
-    internal static partial void Init()
+    internal static partial void Init(PvrGraphicsModule module)
     {
-        PvrScanGenerator.Init();
-        PvrElan.ForPlatform?.Init();
+        module.ScanGenerator.Init();
+        module.Geometry.ForPlatform?.Init();
     }
 
-    internal static partial void Term()
+    internal static partial void Term(PvrGraphicsModule module)
     {
-        PowerVr2Ta.TerminateContexts();
-        PvrScanGenerator.Term();
-        PvrElan.Device?.Term();
+        module.Contexts.TerminateContexts();
+        module.ScanGenerator.Term();
+        module.Geometry.Device?.Term();
     }
 
-    internal static partial void Serialize(BinaryWriter writer, bool rollback, bool dryRun)
+    internal static partial void Serialize(PvrYuvDecoder yuv, BinaryWriter writer, bool rollback, bool dryRun)
     {
-        PvrMemory.YuvSerialize(writer);
+        yuv.Serialize(writer);
 
-        writer.Write(PvrRegisters.RegisterBytes);
+        writer.Write(yuv.Module.Registers.RegisterBytes);
 
-        PvrScanGenerator.Serialize(writer);
-        PvrRenderer.Serialize(writer);
+        yuv.Module.ScanGenerator.Serialize(writer);
+        yuv.Module.Renderer.Serialize(writer);
 
-        writer.Write(PowerVr2Ta.TaFsm[2048]);
-        writer.Write(PowerVr2Ta.TaFsmCurrentList);
-        writer.Write(PowerVr2Ta.TaRenderPass);
+        writer.Write(yuv.Module.Contexts.CurrentState);
+        writer.Write(yuv.Module.Contexts.CurrentList);
+        writer.Write(yuv.Module.Contexts.RenderPass);
 
-        PowerVr2Ta.SerializeTaContext(writer, dryRun);
+        yuv.Module.Contexts.SerializeTaContext(writer, dryRun);
 
         if (!rollback)
-            PvrMemory.Vram.Serialize(writer);
-        PvrElan.ForPlatform?.Serialize(writer, rollback);
+            yuv.Module.VideoRam.Serialize(writer);
+        yuv.Module.Geometry.ForPlatform?.Serialize(writer, rollback);
     }
 
-    internal static partial void Deserialize(BinaryReader reader, int version, bool rollback)
+    internal static partial void Deserialize(PvrYuvDecoder yuv, BinaryReader reader, int version, bool rollback)
     {
-        PvrMemory.YuvDeserialize(reader);
+        yuv.Deserialize(reader);
 
-        reader.BaseStream.ReadExactly(PvrRegisters.RegisterBytes);
-        PvrRenderer.UpdateFogTable();
+        reader.BaseStream.ReadExactly(yuv.Module.Registers.RegisterBytes);
+        yuv.Module.Renderer.UpdateFogTable();
 
-        PvrScanGenerator.Deserialize(reader, version);
+        yuv.Module.ScanGenerator.Deserialize(reader, version);
 
-        PvrRenderer.Deserialize(reader, version);
+        yuv.Module.Renderer.Deserialize(reader, version);
 
-        PowerVr2Ta.TaFsm[2048] = reader.ReadByte();
-        PowerVr2Ta.TaFsmCurrentList = reader.ReadUInt32();
+        yuv.Module.Contexts.CurrentState = reader.ReadByte();
+        yuv.Module.Contexts.CurrentList = reader.ReadUInt32();
         if (version >= SaveVersion29)
-            PowerVr2Ta.TaRenderPass = reader.ReadUInt32();
+            yuv.Module.Contexts.RenderPass = reader.ReadUInt32();
         else
-            PowerVr2Ta.TaRenderPass = 0;
-        PowerVr2Ta.DeserializeTaContext(reader, version);
+            yuv.Module.Contexts.RenderPass = 0;
+        yuv.Module.Contexts.DeserializeTaContext(reader, version);
 
         if (!rollback)
-            PvrMemory.Vram.Deserialize(reader);
-        PvrElan.ForPlatform?.Deserialize(reader, version, rollback);
-        PvrRegisters.PalNeedsUpdate = true;
+            yuv.Module.VideoRam.Deserialize(reader);
+        yuv.Module.Geometry.ForPlatform?.Deserialize(reader, version, rollback);
+        yuv.Module.Registers.PalNeedsUpdate = true;
     }
 }

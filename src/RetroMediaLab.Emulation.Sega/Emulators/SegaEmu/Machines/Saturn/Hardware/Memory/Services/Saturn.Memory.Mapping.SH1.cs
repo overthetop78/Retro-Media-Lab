@@ -10,7 +10,21 @@ using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 public sealed partial class SaturnMemory
 {
-    public ISh7034 CreateSh7034(SaturnYgrBus ygr, Action<int, int> interrupt) => new Sh7034<Sh1ExternalBus>(new(this, ygr), ygr.Chip.DreqAsserted, ClearSh1Dram, interrupt);
+    public ISh7034 CreateSh7034(SaturnYgrBus ygr) => new Sh7034<Sh1ExternalBus>(new(this, ygr), ygr.Chip.DreqAsserted, ClearSh1Dram);
+
+    private Func<uint, ushort>[] CreateSh1FetchList()
+    {
+        var fetch = new Func<uint, ushort>[byte.MaxValue + 1];
+        for (int page = 0; page < fetch.Length; page++)
+            fetch[page] = page switch
+            {
+                0x00 => address => ReadWordWordSwapped(Sh1Rom, address & 0xFFFF),
+                0x90 => address => ReadWordWordSwapped(Sh1Dram, address & 0x7FFFF),
+                0xF0 => address => ReadWordWordSwapped(Sh1MpegRom, address & 0x7FFF),
+                _ => static _ => 0xFFFF
+            };
+        return fetch;
+    }
     public void ClearSh1Dram() => Sh1Dram.Clear();
     private readonly struct Sh1ExternalBus(SaturnMemory memory, SaturnYgrBus ygr) : ISh2Bus
     {

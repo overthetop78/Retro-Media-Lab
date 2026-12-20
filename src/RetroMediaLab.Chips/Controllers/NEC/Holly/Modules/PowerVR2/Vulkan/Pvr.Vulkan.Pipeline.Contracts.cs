@@ -10,13 +10,15 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Vulkan;
 
 internal sealed unsafe class PvrVulkanDescriptorSetManager
 {
-    internal void Init(PvrVulkanSamplerManager samplerManager, PipelineLayout pipelineLayout,
+    internal void Init(PvrVulkanContext context, PvrVulkanSamplerManager samplerManager, PipelineLayout pipelineLayout,
         DescriptorSetLayout perFrameLayout, DescriptorSetLayout perPolyLayout)
     {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
         _samplerManager = samplerManager;
         _pipelineLayout = pipelineLayout;
-        _perFrameAlloc.SetLayout(perFrameLayout);
-        _perPolyAlloc.SetLayout(perPolyLayout);
+        _perFrameAlloc.SetLayout(context, perFrameLayout);
+        _perPolyAlloc.SetLayout(context, perPolyLayout);
     }
 
     internal void UpdateUniforms(Buffer buffer, uint vertexUniformOffset, uint fragmentUniformOffset,
@@ -127,7 +129,8 @@ internal sealed unsafe class PvrVulkanDescriptorSetManager
         }
     }
 
-    private static PvrVulkanContext GetContext() => PvrVulkanContext.Instance;
+    private PvrVulkanContext? _context;
+    private PvrVulkanContext GetContext() => _context!;
     private PipelineLayout _pipelineLayout;
     private readonly PvrVulkanDescriptorSets _perFrameAlloc = new();
     private readonly PvrVulkanDescriptorSets _perPolyAlloc = new();
@@ -138,6 +141,14 @@ internal sealed unsafe class PvrVulkanDescriptorSetManager
 
 internal unsafe partial class PvrVulkanPipelineManager : IDisposable
 {
+    private readonly PvrVulkanContext _context;
+
+    internal PvrVulkanPipelineManager(PvrVulkanContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
+
     internal void Init(PvrVulkanShaders shaderManager, VkRenderPass renderPass)
     {
         ShaderManager = shaderManager;
@@ -216,30 +227,30 @@ internal unsafe partial class PvrVulkanPipelineManager : IDisposable
     internal DescriptorSetLayout GetPerPolyDSLayout() => _perPolyLayout!.Handle;
     internal VkRenderPass GetRenderPass() => _renderPass;
 
-    private static ulong Hash(uint listType, bool sortTriangles, in PolyParam poly, int gpuPalette, bool dithering)
+    private ulong Hash(uint listType, bool sortTriangles, in PolyParam poly, int gpuPalette, bool dithering)
     {
         ulong hash = poly.Pcw.Gouraud | (poly.Pcw.Offset << 1) | (poly.Pcw.Texture << 2) | (poly.Pcw.Shadow << 3)
             | (((poly.TileClip >> 28) == 3 ? 1u : 0u) << 4);
         hash |= (listType >> 1) << 5;
         bool ignoreTexAlpha = poly.Tsp.IgnoreTexA != 0 || poly.Tcw.PixelFmt == (uint)PixelFormat.Pixel565;
         hash |= (poly.Tsp.ShadInstr << 7) | ((ignoreTexAlpha ? 1u : 0u) << 9) | (poly.Tsp.UseAlpha << 10)
-            | (poly.Tsp.ColorClamp << 11) | ((HollyChip.GraphicsFog ? poly.Tsp.FogCtrl : 2u) << 12)
+            | (poly.Tsp.ColorClamp << 11) | ((GetContext().Module.Fog ? poly.Tsp.FogCtrl : 2u) << 12)
             | (poly.Tsp.SrcInstr << 14) | (poly.Tsp.DstInstr << 17);
         hash |= (poly.Isp.ZWriteDis << 20) | (poly.Isp.CullMode << 21) | (poly.Isp.DepthMode << 23);
         hash |= ((sortTriangles ? 1ul : 0ul) << 26) | ((ulong)gpuPalette << 27) | ((poly.IsNaomi2() ? 1ul : 0ul) << 29);
-        hash |= (!HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation ? 1ul : 0ul) << 30;
+        hash |= (!GetContext().Module.IsGeometryEnabled && GetContext().Module.NativeDepthInterpolation ? 1ul : 0ul) << 30;
         hash |= (poly.Tcw.PixelFmt == (uint)PixelFormat.PixelBumpMap ? 1ul : 0ul) << 31;
         hash |= (dithering ? 1ul : 0ul) << 32;
         return hash;
     }
 
-    private static uint Hash(PvrVulkanModVolMode mode, int cullMode, bool naomi2) =>
+    private uint Hash(PvrVulkanModVolMode mode, int cullMode, bool naomi2) =>
         ((uint)mode << 2) | (uint)cullMode | ((naomi2 ? 1u : 0u) << 5)
-        | ((!HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation ? 1u : 0u) << 6);
+        | ((!GetContext().Module.IsGeometryEnabled && GetContext().Module.NativeDepthInterpolation ? 1u : 0u) << 6);
 
-    private static uint Hash(int cullMode, bool naomi2) =>
+    private uint Hash(int cullMode, bool naomi2) =>
         (uint)cullMode | ((naomi2 ? 1u : 0u) << 2)
-        | ((!HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation ? 1u : 0u) << 3);
+        | ((!GetContext().Module.IsGeometryEnabled && GetContext().Module.NativeDepthInterpolation ? 1u : 0u) << 3);
 
     private static ReadOnlySpan<VertexInputAttributeDescription> GetMainVertexInputStateCreateInfo(bool full = true, bool naomi2 = false)
     {
@@ -275,7 +286,7 @@ internal unsafe partial class PvrVulkanPipelineManager : IDisposable
     private PvrVulkanOwned<DescriptorSetLayout>? _perFrameLayout;
     private PvrVulkanOwned<DescriptorSetLayout>? _perPolyLayout;
 
-    protected static PvrVulkanContext GetContext() => PvrVulkanContext.Instance;
+    protected PvrVulkanContext GetContext() => _context;
     private VkRenderPass _renderPass;
     protected PvrVulkanShaders? ShaderManager;
 
@@ -328,9 +339,11 @@ internal unsafe partial class PvrVulkanPipelineManager : IDisposable
 
 internal sealed unsafe class PvrVulkanRttPipelineManager : PvrVulkanPipelineManager
 {
+    internal PvrVulkanRttPipelineManager(PvrVulkanContext context) : base(context) { }
+
     internal void Init(PvrVulkanShaders shaderManager)
     {
-        _renderToTextureBuffer = HollyChip.GraphicsRenderToTextureBuffer;
+        _renderToTextureBuffer = GetContext().Module.RenderToTextureBuffer;
         AttachmentDescription* attachments = stackalloc AttachmentDescription[2]
         {
             new(0, Format.R8G8B8A8Unorm, SampleCountFlags.Count1Bit,
@@ -378,7 +391,7 @@ internal sealed unsafe class PvrVulkanRttPipelineManager : PvrVulkanPipelineMana
 
     internal void CheckSettingsChange()
     {
-        if (_renderToTextureBuffer != HollyChip.GraphicsRenderToTextureBuffer)
+        if (_renderToTextureBuffer != GetContext().Module.RenderToTextureBuffer)
             Init(ShaderManager!);
     }
 

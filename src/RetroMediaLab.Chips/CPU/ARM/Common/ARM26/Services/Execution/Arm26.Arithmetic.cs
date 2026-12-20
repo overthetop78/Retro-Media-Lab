@@ -1,6 +1,6 @@
 using System.Numerics;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -13,31 +13,31 @@ public sealed partial class CpuArm26
             if (!immediate || type == ArmShiftType.LogicalLeft) return value;
             if (type == ArmShiftType.RotateRight)
             {
-                var result = (value >> 1) | (carry ? C.Negative : 0);
+                var result = (value >> 1) | (carry ? Arm26Constants.Negative : 0);
                 carry = (value & 1) != 0;
                 return result;
             }
-            amount = C.WordBits;
+            amount = Arm26Constants.WordBits;
         }
         switch (type)
         {
             case ArmShiftType.LogicalLeft:
-                carry = amount <= C.WordBits && ((value >> (C.WordBits - amount)) & 1) != 0;
-                return amount >= C.WordBits ? 0 : value << amount;
+                carry = amount <= Arm26Constants.WordBits && ((value >> (Arm26Constants.WordBits - amount)) & 1) != 0;
+                return amount >= Arm26Constants.WordBits ? 0 : value << amount;
             case ArmShiftType.LogicalRight:
-                carry = amount <= C.WordBits && ((value >> (amount - 1)) & 1) != 0;
-                return amount >= C.WordBits ? 0 : value >> amount;
+                carry = amount <= Arm26Constants.WordBits && ((value >> (amount - 1)) & 1) != 0;
+                return amount >= Arm26Constants.WordBits ? 0 : value >> amount;
             case ArmShiftType.ArithmeticRight:
-                if (amount >= C.WordBits)
+                if (amount >= Arm26Constants.WordBits)
                 {
-                    carry = (value & C.Negative) != 0;
+                    carry = (value & Arm26Constants.Negative) != 0;
                     return carry ? uint.MaxValue : 0;
                 }
                 carry = ((value >> (amount - 1)) & 1) != 0;
                 return (uint)((int)value >> amount);
             default:
                 var rotated = BitOperations.RotateRight(value, amount);
-                carry = (rotated & C.Negative) != 0;
+                carry = (rotated & Arm26Constants.Negative) != 0;
                 return rotated;
         }
     }
@@ -47,7 +47,7 @@ public sealed partial class CpuArm26
         var sum = (ulong)left + right + (carryIn ? 1UL : 0UL);
         var result = (uint)sum;
         carry = sum > uint.MaxValue;
-        overflow = (~(left ^ right) & (left ^ result) & C.Negative) != 0;
+        overflow = (~(left ^ right) & (left ^ result) & Arm26Constants.Negative) != 0;
         return result;
     }
 }

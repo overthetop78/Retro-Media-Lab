@@ -17,3 +17,30 @@ Six passages termines sans erreur : recapture, medias et empreintes initiales CP
 Pistes : granularite M68000 par corps, helpers de bus et synchronisations ; profilage cible avant toute optimisation. En Release, 24 629 914 entrees secondaires et 16 142 633 principales pour 1 341 trames. Ce ne sont pas des nombres de callbacks. Aucune erreur observee ne justifie de modifier le MCE, le CDC ou le lecteur.
 
 Limites : charge hote non maitrisee ; durees reelles identiques produisant des progres invites differents. Ecart DebugOptimized/Release interpreteur non attribue causalement. L identite du point de depart ne valide pas toute la trajectoire native ni une charge identique pendant 30 s. Aucune optimisation appliquee et builds conserves.
+
+
+## Correction faite : pourquoi SubCycles se référence-t-il lui-même ?
+
+Les deux déclarations ci-dessous sont présentes dans les sources de HEAD avant cette correction. Elles appartiennent à la même classe partielle Scd : l'une se référence elle-même et l'autre est le port réel du CPU secondaire. La correction conserve une seule propriété publique, reliée à ce CPU. Aucune compilation ou exécution effectuée pour cette correction source.
+
+Fichier : `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/MegaCd/Hardware/Scd.cs`.
+
+Code supprimé :
+
+```csharp
+public int SubCycles { get => SubCycles; set => SubCycles = value; }
+```
+
+Fichier : `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/MegaCd/Hardware/Scd.Cpu.Ports.cs`.
+
+Avant :
+
+```csharp
+private int SubCycles { get => _cpu.Cycles; set => _cpu.Cycles = value; }
+```
+
+Après :
+
+```csharp
+public int SubCycles { get => _cpu.Cycles; set => _cpu.Cycles = value; }
+```

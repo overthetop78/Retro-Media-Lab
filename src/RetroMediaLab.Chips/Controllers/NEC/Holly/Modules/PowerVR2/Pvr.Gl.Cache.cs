@@ -345,5 +345,4 @@ internal sealed unsafe class PvrGlCache
     private readonly Dictionary<uint, TextureParameters> _textureParams = [];
     private bool _disableCache;
 
-    internal static readonly PvrGlCache Instance = new();
 }

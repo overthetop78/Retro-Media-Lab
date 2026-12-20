@@ -4,12 +4,14 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Vulkan;
 
 internal sealed unsafe partial class PvrVulkanBuffer
 {
-    internal PvrVulkanBuffer(ulong size, BufferUsageFlags usage,
+    private readonly PvrGraphicsModule _module;
+    internal PvrVulkanBuffer(PvrVulkanContext context, ulong size, BufferUsageFlags usage,
         MemoryPropertyFlags properties = MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit)
     {
+        ArgumentNullException.ThrowIfNull(context);
+        _module = context.Module;
         BufferSize = size;
         _usage = usage;
-        PvrVulkanContext context = PvrVulkanContext.Instance;
         _buffer = context.GetDevice().CreateBufferUnique(new BufferCreateInfo
         {
             SType = StructureType.BufferCreateInfo,
@@ -53,9 +55,10 @@ internal sealed unsafe partial class PvrVulkanBuffer
 
 internal sealed unsafe partial class PvrVulkanBufferPacker
 {
-    internal PvrVulkanBufferPacker()
+    internal PvrVulkanBufferPacker(PvrVulkanContext context)
     {
-        _uniformAlignment = PvrVulkanContext.Instance.GetUniformBufferAlignment();
-        _storageAlignment = PvrVulkanContext.Instance.GetStorageBufferAlignment();
+        ArgumentNullException.ThrowIfNull(context);
+        _uniformAlignment = context.GetUniformBufferAlignment();
+        _storageAlignment = context.GetStorageBufferAlignment();
     }
 }

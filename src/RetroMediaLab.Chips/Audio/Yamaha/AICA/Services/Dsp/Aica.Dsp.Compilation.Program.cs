@@ -3,7 +3,7 @@ using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-internal static unsafe partial class AicaDsp
+internal sealed unsafe partial class AicaDsp
 {
     private sealed class PortableEmitter
     {
@@ -65,6 +65,7 @@ internal static unsafe partial class AicaDsp
                 word ? sizeof(ushort) : sizeof(uint), false, false, ReadService(space), WriteService(space));
         private Dynarec.Value Read(PortableSpace space, Dynarec.Value address, bool word = false)
         {
+            address = Unary(Dynarec.IrOp.ZeroExtend, address, Dynarec.DataType.I64);
             int before = Snapshot(false), after = Snapshot(true);
             return _builder.Emit(Dynarec.IrOp.LoadMemory, Dynarec.DataType.I32, address,
                 immediate: (ulong)before, high: (ulong)after,
@@ -72,6 +73,7 @@ internal static unsafe partial class AicaDsp
         }
         private void Write(PortableSpace space, Dynarec.Value address, Dynarec.Value value, bool word = false)
         {
+            address = Unary(Dynarec.IrOp.ZeroExtend, address, Dynarec.DataType.I64);
             int before = Snapshot(false), after = Snapshot(true);
             _builder.Effect(Dynarec.IrOp.StoreMemory, address, value, Dynarec.Value.None,
                 immediate: (ulong)before, high: (ulong)after,
@@ -138,7 +140,8 @@ internal static unsafe partial class AicaDsp
 
         internal Dynarec.IrRegion Compile(ReadOnlySpan<Instruction> program, ReadOnlySpan<byte> snapshot)
         {
-            if (_key.Pc != 0 || _key.Variant != 0 || program.Length != PortableSteps || snapshot.Length != PortableProgramBytes)
+            if (_key.Pc != 0 || _key.Variant != 0 || _key.MemoryView != 0 || _key.Continuation != 0 ||
+                program.Length != PortableSteps || snapshot.Length != PortableProgramBytes)
                 throw new InvalidOperationException(PortableStateError);
             _builder.AddDependency(new((ulong)PortableSpace.Program, 0, (ulong)snapshot.Length, _generation));
             _builder.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None, immediate: PortableSteps, auxiliary: Snapshot(false));

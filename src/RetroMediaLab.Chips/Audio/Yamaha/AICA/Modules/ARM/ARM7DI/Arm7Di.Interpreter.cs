@@ -4,9 +4,9 @@ using static RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7Regist
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
-internal static partial class Arm7Di
+internal sealed partial class Arm7Di
 {
-    private static void ExecuteInstruction(uint opcode, ref int clockTicks, bool readOpcode)
+    private void ExecuteInstruction(uint opcode, ref int clockTicks, bool readOpcode)
     {
         Span<Arm7RegisterPair> registers = Reg;
         unchecked
@@ -96,7 +96,7 @@ internal static partial class Arm7Di
         }
     }
 
-    private static uint ShiftImmediate(uint operand, int type, int shift, bool carryIn, out bool carry)
+    private uint ShiftImmediate(uint operand, int type, int shift, bool carryIn, out bool carry)
     {
         if (shift == 0)
         {
@@ -127,7 +127,7 @@ internal static partial class Arm7Di
         };
     }
 
-    private static uint ShiftRegister(uint operand, int type, int shift, bool carryIn, out bool carry)
+    private uint ShiftRegister(uint operand, int type, int shift, bool carryIn, out bool carry)
     {
         if (shift == 0)
         {
@@ -156,7 +156,7 @@ internal static partial class Arm7Di
         }
     }
 
-    private static void DispatchDataAndSingleTransfer(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    private void DispatchDataAndSingleTransfer(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
     {
         unchecked
         {
@@ -14499,7 +14499,7 @@ internal static partial class Arm7Di
         }
     }
 
-    private static void DispatchMultipleTransfer(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    private void DispatchMultipleTransfer(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
     {
         unchecked
         {
@@ -17853,7 +17853,7 @@ internal static partial class Arm7Di
         }
     }
 
-    private static void DispatchBranchAndSystem(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    private void DispatchBranchAndSystem(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
     {
         unchecked
         {
@@ -18736,7 +18736,7 @@ internal static partial class Arm7Di
         }
     }
 
-    private static void UndefinedDispatchOpcode(uint opcode)
+    private void UndefinedDispatchOpcode(uint opcode)
     {
 #if DEV_VERSION
         if ((Arm7Debugger.SystemVerbose & Arm7Debugger.VerboseUndefined) != 0)

@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 
@@ -57,7 +58,7 @@ internal static unsafe partial class MapleInterface
     internal static partial void ReconnectDevices()
     {
         MapleConfiguration.DestroyDevices();
-        _reconnectTime = Sh4Machine.GetClockCycles() + Sh4Machine.MainClock / 10;
+        _reconnectTime = DreamcastBoard.Instance.Sh4.GetClockCycles() + Sh4Machine.MainClock / 10;
     }
 
 
@@ -78,13 +79,13 @@ internal static unsafe partial class MapleInterface
             Devices[bus, port] = null;
             device?.Dispose();
         }
-        _reconnectTime = Sh4Machine.GetClockCycles() + Sh4Machine.MainClock / 10;
+        _reconnectTime = DreamcastBoard.Instance.Sh4.GetClockCycles() + Sh4Machine.MainClock / 10;
     }
 
 
     private static void HandleReconnect()
     {
-        if (_reconnectTime != 0 && _reconnectTime <= Sh4Machine.GetClockCycles())
+        if (_reconnectTime != 0 && _reconnectTime <= DreamcastBoard.Instance.Sh4.GetClockCycles())
         {
             _reconnectTime = 0;
             MapleConfiguration.CreateDevices();

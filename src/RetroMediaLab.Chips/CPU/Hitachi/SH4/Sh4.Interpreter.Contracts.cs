@@ -12,7 +12,6 @@ internal partial class Sh4Interpreter(Sh4AddressSpace addressSpace, Sh4Debugger 
         private protected set => _context = value;
     }
 
-    internal static Sh4Interpreter? Instance;
 
     private protected Sh4Context _context = null!;
 

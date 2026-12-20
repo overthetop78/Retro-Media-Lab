@@ -4,6 +4,15 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Direct3D11;
 
 internal sealed unsafe partial class PvrDx11Overlay
 {
+    private readonly PvrDx11Context _context;
+
+    internal PvrDx11Overlay(PvrDx11Context context)
+    {
+        _context = context;
+        _blendStates = new PvrDx11BlendStates(context);
+        _depthStencilStates = new PvrDx11DepthStencilStates(context);
+    }
+
     internal void Init(ID3D11Device device, ID3D11DeviceContext deviceContext, PvrDx11Shaders shaders, PvrDx11Samplers samplers)
     {
         _device = device;
@@ -37,6 +46,6 @@ internal sealed unsafe partial class PvrDx11Overlay
     private ID3D11ShaderResourceView? _xhairTextureView;
     private readonly PvrDx11Quad _quad = new();
     private PvrDx11Samplers _samplers = null!;
-    private readonly PvrDx11BlendStates _blendStates = new();
-    private readonly PvrDx11DepthStencilStates _depthStencilStates = new();
+    private readonly PvrDx11BlendStates _blendStates;
+    private readonly PvrDx11DepthStencilStates _depthStencilStates;
 }

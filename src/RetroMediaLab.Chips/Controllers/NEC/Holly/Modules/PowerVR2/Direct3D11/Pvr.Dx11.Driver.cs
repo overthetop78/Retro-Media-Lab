@@ -41,19 +41,24 @@ internal sealed unsafe class PvrDx11Driver : PvrImGuiDriver
         }
     }
 
+    private readonly PvrDx11Context _context;
+    private readonly IPvrDx11OverlayRenderer? _overlay;
     private bool _frameRendered;
     private readonly Dictionary<string, Texture> _textures = [];
 
-    internal PvrDx11Driver(ID3D11Device device, ID3D11DeviceContext deviceContext)
+    internal PvrDx11Driver(PvrDx11Context context, IPvrDx11OverlayRenderer? overlay) : base(context.Module)
     {
-        PvrHostOverlay.Direct3D11?.Init(device, deviceContext);
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        _overlay = overlay;
+        _overlay?.Init(context.Device, context.DeviceContext);
     }
 
     public override void Dispose()
     {
         try
         {
-            PvrHostOverlay.Direct3D11?.Shutdown();
+            _overlay?.Shutdown();
         }
         finally
         {
@@ -69,11 +74,11 @@ internal sealed unsafe class PvrDx11Driver : PvrImGuiDriver
         }
     }
 
-    internal override void NewFrame() => PvrHostOverlay.Direct3D11?.NewFrame();
+    internal override void NewFrame() => _overlay?.NewFrame();
 
     internal override void RenderDrawData(nint drawData, bool guiOpen)
     {
-        PvrDx11Context.Instance.EndImGuiFrame(drawData);
+        _context.EndImGuiFrame(drawData);
         if (guiOpen)
             _frameRendered = true;
     }
@@ -81,7 +86,7 @@ internal sealed unsafe class PvrDx11Driver : PvrImGuiDriver
     internal override void Present()
     {
         if (_frameRendered)
-            PvrDx11Context.Instance.Present();
+            _context.Present();
         _frameRendered = false;
     }
 
@@ -120,15 +125,15 @@ internal sealed unsafe class PvrDx11Driver : PvrImGuiDriver
         description.BindFlags = BindFlags.ShaderResource;
         description.Format = Format.R8G8B8A8_UNorm;
         description.MipLevels = 1;
-        texture.Resource = PvrDx11Context.Instance.Device.CreateTexture2D(description);
+        texture.Resource = _context.Device.CreateTexture2D(description);
 
         ShaderResourceViewDescription viewDescription = default;
         viewDescription.Format = description.Format;
         viewDescription.ViewDimension = Vortice.Direct3D.ShaderResourceViewDimension.Texture2D;
         viewDescription.Texture2D.MipLevels = description.MipLevels;
-        texture.View = PvrDx11Context.Instance.Device.CreateShaderResourceView(texture.Resource, viewDescription);
+        texture.View = _context.Device.CreateShaderResourceView(texture.Resource, viewDescription);
 
-        PvrDx11Context.Instance.DeviceContext.UpdateSubresource(texture.Resource, 0, null, (nint)data, (uint)(width * 4), (uint)(width * 4 * height));
+        _context.DeviceContext.UpdateSubresource(texture.Resource, 0, null, (nint)data, (uint)(width * 4), (uint)(width * 4 * height));
         texture.Image.ShaderResourceView = texture.View;
         texture.Image.PointSampling = nearestSampling;
         return texture.Id;

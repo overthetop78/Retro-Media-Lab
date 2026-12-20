@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
@@ -24,7 +24,7 @@ public sealed partial class Sh7095
             if (origin == Sh7095ResetOrigin.Watchdog)
             {
                 _watchdogCpuResetDue = false;
-                _watchdogInternalResetUntil = Ticks + C.WatchdogInternalResetCycles;
+                _watchdogInternalResetUntil = Ticks + Sh7095Constants.WatchdogInternalResetCycles;
             }
             return;
         }
@@ -66,7 +66,7 @@ public sealed partial class Sh7095
         _watchdogCpuResetDue = watchdogExpired;
         if (watchdogExpired) _watchdogCpuResetType = type;
         _watchdogInternalResetUntil = watchdog && !watchdogExpired
-            ? watchdogDeadline != 0 ? watchdogDeadline : Ticks + C.WatchdogInternalResetCycles : 0;
+            ? watchdogDeadline != 0 ? watchdogDeadline : Ticks + Sh7095Constants.WatchdogInternalResetCycles : 0;
         _watchdogResetGeneration = watchdog ? generation : 0;
         if (type == Sh7095ResetType.PowerOn)
         {

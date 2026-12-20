@@ -86,4 +86,5 @@
   <data name="Emulation.Acorn.Arm26.Execution"><value>Udførelsestilstand</value></data>
   <data name="Emulation.Acorn.Arm26.Interpreter"><value>Fortolker</value></data>
   <data name="Emulation.Acorn.Arm26.Dynarec"><value>Nativ rekompilator (eksperimentel)</value></data>
+  <data name="Emulation.Acorn.Coprocessor.Threading"><value>Kør coprocessoren på en separat tråd</value></data>
 </root>

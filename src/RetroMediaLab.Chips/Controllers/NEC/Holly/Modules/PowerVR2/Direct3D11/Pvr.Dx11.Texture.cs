@@ -78,39 +78,39 @@ internal sealed unsafe partial class PvrDx11Texture
                 mipmapLevels = 1;
             }
 
-            if (PvrDx11Context.Instance.Device.CreateTexture2D(description, out Texture).Success)
+            if (_context.Device.CreateTexture2D(description, out Texture).Success)
             {
                 ShaderResourceViewDescription viewDescription = default;
                 viewDescription.Format = description.Format;
                 viewDescription.ViewDimension = ShaderResourceViewDimension.Texture2D;
                 viewDescription.Texture2D.MipLevels = description.MipLevels == 0 ? uint.MaxValue : description.MipLevels;
-                TextureView = PvrDx11Context.Instance.Device.CreateShaderResourceView(Texture!, viewDescription);
+                TextureView = _context.Device.CreateShaderResourceView(Texture!, viewDescription);
             }
             else
             {
                 Trace.TraceError($"Texture creation failed type {(int)TextureType} dim {width}x{height} mipmap {(mipmapped ? 1 : 0)} (included {(mipmapsIncluded ? 1 : 0)})");
             }
 
-            global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsVerify(Texture is not null, "texture != nullptr");
-            global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsVerify(TextureView is not null, "textureView != nullptr");
+            _context.Module.Verify(Texture is not null, "texture != nullptr");
+            _context.Module.Verify(TextureView is not null, "textureView != nullptr");
         }
 
         for (int i = 0; i < mipmapLevels; i++)
         {
             uint w = mipmapLevels == 1 ? (uint)width : 1u << i;
             uint h = mipmapLevels == 1 ? (uint)height : 1u << i;
-            PvrDx11Context.Instance.DeviceContext.UpdateSubresource(Texture!, (uint)(mipmapLevels - i - 1),
+            _context.DeviceContext.UpdateSubresource(Texture!, (uint)(mipmapLevels - i - 1),
                 null, (nint)tempTextureBuffer, w * bytesPerPixel, w * bytesPerPixel * h);
             tempTextureBuffer += (1u << (2 * i)) * bytesPerPixel;
         }
         if (mipmapped && !mipmapsIncluded)
-            PvrDx11Context.Instance.DeviceContext.GenerateMips(TextureView!);
+            _context.DeviceContext.GenerateMips(TextureView!);
     }
 
 #if !TARGET_UWP
     internal override bool Force32BitTexture(PvrTextureType type)
     {
-        if (!PvrDx11Context.Instance.TextureFormatSupported(type))
+        if (!_context.TextureFormatSupported(type))
             return true;
         if (OperatingSystem.IsWindowsVersionAtLeast(6, 2))
             return false;
@@ -147,6 +147,6 @@ internal sealed unsafe partial class PvrDx11Texture
 
 internal sealed partial class PvrDx11Samplers
 {
-    private static SharpGen.Runtime.Result CreateSampler(in SamplerDescription description, out ID3D11SamplerState? sampler) =>
-        PvrDx11Context.Instance.Device.CreateSamplerState(description, out sampler);
+    private SharpGen.Runtime.Result CreateSampler(in SamplerDescription description, out ID3D11SamplerState? sampler) =>
+        _context.Device.CreateSamplerState(description, out sampler);
 }

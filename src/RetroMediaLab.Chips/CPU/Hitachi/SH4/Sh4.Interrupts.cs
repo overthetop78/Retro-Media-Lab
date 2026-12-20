@@ -115,18 +115,7 @@ internal sealed partial class Sh4Interrupts(Sh4Context context, Sh4Debugger debu
         return context.InterruptPending;
     }
 
-#if !SH4_DYNAREC_NONE
-    internal static unsafe nuint UpdateEntry => (nuint)(delegate* unmanaged[Cdecl]<int>)&NativeUpdate;
-    internal static unsafe nuint RaiseExceptionEntry =>
-        (nuint)(delegate* unmanaged[Cdecl]<uint, uint, void>)&NativeRaiseException;
 
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static int NativeUpdate() => Sh4Context.Active.Interrupts.Update();
-
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static void NativeRaiseException(uint pc, uint exception) =>
-        Sh4Context.Active.Interrupts.RaiseException(pc, (Sh4ExceptionEvent)exception);
-#endif
 
     internal int Update()
     {

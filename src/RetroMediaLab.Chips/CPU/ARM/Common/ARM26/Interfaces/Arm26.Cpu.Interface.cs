@@ -23,6 +23,7 @@ public interface ICpuArm26 : IDisposable
     long NativeInstructions { get; }
     long CompiledInstructions { get; }
     void RunWhile(Func<bool> canContinue);
+    void ReleaseExecutionResources();
     byte[] SaveContext();
     bool CanLoadContext(ReadOnlySpan<byte> state);
     void LoadContext(ReadOnlySpan<byte> state);

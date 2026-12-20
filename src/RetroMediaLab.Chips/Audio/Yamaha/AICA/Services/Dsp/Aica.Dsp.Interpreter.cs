@@ -1,25 +1,25 @@
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-internal static unsafe partial class AicaDsp
+internal sealed unsafe partial class AicaDsp
 {
-    private static readonly Instruction[] DecodedProgram = new Instruction[128];
+    private readonly Instruction[] DecodedProgram = new Instruction[128];
 
-    private static void DecodeProgram()
+    private void DecodeProgram()
     {
-        uint* program = AicaMemory.DspData->MPRO;
+        uint* program = _aica.Memory.DspData->MPRO;
         for (int step = 0; step < 128; step++)
             DecodeInstruction(program + step * 4, out DecodedProgram[step]);
     }
 
-    private static void RunInterpreterStep()
+    private void RunInterpreterStep()
     {
         var state = (DspState*)StateAddress;
         if (state->Stopped)
             return;
 
-        AicaDspData* data = AicaMemory.DspData;
-        byte* ram = AicaInterface.Ram;
-        uint ramMask = AicaInterface.RamMask;
+        AicaDspData* data = _aica.Memory.DspData;
+        byte* ram = _aica.Port.Ram;
+        uint ramMask = _aica.Port.RamMask;
         uint mdec = state->MDEC_CT;
         uint rbl = state->RBL;
         uint rbp = state->RBP;

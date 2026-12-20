@@ -53,14 +53,16 @@ internal sealed unsafe class PvrVulkanOitDescriptorSets
         internal int PolyNumber;
     }
 
-    internal void Init(PvrVulkanSamplerManager samplerManager, PipelineLayout pipelineLayout,
+    internal void Init(PvrVulkanContext context, PvrVulkanSamplerManager samplerManager, PipelineLayout pipelineLayout,
         DescriptorSetLayout perFrameLayout, DescriptorSetLayout perPolyLayout, DescriptorSetLayout colorInputLayout)
     {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
         _samplerManager = samplerManager;
         _pipelineLayout = pipelineLayout;
-        _perFrameAlloc.SetLayout(perFrameLayout);
-        _perPolyAlloc.SetLayout(perPolyLayout);
-        _colorInputAlloc.SetLayout(colorInputLayout);
+        _perFrameAlloc.SetLayout(context, perFrameLayout);
+        _perPolyAlloc.SetLayout(context, perPolyLayout);
+        _colorInputAlloc.SetLayout(context, colorInputLayout);
     }
 
     internal void UpdateUniforms(Buffer buffer, uint vertexUniformOffset, uint fragmentUniformOffset, ImageView fogImageView,
@@ -208,7 +210,8 @@ internal sealed unsafe class PvrVulkanOitDescriptorSets
         }
     }
 
-    private static PvrVulkanContext GetContext() => PvrVulkanContext.Instance;
+    private PvrVulkanContext? _context;
+    private PvrVulkanContext GetContext() => _context!;
 
     private PipelineLayout _pipelineLayout;
     private readonly DescriptorSet[] _colorInputDescSets = new DescriptorSet[2];
@@ -222,7 +225,15 @@ internal sealed unsafe class PvrVulkanOitDescriptorSets
 
 internal unsafe partial class PvrVulkanOitPipelineManager : IDisposable
 {
-    internal PvrVulkanOitPipelineManager() => RenderPasses = _ownRenderPasses;
+    private readonly PvrVulkanContext _context;
+
+    internal PvrVulkanOitPipelineManager(PvrVulkanContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        _ownRenderPasses = new PvrVulkanOitRenderPasses(context);
+        RenderPasses = _ownRenderPasses;
+    }
 
     internal virtual void Init(PvrVulkanOitShaders shaderManager, PvrVulkanOitBuffers oitBuffers)
     {
@@ -346,7 +357,7 @@ internal unsafe partial class PvrVulkanOitPipelineManager : IDisposable
     internal Silk.NET.Vulkan.RenderPass GetRenderPass(bool initial, bool last, bool loadClear = false) =>
         RenderPasses.GetRenderPass(initial, last, loadClear);
 
-    private static ulong Hash(uint listType, bool autosort, in PolyParam poly, PvrVulkanOitPass pass, int gpuPalette, bool useBda)
+    private ulong Hash(uint listType, bool autosort, in PolyParam poly, PvrVulkanOitPass pass, int gpuPalette, bool useBda)
     {
         ulong hash = poly.Pcw.Gouraud | (poly.Pcw.Offset << 1) | (poly.Pcw.Texture << 2) | (poly.Pcw.Shadow << 3)
             | (((poly.TileClip >> 28) == 3 ? 1u : 0u) << 4);
@@ -359,20 +370,20 @@ internal unsafe partial class PvrVulkanOitPipelineManager : IDisposable
         {
             bool ignoreTexAlpha = poly.Tsp.IgnoreTexA != 0 || poly.Tcw.PixelFmt == (uint)PixelFormat.Pixel565;
             hash |= (poly.Tsp.ShadInstr << 7) | ((ignoreTexAlpha ? 1u : 0u) << 9) | (poly.Tsp.UseAlpha << 10)
-                | (poly.Tsp.ColorClamp << 11) | ((HollyChip.GraphicsFog ? poly.Tsp.FogCtrl : 2u) << 12)
+                | (poly.Tsp.ColorClamp << 11) | ((GetContext().Module.Fog ? poly.Tsp.FogCtrl : 2u) << 12)
                 | (poly.Tsp.SrcInstr << 14) | (poly.Tsp.DstInstr << 17);
         }
         hash |= (poly.Isp.ZWriteDis << 20) | (poly.Isp.CullMode << 21) | ((autosort ? 6u : poly.Isp.DepthMode) << 23);
         hash |= ((ulong)gpuPalette << 26) | ((ulong)pass << 28) | ((poly.IsNaomi2() ? 1ul : 0ul) << 30);
-        hash |= ((!HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation) ? 1ul : 0ul) << 31;
+        hash |= ((!GetContext().Module.IsGeometryEnabled && GetContext().Module.NativeDepthInterpolation) ? 1ul : 0ul) << 31;
         hash |= (poly.Tcw.PixelFmt == (uint)PixelFormat.PixelBumpMap ? 1ul : 0ul) << 32;
         hash |= (useBda ? 1ul : 0ul) << 34;
         return hash;
     }
 
-    private static uint Hash(PvrVulkanModVolMode mode, int cullMode, bool naomi2, bool useBda) =>
+    private uint Hash(PvrVulkanModVolMode mode, int cullMode, bool naomi2, bool useBda) =>
         ((uint)mode << 2) | (uint)cullMode | ((naomi2 ? 1u : 0u) << 5)
-        | ((!HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation ? 1u : 0u) << 6) | ((useBda ? 1u : 0u) << 7);
+        | ((!GetContext().Module.IsGeometryEnabled && GetContext().Module.NativeDepthInterpolation ? 1u : 0u) << 6) | ((useBda ? 1u : 0u) << 7);
 
     private static uint Hash(bool dithering, bool useBda) => (dithering ? 1u : 0u) | ((useBda ? 1u : 0u) << 1);
 
@@ -410,10 +421,10 @@ internal unsafe partial class PvrVulkanOitPipelineManager : IDisposable
     private PvrVulkanOwned<DescriptorSetLayout>? _perFrameLayout;
     private PvrVulkanOwned<DescriptorSetLayout>? _colorInputLayout;
     private PvrVulkanOwned<DescriptorSetLayout>? _perPolyLayout;
-    private readonly PvrVulkanOitRenderPasses _ownRenderPasses = new();
+    private readonly PvrVulkanOitRenderPasses _ownRenderPasses;
     private int _maxLayers;
 
-    protected static PvrVulkanContext GetContext() => PvrVulkanContext.Instance;
+    protected PvrVulkanContext GetContext() => _context;
     protected PvrVulkanOitRenderPasses RenderPasses;
     protected PvrVulkanOitShaders? ShaderManager;
     protected PvrVulkanOitBuffers? OitBuffers;
@@ -421,18 +432,22 @@ internal unsafe partial class PvrVulkanOitPipelineManager : IDisposable
 
 internal sealed class PvrVulkanOitRttPipelineManager : PvrVulkanOitPipelineManager
 {
-    internal PvrVulkanOitRttPipelineManager() => RenderPasses = _rttRenderPasses;
+    internal PvrVulkanOitRttPipelineManager(PvrVulkanContext context) : base(context)
+    {
+        _rttRenderPasses = new PvrVulkanOitRttRenderPasses(context);
+        RenderPasses = _rttRenderPasses;
+    }
 
     internal override void Init(PvrVulkanOitShaders shaderManager, PvrVulkanOitBuffers oitBuffers)
     {
         base.Init(shaderManager, oitBuffers);
-        _renderToTextureBuffer = HollyChip.GraphicsRenderToTextureBuffer;
+        _renderToTextureBuffer = GetContext().Module.RenderToTextureBuffer;
         _rttRenderPasses.Reset();
     }
 
     internal void CheckSettingsChange()
     {
-        if (_renderToTextureBuffer != HollyChip.GraphicsRenderToTextureBuffer)
+        if (_renderToTextureBuffer != GetContext().Module.RenderToTextureBuffer)
             Init(ShaderManager!, OitBuffers!);
     }
 
@@ -449,5 +464,5 @@ internal sealed class PvrVulkanOitRttPipelineManager : PvrVulkanOitPipelineManag
     }
 
     private bool _renderToTextureBuffer;
-    private readonly PvrVulkanOitRttRenderPasses _rttRenderPasses = new();
+    private readonly PvrVulkanOitRttRenderPasses _rttRenderPasses;
 }

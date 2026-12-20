@@ -1,41 +1,46 @@
+using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrGl4;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2;
 
-internal static unsafe partial class PvrGl4
+internal sealed unsafe class PvrGl4ABuffer
 {
-    private static uint _pixelsBuffer;
-    private static uint _pixelsPointers;
-    private static uint _atomicBuffer;
-    private static readonly PvrGl4PipelineShader[] ABufferFinalShaders = [new(), new()];
-    private static readonly PvrGl4PipelineShader ABufferClearShader = new();
-    private static readonly PvrGl4PipelineShader[] ABufferTrModvolShaders = [new(), new(), new(), new()];
-    private static int _maxLayers;
-    private static long _pixelBufferSize;
-    private static long _allocatedPixelBufferSize;
+    private readonly PvrGraphicsModule _module;
+    internal PvrGl4ABuffer(PvrGraphicsModule module) => _module = module;
+
+    private bool _initializationStarted;
+    private uint _pixelsBuffer;
+    private uint _pixelsPointers;
+    private uint _atomicBuffer;
+    private readonly PvrGl4PipelineShader[] ABufferFinalShaders = [new(), new()];
+    private readonly PvrGl4PipelineShader ABufferClearShader = new();
+    private readonly PvrGl4PipelineShader[] ABufferTrModvolShaders = [new(), new(), new(), new()];
+    private int _maxLayers;
+    private long _pixelBufferSize;
+    private long _allocatedPixelBufferSize;
     private sealed class OverflowReadback
     {
         internal uint Buffer;
         internal nint Fence;
         internal long Capacity;
     }
-    private static readonly OverflowReadback[] OverflowReadbacks = [new(), new()];
-    private static bool _overflowReadbackReady;
-    private static bool _overflowReadbackAvailable;
-    private static bool _overflowReadbackBusyReported;
-    private static int _nextOverflowReadback;
-    private static PvrGlBuffer? _quadBuffer;
-    private static PvrGlBuffer? _quadIndexBuffer;
+    private readonly OverflowReadback[] OverflowReadbacks = [new(), new()];
+    private bool _overflowReadbackReady;
+    private bool _overflowReadbackAvailable;
+    private bool _overflowReadbackBusyReported;
+    private int _nextOverflowReadback;
+    private PvrGlBuffer? _quadBuffer;
+    private PvrGlBuffer? _quadIndexBuffer;
 
     private sealed class AQuadVertexArray : PvrGlVertexArray
     {
-        protected override void DefineVtxAttribs()
+        protected override void DefineVtxAttribs(PvrGlGraphicsContext graphicsContext)
         {
             PvrGl.EnableVertexAttribArray(0);
             PvrGl.VertexAttribPointer(0, 3, PvrGl.Float, 0, sizeof(float) * 3, 0);
         }
     }
 
-    private static readonly AQuadVertexArray QuadVertexArray = new();
+    private readonly AQuadVertexArray QuadVertexArray = new();
 
     private const string FinalShaderSource = """
 
@@ -282,61 +287,61 @@ void main()
 
 """;
 
-    private static void CompileFinalAndModVolShaders()
+    private void CompileFinalAndModVolShaders(PvrGlGraphicsContext graphicsContext)
     {
-        int layers = Math.Clamp(HollyChip.GraphicsPerPixelLayers, 1, 256);
+        int layers = Math.Clamp(graphicsContext.Module.PerPixelLayers, 1, 256);
         if (_maxLayers != layers)
         {
             _maxLayers = layers;
             foreach (PvrGl4PipelineShader shader in ABufferFinalShaders)
             {
-                PvrGlCache.Instance.DeleteProgram(shader.Program);
+                PvrGl.CommandCache.DeleteProgram(shader.Program);
                 shader.Program = 0;
             }
             foreach (PvrGl4PipelineShader shader in ABufferTrModvolShaders)
             {
-                PvrGlCache.Instance.DeleteProgram(shader.Program);
+                PvrGl.CommandCache.DeleteProgram(shader.Program);
                 shader.Program = 0;
             }
         }
         if (ABufferFinalShaders[0].Program == 0)
         {
-            var vertexShader = new PvrOpenGl4Source();
+            var vertexShader = new PvrOpenGl4Source(graphicsContext);
             vertexShader.AddSource(VertexShaderSource);
             for (int i = 0; i < ABufferFinalShaders.Length; i++)
             {
-                var finalShader = new PvrOpenGl4Source();
+                var finalShader = new PvrOpenGl4Source(graphicsContext);
                 finalShader.AddConstant("MAX_PIXELS_PER_FRAGMENT", _maxLayers)
                     .AddConstant("DITHERING", i)
                     .AddConstant("DIV_POS_Z", 0)
                     .AddSource(ShaderHeader)
                     .AddSource(FinalShaderSource);
-                CompilePipelineShader(ABufferFinalShaders[i], finalShader.Generate(), vertexShader.Generate());
+                CompilePipelineShader(graphicsContext, ABufferFinalShaders[i], finalShader.Generate(), vertexShader.Generate());
             }
         }
         if (ABufferTrModvolShaders[0].Program == 0)
         {
-            var modVolShader = new PvrOpenGl4Source();
+            var modVolShader = new PvrOpenGl4Source(graphicsContext);
             modVolShader.AddConstant("MAX_PIXELS_PER_FRAGMENT", _maxLayers)
-                .AddConstant("DIV_POS_Z", HollyChip.GraphicsNativeDepthInterpolation ? 1 : 0)
+                .AddConstant("DIV_POS_Z", graphicsContext.Module.NativeDepthInterpolation ? 1 : 0)
                 .AddSource(ShaderHeader)
                 .AddSource(TrModvolShaderSource);
             for (int mode = 0; mode < (int)PvrGlModifierVolumeMode.ModeCount; mode++)
             {
                 modVolShader.SetConstant("MV_MODE", mode);
                 ABufferTrModvolShaders[mode].Gouraud = false;
-                CompilePipelineShader(ABufferTrModvolShaders[mode], modVolShader.Generate(), null);
+                CompilePipelineShader(graphicsContext, ABufferTrModvolShaders[mode], modVolShader.Generate(), null);
             }
         }
     }
 
-    private static void MakePixelBuffer()
+    private void MakePixelBuffer(long pixelBufferSize)
     {
-        if (_pixelsBuffer == 0 || _pixelBufferSize != (long)HollyChip.GraphicsPixelBufferSize)
+        if (_pixelsBuffer == 0 || _pixelBufferSize != (long)pixelBufferSize)
         {
             long maxSize;
             PvrGl.GetInteger64v(MaxShaderStorageBlockSize, &maxSize);
-            _pixelBufferSize = (long)HollyChip.GraphicsPixelBufferSize;
+            _pixelBufferSize = (long)pixelBufferSize;
             nint size = (nint)Math.Min(_pixelBufferSize, maxSize);
 
             if (_pixelsBuffer == 0)
@@ -346,26 +351,27 @@ void main()
             PvrGl.BufferData(ShaderStorageBuffer, size, null, PvrGl.DynamicCopy);
             _allocatedPixelBufferSize = (long)size;
             PvrGl.BindBufferBase(ShaderStorageBuffer, 0, _pixelsBuffer);
-            PvrGles.Check();
+            PvrGles.Check(_module);
         }
     }
 
-    internal static void InitABuffer()
+    internal void InitABuffer(PvrGlGraphicsContext graphicsContext)
     {
-        if (MaxImageWidth > 0 && MaxImageHeight > 0)
+        _initializationStarted = true;
+        if (graphicsContext.OitTargets.MaxImageWidth > 0 && graphicsContext.OitTargets.MaxImageHeight > 0)
         {
             if (_pixelsPointers == 0)
-                _pixelsPointers = PvrGlCache.Instance.GenTexture();
+                _pixelsPointers = PvrGl.CommandCache.GenTexture();
             PvrGl.ActiveTexture(PvrGl.Texture4);
-            PvrGlCache.Instance.BindTexture(PvrGl.Texture2D, _pixelsPointers);
-            PvrGlCache.Instance.TexParameteri(PvrGl.Texture2D, PvrGl.TextureMinFilter, PvrGl.Nearest);
-            PvrGlCache.Instance.TexParameteri(PvrGl.Texture2D, PvrGl.TextureMagFilter, PvrGl.Nearest);
-            PvrGl.TexStorage2D(PvrGl.Texture2D, 1, PvrGl.R32Ui, MaxImageWidth, MaxImageHeight);
+            PvrGl.CommandCache.BindTexture(PvrGl.Texture2D, _pixelsPointers);
+            PvrGl.CommandCache.TexParameteri(PvrGl.Texture2D, PvrGl.TextureMinFilter, PvrGl.Nearest);
+            PvrGl.CommandCache.TexParameteri(PvrGl.Texture2D, PvrGl.TextureMagFilter, PvrGl.Nearest);
+            PvrGl.TexStorage2D(PvrGl.Texture2D, 1, PvrGl.R32Ui, graphicsContext.OitTargets.MaxImageWidth, graphicsContext.OitTargets.MaxImageHeight);
             PvrGl.BindImageTexture(4, _pixelsPointers, 0, false, 0, ReadWrite, PvrGl.R32Ui);
-            PvrGles.Check();
+            PvrGles.Check(_module);
         }
 
-        MakePixelBuffer();
+        MakePixelBuffer(graphicsContext.Module.PixelBufferSize);
 
         if (_atomicBuffer == 0)
         {
@@ -376,19 +382,19 @@ void main()
             PvrGl.BindBufferBase(AtomicCounterBuffer, 0, _atomicBuffer);
             int zero = 0;
             PvrGl.BufferSubData(AtomicCounterBuffer, 0, sizeof(int), &zero);
-            PvrGles.Check();
+            PvrGles.Check(_module);
         }
 
-        CompileFinalAndModVolShaders();
+        CompileFinalAndModVolShaders(graphicsContext);
         if (ABufferClearShader.Program == 0)
         {
-            var vertexShader = new PvrOpenGl4Source();
+            var vertexShader = new PvrOpenGl4Source(graphicsContext);
             vertexShader.AddSource(VertexShaderSource);
-            var clearShader = new PvrOpenGl4Source();
+            var clearShader = new PvrOpenGl4Source(graphicsContext);
             clearShader.AddConstant("DIV_POS_Z", 0)
                 .AddSource(ShaderHeader)
                 .AddSource(ClearShaderSource);
-            CompilePipelineShader(ABufferClearShader, clearShader.Generate(), vertexShader.Generate());
+            CompilePipelineShader(graphicsContext, ABufferClearShader, clearShader.Generate(), vertexShader.Generate());
         }
         if (_quadBuffer == null)
         {
@@ -409,114 +415,123 @@ void main()
             _quadIndexBuffer.Update(indices, sizeof(ushort) * 5);
         }
 
-        QuadVertexArray.Bind(_quadBuffer, _quadIndexBuffer);
-        PvrGlVertexArray.Unbind();
+        QuadVertexArray.Bind(graphicsContext, _quadBuffer, _quadIndexBuffer);
+        PvrGlVertexArray.Unbind(graphicsContext);
 
         if (_pixelsPointers != 0)
         {
-            PvrGlCache.Instance.UseProgram(ABufferClearShader.Program);
-            ShaderUniforms.Set(ABufferClearShader);
-            PvrGlCache.Instance.Disable(PvrGl.DepthTest);
-            PvrGlCache.Instance.Disable(PvrGl.CullFaceMode);
-            PvrGlCache.Instance.Disable(PvrGl.ScissorTest);
+            PvrGl.CommandCache.UseProgram(ABufferClearShader.Program);
+            graphicsContext.OitUniforms.Set(ABufferClearShader);
+            PvrGl.CommandCache.Disable(PvrGl.DepthTest);
+            PvrGl.CommandCache.Disable(PvrGl.CullFaceMode);
+            PvrGl.CommandCache.Disable(PvrGl.ScissorTest);
 
-            ABufferDrawQuad();
+            ABufferDrawQuad(graphicsContext);
             PvrGl.MemoryBarrier(ShaderImageAccessBarrierBit);
         }
 
-        PvrGles.Check();
+        PvrGles.Check(_module);
     }
 
-    internal static void TermABuffer()
+    internal void TermABuffer()
     {
-        try { ReleaseOverflowReadbacks(); }
-        finally { TermABufferResources(); }
-    }
+        if (!_initializationStarted)
+            return;
 
-    private static void TermABufferResources()
-    {
+        List<Exception>? errors = null;
+        void Release(Action release)
+        {
+            try { release(); }
+            catch (Exception error) { (errors ??= []).Add(error); }
+        }
+        void DeleteBuffer(ref uint field)
+        {
+            uint owned = field;
+            field = 0;
+            if (owned != 0)
+                PvrGl.DeleteBuffers(1, &owned);
+        }
+        void DeleteProgram(PvrGl4PipelineShader shader)
+        {
+            uint owned = shader.Program;
+            shader.Program = 0;
+            if (owned != 0)
+                PvrGl.CommandCache.DeleteProgram(owned);
+        }
+
         try
         {
-            if (_pixelsPointers != 0)
+            Release(ReleaseOverflowReadbacks);
+            Release(() =>
             {
-                fixed (uint* pixels = &_pixelsPointers)
-                    PvrGlCache.Instance.DeleteTextures(1, pixels);
+                uint owned = _pixelsPointers;
                 _pixelsPointers = 0;
-            }
-            if (_pixelsBuffer != 0)
+                if (owned != 0)
+                    PvrGl.CommandCache.DeleteTextures(1, &owned);
+            });
+            Release(() => DeleteBuffer(ref _pixelsBuffer));
+            Release(() => DeleteBuffer(ref _atomicBuffer));
+            Release(QuadVertexArray.Term);
+            Release(() =>
             {
-                fixed (uint* pixels = &_pixelsBuffer)
-                    PvrGl.DeleteBuffers(1, pixels);
-                _pixelsBuffer = 0;
-            }
-            if (_atomicBuffer != 0)
+                PvrGlBuffer? owned = _quadBuffer;
+                _quadBuffer = null;
+                owned?.Dispose();
+            });
+            Release(() =>
             {
-                fixed (uint* atomic = &_atomicBuffer)
-                    PvrGl.DeleteBuffers(1, atomic);
-                _atomicBuffer = 0;
-            }
-            QuadVertexArray.Term();
+                PvrGlBuffer? owned = _quadIndexBuffer;
+                _quadIndexBuffer = null;
+                owned?.Dispose();
+            });
+            foreach (PvrGl4PipelineShader shader in ABufferFinalShaders)
+                Release(() => DeleteProgram(shader));
+            Release(() => DeleteProgram(ABufferClearShader));
+            foreach (PvrGl4PipelineShader shader in ABufferTrModvolShaders)
+                Release(() => DeleteProgram(shader));
         }
         finally
         {
-            try
-            {
-                _quadBuffer?.Dispose();
-            }
-            finally
-            {
-                _quadBuffer = null;
-                _quadIndexBuffer?.Dispose();
-                _quadIndexBuffer = null;
-            }
+            _maxLayers = 0;
+            _pixelBufferSize = 0;
+            _initializationStarted = false;
         }
-        foreach (PvrGl4PipelineShader shader in ABufferFinalShaders)
-        {
-            PvrGlCache.Instance.DeleteProgram(shader.Program);
-            shader.Program = 0;
-        }
-        PvrGlCache.Instance.DeleteProgram(ABufferClearShader.Program);
-        ABufferClearShader.Program = 0;
-        foreach (PvrGl4PipelineShader shader in ABufferTrModvolShaders)
-        {
-            PvrGlCache.Instance.DeleteProgram(shader.Program);
-            shader.Program = 0;
-        }
-        _maxLayers = 0;
+        if (errors is not null)
+            throw new AggregateException(errors);
     }
 
-    internal static void ReshapeABuffer(int width, int height)
+    internal void ReshapeABuffer(PvrGlGraphicsContext graphicsContext, int width, int height)
     {
         if (_pixelsPointers != 0)
         {
             fixed (uint* pixels = &_pixelsPointers)
-                PvrGlCache.Instance.DeleteTextures(1, pixels);
+                PvrGl.CommandCache.DeleteTextures(1, pixels);
             _pixelsPointers = 0;
         }
-        InitABuffer();
+        InitABuffer(graphicsContext);
     }
 
-    private static void ABufferDrawQuad()
+    private void ABufferDrawQuad(PvrGlGraphicsContext graphicsContext)
     {
-        QuadVertexArray.Bind(_quadBuffer!, _quadIndexBuffer);
+        QuadVertexArray.Bind(graphicsContext, _quadBuffer!, _quadIndexBuffer);
         try
         {
             PvrGl.DrawElements(PvrGl.TriangleStrip, 5, PvrGl.UnsignedShort, 0);
         }
         finally
         {
-            PvrGlVertexArray.Unbind();
+            PvrGlVertexArray.Unbind(graphicsContext);
         }
-        PvrGles.Check();
+        PvrGles.Check(_module);
     }
 
-    internal static void DrawTranslucentModVols(int first, int count, bool useOpaqueGeom)
+    internal void DrawTranslucentModVols(PvrGlGraphicsContext graphicsContext, int first, int count, bool useOpaqueGeom)
     {
-        RenderContext context = PvrGles.Gl.RendContext!;
+        RenderContext context = graphicsContext.RenderContext!;
         if (count == 0 || context.ModTrig.Count == 0)
             return;
-        CompileFinalAndModVolShaders();
-        SetupModvolVbo();
+        CompileFinalAndModVolShaders(graphicsContext);
+        SetupModvolVbo(graphicsContext);
 
         PvrGl.ActiveTexture(PvrGl.Texture2);
         PvrGl.BindTexture(PvrGl.Texture2D, 0);
@@ -525,11 +540,11 @@ void main()
         PvrGl.ActiveTexture(PvrGl.Texture1);
         PvrGl.BindTexture(PvrGl.Texture2D, 0);
         PvrGl.ActiveTexture(PvrGl.Texture0);
-        PvrGlCache.Instance.BindTexture(PvrGl.Texture2D, 0);
+        PvrGl.CommandCache.BindTexture(PvrGl.Texture2D, 0);
 
-        PvrGlCache.Instance.Disable(PvrGl.DepthTest);
-        PvrGlCache.Instance.Disable(PvrGl.StencilTest);
-        PvrGles.Check();
+        PvrGl.CommandCache.Disable(PvrGl.DepthTest);
+        PvrGl.CommandCache.Disable(PvrGl.StencilTest);
+        PvrGles.Check(_module);
 
         List<ModifierVolumeParam> parameters = useOpaqueGeom ? context.GlobalParamMvo : context.GlobalParamMvoTr;
         PvrGl.MemoryBarrier(ShaderImageAccessBarrierBit | BufferUpdateBarrierBit);
@@ -551,29 +566,29 @@ void main()
 
             PvrGl4PipelineShader shader = ABufferTrModvolShaders[param.Isp.VolumeLast == 0 && mode > 0
                 ? (int)PvrGlModifierVolumeMode.Or : (int)PvrGlModifierVolumeMode.Xor];
-            PvrGlCache.Instance.UseProgram(shader.Program);
-            ShaderUniforms.Set(shader);
+            PvrGl.CommandCache.UseProgram(shader.Program);
+            graphicsContext.OitUniforms.Set(shader);
             PvrGles.SetCull(param.Isp.CullMode);
-            PvrGles.Check();
+            PvrGles.Check(_module);
             PvrGl.MemoryBarrier(BufferUpdateBarrierBit);
             PvrGl.DrawArrays(PvrGl.Triangles, (int)param.First * 3, (int)param.Count * 3);
-            PvrGles.Check();
+            PvrGles.Check(_module);
 
             if (mode == 1 || mode == 2)
             {
                 shader = ABufferTrModvolShaders[mode == 1 ? (int)PvrGlModifierVolumeMode.Inclusion : (int)PvrGlModifierVolumeMode.Exclusion];
-                PvrGlCache.Instance.UseProgram(shader.Program);
-                ShaderUniforms.Set(shader);
+                PvrGl.CommandCache.UseProgram(shader.Program);
+                graphicsContext.OitUniforms.Set(shader);
                 PvrGl.MemoryBarrier(BufferUpdateBarrierBit);
                 PvrGl.DrawArrays(PvrGl.Triangles, modBase * 3, ((int)(param.First + param.Count) - modBase) * 3);
-                PvrGles.Check();
+                PvrGles.Check(_module);
                 modBase = -1;
             }
         }
-        SetupMainVbo();
+        SetupMainVbo(graphicsContext);
     }
 
-    internal static void CheckOverflowAndReset()
+    internal void CheckOverflowAndReset()
     {
         if (!_overflowReadbackReady)
         {
@@ -587,7 +602,7 @@ void main()
         PvrGl.BufferSubData(AtomicCounterBuffer, 0, sizeof(uint), &maxPixelIndex);
     }
 
-    private static void CopyOverflowCounter()
+    private void CopyOverflowCounter()
     {
         int previousRead = 0, previousWrite = 0;
         PvrGl.GetIntegerv((int)PvrGl.CopyReadBuffer, &previousRead);
@@ -676,7 +691,7 @@ void main()
         }
     }
 
-    private static void ReleaseOverflowReadbacks()
+    private void ReleaseOverflowReadbacks()
     {
         try
         {
@@ -699,7 +714,7 @@ void main()
         }
     }
 
-    private static void ReleaseOverflowReadback(OverflowReadback slot)
+    private void ReleaseOverflowReadback(OverflowReadback slot)
     {
         try { if (slot.Fence != 0) PvrGl.DeleteCaptureFence(slot.Fence); }
         finally
@@ -711,44 +726,44 @@ void main()
         }
     }
 
-    internal static void RenderABuffer(bool lastPass)
+    internal void RenderABuffer(PvrGlGraphicsContext graphicsContext, bool lastPass)
     {
-        CompileFinalAndModVolShaders();
-        var control = PvrGles.Gl.RendContext!.FbWCtrl;
-        if (lastPass && HollyChip.GraphicsEmulateFramebuffer && control.fb_dither != 0 && control.fb_packmode <= 3)
+        CompileFinalAndModVolShaders(graphicsContext);
+        var control = graphicsContext.RenderContext!.FbWCtrl;
+        if (lastPass && graphicsContext.Module.EmulateFramebuffer && control.fb_dither != 0 && control.fb_packmode <= 3)
         {
-            PvrGlCache.Instance.UseProgram(ABufferFinalShaders[1].Program);
+            PvrGl.CommandCache.UseProgram(ABufferFinalShaders[1].Program);
             switch (control.fb_packmode)
             {
                 case 0:
                 case 3:
-                    ShaderUniforms.DitherDivisor[0] = ShaderUniforms.DitherDivisor[1] = ShaderUniforms.DitherDivisor[2] = 2f;
+                    graphicsContext.OitUniforms.DitherDivisor[0] = graphicsContext.OitUniforms.DitherDivisor[1] = graphicsContext.OitUniforms.DitherDivisor[2] = 2f;
                     break;
                 case 1:
-                    ShaderUniforms.DitherDivisor[0] = ShaderUniforms.DitherDivisor[2] = 2f;
-                    ShaderUniforms.DitherDivisor[1] = 4f;
+                    graphicsContext.OitUniforms.DitherDivisor[0] = graphicsContext.OitUniforms.DitherDivisor[2] = 2f;
+                    graphicsContext.OitUniforms.DitherDivisor[1] = 4f;
                     break;
                 case 2:
-                    ShaderUniforms.DitherDivisor[0] = ShaderUniforms.DitherDivisor[1] = ShaderUniforms.DitherDivisor[2] = 1f;
+                    graphicsContext.OitUniforms.DitherDivisor[0] = graphicsContext.OitUniforms.DitherDivisor[1] = graphicsContext.OitUniforms.DitherDivisor[2] = 1f;
                     break;
             }
-            ShaderUniforms.DitherDivisor[3] = 1f;
-            ShaderUniforms.Set(ABufferFinalShaders[1]);
+            graphicsContext.OitUniforms.DitherDivisor[3] = 1f;
+            graphicsContext.OitUniforms.Set(ABufferFinalShaders[1]);
         }
         else
         {
-            PvrGlCache.Instance.UseProgram(ABufferFinalShaders[0].Program);
-            ShaderUniforms.Set(ABufferFinalShaders[0]);
+            PvrGl.CommandCache.UseProgram(ABufferFinalShaders[0].Program);
+            graphicsContext.OitUniforms.Set(ABufferFinalShaders[0]);
         }
 
-        PvrGlCache.Instance.Disable(PvrGl.DepthTest);
-        PvrGlCache.Instance.Disable(PvrGl.CullFaceMode);
-        PvrGlCache.Instance.Disable(PvrGl.ScissorTest);
+        PvrGl.CommandCache.Disable(PvrGl.DepthTest);
+        PvrGl.CommandCache.Disable(PvrGl.CullFaceMode);
+        PvrGl.CommandCache.Disable(PvrGl.ScissorTest);
         PvrGl.MemoryBarrier(ShaderImageAccessBarrierBit | BufferUpdateBarrierBit);
-        PvrGlCache.Instance.Disable(PvrGl.Blend);
-        ABufferDrawQuad();
+        PvrGl.CommandCache.Disable(PvrGl.Blend);
+        ABufferDrawQuad(graphicsContext);
         PvrGl.ActiveTexture(PvrGl.Texture0);
-        MakePixelBuffer();
-        PvrGles.Check();
+        MakePixelBuffer(graphicsContext.Module.PixelBufferSize);
+        PvrGles.Check(_module);
     }
 }

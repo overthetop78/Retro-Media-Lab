@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.Common.Multithreading;
 using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.SaturnVideoShared;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.SaturnVideoSharedTypes;
@@ -15,20 +16,16 @@ public sealed unsafe class SaturnVideoSoftware : IVdp1Video, IVdp2Video, IDispos
     private byte[] _frontFrameBuffer = new byte[0x40000];
     private readonly byte[] _vdp1ThreadRam = new byte[0x80000];
     private readonly byte[] _vdp1ThreadBackFrameBuffer = new byte[0x40000];
-    private readonly object _vdp1ThreadLock = new();
-    private readonly Thread? _vdp1Thread;
-    private AutoResetEvent? _vdp1WakeEvent;
+    private ExecutionWorker? _vdp1Worker;
+    private long _vdp1Sequence;
+    private bool _vdp1Pending;
     private Vdp1Registers _vdp1ThreadRegisters;
     private Vdp1? _vdp1ThreadChip;
-    private ExceptionDispatchInfo? _vdp1ThreadFailure;
     private bool _vdp1ThreadEnabled;
-    private bool _vdp1ThreadNeedsDraw;
-    private bool _vdp1ThreadDrawFinished = true;
-    private bool _vdp1ThreadStopping;
-    private readonly object _layerThreadLock = new();
-    private readonly Thread?[] _layerThreads = new Thread?[6];
-    private readonly AutoResetEvent?[] _layerWakeEvents = new AutoResetEvent?[6];
-    private readonly bool[] _layerDrawFinished = new bool[6];
+    private bool _disposed;
+    private readonly ExecutionWorker?[] _layerWorkers = new ExecutionWorker?[6];
+    private readonly long[] _layerSequences = new long[6];
+    private readonly bool[] _layerPending = new bool[6];
     private readonly Vdp2Registers[] _layerLines = new Vdp2Registers[270];
     private readonly byte[] _layerRam = new byte[0x80000];
     private readonly byte[] _layerColorRam = new byte[0x1000];
@@ -39,9 +36,8 @@ public sealed unsafe class SaturnVideoSoftware : IVdp1Video, IVdp2Video, IDispos
     private int _layerVdp1Height;
     private int _layerVdp1PixelSize;
     private bool _layerVdp1DisplayEnabled;
-    private ExceptionDispatchInfo? _layerThreadFailure;
     private int _layerColorMode, _layerDisplayToggle, _numLayerThreads;
-    private bool _layerOddFrame, _layerThreadsStopping;
+    private bool _layerOddFrame;
     private readonly byte[] _spriteWindowMask = new byte[704 * 512];
     private int _width;
     private int _height;
@@ -73,34 +69,12 @@ public sealed unsafe class SaturnVideoSoftware : IVdp1Video, IVdp2Video, IDispos
     {
         ReadVdp1FrameBuffer = ReadFrameBuffer;
         WriteVdp1FrameBuffer = WriteFrameBuffer;
-        Array.Fill(_layerDrawFinished, true);
 
         bool initialized = false;
         try
         {
             _titan = new SaturnTitan();
 
-            _vdp1WakeEvent = new AutoResetEvent(false);
-            var vdp1Thread = new Thread(VidsoftVdp1Thread) { IsBackground = true };
-            vdp1Thread.Start();
-            _vdp1Thread = vdp1Thread;
-
-            ReadOnlySpan<SaturnTitanLayer> layers =
-            [
-                SaturnTitanLayer.Rbg0,
-                SaturnTitanLayer.Nbg0,
-                SaturnTitanLayer.Nbg1,
-                SaturnTitanLayer.Nbg2,
-                SaturnTitanLayer.Nbg3,
-                SaturnTitanLayer.Sprite
-            ];
-            foreach (SaturnTitanLayer layer in layers)
-            {
-                _layerWakeEvents[(int)layer] = new AutoResetEvent(false);
-                var thread = new Thread(() => VidsoftLayerThread(layer)) { IsBackground = true };
-                thread.Start();
-                _layerThreads[(int)layer] = thread;
-            }
             initialized = true;
         }
         finally
@@ -112,60 +86,45 @@ public sealed unsafe class SaturnVideoSoftware : IVdp1Video, IVdp2Video, IDispos
 
     public void Dispose()
     {
+        if (_disposed) return;
+        Exception? failure = null;
         try
         {
-            lock (_layerThreadLock)
+            for (int index = 0; index < _layerWorkers.Length; index++)
             {
-                _layerThreadsStopping = true;
-                foreach (AutoResetEvent? wakeEvent in _layerWakeEvents)
-                    wakeEvent?.Set();
-            }
-            lock (_vdp1ThreadLock)
-            {
-                _vdp1ThreadStopping = true;
-                _vdp1WakeEvent?.Set();
+                try { _layerWorkers[index]?.Dispose(); }
+                catch (Exception error) { Capture(error); }
+                finally
+                {
+                    _layerWorkers[index] = null;
+                    _layerPending[index] = false;
+                }
             }
         }
         finally
         {
             try
             {
-                foreach (Thread? thread in _layerThreads)
-                    thread?.Join();
+                try { _vdp1Worker?.Dispose(); }
+                catch (Exception error) { Capture(error); }
+                finally
+                {
+                    _vdp1Worker = null;
+                    _vdp1Pending = false;
+                    _vdp1ThreadChip = null;
+                }
             }
             finally
             {
-                try
-                {
-                    for (int index = 0; index < _layerWakeEvents.Length; index++)
-                    {
-                        _layerWakeEvents[index]?.Dispose();
-                        _layerWakeEvents[index] = null;
-                    }
-                }
-                finally
-                {
-                    try
-                    {
-                        _vdp1Thread?.Join();
-                    }
-                    finally
-                    {
-                        try
-                        {
-                            _vdp1WakeEvent?.Dispose();
-                            _vdp1WakeEvent = null;
-                        }
-                        finally
-                        {
-                            _titan?.Dispose();
-                        }
-                    }
-                }
+                try { _titan?.Dispose(); }
+                catch (Exception error) { Capture(error); }
+                finally { _disposed = true; }
             }
         }
+        if (failure is not null) ExceptionDispatchInfo.Throw(failure);
+        void Capture(Exception error)
+            => failure = failure is null ? error : new AggregateException(failure, error);
     }
-
     public Func<int, uint, uint>? ReadVdp1FrameBuffer { get; }
     public Action<int, uint, uint>? WriteVdp1FrameBuffer { get; }
     public ReadOnlySpan<byte> FrontFrameBuffer => _frontFrameBuffer;
@@ -1885,83 +1844,81 @@ public sealed unsafe class SaturnVideoSoftware : IVdp1Video, IVdp2Video, IDispos
     public void PutExternalBackgroundPixel(int priority, int x, int y, uint pixel) =>
         _titan.PutPixel(priority, x, y, pixel, 0, SaturnTitanLayer.Nbg1, false, SaturnTitanShadow.None);
 
-    public void SetNumLayerThreads(int count) => _numLayerThreads = count;
+    public void SetNumLayerThreads(int count)
+    {
+        WaitForLayerWorkers();
+        _numLayerThreads = count;
+    }
 
     public void SetNumPriorityThreads(int count) => _titan.SetNumPriorityThreads(count);
 
-    private void VidsoftLayerThread(SaturnTitanLayer layer)
+    private ExecutionWorkResult RenderLayerWork(SaturnTitanLayer layer, ulong budget,
+        CancellationToken cancellationToken)
     {
-        int index = (int)layer;
-        AutoResetEvent wakeEvent = _layerWakeEvents[index]!;
-        while (true)
+        if (cancellationToken.IsCancellationRequested) return new(0, true);
+        Vdp2DrawInput input = new(_layerRegisters, _layerLines, _layerRam, _layerColorRam,
+            _layerCellData, _layerColorMode, _layerDisplayToggle, _layerOddFrame);
+        switch (layer)
         {
-            wakeEvent.WaitOne();
-            lock (_layerThreadLock)
-            {
-                if (_layerThreadsStopping)
-                {
-                    Volatile.Write(ref _layerDrawFinished[index], true);
-                    Monitor.PulseAll(_layerThreadLock);
-                    return;
-                }
-            }
-
-            try
-            {
-                Vdp2DrawInput input = new(_layerRegisters, _layerLines, _layerRam, _layerColorRam,
-                    _layerCellData, _layerColorMode, _layerDisplayToggle, _layerOddFrame);
-                switch (layer)
-                {
-                    case SaturnTitanLayer.Nbg0: Vdp2DrawNbg0(input); break;
-                    case SaturnTitanLayer.Nbg1: Vdp2DrawNbg1(input); break;
-                    case SaturnTitanLayer.Nbg2: Vdp2DrawNbg2(input); break;
-                    case SaturnTitanLayer.Nbg3: Vdp2DrawNbg3(input); break;
-                    case SaturnTitanLayer.Rbg0: Vdp2DrawRbg0(input); break;
-                    case SaturnTitanLayer.Sprite:
-                        VidsoftDrawSprite(input, _layerVdp1Tvmr, _layerVdp1DisplayEnabled,
-                            _layerVdp1Width, _layerVdp1Height, _layerVdp1PixelSize);
-                        break;
-                }
-            }
-            catch (Exception exception)
-            {
-                lock (_layerThreadLock)
-                    _layerThreadFailure ??= ExceptionDispatchInfo.Capture(exception);
-            }
-            finally
-            {
-                lock (_layerThreadLock)
-                {
-                    Volatile.Write(ref _layerDrawFinished[index], true);
-                    Monitor.PulseAll(_layerThreadLock);
-                }
-            }
+            case SaturnTitanLayer.Nbg0: Vdp2DrawNbg0(input); break;
+            case SaturnTitanLayer.Nbg1: Vdp2DrawNbg1(input); break;
+            case SaturnTitanLayer.Nbg2: Vdp2DrawNbg2(input); break;
+            case SaturnTitanLayer.Nbg3: Vdp2DrawNbg3(input); break;
+            case SaturnTitanLayer.Rbg0: Vdp2DrawRbg0(input); break;
+            case SaturnTitanLayer.Sprite:
+                VidsoftDrawSprite(input, _layerVdp1Tvmr, _layerVdp1DisplayEnabled,
+                    _layerVdp1Width, _layerVdp1Height, _layerVdp1PixelSize);
+                break;
         }
+        return new(budget, cancellationToken.IsCancellationRequested);
     }
 
     private void WakeLayerThread(SaturnTitanLayer layer)
     {
-        lock (_layerThreadLock)
+        int index = (int)layer;
+        ExecutionWorker? worker = _layerWorkers[index];
+        if (worker is null)
         {
-            int index = (int)layer;
-            Volatile.Write(ref _layerDrawFinished[index], false);
-            _layerWakeEvents[index]!.Set();
+            worker = new ExecutionWorker(() => new ManagedExecution(
+                (budget, cancellationToken) => RenderLayerWork(layer, budget, cancellationToken),
+                static () => { }), $"Saturn layer {layer}");
+            bool started = false;
+            try
+            {
+                worker.Start();
+                _layerWorkers[index] = worker;
+                started = true;
+            }
+            finally
+            {
+                if (!started) worker.Dispose();
+            }
         }
+        _layerSequences[index] = worker.Dispatch(1);
+        _layerPending[index] = true;
     }
 
     private void WaitForLayerThread(SaturnTitanLayer layer)
     {
         int index = (int)layer;
-        if (!Volatile.Read(ref _layerDrawFinished[index]))
-        {
-            lock (_layerThreadLock)
-            {
-                while (!_layerDrawFinished[index])
-                    Monitor.Wait(_layerThreadLock);
-            }
-        }
+        if (!_layerPending[index]) return;
+        try { _layerWorkers[index]!.WaitCompletion(_layerSequences[index]); }
+        finally { _layerPending[index] = false; }
     }
 
+    private void WaitForLayerWorkers()
+    {
+        Exception? failure = null;
+        for (int index = 0; index < _layerWorkers.Length; index++)
+        {
+            try { WaitForLayerThread((SaturnTitanLayer)index); }
+            catch (Exception error)
+            {
+                failure = failure is null ? error : new AggregateException(failure, error);
+            }
+        }
+        if (failure is not null) ExceptionDispatchInfo.Throw(failure);
+    }
     private delegate void DrawVdp2Layer(in Vdp2DrawInput input);
 
     private void VidsoftStartLayerThread(ReadOnlySpan<int> layerPriority, ReadOnlySpan<int> drawPriorityZero,
@@ -2352,13 +2309,7 @@ public sealed unsafe class SaturnVideoSoftware : IVdp1Video, IVdp2Video, IDispos
     {
         if (_numLayerThreads > 0)
         {
-            WaitForLayerThread(SaturnTitanLayer.Nbg0);
-            WaitForLayerThread(SaturnTitanLayer.Nbg1);
-            WaitForLayerThread(SaturnTitanLayer.Nbg2);
-            WaitForLayerThread(SaturnTitanLayer.Nbg3);
-            WaitForLayerThread(SaturnTitanLayer.Rbg0);
-            WaitForLayerThread(SaturnTitanLayer.Sprite);
-            _layerThreadFailure?.Throw();
+            WaitForLayerWorkers();
         }
         var oddFrame = vdp2.OddFrame;
         _titan.Render(_displayBuffer, vdp2.Registers, _vdp2Interlace, oddFrame);
@@ -2413,14 +2364,18 @@ public sealed unsafe class SaturnVideoSoftware : IVdp1Video, IVdp2Video, IDispos
             _backFrameBuffer.AsSpan().CopyTo(_vdp1ThreadBackFrameBuffer);
             DrawStartBody(vdp1, _vdp1ThreadRegisters, _vdp1ThreadBackFrameBuffer);
 
-            lock (_vdp1ThreadLock)
+            EnsureVdp1Worker();
+            _vdp1ThreadChip = vdp1;
+            try
             {
-                _vdp1ThreadChip = vdp1;
-                Volatile.Write(ref _vdp1ThreadDrawFinished, false);
-                _vdp1ThreadNeedsDraw = true;
-                _vdp1WakeEvent!.Set();
+                _vdp1Sequence = _vdp1Worker!.Dispatch(1);
+                _vdp1Pending = true;
             }
-
+            catch
+            {
+                _vdp1ThreadChip = null;
+                throw;
+            }
             vdp1.FakeDrawCommands(vdp1.Ram, ref vdp1.Registers);
         }
         else
@@ -2430,61 +2385,44 @@ public sealed unsafe class SaturnVideoSoftware : IVdp1Video, IVdp2Video, IDispos
         }
     }
 
-    private void VidsoftVdp1Thread()
+    private void EnsureVdp1Worker()
     {
-        AutoResetEvent wakeEvent = _vdp1WakeEvent!;
-        while (true)
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_vdp1Worker is not null) return;
+        var worker = new ExecutionWorker(
+            () => new ManagedExecution(RenderVdp1Work, static () => { }), "Saturn VDP1");
+        bool started = false;
+        try
         {
-            wakeEvent.WaitOne();
-            Vdp1 vdp1;
-            lock (_vdp1ThreadLock)
-            {
-                if (!_vdp1ThreadNeedsDraw)
-                    return;
-
-                _vdp1ThreadNeedsDraw = false;
-                vdp1 = _vdp1ThreadChip!;
-            }
-
-            try
-            {
-                vdp1.DrawCommands(_vdp1ThreadRam, ref _vdp1ThreadRegisters, _vdp1ThreadBackFrameBuffer);
-                _vdp1ThreadBackFrameBuffer.AsSpan().CopyTo(_backFrameBuffer);
-            }
-            catch (Exception exception)
-            {
-                _vdp1ThreadFailure = ExceptionDispatchInfo.Capture(exception);
-            }
-            finally
-            {
-                lock (_vdp1ThreadLock)
-                {
-                    _vdp1ThreadChip = null;
-                    Volatile.Write(ref _vdp1ThreadDrawFinished, true);
-                    Monitor.PulseAll(_vdp1ThreadLock);
-                    if (_vdp1ThreadStopping)
-                        wakeEvent.Set();
-                }
-            }
+            worker.Start();
+            _vdp1Worker = worker;
+            started = true;
         }
+        finally
+        {
+            if (!started) worker.Dispose();
+        }
+    }
+
+    private ExecutionWorkResult RenderVdp1Work(ulong budget, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (cancellationToken.IsCancellationRequested) return new(0, true);
+            _vdp1ThreadChip!.DrawCommands(_vdp1ThreadRam, ref _vdp1ThreadRegisters,
+                _vdp1ThreadBackFrameBuffer);
+            _vdp1ThreadBackFrameBuffer.AsSpan().CopyTo(_backFrameBuffer);
+            return new(budget, cancellationToken.IsCancellationRequested);
+        }
+        finally { _vdp1ThreadChip = null; }
     }
 
     private void VidsoftWaitForVdp1Thread()
     {
-        if (_vdp1ThreadEnabled)
-        {
-            if (!Volatile.Read(ref _vdp1ThreadDrawFinished))
-            {
-                lock (_vdp1ThreadLock)
-                {
-                    while (!_vdp1ThreadDrawFinished)
-                        Monitor.Wait(_vdp1ThreadLock);
-                }
-            }
-            _vdp1ThreadFailure?.Throw();
-        }
+        if (!_vdp1Pending) return;
+        try { _vdp1Worker!.WaitCompletion(_vdp1Sequence); }
+        finally { _vdp1Pending = false; }
     }
-
     public void SetVdp1ThreadEnable(bool enabled)
     {
         if (!enabled)

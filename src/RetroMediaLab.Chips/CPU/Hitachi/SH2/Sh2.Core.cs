@@ -8,7 +8,7 @@ public sealed partial class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEn
 {
     private readonly uint[] _addressArray = new uint[0x100];
     private readonly byte[] _dataArray = new byte[0x1000];
-    public Sh2State State { get; } = new();
+    internal Sh2State State { get; } = new();
 
     internal Sh2CacheState Cache { get; } = new();
     internal bool CacheEmulationEnabled => cacheEmulationEnabled;

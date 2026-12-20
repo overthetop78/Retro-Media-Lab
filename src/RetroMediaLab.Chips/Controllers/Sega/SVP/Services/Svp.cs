@@ -101,6 +101,8 @@ public sealed partial class Svp : ISsp1601Bus, IDisposable
     bool ISsp1601Bus.ShouldYield => (EmulationStatus & WaitMask) != 0;
     ReadOnlyMemory<byte> ISsp1601Bus.ProgramCode => InstructionRamRom;
     public bool UseDynarec { get => _cpu.UseDynarec; set => _cpu.UseDynarec = value; }
+    public void RequestExecutionStop() => _cpu.RequestExecutionStop();
+    public void ReleaseExecutionResources() => _cpu.ReleaseExecutionResources();
     private void NotifyProgramWrite() => _cpu.NotifyProgramWrite();
     public void Dispose() => _cpu.Dispose();
 }

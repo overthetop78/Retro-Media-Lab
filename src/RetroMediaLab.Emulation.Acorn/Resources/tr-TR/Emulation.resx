@@ -86,4 +86,5 @@
   <data name="Emulation.Acorn.Arm26.Execution"><value>Yürütme modu</value></data>
   <data name="Emulation.Acorn.Arm26.Interpreter"><value>Yorumlayıcı</value></data>
   <data name="Emulation.Acorn.Arm26.Dynarec"><value>Yerel yeniden derleyici (deneysel)</value></data>
+  <data name="Emulation.Acorn.Coprocessor.Threading"><value>Yardımcı işlemciyi ayrı bir iş parçacığında çalıştır</value></data>
 </root>

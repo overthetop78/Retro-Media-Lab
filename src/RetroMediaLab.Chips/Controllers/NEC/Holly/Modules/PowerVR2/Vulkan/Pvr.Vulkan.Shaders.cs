@@ -743,7 +743,7 @@ void main()
                 .AddSource(N2LightShaderSource)
                 .AddSource(N2VertexShaderSource);
         }
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.VertexBit, source.Generate());
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.VertexBit, source.Generate());
     }
 
     private PvrVulkanOwned<ShaderModule> CompileShader(PvrVulkanFragmentShaderParams parameters)
@@ -768,19 +768,19 @@ void main()
             .AddSource(FragmentShaderTop)
             .AddSource(FragmentShaderCommon)
             .AddSource(FragmentShaderMain);
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.FragmentBit, source.Generate());
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.FragmentBit, source.Generate());
     }
 
     private PvrVulkanOwned<ShaderModule> CompileShader(PvrVulkanModVolShaderParams parameters)
     {
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.VertexBit,
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.VertexBit,
             new PvrVulkanSource().AddConstant("DIV_POS_Z", parameters.DivPosZ ? 1 : 0)
                 .AddSource(parameters.Naomi2 ? N2ModVolVertexShaderSource : ModVolVertexShaderSource).Generate());
     }
 
     private PvrVulkanOwned<ShaderModule> CompileModVolFragmentShader(bool divPosZ)
     {
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.FragmentBit,
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.FragmentBit,
             new PvrVulkanSource().AddConstant("DIV_POS_Z", divPosZ ? 1 : 0)
                 .AddSource(ModVolFragmentShaderSource).Generate());
     }
@@ -789,13 +789,13 @@ void main()
     {
         var source = new PvrVulkanSource();
         source.AddConstant("ROTATE", rotate ? 1 : 0).AddSource(QuadVertexShaderSource);
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.VertexBit, source.Generate());
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.VertexBit, source.Generate());
     }
 
     private PvrVulkanOwned<ShaderModule> CompileQuadFragmentShader(bool ignoreTexAlpha)
     {
         var source = new PvrVulkanSource();
         source.AddConstant("IGNORE_TEX_ALPHA", ignoreTexAlpha ? 1 : 0).AddSource(QuadFragmentShaderSource);
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.FragmentBit, source.Generate());
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.FragmentBit, source.Generate());
     }
 }

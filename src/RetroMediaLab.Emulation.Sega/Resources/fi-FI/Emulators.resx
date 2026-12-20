@@ -3830,4 +3830,6 @@
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.mame (ym2612)"><value>MAME (YM2612)</value></data>
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.nuked (ym2612)"><value>Nakutettu (YM2612)</value></data>
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.nuked (ym3438)"><value>Nakutettu (YM3438)</value></data>
+  <data name="Emulation.Option.segaemu.CpuMultithreading"><value>Suorita prosessorit samanaikaisesti</value></data>
+  <data name="Emulation.Option.segaemu.MegaCdSubCpuThread"><value>Suorita toissijainen prosessori erillisessä säikeessä</value></data>
 </root>

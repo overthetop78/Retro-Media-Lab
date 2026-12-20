@@ -332,12 +332,15 @@ internal sealed class TaDecodeState
     internal uint CurrentList;
     internal List<PolyParam>? CurrentPolygonList;
     internal int CurrentPolygon = -1;
-    internal PowerVr2Ta.TaListFunction? VertexDataFunction;
+    internal PvrTaVertexParser.TaListFunction? VertexDataFunction;
     internal bool FetchTextures = true;
 }
 
 internal sealed unsafe class TaContext : IDisposable
 {
+    private readonly PvrGraphicsModule _module;
+    internal TaContext(PvrGraphicsModule module) => _module = module;
+
     internal uint Address;
     internal uint LastFrameUsed;
     internal TaDataContext Tad;
@@ -345,7 +348,7 @@ internal sealed unsafe class TaContext : IDisposable
     internal readonly TaDecodeState Decode = new();
     internal readonly List<TaTextureRequest> TextureRequests = new();
     internal int ResolvedTextureRequests;
-    internal PowerVr2Ta.TaListFunction? Command;
+    internal PvrTaVertexParser.TaListFunction? Command;
     internal RenderPass RegionSettings;
     internal TaContext? NextContext;
 
@@ -366,7 +369,7 @@ internal sealed unsafe class TaContext : IDisposable
         Rend.GlobalParamMvoTr.EnsureCapacity(4096);
         Rend.ModTrig.EnsureCapacity(16384);
 
-        if (global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsIsNaomi2)
+        if (_module.IsGeometryEnabled)
         {
             Rend.Matrices.EnsureCapacity(2000);
             Rend.LightModels.EnsureCapacity(150);
@@ -376,7 +379,7 @@ internal sealed unsafe class TaContext : IDisposable
 
     internal void Reset()
     {
-        global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsVerify(Tad.End() - Tad.ThdRoot <= PowerVr2Ta.TaDataSize);
+        _module.Verify(Tad.End() - Tad.ThdRoot <= PowerVr2Ta.TaDataSize);
         Tad.Clear();
         NextContext = null;
         Rend.Clear();
@@ -390,7 +393,7 @@ internal sealed unsafe class TaContext : IDisposable
     {
         try
         {
-            global::RetroMediaLab.Chips.Controllers.NEC.Holly.Holly.GraphicsVerify(Tad.End() - Tad.ThdRoot <= PowerVr2Ta.TaDataSize);
+            _module.Verify(Tad.End() - Tad.ThdRoot <= PowerVr2Ta.TaDataSize);
         }
         finally
         {

@@ -114,7 +114,7 @@ internal sealed partial class BbcMaster512Board : ICpuBus, IAcornMachine
         _masterClock = new MasterClock((byte)econetStation, diskInterface ? (byte)9 : (byte)8, () => _ticks);
         _tube = new TubeUla();
         _master512 = new Master512Board(_tube, coprocessorRom);
-        _tube.ResetParasite = _master512.Reset;
+        _tube.ResetParasite = _master512.RequestReset;
         _ram = new byte[memoryBytes];
         _memoryExtension = new(memoryExtension);
         _deferredReadCycles = false;
@@ -174,6 +174,7 @@ internal sealed partial class BbcMaster512Board : ICpuBus, IAcornMachine
     }
     public void Reset(bool cold)
     {
+        CloseCoprocessorWorker();
         CompleteViaBusCycle();
         if (cold)
         {
@@ -212,6 +213,7 @@ internal sealed partial class BbcMaster512Board : ICpuBus, IAcornMachine
     /// <summary>Change le raccordement vidéo sans réinitialiser les registres, la RAM ou le programme exécuté.</summary>
     public void SetOption(string key, string value)
     {
+        if (TryConfigureCoprocessorThreading(key, value)) return;
         if (TryConfigure80186Execution(key, value)) return;
         if (TryConfigure6502Execution(key, value)) return;
         if (key != EmulatorConstants.VideoOutput
@@ -221,6 +223,9 @@ internal sealed partial class BbcMaster512Board : ICpuBus, IAcornMachine
     }
     public byte[] RunFrame()
     {
+        EnsureCoprocessorWorker();
+        try
+        {
         // Les commandes hôtes sont sérialisées entre les frames : le mode de chargement
         // ne change pas dans cette boucle. La lecture matérielle n'a aucun appel MOS à intercepter.
         if (_tape.Settings.Mode == EmulationTapePlaybackMode.Direct)
@@ -236,6 +241,8 @@ internal sealed partial class BbcMaster512Board : ICpuBus, IAcornMachine
         CompleteViaBusCycle();
         _nextFrame += _cyclesPerFrame;
         return Video.Render();
+        }
+        finally { CompleteCoprocessorTick(); }
     }
     /// <summary>La carte remet ses échantillons au cœur ; le Common possède la sortie audio physique.</summary>
     public short[] DrainAudio() => _audio.DrainSamples();
@@ -243,7 +250,8 @@ internal sealed partial class BbcMaster512Board : ICpuBus, IAcornMachine
     {
         CompleteViaBusCycle();
         _ticks++;
-        _master512.RunHostCycle();
+        if (_coprocessorWorker is not null) BeginCoprocessorTick();
+        else _master512.RunHostCycle();
         if ((_ticks & 127) == 0) NetworkPoll?.Invoke(128);
         _audio.Tick();
         if (_tapeClockRequired) _tape.Tick();
@@ -262,6 +270,7 @@ internal sealed partial class BbcMaster512Board : ICpuBus, IAcornMachine
             else _keyboardColumn = _via.OutputA & 15;
             _via.SetKeyboardLine(_keyboard.ColumnPressed(_keyboardColumn));
         }
+        if (_coprocessorWorker is not null) CompleteCoprocessorTick();
     }
     private byte ReadBus(ushort address)
     {

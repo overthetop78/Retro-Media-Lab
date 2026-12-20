@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-internal static unsafe partial class Sh4VirtualMemory
+internal sealed unsafe partial class Sh4VirtualMemory
 {
     private const int PosixNone = 0;
     private const int PosixRead = 1;
@@ -86,21 +86,6 @@ internal static unsafe partial class Sh4VirtualMemory
         return true;
     }
 
-    private static bool SetRegionExecutablePosix(nuint start, nuint length)
-    {
-        nuint inPage = start & PosixPageMask;
-        int protection = PosixRead | PosixExec;
-        if (!OperatingSystem.IsIOS() && !OperatingSystem.IsTvOS())
-            protection |= PosixWrite;
-
-        if (PosixProtect(start - inPage, length + inPage, protection) != 0)
-        {
-            Trace.TraceWarning($"region_set_exec: mprotect failed. errno {Marshal.GetLastPInvokeError()}");
-            return false;
-        }
-        return true;
-    }
-
     private static nuint ReservePosixRegion(nuint start, nuint length)
     {
         nuint pointer = PosixMap(start, length, PosixNone, PosixPrivate | PosixAnonymous, -1, 0);
@@ -129,7 +114,7 @@ internal static unsafe partial class Sh4VirtualMemory
         return pointer;
     }
 
-    private static int AllocatePosixSharedFileMemory(uint size)
+    private int AllocatePosixSharedFileMemory(uint size)
     {
         int fd = -1;
         if (OperatingSystem.IsAndroid())
@@ -138,16 +123,18 @@ internal static unsafe partial class Sh4VirtualMemory
         }
         else
         {
+            string allocationName = "dcnzorz_mem_" + Guid.NewGuid().ToString("N");
             if (!PosixApple)
             {
-                fd = PosixShmOpen("/dcnzorz_mem", PosixCreate | PosixExclusive | PosixReadWrite, 0x180);
-                PosixShmUnlink("/dcnzorz_mem");
+                string sharedName = "/" + allocationName;
+                fd = PosixShmOpen(sharedName, PosixCreate | PosixExclusive | PosixReadWrite, 0x180);
+                if (fd >= 0) PosixShmUnlink(sharedName);
             }
             if (fd < 0)
             {
-                string path = Sh4Platform.GetWritableDataPath("dcnzorz_mem");
-                fd = PosixOpen(path, PosixCreate | PosixReadWrite | PosixTruncate, 0x1ff);
-                PosixUnlink(path);
+                string path = _writableDataPath(allocationName);
+                fd = PosixOpen(path, PosixCreate | PosixExclusive | PosixReadWrite, 0x1ff);
+                if (fd >= 0) PosixUnlink(path);
             }
             if (fd >= 0 && PosixSetLength(fd, size) != 0)
             {
@@ -161,12 +148,12 @@ internal static unsafe partial class Sh4VirtualMemory
         return fd;
     }
 
-    private static int _posixVirtualMemoryFile = -1;
-    private static nuint _posixReservedBase;
-    private static nuint _posixReservedSize;
-    private static nuint _posixRamBase;
+    private int _posixVirtualMemoryFile = -1;
+    private nuint _posixReservedBase;
+    private nuint _posixReservedSize;
+    private nuint _posixRamBase;
 
-    private static bool InitializePosix(ref nuint virtualMemoryBase, ref nuint controlBlock, nuint ramSize)
+    private bool InitializePosix(ref nuint virtualMemoryBase, ref nuint controlBlock, nuint ramSize)
     {
         _posixVirtualMemoryFile = AllocatePosixSharedFileMemory((uint)ramSize);
         if (_posixVirtualMemoryFile < 0)
@@ -178,6 +165,7 @@ internal static unsafe partial class Sh4VirtualMemory
         if (_posixReservedBase == 0)
         {
             PosixClose(_posixVirtualMemoryFile);
+            _posixVirtualMemoryFile = -1;
             return false;
         }
 
@@ -189,7 +177,7 @@ internal static unsafe partial class Sh4VirtualMemory
         return true;
     }
 
-    private static void DestroyPosix()
+    private void DestroyPosix()
     {
         if (_posixReservedBase != 0)
         {
@@ -200,11 +188,6 @@ internal static unsafe partial class Sh4VirtualMemory
         {
             PosixClose(_posixVirtualMemoryFile);
             _posixVirtualMemoryFile = -1;
-        }
-        if (_posixArmCacheCode != 0)
-        {
-            PosixUnmap(_posixArmCacheCode, CodeCacheAlignment);
-            _posixArmCacheCode = 0;
         }
     }
 
@@ -224,7 +207,7 @@ internal static unsafe partial class Sh4VirtualMemory
         Sh4HostRuntime.Verify(unlocked);
     }
 
-    private static void CreateMappingsPosix(ReadOnlySpan<Sh4Machine.MemoryMapping> mappings)
+    private void CreateMappingsPosix(ReadOnlySpan<Sh4Machine.MemoryMapping> mappings)
     {
         for (int i = 0; i < mappings.Length; i++)
         {
@@ -242,231 +225,6 @@ internal static unsafe partial class Sh4VirtualMemory
                     (nuint)mapping.MemorySize, (nuint)mapping.MemoryOffset, mapping.AllowWrites);
                 Sh4HostRuntime.Verify(pointer != 0);
             }
-        }
-    }
-
-    private static bool PrepareJitBlockPosix(nuint address, nuint size, out nuint readWriteExecuteAddress)
-    {
-        Unsafe.SkipInit(out readWriteExecuteAddress);
-        if (address != 0 && SetRegionExecutablePosix(address, size))
-        {
-            readWriteExecuteAddress = address;
-            return true;
-        }
-
-        const int protection = PosixRead | PosixWrite | PosixExec;
-        nuint pointer;
-        if (!OperatingSystem.IsMacOS())
-        {
-            pointer = PosixFailed;
-            if (address != 0)
-            {
-                PosixUnmap(address, size);
-                pointer = PosixMap(address, size, protection, PosixFixed | PosixPrivate | PosixAnonymous, 0, 0);
-            }
-            if (pointer == PosixFailed)
-                pointer = PosixMap(0, size, protection, PosixPrivate | PosixAnonymous, -1, 0);
-        }
-        else
-        {
-            pointer = PosixMap(0, size, protection, PosixPrivate | PosixAnonymous | PosixJit, -1, 0);
-        }
-        if (pointer == PosixFailed)
-            return false;
-        readWriteExecuteAddress = pointer;
-        return true;
-    }
-
-    private static void ReleaseJitBlockPosix(nuint address, nuint size)
-    {
-        PosixUnmap(address, size);
-    }
-
-    private static bool PrepareJitBlockPosix(nuint address, nuint size, out nuint writableAddress, out nint executableOffset)
-    {
-        Unsafe.SkipInit(out writableAddress);
-        Unsafe.SkipInit(out executableOffset);
-        int fd = AllocatePosixSharedFileMemory((uint)size);
-        if (fd < 0)
-            return false;
-
-        nuint executable;
-        nuint writable;
-        try
-        {
-            PosixUnmap(address, size);
-            executable = PosixMap(address, size, PosixRead | PosixExec, PosixShared | PosixNoSync | PosixFixed, fd, 0);
-            if (executable != address)
-                return false;
-
-            writable = PosixMap(0, size, PosixRead | PosixWrite, PosixShared | PosixNoSync, fd, 0);
-            writableAddress = writable;
-            executableOffset = unchecked((nint)(executable - writable));
-        }
-        finally
-        {
-            PosixClose(fd);
-        }
-
-        Trace.TraceInformation($"Info: Using NO_RWX mode, rx ptr: 0x{executable:x}, rw ptr: 0x{writable:x}, offset: {executableOffset}");
-        return writable != PosixFailed;
-    }
-
-    private static void ReleaseJitBlockPosix(nuint writableAddress, nuint executableAddress, nuint size)
-    {
-        PosixUnmap(executableAddress, size);
-    }
-
-    private static void SetJitExecutablePosix(nuint address, nuint size, bool enabled)
-    {
-    }
-
-    private static nuint _posixInstructionCacheLine = 0xffff;
-    private static nuint _posixDataCacheLine = 0xffff;
-
-    private static void FlushPosixArm64Cache(nuint start, nuint end)
-    {
-        if (start == end)
-            return;
-
-        if (PosixApple)
-        {
-            DarwinCacheControl(1, start, end - start);
-        }
-        else
-        {
-            ulong ctrEl0 = Sh4Arm64CacheInstructions.ReadCtrEl0();
-            nuint instructionSize = (nuint)(4u << (int)(ctrEl0 & 0xf));
-            nuint dataSize = (nuint)(4u << (int)((ctrEl0 >> 16) & 0xf));
-
-            _posixInstructionCacheLine = instructionSize = _posixInstructionCacheLine < instructionSize
-                ? _posixInstructionCacheLine : instructionSize;
-            _posixDataCacheLine = dataSize = _posixDataCacheLine < dataSize ? _posixDataCacheLine : dataSize;
-
-            for (nuint address = start & ~(dataSize - 1); address < end; address += dataSize)
-                Sh4Arm64CacheInstructions.DcCivac(address);
-            Sh4Arm64CacheInstructions.DsbIsh();
-
-            for (nuint address = start & ~(instructionSize - 1); address < end; address += instructionSize)
-                Sh4Arm64CacheInstructions.IcIvau(address);
-
-            Sh4Arm64CacheInstructions.DsbIsh();
-            Sh4Arm64CacheInstructions.Isb();
-        }
-    }
-
-    private static void FlushPosixArmCache(nuint start, nuint end)
-    {
-        if (PosixApple)
-        {
-            DarwinDataCacheFlush(start, end - start + 1);
-            DarwinInstructionCacheInvalidate(start, end - start + 1);
-        }
-#if SH4_ARMCC
-        else
-        {
-            Sh4ArmCacheInstructions.CacheFlushSystemCall((uint)start, (uint)end, 0);
-        }
-#else
-        else if (OperatingSystem.IsAndroid())
-        {
-            Sh4ArmCacheInstructions.CacheFlushSystemCall((uint)start, (uint)(end + 4), 0);
-        }
-        else
-        {
-            PosixClearCache(start, end);
-        }
-#endif
-    }
-
-    private static void FlushCachePosix(nuint instructionStart, nuint instructionEnd, nuint dataStart, nuint dataEnd)
-    {
-        if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
-        {
-            FlushPosixArm64Cache(dataStart, dataEnd);
-            if (instructionStart != dataStart)
-                FlushPosixArm64Cache(instructionStart, instructionEnd);
-        }
-        else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm)
-        {
-            FlushPosixArmCache(instructionStart, instructionEnd);
-        }
-    }
-
-    private static nuint _posixArmCacheCode;
-
-    private static nuint PreparePosixArmCacheCode(ReadOnlySpan<uint> instructions)
-    {
-        if (_posixArmCacheCode != 0)
-            return _posixArmCacheCode;
-
-        nuint address = PosixMap(0, CodeCacheAlignment, PosixRead | PosixWrite, PosixPrivate | PosixAnonymous, -1, 0);
-        Sh4HostRuntime.Verify(address != PosixFailed);
-        try
-        {
-            instructions.CopyTo(new Span<uint>((void*)address, instructions.Length));
-            Sh4HostRuntime.Verify(PosixProtect(address, CodeCacheAlignment, PosixRead | PosixExec) == 0);
-            _posixArmCacheCode = address;
-            return address;
-        }
-        finally
-        {
-            if (_posixArmCacheCode != address)
-                PosixUnmap(address, CodeCacheAlignment);
-        }
-    }
-
-    private static class Sh4Arm64CacheInstructions
-    {
-        private static ReadOnlySpan<uint> Instructions =>
-        [
-            0xd53b0020, 0xd65f03c0,
-            0xd50b7e20, 0xd65f03c0,
-            0xd5033b9f, 0xd65f03c0,
-            0xd50b7520, 0xd65f03c0,
-            0xd5033fdf, 0xd65f03c0
-        ];
-
-        private static nuint Code => PreparePosixArmCacheCode(Instructions);
-
-        internal static ulong ReadCtrEl0() => ((delegate* unmanaged<ulong>)Code)();
-
-        internal static void DcCivac(nuint address) => ((delegate* unmanaged<nuint, void>)(Code + 8))(address);
-
-        internal static void DsbIsh() => ((delegate* unmanaged<void>)(Code + 16))();
-
-        internal static void IcIvau(nuint address) => ((delegate* unmanaged<nuint, void>)(Code + 24))(address);
-
-        internal static void Isb() => ((delegate* unmanaged<void>)(Code + 32))();
-    }
-
-    private static class Sh4ArmCacheInstructions
-    {
-        private static ReadOnlySpan<uint> Instructions =>
-        [
-#if SH4_ARM_THUMB && !SH4_ARMCC
-#if SH4_ARM_OABI
-            0x4718a300, 0xef9f0002, 0xe28f3001, 0xe12fff13, 0x00004770,
-#else
-            0x4718a300, 0xe52d7004, 0xe3a0780f, 0xe2877002, 0xef000000,
-            0xe49d7004, 0xe28f3001, 0xe12fff13, 0x00004770,
-#endif
-#elif SH4_ARM_OABI && !SH4_ARMCC
-            0xef9f0002, 0xe12fff1e,
-#else
-            0xe52d7004, 0xe3a0780f, 0xe2877002, 0xef000000, 0xe49d7004, 0xe12fff1e,
-#endif
-        ];
-
-        private static nuint Code => PreparePosixArmCacheCode(Instructions);
-
-        internal static void CacheFlushSystemCall(uint start, uint end, uint flags)
-        {
-#if SH4_ARM_THUMB && !SH4_ARMCC
-            ((delegate* unmanaged<uint, uint, uint, void>)(Code | 1))(start, end, flags);
-#else
-            ((delegate* unmanaged<uint, uint, uint, void>)Code)(start, end, flags);
-#endif
         }
     }
 

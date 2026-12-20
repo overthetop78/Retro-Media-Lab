@@ -1,6 +1,7 @@
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using Silk.NET.Vulkan;
 using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PowerVr2Ta;
+using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrTaVertexParser;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Vulkan;
 
@@ -36,8 +37,8 @@ internal unsafe partial class PvrVulkanOitPipelineManager
         PipelineColorBlendAttachmentState blend;
         if (listType == ListType_Punch_Through || pass == PvrVulkanOitPass.Color)
         {
-            BlendFactor src = PvrVulkanUtilities.GetBlendFactor(poly.Tsp.SrcInstr, true);
-            BlendFactor dst = PvrVulkanUtilities.GetBlendFactor(poly.Tsp.DstInstr, false);
+            BlendFactor src = PvrVulkanUtilities.GetBlendFactor(GetContext().Module, poly.Tsp.SrcInstr, true);
+            BlendFactor dst = PvrVulkanUtilities.GetBlendFactor(GetContext().Module, poly.Tsp.DstInstr, false);
             blend = new(true, src, dst, BlendOp.Add, src, dst, BlendOp.Add, AllComponents);
         }
         else
@@ -47,13 +48,13 @@ internal unsafe partial class PvrVulkanOitPipelineManager
         }
 
         bool twoVolume = poly.Tsp1.full != uint.MaxValue || poly.Tcw1.full != uint.MaxValue;
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !GetContext().Module.IsGeometryEnabled && GetContext().Module.NativeDepthInterpolation;
         ShaderModule vertex = ShaderManager!.GetVertexShader(new(poly.Pcw.Gouraud == 1, poly.IsNaomi2(),
             pass != PvrVulkanOitPass.Depth, twoVolume, poly.IsNaomi2() && poly.Pcw.Texture == 1, divPosZ));
         ShaderModule fragment = ShaderManager.GetFragmentShader(new(listType == ListType_Punch_Through,
             (poly.TileClip >> 28) == 3, poly.Tsp.UseAlpha != 0, poly.Pcw.Texture != 0,
             poly.Tsp.IgnoreTexA != 0 || poly.Tcw.PixelFmt == (uint)PixelFormat.Pixel565, (int)poly.Tsp.ShadInstr,
-            poly.Pcw.Offset != 0, HollyChip.GraphicsFog ? (int)poly.Tsp.FogCtrl : 2, poly.Pcw.Gouraud != 0,
+            poly.Pcw.Offset != 0, GetContext().Module.Fog ? (int)poly.Tsp.FogCtrl : 2, poly.Pcw.Gouraud != 0,
             poly.Tcw.PixelFmt == (uint)PixelFormat.PixelBumpMap, poly.Tsp.ColorClamp != 0, twoVolume,
             gpuPalette, divPosZ, useBda, pass));
         uint subpass = pass == PvrVulkanOitPass.Depth ? (listType == ListType_Translucent ? 2u : 0u) : 1;
@@ -84,7 +85,7 @@ internal unsafe partial class PvrVulkanOitPipelineManager
 
     private void CreateModVolPipeline(PvrVulkanModVolMode mode, int cullMode, bool naomi2)
     {
-        PvrRuntime.Verify(mode != PvrVulkanModVolMode.Final);
+        GetContext().Module.Verify(mode != PvrVulkanModVolMode.Final);
         VertexInputBindingDescription binding = new(0, sizeof(float) * 3, VertexInputRate.Vertex);
         VertexInputAttributeDescription attribute = new(0, 0, Format.R32G32B32Sfloat, 0);
         CullModeFlags culling = cullMode == 3 ? CullModeFlags.BackBit : cullMode == 2 ? CullModeFlags.FrontBit : 0;
@@ -105,7 +106,7 @@ internal unsafe partial class PvrVulkanOitPipelineManager
             Front = stencil,
             Back = stencil
         };
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !GetContext().Module.IsGeometryEnabled && GetContext().Module.NativeDepthInterpolation;
         ShaderModule vertex = ShaderManager!.GetModVolVertexShader(new(naomi2, divPosZ));
         ShaderModule fragment = ShaderManager.GetModVolShader(divPosZ);
         _modVolPipelines[Hash(mode, cullMode, naomi2, false)] = CreateGraphicsPipeline([binding], [attribute],
@@ -114,11 +115,11 @@ internal unsafe partial class PvrVulkanOitPipelineManager
 
     private void CreateTrModVolPipeline(PvrVulkanModVolMode mode, int cullMode, bool naomi2, bool useBda)
     {
-        PvrRuntime.Verify(mode != PvrVulkanModVolMode.Final);
+        GetContext().Module.Verify(mode != PvrVulkanModVolMode.Final);
         VertexInputBindingDescription binding = new(0, sizeof(float) * 3, VertexInputRate.Vertex);
         VertexInputAttributeDescription attribute = new(0, 0, Format.R32G32B32Sfloat, 0);
         CullModeFlags culling = cullMode == 3 ? CullModeFlags.BackBit : cullMode == 2 ? CullModeFlags.FrontBit : 0;
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !GetContext().Module.IsGeometryEnabled && GetContext().Module.NativeDepthInterpolation;
         ShaderModule vertex = ShaderManager!.GetModVolVertexShader(new(naomi2, divPosZ));
         ShaderModule fragment = ShaderManager.GetTrModVolShader(new(mode, divPosZ, useBda));
         _trModVolPipelines[Hash(mode, cullMode, naomi2, useBda)] = CreateGraphicsPipeline([binding], [attribute],
@@ -221,7 +222,7 @@ internal unsafe partial class PvrVulkanOitPipelineManager
 
     private void CheckMaxLayers()
     {
-        int layers = Math.Clamp(HollyChip.GraphicsPerPixelLayers, 1, 256);
+        int layers = Math.Clamp(GetContext().Module.PerPixelLayers, 1, 256);
         if (_maxLayers != layers)
         {
             _maxLayers = layers;

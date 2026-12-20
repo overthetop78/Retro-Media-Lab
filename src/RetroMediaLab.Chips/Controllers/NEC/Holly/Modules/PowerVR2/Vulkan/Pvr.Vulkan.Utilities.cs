@@ -25,7 +25,7 @@ internal static class PvrVulkanUtilities
         CompareOp.Always
     ];
 
-    internal static BlendFactor GetBlendFactor(uint instruction, bool source)
+    internal static BlendFactor GetBlendFactor(PvrGraphicsModule module, uint instruction, bool source)
     {
         switch (instruction)
         {
@@ -38,12 +38,12 @@ internal static class PvrVulkanUtilities
             case 6: return BlendFactor.DstAlpha;
             case 7: return BlendFactor.OneMinusDstAlpha;
             default:
-                PvrRuntime.Die("Unsupported blend instruction");
+                module.Fail("Unsupported blend instruction");
                 return BlendFactor.Zero;
         }
     }
 
-    internal static uint FindMemoryType(in PhysicalDeviceMemoryProperties properties, uint typeBits, MemoryPropertyFlags requirementsMask)
+    internal static uint FindMemoryType(PvrGraphicsModule module, in PhysicalDeviceMemoryProperties properties, uint typeBits, MemoryPropertyFlags requirementsMask)
     {
         uint typeIndex = uint.MaxValue;
         for (uint i = 0; i < properties.MemoryTypeCount; i++)
@@ -55,7 +55,7 @@ internal static class PvrVulkanUtilities
             }
             typeBits >>= 1;
         }
-        PvrRuntime.Verify(typeIndex != uint.MaxValue);
+        module.Verify(typeIndex != uint.MaxValue);
         return typeIndex;
     }
 
@@ -69,8 +69,8 @@ internal static class PvrVulkanUtilities
 
 """;
 
-    internal static ClearColorValue GetBorderColor() =>
-        new(PvrRegisters.VO_BORDER_COL.Red(), PvrRegisters.VO_BORDER_COL.Green(), PvrRegisters.VO_BORDER_COL.Blue(), 1f);
+    internal static ClearColorValue GetBorderColor(PvrGraphicsModule module) =>
+        new(module.Registers.VO_BORDER_COL.Red(), module.Registers.VO_BORDER_COL.Green(), module.Registers.VO_BORDER_COL.Blue(), 1f);
 
     internal static uint Align(ulong offset, uint alignment)
     {

@@ -48,8 +48,50 @@ Les coprocesseurs Turbo/512, lorsqu’ils sont présents, sont des puces distinc
 
 - Les sept partials de BbcMicroMachine partagés sont supprimés après réaffectation des consommateurs de production et des sources de tests aux neuf boards BBC. Aucun ancien assemblage parallèle ne reste dans BbcMicro/Common/Services.
 
+## Intérêt du multithreading
+
+Analyse statique du montage et des responsabilités des unités. « Potentiel » désigne un travail à permettre et à raccorder, pas un gain mesuré ni un raccordement déjà terminé. La machine choisit les travaux selon l’option utilisateur ; les modules intégrés restent accessibles uniquement par leur puce propriétaire.
+
+| Unité | Intérêt d’un worker | Motif et conditions |
+| --- | --- | --- |
+| Cpu65C12 — famille 65C12 ; fabricant de la révision montée à confirmer | Intérêt potentiel, selon les échanges | CPU distinct des autres unités ; regrouper le travail entre rendez-vous de bus, de mémoire et d’interruption. La présence d’un second CPU ne démontre pas à elle seule un gain. |
+| Crtc6845 (Hitachi HD6845S sélectionné dans Video.cs) | Aucun intérêt isolé pour les compteurs | Le CRTC fournit les adresses et synchronisations ; paralléliser éventuellement le rendu des pixels, pas chaque transition de compteur. |
+| VideoUla — Acorn Video ULA ; référence exacte à préciser selon modèle | Intérêt éventuel pour le rendu groupé | Palette et sérialisation dépendent des écritures CPU et du CRTC ; des snapshots de ligne sont nécessaires. Aucun bénéfice de worker isolé démontré. |
+| TeletextSaa5050 — Philips SAA5050 | Pas de worker par caractère | Travail court lié au rendu ; intégrer un éventuel lot télétexte au worker vidéo plutôt que créer un worker SAA5050 dédié. |
+| SN76489A — Texas Instruments | Aucun intérêt identifié comme worker seul | Peu de générateurs et mises à jour courtes ; l’intégrer à un lot audio avec d’autres traitements plutôt qu’un thread par PSG. |
+| Via6522 — MOS Technology 6522, système et port utilisateur selon configuration | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Acia6850 — Motorola MC6850, selon équipement du modèle | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| BbcSerialUla — Acorn Serial ULA, selon équipement du modèle | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Adc7002 — NEC µPD7002, selon interface analogique | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| WD1770 — Western Digital, interface disquette | Pas de worker dédié aux petits événements | Registres, DRQ, IRQ et séquencement restent liés aux accès bus ; regrouper d’éventuels gros traitements ou lectures de médias sans réveil par octet. Gain du contrôleur seul non établi. |
+| MasterClock (Hitachi HD146818) | Aucun intérêt isolé identifié | Compteurs, alarmes et registres : traiter les échéances dans l’ordonnanceur, sans worker par timer. |
+| TubeUla — Acorn Tube ULA | Aucun intérêt comme worker autonome | Interface de communication entre CPU ; sert aux rendez-vous des deux propriétaires, sans devenir un troisième travail de calcul. |
+| Cpu80186 — Intel 80186 du coprocesseur 512 | Intérêt potentiel fort | Coprocesseur du Master 512 ; le code actuel avance la carte Tube à chaque cycle hôte. Découpler les échanges Tube avant de lancer de longues tranches concurrentes. |
+
 ## Sources du montage
+
+- `Cpu80186.ReleaseExecutionResources()` libère le runtime natif inactif sur son thread propriétaire, en conservant les registres et le mode d’exécution du CPU. Le prochain passage natif recrée ses ressources sur son propriétaire. Le raccordement des workers de la machine reste à réaliser ; aucune compilation ni exécution de validation effectuée.
 
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/BbcMaster.512.Board.cs`
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/`
 
+
+## Entrées du coprocesseur appliquées par son propriétaire
+
+La carte Tube route les changements IRQ, reset et NMI ou DMA vers le propriétaire du coprocesseur. Les appels du même thread gardent leur chemin direct ; une file est créée seulement si une notification provient d'un autre thread. Le propriétaire consomme les signaux avant sa progression. Les cartes exposent BindExecutionOwner et ReleaseExecutionResources pour le raccordement de leur futur worker machine.
+
+La capacité de ces routes ne signifie pas que les cartes exécutent déjà leur CPU en parallèle : les accès à la Tube ULA partagée et l'avancement actuellement demandé à chaque cycle hôte restent à coordonner et à regrouper. Aucun thread n'est créé par ces modifications. Sources non compilées et non testées.
+
+RunHostCycles(long) accepte un lot de cycles hôte et conserve le rapport d'horloge de la carte, le cumul de cible et les entrées CPU existantes. La machine doit fournir un horizon compatible avec les échanges Tube avant de soumettre ces lots ; leur ajout ne choisit pas une taille de lot arbitraire et ne remplace pas encore le scheduler actuel.
+
+Le callback ResetParasite demande maintenant le reset de la carte au propriétaire du coprocesseur. Le reset architectural est appliqué à sa place dans la file, sans consommer récursivement les signaux suivants avant ce reset. Le cas mono conserve une application immédiate.
+
+L'ULA Tube conserve le thread hôte comme propriétaire. Le dispatch de la carte coprocesseur permet de lui transmettre une lecture ou une écriture et de restituer le résultat ou son exception au CPU demandeur. Le thread hôte doit traiter ces demandes pendant son attente du coprocesseur ; les demandes terminées et leurs événements sont libérés par leur demandeur. Les accès RAM/ROM restent locaux au coprocesseur. Le chemin mono appelle directement les API Tube existantes. Ce dispatch est préparé ; le pompage par le scheduler et le worker de carte restent à raccorder.
+
+## Worker de coprocesseur raccordé dans la board
+
+La board accepte acornemu.coprocessor-threading et crée son worker seulement lorsque ce choix est activé. Le coprocesseur avance pendant le Tick des autres périphériques, puis la machine traite les demandes Tube et attend la fin de ce cycle hôte avant de reprendre son CPU principal. Cette granularité conserve le rendez-vous hôte existant ; elle implique une synchronisation par cycle et ne démontre aucun gain de vitesse. Son coût doit être mesuré avant de retenir ce mode pour les performances.
+
+La machine termine les demandes en attente et rejoint le worker avant reset, changement de mode du coprocesseur ou destruction. Le propriétaire libère les ressources natives dans sa fermeture ; l'ULA reste appelée par le thread hôte. Sur le Turbo, capture et restauration ferment aussi le worker avant les opérations sur l'état. Le Master 512 conserve son absence actuelle de sauvegarde machine complète : ce raccordement ne la remplace pas.
+
+L'option est raccordée au catalogue CPU, à la configuration initiale et aux changements de réglage AcornEmu pour les cartes Turbo et 512. Elle est désactivée par défaut, indépendante du mode interpréteur/dynarec et présentée avec un libellé traduit dans tous les catalogues Acorn. Sources non compilées et non testées ; compatibilité et performances non validées.

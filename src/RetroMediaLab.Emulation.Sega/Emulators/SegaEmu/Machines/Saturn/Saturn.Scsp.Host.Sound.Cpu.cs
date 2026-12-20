@@ -8,7 +8,11 @@ internal sealed partial class SaturnScspHost
     private readonly byte[] _soundRam;
     private bool _soundCpuRunning;
     private int _savedSoundCpuCycles;
-    public bool UseSoundCpuDynarec { get => _soundCpu.UseDynarec; set => _soundCpu.UseDynarec = value; }
+    public bool UseSoundCpuDynarec
+    {
+        get => _soundCpu.UseDynarec;
+        set => InvokeScsp2Owner(() => _soundCpu.UseDynarec = value);
+    }
 
     public uint ExecuteSoundCycles(uint cycles)
     {

@@ -54,6 +54,8 @@ internal sealed partial class ManagedCore
     private void FillSettings(SystemConfiguration settings)
     {
         settings.Cartridge.UseSvpDynarec = GetOption(OptionConstants.SvpCpu) == OptionConstants.Dynarec;
+        settings.Use32XCpuThreads = GetOption(OptionConstants.ThirtyTwoXCpuThreads) == "enabled";
+        settings.UseMegaCdSubCpuThread = GetOption(OptionConstants.MegaCdSubCpuThread) == "enabled";
         string model = _configuration!.Model;
         bool hasMegaCd = ModelConstants.HasMegaCd(model) || ModelConstants.IsMegaDriveFamily(model) && _configuration.MegaCdEnabled;
         if (hasMegaCd)

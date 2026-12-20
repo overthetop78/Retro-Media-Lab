@@ -91,12 +91,7 @@ internal static unsafe class Sh4WindowsFaultHandler
     {
         Unsafe.SkipInit(out context);
         nuint address = exception->ExceptionRecord->Information[1];
-        if (Sh4DreamcastRuntime.AddressSpace.ExternalMemoryMap.HandleWriteFault(address))
-            return true;
-        if (Sh4BlockManager.HandleRamWriteAccess(address))
-            return true;
-        if (Sh4DreamcastRuntime.AddressSpace.ExternalMemoryMap.HandlePeripheralWriteFault(address))
-            return true;
+        if (Sh4FaultMemoryRegistry.Handle(address)) return true;
 
         ReadContext(exception, ref context);
 

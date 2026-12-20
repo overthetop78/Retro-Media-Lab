@@ -900,7 +900,7 @@ Instruction utilisateur : arrêter les essais ; recenser les corrections à fair
 
     - [x] Modifier `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Jit.Frontend.cs` : ajouter `UsesGuestFloatingEnvironment => false` avant GetFloatingEnvironment.
 
-    - [x] Modifier `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/Services/Execution/Dynarec/Z80.Bus.Jit.Frontend.cs` : ajouter `UsesGuestFloatingEnvironment => false` avant GetFloatingEnvironment.
+    - [x] Modifier `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.Jit.Frontend.cs` : ajouter `UsesGuestFloatingEnvironment => false` avant GetFloatingEnvironment.
 
     - [x] Modifier `src/RetroMediaLab.Chips/CPU/Motorola/M68000/Execution/Services/Dynarec/M68000.Jit.Frontend.cs` : ajouter `UsesGuestFloatingEnvironment => false` avant GetFloatingEnvironment.
 

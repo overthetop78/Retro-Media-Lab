@@ -37,7 +37,7 @@ internal sealed unsafe partial class PvrVulkanQuadBuffer
 
 internal sealed unsafe partial class PvrVulkanQuadPipeline
 {
-    private static PvrVulkanContext GetContext() => PvrVulkanContext.Instance;
+    private PvrVulkanContext GetContext() => _context;
 
     private void CreatePipeline()
     {
@@ -149,8 +149,8 @@ internal sealed unsafe partial class PvrVulkanQuadDrawer
     {
         _pipeline = pipeline;
         _buffer?.Dispose();
-        _buffer = new PvrVulkanQuadBuffer();
-        int count = (int)PvrVulkanContext.Instance.GetSwapChainSize();
+        _buffer = new PvrVulkanQuadBuffer(_context);
+        int count = (int)_context.GetSwapChainSize();
         foreach (var set in _descriptorSets)
             set?.Dispose();
         _descriptorSets.Clear();
@@ -161,7 +161,7 @@ internal sealed unsafe partial class PvrVulkanQuadDrawer
     internal void Draw(CommandBuffer commandBuffer, ImageView imageView, PvrVulkanQuadVertex* vertices = null,
         bool nearestFilter = false, float* color = null)
     {
-        PvrVulkanContext context = PvrVulkanContext.Instance;
+        PvrVulkanContext context = _context;
         int index = (int)context.GetCurrentImageIndex();
         while (index >= _descriptorSets.Count)
             _descriptorSets.Add(null);

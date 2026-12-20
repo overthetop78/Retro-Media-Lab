@@ -442,7 +442,8 @@ void main()
 
     private sealed class Vertex4Source : PvrOpenGl4Source
     {
-        internal Vertex4Source(bool gouraud, bool divPosZ, bool twoVolumes)
+        internal Vertex4Source(PvrGlGraphicsContext context, bool gouraud, bool divPosZ, bool twoVolumes)
+            : base(context)
         {
             AddConstant("pp_TwoVolumes", twoVolumes ? 1 : 0);
             AddConstant("pp_Gouraud", gouraud ? 1 : 0);
@@ -453,7 +454,8 @@ void main()
 
     private sealed class Fragment4ShaderSource : PvrOpenGl4Source
     {
-        internal Fragment4ShaderSource(PvrGl4PipelineShader shader)
+        internal Fragment4ShaderSource(PvrGlGraphicsContext context, PvrGl4PipelineShader shader)
+            : base(context)
         {
             AddConstant("cp_AlphaTest", shader.AlphaTest ? 1 : 0);
             AddConstant("pp_ClipInside", shader.InsideClipping ? 1 : 0);
@@ -468,7 +470,7 @@ void main()
             AddConstant("pp_BumpMap", shader.BumpMap ? 1 : 0);
             AddConstant("FogClamping", shader.FogClamping ? 1 : 0);
             AddConstant("pp_Palette", shader.Palette);
-            AddConstant("NOUVEAU", PvrGles.Gl.MesaNouveau ? 1 : 0);
+            AddConstant("NOUVEAU", context.IsMesaNouveau ? 1 : 0);
             AddConstant("PASS", (int)shader.Pass);
             AddConstant("DIV_POS_Z", shader.DivPosZ ? 1 : 0);
 
@@ -477,15 +479,15 @@ void main()
         }
     }
 
-    internal static bool CompilePipelineShader(PvrGl4PipelineShader shader, string? fragmentSource = null,
+    internal static bool CompilePipelineShader(PvrGlGraphicsContext graphicsContext, PvrGl4PipelineShader shader, string? fragmentSource = null,
         string? vertexSource = null)
     {
         string defaultVertexSource = shader.Naomi2
-            ? new PvrN2Vertex4Source(shader).Generate()
-            : new Vertex4Source(shader.Gouraud, shader.DivPosZ, shader.TwoVolumes).Generate();
-        var defaultFragmentSource = new Fragment4ShaderSource(shader);
+            ? new PvrN2Vertex4Source(graphicsContext, shader).Generate()
+            : new Vertex4Source(graphicsContext, shader.Gouraud, shader.DivPosZ, shader.TwoVolumes).Generate();
+        var defaultFragmentSource = new Fragment4ShaderSource(graphicsContext, shader);
 
-        shader.Program = PvrGles.CompileAndLink(vertexSource ?? defaultVertexSource,
+        shader.Program = PvrGles.CompileAndLink(graphicsContext, vertexSource ?? defaultVertexSource,
             fragmentSource ?? defaultFragmentSource.Generate());
         uint program = shader.Program;
         int uniform = PvrGl.GetUniformLocation(program, "tex0");
@@ -542,133 +544,113 @@ void main()
         return PvrGl.IsProgram(program) != 0;
     }
 
-    private static void DeleteShaders()
-    {
-        PvrGlCache cache = PvrGlCache.Instance;
-        foreach (PvrGl4PipelineShader shader in Gl.Shaders.Values)
-            if (shader.Program != 0)
-                cache.DeleteProgram(shader.Program);
-        Gl.Shaders.Clear();
-        cache.DeleteProgram(Gl.ModvolShader.Program);
-        Gl.ModvolShader.Program = 0;
-        cache.DeleteProgram(Gl.N2ModvolShader.Program);
-        Gl.N2ModvolShader.Program = 0;
-    }
-
-    internal static void Term()
+    internal static void Term(PvrGlGraphicsContext graphicsContext)
     {
         try
         {
-            foreach (PvrGlBuffer? buffer in Gl.Vbo.Geometry)
-                buffer?.Dispose();
-            foreach (PvrGlBuffer? buffer in Gl.Vbo.Modvols)
-                buffer?.Dispose();
-            foreach (PvrGlBuffer? buffer in Gl.Vbo.Indices)
-                buffer?.Dispose();
-            foreach (PvrGlBuffer? buffer in Gl.Vbo.TrPolyParams)
-                buffer?.Dispose();
-            Array.Clear(Gl.Vbo.Geometry);
-            Array.Clear(Gl.Vbo.Modvols);
-            Array.Clear(Gl.Vbo.Indices);
-            Array.Clear(Gl.Vbo.TrPolyParams);
-            DeleteShaders();
-            foreach (PvrGl4MainVertexArray vao in Gl.Vbo.MainVao)
-                vao.Term();
-            foreach (PvrGl4ModvolVertexArray vao in Gl.Vbo.ModvolVao)
-                vao.Term();
+            try
+            {
+                graphicsContext.ReleaseGeometryResources();
+            }
+            finally
+            {
+                graphicsContext.ReleaseShaderPrograms();
+            }
         }
         finally
         {
-            if (PvrGles.Gl.Ofbo.OriginalFbo != 0)
-                PvrGl.BindFramebuffer(PvrGl.Framebuffer, PvrGles.Gl.Ofbo.OriginalFbo);
+            if (graphicsContext.OutputFramebuffer.OriginalFbo != 0)
+                PvrGl.BindFramebuffer(PvrGl.Framebuffer, graphicsContext.OutputFramebuffer.OriginalFbo);
             PvrGl.ColorMask(1, 1, 1, 1);
             PvrGl.ActiveTexture(PvrGl.Texture0);
             PvrGl.BindSampler(0, 0);
         }
     }
 
-    internal static void CreateModvolShader()
+    internal static void CreateModvolShader(PvrGlGraphicsContext graphicsContext)
     {
-        if (Gl.ModvolShader.Program != 0)
+        if (graphicsContext.OitModifierShader.Program != 0)
             return;
-        bool nativeDepthInterpolation = HollyChip.GraphicsNativeDepthInterpolation;
-        var vertexShader = new Vertex4Source(false, nativeDepthInterpolation, false);
-        var fragmentShader = new PvrOpenGl4Source();
+        bool nativeDepthInterpolation = graphicsContext.Module.NativeDepthInterpolation;
+        var vertexShader = new Vertex4Source(graphicsContext, false, nativeDepthInterpolation, false);
+        var fragmentShader = new PvrOpenGl4Source(graphicsContext);
         fragmentShader.AddConstant("DIV_POS_Z", nativeDepthInterpolation ? 1 : 0)
             .AddSource(ShaderHeader)
             .AddSource(ModifierVolumeShader);
 
-        Gl.ModvolShader.Program = PvrGles.CompileAndLink(vertexShader.Generate(), fragmentShader.Generate());
-        Gl.ModvolShader.NdcMat = unchecked((uint)PvrGl.GetUniformLocation(Gl.ModvolShader.Program, "ndcMat"));
-        var n2VertexShader = new PvrN2Vertex4Source();
+        graphicsContext.OitModifierShader.Program = PvrGles.CompileAndLink(graphicsContext, vertexShader.Generate(), fragmentShader.Generate());
+        graphicsContext.OitModifierShader.NdcMat = unchecked((uint)PvrGl.GetUniformLocation(graphicsContext.OitModifierShader.Program, "ndcMat"));
+        var n2VertexShader = new PvrN2Vertex4Source(graphicsContext);
         n2VertexShader.SetConstant("MODIFIER_VOLUME", 1);
         fragmentShader.SetConstant("DIV_POS_Z", 0);
-        Gl.N2ModvolShader.Program = PvrGles.CompileAndLink(n2VertexShader.Generate(), fragmentShader.Generate());
-        Gl.N2ModvolShader.NdcMat = unchecked((uint)PvrGl.GetUniformLocation(Gl.N2ModvolShader.Program, "ndcMat"));
-        Gl.N2ModvolShader.MvMat = PvrGl.GetUniformLocation(Gl.N2ModvolShader.Program, "mvMat");
-        Gl.N2ModvolShader.ProjMat = PvrGl.GetUniformLocation(Gl.N2ModvolShader.Program, "projMat");
+        graphicsContext.OitNaomiModifierShader.Program = PvrGles.CompileAndLink(graphicsContext, n2VertexShader.Generate(), fragmentShader.Generate());
+        graphicsContext.OitNaomiModifierShader.NdcMat = unchecked((uint)PvrGl.GetUniformLocation(graphicsContext.OitNaomiModifierShader.Program, "ndcMat"));
+        graphicsContext.OitNaomiModifierShader.MvMat = PvrGl.GetUniformLocation(graphicsContext.OitNaomiModifierShader.Program, "mvMat");
+        graphicsContext.OitNaomiModifierShader.ProjMat = PvrGl.GetUniformLocation(graphicsContext.OitNaomiModifierShader.Program, "projMat");
     }
 
-    internal static void CreateResources()
+    internal static void CreateResources(PvrGlGraphicsContext context)
     {
-        if (Gl.Vbo.Geometry[0] != null)
+        if (context.OitVertexBuffers.Geometry[0] != null)
             return;
-        for (int i = 0; i < Gl.Vbo.Geometry.Length; i++)
+        for (int i = 0; i < context.OitVertexBuffers.Geometry.Length; i++)
         {
-            Gl.Vbo.Geometry[i] = new PvrGlBuffer(PvrGl.ArrayBuffer);
-            Gl.Vbo.Modvols[i] = new PvrGlBuffer(PvrGl.ArrayBuffer);
-            Gl.Vbo.Indices[i] = new PvrGlBuffer(PvrGl.ElementArrayBuffer);
-            Gl.Vbo.TrPolyParams[i] = new PvrGlBuffer(ShaderStorageBuffer);
-            Gl.Vbo.BufferIndex = i;
-            SetupMainVbo();
-            SetupModvolVbo();
+            context.OitVertexBuffers.Geometry[i] = new PvrGlBuffer(PvrGl.ArrayBuffer);
+            context.OitVertexBuffers.Modvols[i] = new PvrGlBuffer(PvrGl.ArrayBuffer);
+            context.OitVertexBuffers.Indices[i] = new PvrGlBuffer(PvrGl.ElementArrayBuffer);
+            context.OitVertexBuffers.TrPolyParams[i] = new PvrGlBuffer(ShaderStorageBuffer);
+            context.OitVertexBuffers.BufferIndex = i;
+            SetupMainVbo(context);
+            SetupModvolVbo(context);
         }
-        PvrGlVertexArray.Unbind();
-        PvrGles.Gl.QuadDrawer = new PvrGlQuadDrawer();
-        PvrGles.Check();
+        PvrGlVertexArray.Unbind(context);
+        context.QuadDrawer = new PvrGlQuadDrawer(context);
+        PvrGles.Check(graphicsContext.Module);
     }
 
-    internal static void Resize(int width, int height)
+    internal static void Resize(PvrGlGraphicsContext graphicsContext, int width, int height)
     {
-        if (width > MaxImageWidth || height > MaxImageHeight || StencilTextureId == 0)
+        if (width > graphicsContext.OitTargets.MaxImageWidth || height > graphicsContext.OitTargets.MaxImageHeight || graphicsContext.OitTargets.StencilTextureId == 0)
         {
-            if (width > MaxImageWidth)
-                MaxImageWidth = width;
-            if (height > MaxImageHeight)
-                MaxImageHeight = height;
-            PvrGlCache cache = PvrGlCache.Instance;
-            if (StencilTextureId != 0)
+            if (width > graphicsContext.OitTargets.MaxImageWidth)
+                graphicsContext.OitTargets.MaxImageWidth = width;
+            if (height > graphicsContext.OitTargets.MaxImageHeight)
+                graphicsContext.OitTargets.MaxImageHeight = height;
+            PvrGlCache cache = PvrGl.CommandCache;
+            if (graphicsContext.OitTargets.StencilTextureId != 0)
             {
-                fixed (uint* stencil = &StencilTextureId)
+                fixed (uint* stencil = &graphicsContext.OitTargets.StencilTextureId)
                     cache.DeleteTextures(1, stencil);
-                StencilTextureId = 0;
+                graphicsContext.OitTargets.StencilTextureId = 0;
             }
-            if (DepthTextureId != 0)
+            if (graphicsContext.OitTargets.DepthTextureId != 0)
             {
-                fixed (uint* depth = &DepthTextureId)
+                fixed (uint* depth = &graphicsContext.OitTargets.DepthTextureId)
                     cache.DeleteTextures(1, depth);
-                DepthTextureId = 0;
+                graphicsContext.OitTargets.DepthTextureId = 0;
             }
-            if (OpaqueTextureId[0] != 0)
+            if (graphicsContext.OitTargets.OpaqueTextureId[0] != 0)
             {
-                fixed (uint* opaque = OpaqueTextureId)
+                fixed (uint* opaque = graphicsContext.OitTargets.OpaqueTextureId)
                     cache.DeleteTextures(2, opaque);
-                OpaqueTextureId[0] = 0;
+                graphicsContext.OitTargets.OpaqueTextureId[0] = 0;
             }
-            CreateTextures(MaxImageWidth, MaxImageHeight);
-            ReshapeABuffer(MaxImageWidth, MaxImageHeight);
+            CreateTextures(graphicsContext, graphicsContext.OitTargets.MaxImageWidth, graphicsContext.OitTargets.MaxImageHeight);
+            graphicsContext.ABuffer.ReshapeABuffer(graphicsContext, graphicsContext.OitTargets.MaxImageWidth, graphicsContext.OitTargets.MaxImageHeight);
         }
     }
 
-    internal static PvrRenderBackend CreateRenderer() => new PvrOpenGl4Renderer();
+    internal static PvrRenderBackend CreateRenderer(PvrGlGraphicsContext context) => new PvrOpenGl4Renderer(context);
 }
 
 internal sealed unsafe class PvrOpenGl4Renderer : PvrOpenGlRenderer
 {
+    internal PvrOpenGl4Renderer(PvrGlGraphicsContext context) : base(context) { }
+
     internal override bool Init()
     {
-        PvrGles.FindGlVersion();
-        PvrGlContext gl = PvrGles.Gl;
+        PvrGles.FindGlVersion(HostContext);
+        PvrGlContext gl = HostContext.Capabilities;
         if ((!gl.IsGles && (gl.Major < 4 || (gl.Major == 4 && gl.Minor < 3)))
             || (gl.IsGles && (gl.Major < 3 || (gl.Major == 3 && gl.Minor < 2))))
         {
@@ -676,19 +658,18 @@ internal sealed unsafe class PvrOpenGl4Renderer : PvrOpenGlRenderer
             return false;
         }
         PvrRuntime.Log.Info("Per-pixel sorting enabled");
-        PvrGlCache.Instance.DisableCache();
-        PvrGl4.CreateResources();
-        PvrGl4.InitABuffer();
+        PvrGl.CommandCache.DisableCache();
+        PvrGl4.CreateResources(HostContext);
+        HostContext.ABuffer.InitABuffer(HostContext);
 
-        if (HollyChip.GraphicsTextureUpscale > 1)
+        if (HostContext.Module.TextureUpscale > 1)
         {
             uint* source = stackalloc uint[4] { 0x11111111, 0x22222222, 0x33333333, 0x44444444 };
             uint* destination = stackalloc uint[16];
-            PvrTextureCache.UpscaleXbrz(2, source, destination, 2, 2, false);
+            PvrTextureCache.UpscaleXbrz(HostContext.Module.MaxThreads, 2, source, destination, 2, 2, false);
         }
         UpdateFogTable = true;
-        PvrGlTextureCacheData.SetDirectXColorOrder(false);
-        PvrGlTextureCacheData.SetUploadToGpuFlavor();
+        HostContext.Module.Registers.PalNeedsUpdate = true;
         return true;
     }
 
@@ -702,29 +683,14 @@ internal sealed unsafe class PvrOpenGl4Renderer : PvrOpenGlRenderer
         {
             try
             {
-                PvrGl4.TermABuffer();
-                PvrGlCache cache = PvrGlCache.Instance;
-                fixed (uint* stencil = &PvrGl4.StencilTextureId)
-                    cache.DeleteTextures(1, stencil);
-                PvrGl4.StencilTextureId = 0;
-                fixed (uint* depth = &PvrGl4.DepthTextureId)
-                    cache.DeleteTextures(1, depth);
-                PvrGl4.DepthTextureId = 0;
-                fixed (uint* opaque = PvrGl4.OpaqueTextureId)
-                    cache.DeleteTextures(2, opaque);
-                PvrGl4.OpaqueTextureId[0] = PvrGl4.OpaqueTextureId[1] = 0;
-                fixed (uint* fbo = PvrGl4.GeometryFbo)
-                    PvrGl.DeleteFramebuffers(2, fbo);
-                PvrGl4.GeometryFbo[0] = PvrGl4.GeometryFbo[1] = 0;
-                fixed (uint* samplers = PvrGl4.TextureSamplers)
-                    PvrGl.DeleteSamplers(2, samplers);
-                PvrGl4.TextureSamplers[0] = PvrGl4.TextureSamplers[1] = 0;
-                PvrGles.TexCache.Clear();
-                PvrGles.TermGlCommon();
+                try { HostContext.ABuffer.TermABuffer(); }
+                finally { HostContext.ReleaseOitTargets(); }
+                HostContext.TextureCache.Clear();
+                PvrGles.TermGlCommon(HostContext);
             }
             finally
             {
-                PvrGl4.Term();
+                PvrGl4.Term(HostContext);
             }
         }
     }
@@ -734,11 +700,11 @@ internal sealed unsafe class PvrOpenGl4Renderer : PvrOpenGlRenderer
         SaveCurrentFramebuffer();
         try
         {
-            RenderContext context = PvrGles.Gl.RendContext!;
+            RenderContext context = HostContext.RenderContext!;
             RenderFrame((int)context.FramebufferWidth, (int)context.FramebufferHeight);
             if (context.IsRtt)
                 return false;
-            if (!HollyChip.GraphicsEmulateFramebuffer)
+            if (!HostContext.Module.EmulateFramebuffer)
             {
                 FrameRendered = true;
                 ClearLastFrame = false;
@@ -758,62 +724,62 @@ internal sealed unsafe class PvrOpenGl4Renderer : PvrOpenGlRenderer
 
     private bool RenderFrame(int renderingWidth, int renderingHeight)
     {
-        if (!HollyChip.GraphicsEmulateFramebuffer)
+        if (!HostContext.Module.EmulateFramebuffer)
             InitVideoRoutingFramebuffer();
 
-        PvrGlContext gl = PvrGles.Gl;
-        RenderContext context = gl.RendContext!;
-        PvrGl4ShaderUniforms uniforms = PvrGl4.ShaderUniforms;
-        PvrGlCache cache = PvrGlCache.Instance;
+        PvrGlContext gl = HostContext.Capabilities;
+        RenderContext context = HostContext.RenderContext!;
+        PvrGl4ShaderUniforms uniforms = HostContext.OitUniforms;
+        PvrGlCache cache = PvrGl.CommandCache;
         bool isRtt = context.IsRtt;
-        gl.Matrices.CalcMatrices(context, renderingWidth, renderingHeight);
-        uniforms.NdcMat = gl.Matrices.GetNormalMatrix();
+        HostContext.Matrices.CalcMatrices(context, renderingWidth, renderingHeight);
+        uniforms.NdcMat = HostContext.Matrices.GetNormalMatrix();
 
         if (!isRtt)
-            PvrTransformMatrix.GetVideoShift(out gl.Ofbo.ShiftX, out gl.Ofbo.ShiftY);
-        PvrGl4.Resize(renderingWidth, renderingHeight);
+            PvrTransformMatrix.GetVideoShift(HostContext.Module, out HostContext.OutputFramebuffer.ShiftX, out HostContext.OutputFramebuffer.ShiftY);
+        PvrGl4.Resize(HostContext, renderingWidth, renderingHeight);
 
-        FOG_COL_VERT.GetRGBColor(uniforms.FogColorVertex);
-        FOG_COL_RAM.GetRGBColor(uniforms.FogColorRam);
-        uniforms.FogDensity = FOG_DENSITY.Get() * HollyChip.GraphicsExtraDepthScale;
+        HostContext.Module.Registers.FOG_COL_VERT.GetRGBColor(uniforms.FogColorVertex);
+        HostContext.Module.Registers.FOG_COL_RAM.GetRGBColor(uniforms.FogColorRam);
+        uniforms.FogDensity = HostContext.Module.Registers.FOG_DENSITY.Get() * HostContext.Module.ExtraDepthScale;
         context.FogClampMin.GetRGBAColor(uniforms.FogClampMin);
         context.FogClampMax.GetRGBAColor(uniforms.FogClampMax);
 
-        if (HollyChip.GraphicsModifierVolumes)
+        if (HostContext.Module.ModifierVolumes)
         {
-            PvrGl4.CreateModvolShader();
-            cache.UseProgram(PvrGl4.Gl.ModvolShader.Program);
+            PvrGl4.CreateModvolShader(HostContext);
+            cache.UseProgram(HostContext.OitModifierShader.Program);
             fixed (Matrix4x4* matrix = &uniforms.NdcMat)
-                PvrGl.UniformMatrix4fv(unchecked((int)PvrGl4.Gl.ModvolShader.NdcMat), 1, 0, (float*)matrix);
+                PvrGl.UniformMatrix4fv(unchecked((int)HostContext.OitModifierShader.NdcMat), 1, 0, (float*)matrix);
 
-            cache.UseProgram(PvrGl4.Gl.N2ModvolShader.Program);
+            cache.UseProgram(HostContext.OitNaomiModifierShader.Program);
             fixed (Matrix4x4* matrix = &uniforms.NdcMat)
-                PvrGl.UniformMatrix4fv(unchecked((int)PvrGl4.Gl.N2ModvolShader.NdcMat), 1, 0, (float*)matrix);
+                PvrGl.UniformMatrix4fv(unchecked((int)HostContext.OitNaomiModifierShader.NdcMat), 1, 0, (float*)matrix);
         }
-        foreach (PvrGl4PipelineShader shader in PvrGl4.Gl.Shaders.Values)
+        foreach (PvrGl4PipelineShader shader in HostContext.OitPrograms.Values)
             PvrGlNaomi2.ResetN2UniformCache(shader);
-        uniforms.PtAlpha = (PT_ALPHA_REF & 0xff) / 255.0f;
+        uniforms.PtAlpha = (HostContext.Module.Registers.PT_ALPHA_REF & 0xff) / 255.0f;
         PvrGl.Enable(PvrGles.PrimitiveRestartFixedIndex);
 
         uint outputFbo;
         if (isRtt)
         {
-            outputFbo = PvrGles.BindRtt(false);
+            outputFbo = PvrGles.BindRtt(HostContext, false);
         }
         else
         {
             Width = renderingWidth;
             Height = renderingHeight;
-            outputFbo = PvrGles.InitOutputFramebuffer(renderingWidth, renderingHeight);
+            outputFbo = PvrGles.InitOutputFramebuffer(HostContext, renderingWidth, renderingHeight);
         }
         if (outputFbo == 0)
             return false;
 
-        PvrGl4Context.VertexBuffers vbo = PvrGl4.Gl.Vbo;
+        PvrGl4Context.VertexBuffers vbo = HostContext.OitVertexBuffers;
         vbo.NextBuffer();
         cache.Disable(PvrGl.ScissorTest);
         if (!isRtt)
-            cache.ClearColor(VO_BORDER_COL.Red(), VO_BORDER_COL.Green(), VO_BORDER_COL.Blue(), 1f);
+            cache.ClearColor(HostContext.Module.Registers.VO_BORDER_COL.Red(), HostContext.Module.Registers.VO_BORDER_COL.Green(), HostContext.Module.Registers.VO_BORDER_COL.Blue(), 1f);
 
         fixed (TaVertex* vertices = CollectionsMarshal.AsSpan(context.Verts))
             vbo.GetVertexBuffer().Update(vertices, context.Verts.Count * sizeof(TaVertex));
@@ -840,9 +806,9 @@ internal sealed unsafe class PvrOpenGl4Renderer : PvrOpenGlRenderer
             vbo.GetPolyParamBuffer().Update(&dummy, sizeof(uint));
         }
         PvrGl.BindBufferBase(PvrGl4.ShaderStorageBuffer, 1, vbo.GetPolyParamBuffer().GetName());
-        PvrGles.Check();
+        PvrGles.Check(HostContext.Module);
 
-        PvrRect scissor = gl.Matrices.GetBaseScissor();
+        PvrRect scissor = HostContext.Matrices.GetBaseScissor();
         uniforms.BaseClipping.X = scissor.Origin.X;
         uniforms.BaseClipping.Y = scissor.Origin.Y;
         uniforms.BaseClipping.Width = scissor.Size.X;
@@ -857,21 +823,21 @@ internal sealed unsafe class PvrOpenGl4Renderer : PvrOpenGlRenderer
 
         try
         {
-            PvrGl4.DrawStrips(outputFbo, renderingWidth, renderingHeight);
+            PvrGl4.DrawStrips(HostContext, outputFbo, renderingWidth, renderingHeight);
             if (isRtt)
-                PvrGles.ReadRttBuffer();
-            else if (HollyChip.GraphicsEmulateFramebuffer)
-                PvrGles.WriteFramebufferToVram();
+                PvrGles.ReadRttBuffer(HostContext.TextureCache);
+            else if (HostContext.Module.EmulateFramebuffer)
+                PvrGles.WriteFramebufferToVram(HostContext);
             else
             {
-                gl.Ofbo.AspectRatio = PvrTransformMatrix.GetOutputFramebufferAspectRatio();
-                gl.Ofbo2.Ready = false;
+                HostContext.OutputFramebuffer.AspectRatio = PvrTransformMatrix.GetOutputFramebufferAspectRatio(HostContext.Module, HostContext.DisplaySettings);
+                HostContext.SecondOutputFramebuffer.Ready = false;
                 RenderLastFrameCore();
             }
         }
         finally
         {
-            PvrGlVertexArray.Unbind();
+            PvrGlVertexArray.Unbind(HostContext);
         }
 
         return !isRtt;

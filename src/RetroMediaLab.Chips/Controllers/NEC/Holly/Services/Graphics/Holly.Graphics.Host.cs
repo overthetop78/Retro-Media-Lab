@@ -2,9 +2,7 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 public sealed partial class Holly
 {
-    private static HollyGraphicsHostInputs? _graphicsHostInputs;
-
-    public static void GraphicsBindHostInputs(HollyGraphicsHostInputs inputs)
+    public void GraphicsBindHostInputs(HollyGraphicsHostInputs inputs)
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(inputs.FastForward);
@@ -14,9 +12,7 @@ public sealed partial class Holly
         ArgumentNullException.ThrowIfNull(inputs.Translate);
         ArgumentNullException.ThrowIfNull(inputs.EnterHostFloatingPointMode);
         ArgumentNullException.ThrowIfNull(inputs.RestoreGuestFloatingPointMode);
-        _graphicsHostInputs = inputs;
+        _graphicsModule.BindHostInputs(inputs);
     }
 
-    internal static HollyGraphicsHostInputs GraphicsHostInputs => _graphicsHostInputs
-        ?? throw new InvalidOperationException(HollyGraphicsConstants.HostInputsMissing);
 }

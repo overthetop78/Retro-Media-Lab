@@ -86,4 +86,5 @@
   <data name="Emulation.Acorn.Arm26.Execution"><value>Exekveringsläge</value></data>
   <data name="Emulation.Acorn.Arm26.Interpreter"><value>Interpretator</value></data>
   <data name="Emulation.Acorn.Arm26.Dynarec"><value>Inbyggd omkompilator (experimentell)</value></data>
+  <data name="Emulation.Acorn.Coprocessor.Threading"><value>Kör koprocessorn på en separat tråd</value></data>
 </root>

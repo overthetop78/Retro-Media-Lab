@@ -1,6 +1,7 @@
 using VkRenderPass = Silk.NET.Vulkan.RenderPass;
 using System.Runtime.InteropServices;
 using Silk.NET.Vulkan;
+using Silk.NET.Vulkan.Extensions.KHR;
 using Semaphore = Silk.NET.Vulkan.Semaphore;
 using VkBuffer = Silk.NET.Vulkan.Buffer;
 using VkFence = Silk.NET.Vulkan.Fence;
@@ -32,6 +33,15 @@ internal sealed unsafe class PvrVulkanDevice(Device handle) : IDisposable
 {
     internal Device Handle { get; private set; } = handle;
     private static Vk Api => PvrVk.Api;
+    private KhrSwapchain? _swapchainApi;
+    internal KhrSwapchain SwapchainApi => _swapchainApi!;
+
+    internal void InitSwapchain(Silk.NET.Vulkan.Instance instance)
+    {
+        if (!Api.TryGetDeviceExtension(instance, Handle, out _swapchainApi) || _swapchainApi is null)
+            throw new PvrVulkanException(Result.ErrorExtensionNotPresent, "VK_KHR_swapchain");
+    }
+
 
     public static implicit operator Device(PvrVulkanDevice device) => device.Handle;
 
@@ -46,7 +56,15 @@ internal sealed unsafe class PvrVulkanDevice(Device handle) : IDisposable
         }
         finally
         {
-            Handle = default;
+            try
+            {
+                _swapchainApi?.Dispose();
+            }
+            finally
+            {
+                _swapchainApi = null;
+                Handle = default;
+            }
         }
     }
 
@@ -352,14 +370,14 @@ internal sealed unsafe class PvrVulkanDevice(Device handle) : IDisposable
 
     internal PvrVulkanOwned<SwapchainKHR> CreateSwapchainUnique(SwapchainCreateInfoKHR info)
     {
-        PvrVk.ResultCheck(PvrVk.SwapchainApi.CreateSwapchain(Handle, &info, null, out SwapchainKHR swapchain), "CreateSwapchain");
-        return new(swapchain, value => PvrVk.SwapchainApi.DestroySwapchain(Handle, value, null));
+        PvrVk.ResultCheck(SwapchainApi.CreateSwapchain(Handle, &info, null, out SwapchainKHR swapchain), "CreateSwapchain");
+        return new(swapchain, value => SwapchainApi.DestroySwapchain(Handle, value, null));
     }
 
     internal Result AcquireNextImage(SwapchainKHR swapchain, ulong timeout, Semaphore semaphore, VkFence fence, out uint index)
         {
         uint acquiredIndex = 0;
-        Result result = PvrVk.SwapchainApi.AcquireNextImage(Handle, swapchain, timeout, semaphore, fence, &acquiredIndex);
+        Result result = SwapchainApi.AcquireNextImage(Handle, swapchain, timeout, semaphore, fence, &acquiredIndex);
         index = acquiredIndex;
         return result;
     }
@@ -371,10 +389,10 @@ internal sealed unsafe class PvrVulkanDevice(Device handle) : IDisposable
         Result result;
         do
         {
-            PvrVk.ResultCheck(PvrVk.SwapchainApi.GetSwapchainImages(Handle, swapchain, &count, null), nameof(GetSwapchainImages));
+            PvrVk.ResultCheck(SwapchainApi.GetSwapchainImages(Handle, swapchain, &count, null), nameof(GetSwapchainImages));
             images = new Image[count];
             fixed (Image* pointer = images)
-                result = PvrVk.SwapchainApi.GetSwapchainImages(Handle, swapchain, &count, pointer);
+                result = SwapchainApi.GetSwapchainImages(Handle, swapchain, &count, pointer);
         }
         while (result == Result.Incomplete);
 

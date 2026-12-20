@@ -182,7 +182,17 @@ internal enum PvrTextureType
     _8
 }
 
-internal unsafe delegate void PvrTextureConverter<T>(PvrPixelBuffer<T> buffer, byte* input, uint width, uint height)
+internal readonly unsafe struct PvrTextureDecodeContext(
+    byte* codebook, uint paletteIndex, uint[] palette16, uint[] palette32)
+{
+    internal readonly byte* Codebook = codebook;
+    internal readonly uint PaletteIndex = paletteIndex;
+    internal readonly uint[] Palette16 = palette16;
+    internal readonly uint[] Palette32 = palette32;
+}
+
+internal unsafe delegate void PvrTextureConverter<T>(PvrPixelBuffer<T> buffer, byte* input, uint width, uint height,
+    in PvrTextureDecodeContext decode)
     where T : unmanaged;
 
 internal readonly record struct PvrTextureInfo(

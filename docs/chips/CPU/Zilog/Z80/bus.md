@@ -2,7 +2,7 @@
 
 ## Réalisation du 11 novembre 2026
 
-Séquenceur interne dans `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Z80/`, sans décodeur CPU et sans montage SG-1000. Sources constructeur et archive : [fiche principale](../Z80.md), NEC µPD780 pages imprimées 4-8 à 4-11. Les deux pages de chronogrammes sont aussi conservées en définition supérieure sous `UPD780C-detail-08.png` et `-09.png` à côté du PDF NEC.
+Séquenceur interne dans `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/`, sans décodeur CPU et sans montage SG-1000. Sources constructeur et archive : [fiche principale](../Z80.md), NEC µPD780 pages imprimées 4-8 à 4-11. Les deux pages de chronogrammes sont aussi conservées en définition supérieure sous `UPD780C-detail-08.png` et `-09.png` à côté du PDF NEC.
 
 | Fichier | Responsabilité |
 | --- | --- |
@@ -19,7 +19,7 @@ L'horloge et les échantillonnages sont traités à leurs fronts ; les sorties s
 
 ## Vérifications regroupées — Debug
 
-Tests : `tests/RetroMediaLab.Chips.Tests/CPU/Zilog/Z80/Z80/BusSequencerTests.cs`, associés aux tests registres/arithmétique déjà présents. Horloge du banc : 4 MHz, demi-périodes de 125 ns ; profil des maxima µPD780-1 explicitement choisi par le banc ; entrées numériques établies. Aucun média, application ni DLL externe n'est utilisé.
+Tests : `tests/RetroMediaLab.Chips.Tests/CPU/Zilog/Z80/Bus/BusSequencerTests.cs`, associés aux tests registres/arithmétique déjà présents. Horloge du banc : 4 MHz, demi-périodes de 125 ns ; profil des maxima µPD780-1 explicitement choisi par le banc ; entrées numériques établies. Aucun média, application ni DLL externe n'est utilisé.
 
 Les chronologies attendues sont calculées depuis les fronts des chronogrammes et les délais NEC, pas depuis le séquenceur de production. Par exemple, sur M1 débutant à 0 ns, la capture est au montant T3 à 500 ns, MREQ/RD remontent à 585 ns, l'adresse refresh apparaît à 610 ns et son MREQ descend à 710 ns. La lecture mémoire ordinaire capture au descendant T3 à 625 ns. Ces dates caractérisent le profil de limites du banc, pas une mesure sur une console.
 

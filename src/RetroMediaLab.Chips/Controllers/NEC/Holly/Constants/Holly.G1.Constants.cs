@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.NEC.Holly;
 
-public sealed unsafe partial class HollyG1Port
+internal sealed unsafe partial class HollyG1Port
 {
     private const int FastLoadCycles = 512;
     private const uint MaximumDmaLength = 0x02000000;

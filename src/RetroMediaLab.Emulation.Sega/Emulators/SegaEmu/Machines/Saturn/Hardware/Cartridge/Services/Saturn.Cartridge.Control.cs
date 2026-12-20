@@ -4,7 +4,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Mo
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
 
-internal sealed partial class SaturnCartridge<TSh2>
+internal sealed partial class SaturnCartridge
 {
 
     public bool Initialize(CartridgeType type, Stream? image)
@@ -137,19 +137,19 @@ internal sealed partial class SaturnCartridge<TSh2>
                 _cs0WriteLong = ROM16MBITCs0WriteLong;
                 break;
             case CartridgeType.JapaneseModem:
-                _cs0ReadByte = SaturnJapaneseModem<TSh2>.Cs0ReadByte;
-                _cs0ReadWord = SaturnJapaneseModem<TSh2>.Cs0ReadWord;
-                _cs0ReadLong = SaturnJapaneseModem<TSh2>.Cs0ReadLong;
+                _cs0ReadByte = SaturnJapaneseModem.Cs0ReadByte;
+                _cs0ReadWord = SaturnJapaneseModem.Cs0ReadWord;
+                _cs0ReadLong = SaturnJapaneseModem.Cs0ReadLong;
 
-                _cs1ReadByte = SaturnJapaneseModem<TSh2>.Cs1ReadByte;
-                _cs1ReadWord = SaturnJapaneseModem<TSh2>.Cs1ReadWord;
-                _cs1ReadLong = SaturnJapaneseModem<TSh2>.Cs1ReadLong;
-                _cs1WriteByte = SaturnJapaneseModem<TSh2>.Cs1WriteByte;
-                _cs1WriteWord = SaturnJapaneseModem<TSh2>.Cs1WriteWord;
-                _cs1WriteLong = SaturnJapaneseModem<TSh2>.Cs1WriteLong;
+                _cs1ReadByte = SaturnJapaneseModem.Cs1ReadByte;
+                _cs1ReadWord = SaturnJapaneseModem.Cs1ReadWord;
+                _cs1ReadLong = SaturnJapaneseModem.Cs1ReadLong;
+                _cs1WriteByte = SaturnJapaneseModem.Cs1WriteByte;
+                _cs1WriteWord = SaturnJapaneseModem.Cs1WriteWord;
+                _cs1WriteLong = SaturnJapaneseModem.Cs1WriteLong;
 
-                _cs2ReadByte = SaturnJapaneseModem<TSh2>.Cs2ReadByte;
-                _cs2WriteByte = SaturnJapaneseModem<TSh2>.Cs2WriteByte;
+                _cs2ReadByte = SaturnJapaneseModem.Cs2ReadByte;
+                _cs2WriteByte = SaturnJapaneseModem.Cs2WriteByte;
                 break;
             case CartridgeType.UsbDevelopment:
                 _rom = new byte[0x40000];

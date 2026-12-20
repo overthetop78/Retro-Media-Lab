@@ -3,6 +3,15 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Vulkan;
 
 internal sealed class PvrVulkanOitRenderer : PvrVulkanRenderer
 {
+    internal PvrVulkanOitRenderer(PvrVulkanContext context) : base(context)
+    {
+        _samplerManager = new PvrVulkanSamplerManager(context);
+        _oitShaderManager = new PvrVulkanOitShaders(context);
+        _oitBuffers = new PvrVulkanOitBuffers(context);
+        _screenDrawer = new PvrVulkanOitScreenDrawer(context);
+        _textureDrawer = new PvrVulkanOitTextureDrawer(context);
+    }
+
     internal override bool Init()
     {
         PvrRuntime.Log.Notice("OITVulkanRenderer::Init");
@@ -15,7 +24,7 @@ internal sealed class PvrVulkanOitRenderer : PvrVulkanRenderer
             _screenDrawer.Init(_samplerManager, _oitShaderManager, _oitBuffers, Viewport);
             _screenDrawer.SetCommandPool(TexCommandPool);
             BaseInit(_screenDrawer.GetRenderPass(), 2);
-            _emulateFramebuffer = HollyChip.GraphicsEmulateFramebuffer;
+            _emulateFramebuffer = GetContext().Module.EmulateFramebuffer;
             return true;
         }
         catch (PvrVulkanException error)
@@ -59,14 +68,14 @@ internal sealed class PvrVulkanOitRenderer : PvrVulkanRenderer
     {
         try
         {
-            if (_emulateFramebuffer != HollyChip.GraphicsEmulateFramebuffer)
+            if (_emulateFramebuffer != GetContext().Module.EmulateFramebuffer)
             {
                 _screenDrawer.EndFrame();
-                PvrVulkanContext.Instance.WaitIdle();
+                GetContext().WaitIdle();
                 _screenDrawer.Term();
                 _screenDrawer.Init(_samplerManager, _oitShaderManager, _oitBuffers, Viewport);
                 BaseInit(_screenDrawer.GetRenderPass(), 2);
-                _emulateFramebuffer = HollyChip.GraphicsEmulateFramebuffer;
+                _emulateFramebuffer = GetContext().Module.EmulateFramebuffer;
             }
             else if (context.Rend.IsRtt)
             {
@@ -103,7 +112,7 @@ internal sealed class PvrVulkanOitRenderer : PvrVulkanRenderer
 
             drawer.SetRendContext(RendContext);
             drawer.Draw(FogTexture, PaletteTexture);
-            if (HollyChip.GraphicsEmulateFramebuffer || RendContext.IsRtt)
+            if (GetContext().Module.EmulateFramebuffer || RendContext.IsRtt)
                 drawer.EndFrame();
             return !RendContext.IsRtt;
         }
@@ -125,7 +134,7 @@ internal sealed class PvrVulkanOitRenderer : PvrVulkanRenderer
             return false;
         try
         {
-            return HollyChip.GraphicsEmulateFramebuffer || FramebufferRendered
+            return GetContext().Module.EmulateFramebuffer || FramebufferRendered
                 ? PresentFramebuffer() : _screenDrawer.PresentFrame();
         }
         catch (PvrVulkanException error)
@@ -144,12 +153,12 @@ internal sealed class PvrVulkanOitRenderer : PvrVulkanRenderer
         _screenDrawer.Init(_samplerManager, _oitShaderManager, _oitBuffers, Viewport);
     }
 
-    private readonly PvrVulkanOitBuffers _oitBuffers = new();
-    private readonly PvrVulkanSamplerManager _samplerManager = new();
-    private readonly PvrVulkanOitShaders _oitShaderManager = new();
-    private readonly PvrVulkanOitScreenDrawer _screenDrawer = new();
-    private readonly PvrVulkanOitTextureDrawer _textureDrawer = new();
+    private readonly PvrVulkanOitBuffers _oitBuffers;
+    private readonly PvrVulkanSamplerManager _samplerManager;
+    private readonly PvrVulkanOitShaders _oitShaderManager;
+    private readonly PvrVulkanOitScreenDrawer _screenDrawer;
+    private readonly PvrVulkanOitTextureDrawer _textureDrawer;
     private bool _emulateFramebuffer;
 
-    internal new static PvrRenderBackend Create() => new PvrVulkanOitRenderer();
+    internal new static PvrRenderBackend Create(PvrVulkanContext context) => new PvrVulkanOitRenderer(context);
 }

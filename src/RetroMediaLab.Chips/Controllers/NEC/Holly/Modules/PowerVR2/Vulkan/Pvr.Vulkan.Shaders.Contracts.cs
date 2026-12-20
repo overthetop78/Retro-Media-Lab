@@ -59,6 +59,14 @@ internal unsafe struct PvrVulkanN2VertexShaderUniforms
 
 internal sealed partial class PvrVulkanShaders
 {
+    private readonly PvrVulkanContext _context;
+
+    internal PvrVulkanShaders(PvrVulkanContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
+
     internal ShaderModule GetVertexShader(PvrVulkanVertexShaderParams parameters) =>
         GetShader(_vertexShaders, parameters.Hash(), parameters, CompileShader);
 

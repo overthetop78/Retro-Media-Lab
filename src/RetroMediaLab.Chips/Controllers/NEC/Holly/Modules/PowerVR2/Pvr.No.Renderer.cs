@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2;
 
-internal sealed class PvrNoRenderer : PvrRenderBackend
+internal sealed class PvrNoRenderer(PvrGraphicsModule module, PvrDisplaySettings displaySettings) : PvrRenderBackend(module, displaySettings)
 {
     private RenderContext? _renderContext;
 
@@ -13,7 +13,7 @@ internal sealed class PvrNoRenderer : PvrRenderBackend
     internal override void Process(TaContext context)
     {
         _renderContext = context.Rend;
-        PowerVr2Ta.Parse(context, true);
+        Module.Parser.Parse(Module, context, true);
     }
 
     internal override bool Render() => !_renderContext!.IsRtt;

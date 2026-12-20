@@ -9,6 +9,8 @@ public sealed unsafe class RamRegion
     private nuint _size;
     private bool _ownsMemory;
 
+    internal nuint Size => _size;
+
     public void Allocate(nuint size)
     {
         _size = size;

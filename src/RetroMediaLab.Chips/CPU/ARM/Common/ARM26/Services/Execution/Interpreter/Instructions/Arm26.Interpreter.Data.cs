@@ -1,6 +1,6 @@
 using System.Numerics;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -8,9 +8,9 @@ public sealed partial class CpuArm26
 {
     private void DataProcessing(uint instruction) =>
         DataProcessingDecoded(instruction,
-            (ArmDataOperation)((instruction >> C.OperationShift) & C.OperationMask),
-            (int)((instruction >> C.DestinationRegisterShift) & C.RegisterMask),
-            (int)((instruction >> C.BaseRegisterShift) & C.RegisterMask));
+            (ArmDataOperation)((instruction >> Arm26Constants.OperationShift) & Arm26Constants.OperationMask),
+            (int)((instruction >> Arm26Constants.DestinationRegisterShift) & Arm26Constants.RegisterMask),
+            (int)((instruction >> Arm26Constants.BaseRegisterShift) & Arm26Constants.RegisterMask));
 
     private void DataProcessingDecoded(uint instruction, ArmDataOperation operation, int destination, int baseRegister)
     {
@@ -18,7 +18,7 @@ public sealed partial class CpuArm26
         // Les opérations sans modification de PSR ni écriture de R15
         // n'ont pas besoin de calculer les retenues ou débordements.
         var test = operation is >= ArmDataOperation.Test and <= ArmDataOperation.CompareNegative;
-        if (!test && destination != C.ProgramCounter && (instruction & C.SetFlags) == 0)
+        if (!test && destination != Arm26Constants.ProgramCounter && (instruction & Arm26Constants.SetFlags) == 0)
         {
             var fastRight = DataOperandValue(instruction);
             var carryBit = operation is ArmDataOperation.AddCarry or ArmDataOperation.SubtractCarry or
@@ -41,8 +41,8 @@ public sealed partial class CpuArm26
             return;
         }
         var right = DataOperand(instruction, out var carry);
-        var overflow = (_status & C.Overflow) != 0;
-        var carryIn = (_status & C.Carry) != 0;
+        var overflow = (_status & Arm26Constants.Overflow) != 0;
+        var carryIn = (_status & Arm26Constants.Carry) != 0;
         var arithmetic = false;
         uint result;
         switch (operation)
@@ -70,17 +70,17 @@ public sealed partial class CpuArm26
             case ArmDataOperation.BitClear: result = left & ~right; break;
             default: result = ~right; break;
         }
-        if (test && destination == C.ProgramCounter)
+        if (test && destination == Arm26Constants.ProgramCounter)
         {
             SetStatus(result, deferBankReads: true);
             return;
         }
-        if (!test && destination == C.ProgramCounter)
+        if (!test && destination == Arm26Constants.ProgramCounter)
         {
-            SetProgramCounter(result, (instruction & C.SetFlags) != 0);
+            SetProgramCounter(result, (instruction & Arm26Constants.SetFlags) != 0);
             return;
         }
-        if (test || (instruction & C.SetFlags) != 0)
+        if (test || (instruction & Arm26Constants.SetFlags) != 0)
         {
             if (arithmetic) SetArithmeticFlags(result, carry, overflow);
             else SetLogicalFlags(result, carry);
@@ -88,39 +88,39 @@ public sealed partial class CpuArm26
         if (!test) _registers[destination] = result;
     }
 
-    private uint CarryBit() => (_status & C.Carry) != 0 ? 1u : 0u;
+    private uint CarryBit() => (_status & Arm26Constants.Carry) != 0 ? 1u : 0u;
 
     // Sans écriture du PSR, le résultat de la retenue du shifter est inutile.
     // RRX continue néanmoins à lire C, et les décalages par registre à fusionner leur cycle.
     private uint DataOperandValue(uint instruction)
     {
-        if ((instruction & C.ImmediateOperand) != 0)
-            return BitOperations.RotateRight(instruction & C.ByteMask,
-                (int)((instruction >> C.RotateShift) & C.RotateMask) * C.RotateUnit);
-        if ((instruction & (C.RegisterShift | (C.ImmediateShiftMask << C.ImmediateShiftShift) |
-            (C.ShiftTypeMask << C.ShiftTypeShift))) == 0)
-            return Operand((int)(instruction & C.RegisterMask));
+        if ((instruction & Arm26Constants.ImmediateOperand) != 0)
+            return BitOperations.RotateRight(instruction & Arm26Constants.ByteMask,
+                (int)((instruction >> Arm26Constants.RotateShift) & Arm26Constants.RotateMask) * Arm26Constants.RotateUnit);
+        if ((instruction & (Arm26Constants.RegisterShift | (Arm26Constants.ImmediateShiftMask << Arm26Constants.ImmediateShiftShift) |
+            (Arm26Constants.ShiftTypeMask << Arm26Constants.ShiftTypeShift))) == 0)
+            return Operand((int)(instruction & Arm26Constants.RegisterMask));
         return DataOperand(instruction, out _);
     }
 
     private uint DataOperand(uint instruction, out bool carry)
     {
-        carry = (_status & C.Carry) != 0;
-        if ((instruction & C.ImmediateOperand) != 0)
+        carry = (_status & Arm26Constants.Carry) != 0;
+        if ((instruction & Arm26Constants.ImmediateOperand) != 0)
         {
-            var rotation = (int)((instruction >> C.RotateShift) & C.RotateMask) * C.RotateUnit;
-            var immediate = BitOperations.RotateRight(instruction & C.ByteMask, rotation);
-            if (rotation != 0) carry = (immediate & C.Negative) != 0;
+            var rotation = (int)((instruction >> Arm26Constants.RotateShift) & Arm26Constants.RotateMask) * Arm26Constants.RotateUnit;
+            var immediate = BitOperations.RotateRight(instruction & Arm26Constants.ByteMask, rotation);
+            if (rotation != 0) carry = (immediate & Arm26Constants.Negative) != 0;
             return immediate;
         }
-        var registerShift = (instruction & C.RegisterShift) != 0;
+        var registerShift = (instruction & Arm26Constants.RegisterShift) != 0;
         var amount = registerShift
-            ? (int)(Operand((int)((instruction >> C.ShiftRegisterShift) & C.RegisterMask)) & C.ByteMask)
-            : (int)((instruction >> C.ImmediateShiftShift) & C.ImmediateShiftMask);
-        var value = Operand((int)(instruction & C.RegisterMask),
-            pcOffset: registerShift ? C.StoredPcOffset : C.OperandPcOffset);
+            ? (int)(Operand((int)((instruction >> Arm26Constants.ShiftRegisterShift) & Arm26Constants.RegisterMask)) & Arm26Constants.ByteMask)
+            : (int)((instruction >> Arm26Constants.ImmediateShiftShift) & Arm26Constants.ImmediateShiftMask);
+        var value = Operand((int)(instruction & Arm26Constants.RegisterMask),
+            pcOffset: registerShift ? Arm26Constants.StoredPcOffset : Arm26Constants.OperandPcOffset);
         if (registerShift) MergeInternalCycle();
-        return Shift(value, (ArmShiftType)((instruction >> C.ShiftTypeShift) & C.ShiftTypeMask),
+        return Shift(value, (ArmShiftType)((instruction >> Arm26Constants.ShiftTypeShift) & Arm26Constants.ShiftTypeMask),
             amount, !registerShift, ref carry);
     }
 }

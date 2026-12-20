@@ -31,6 +31,23 @@ Les coprocesseurs Turbo/512, lorsqu’ils sont présents, sont des puces distinc
 
 - Les sept partials de BbcMicroMachine partagés sont supprimés après réaffectation des consommateurs de production et des sources de tests aux neuf boards BBC. Aucun ancien assemblage parallèle ne reste dans BbcMicro/Common/Services.
 
+## Intérêt du multithreading
+
+Analyse statique du montage et des responsabilités des unités. « Potentiel » désigne un travail à permettre et à raccorder, pas un gain mesuré ni un raccordement déjà terminé. La machine choisit les travaux selon l’option utilisateur ; les modules intégrés restent accessibles uniquement par leur puce propriétaire.
+
+| Unité | Intérêt d’un worker | Motif et conditions |
+| --- | --- | --- |
+| Cpu65C12 — famille 65C12 ; fabricant de la révision montée à confirmer | Pas de gain parallèle avec ce CPU seul | Un worker peut héberger le CPU, mais déplacer sa boucle seul ne réduit pas le travail. Un gain suppose un rendu ou un traitement audio indépendant en parallèle. |
+| Crtc6845 (Hitachi HD6845S sélectionné dans Video.cs) | Aucun intérêt isolé pour les compteurs | Le CRTC fournit les adresses et synchronisations ; paralléliser éventuellement le rendu des pixels, pas chaque transition de compteur. |
+| VideoUla — Acorn Video ULA ; référence exacte à préciser selon modèle | Intérêt éventuel pour le rendu groupé | Palette et sérialisation dépendent des écritures CPU et du CRTC ; des snapshots de ligne sont nécessaires. Aucun bénéfice de worker isolé démontré. |
+| TeletextSaa5050 — Philips SAA5050 | Pas de worker par caractère | Travail court lié au rendu ; intégrer un éventuel lot télétexte au worker vidéo plutôt que créer un worker SAA5050 dédié. |
+| SN76489A — Texas Instruments | Aucun intérêt identifié comme worker seul | Peu de générateurs et mises à jour courtes ; l’intégrer à un lot audio avec d’autres traitements plutôt qu’un thread par PSG. |
+| Via6522 — MOS Technology 6522, système et port utilisateur selon configuration | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Acia6850 — Motorola MC6850, selon équipement du modèle | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| BbcSerialUla — Acorn Serial ULA, selon équipement du modèle | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Adc7002 — NEC µPD7002, selon interface analogique | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| MasterClock (Hitachi HD146818) | Aucun intérêt isolé identifié | Compteurs, alarmes et registres : traiter les échéances dans l’ordonnanceur, sans worker par timer. |
+
 ## Sources du montage
 
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/BbcMaster.ET.Board.cs`

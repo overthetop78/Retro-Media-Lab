@@ -3,7 +3,7 @@ using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS139.Services;
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS139.Contracts;
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS32.Services;
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS32.Contracts;
-using RetroMediaLab.Chips.CPU.Zilog.Z80.Z80.Contracts;
+using RetroMediaLab.Chips.CPU.Zilog.Z80.Bus.Contracts;
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS257.Services;
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS257.Contracts;
 

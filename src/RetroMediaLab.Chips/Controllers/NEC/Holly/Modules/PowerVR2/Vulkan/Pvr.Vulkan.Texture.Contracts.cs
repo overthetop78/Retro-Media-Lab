@@ -6,14 +6,17 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Vulkan;
 
 internal sealed unsafe partial class PvrVulkanTexture : PvrBaseTextureCacheData, IDisposable
 {
-    internal PvrVulkanTexture(TSP tsp = default, TCW tcw = default, int area = 0) : base(tsp, tcw, area)
+    internal PvrVulkanTexture(PvrVulkanContext context, TSP tsp = default, TCW tcw = default, int area = 0) : base(context.TexturePalette, context.Module, tsp, tcw, area)
     {
-        _physicalDevice = PvrVulkanContext.Instance.GetPhysicalDevice();
-        Device = PvrVulkanContext.Instance.GetDevice();
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        _physicalDevice = context.GetPhysicalDevice();
+        Device = context.GetDevice();
     }
 
     internal PvrVulkanTexture(PvrVulkanTexture other) : base(other)
     {
+        _context = other._context;
         (Format, other.Format) = (other.Format, Format);
         (Extent, other.Extent) = (other.Extent, Extent);
         (MipmapLevels, other.MipmapLevels) = (other.MipmapLevels, MipmapLevels);
@@ -38,7 +41,7 @@ internal sealed unsafe partial class PvrVulkanTexture : PvrBaseTextureCacheData,
     internal Image GetImage() => ImageOwner!.Handle;
     internal ImageView GetReadOnlyImageView() => ReadOnlyImageView.Handle != 0 ? ReadOnlyImageView : GetImageView();
     internal void SetCommandBuffer(CommandBuffer commandBuffer) => CommandBuffer = commandBuffer;
-    internal override bool Force32BitTexture(PvrTextureType type) => !PvrVulkanContext.Instance.IsFormatSupported(type);
+    internal override bool Force32BitTexture(PvrTextureType type) => !_context.IsFormatSupported(type);
     internal Extent2D GetSize() => Extent;
 
     public void Dispose()
@@ -77,12 +80,21 @@ internal sealed unsafe partial class PvrVulkanTexture : PvrBaseTextureCacheData,
     internal PvrVulkanOwned<Image>? ImageOwner;
     internal PvrVulkanOwned<ImageView>? ImageViewOwner;
     internal ImageView ReadOnlyImageView;
+    private readonly PvrVulkanContext _context;
     private PhysicalDevice _physicalDevice;
     internal PvrVulkanDevice? Device;
 }
 
 internal sealed class PvrVulkanSamplerManager
 {
+    private readonly PvrVulkanContext _context;
+
+    internal PvrVulkanSamplerManager(PvrVulkanContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
+
     internal void Term()
     {
         try
@@ -101,9 +113,9 @@ internal sealed class PvrVulkanSamplerManager
         TSP tsp = texture1 ? poly.Tsp1 : poly.Tsp;
         if (poly.Texture != null && poly.Texture.GpuPalette)
             tsp.FilterMode = 0;
-        else if (HollyChip.GraphicsTextureFiltering == 1)
+        else if (_context.Module.TextureFiltering == 1)
             tsp.FilterMode = 0;
-        else if (HollyChip.GraphicsTextureFiltering == 2)
+        else if (_context.Module.TextureFiltering == 2)
             tsp.FilterMode = 1;
         return GetSampler(tsp, punchThrough);
     }
@@ -119,8 +131,8 @@ internal sealed class PvrVulkanSamplerManager
         SamplerAddressMode vRepeat = tsp.ClampV != 0 ? SamplerAddressMode.ClampToEdge
             : tsp.FlipV != 0 ? SamplerAddressMode.MirroredRepeat : SamplerAddressMode.Repeat;
         SamplerAddressMode wRepeat = vRepeat;
-        PvrVulkanContext context = PvrVulkanContext.Instance;
-        bool anisotropic = HollyChip.GraphicsAnisotropicFiltering > 1 && context.SupportsSamplerAnisotropy()
+        PvrVulkanContext context = _context;
+        bool anisotropic = _context.Module.AnisotropicFiltering > 1 && context.SupportsSamplerAnisotropy()
             && filter == Filter.Linear && !punchThrough;
 #if OSX
         const float mipLodBias = 0;
@@ -134,7 +146,7 @@ internal sealed class PvrVulkanSamplerManager
             MagFilter = filter, MinFilter = filter, MipmapMode = mode,
             AddressModeU = uRepeat, AddressModeV = vRepeat, AddressModeW = wRepeat,
             MipLodBias = mipLodBias, AnisotropyEnable = anisotropic,
-            MaxAnisotropy = Math.Min(HollyChip.GraphicsAnisotropicFiltering, context.GetMaxSamplerAnisotropy()),
+            MaxAnisotropy = Math.Min(_context.Module.AnisotropicFiltering, context.GetMaxSamplerAnisotropy()),
             CompareOp = CompareOp.Never, MinLod = 0f, MaxLod = 1000f, BorderColor = BorderColor.FloatOpaqueBlack
         });
         _samplers.Add(hash, sampler);
@@ -145,8 +157,18 @@ internal sealed class PvrVulkanSamplerManager
     private readonly SortedDictionary<uint, PvrVulkanOwned<Sampler>> _samplers = [];
 }
 
-internal sealed partial class PvrVulkanFramebufferAttachment(PhysicalDevice physicalDevice, PvrVulkanDevice device) : IDisposable
+internal sealed partial class PvrVulkanFramebufferAttachment : IDisposable
 {
+    private readonly PvrVulkanContext _context;
+
+    internal PvrVulkanFramebufferAttachment(PvrVulkanContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        _physicalDevice = context.GetPhysicalDevice();
+        _device = context.GetDevice();
+    }
+
     internal void Reset()
     {
         try
@@ -194,18 +216,22 @@ internal sealed partial class PvrVulkanFramebufferAttachment(PhysicalDevice phys
     private PvrVulkanOwned<Image>? _image;
     private PvrVulkanOwned<ImageView>? _imageView;
     private PvrVulkanOwned<ImageView>? _stencilView;
-    private readonly PhysicalDevice _physicalDevice = physicalDevice;
-    private readonly PvrVulkanDevice _device = device;
+    private readonly PhysicalDevice _physicalDevice;
+    private readonly PvrVulkanDevice _device;
 }
 
 internal sealed partial class PvrVulkanTextureCache : PvrBaseTextureCache<PvrVulkanTexture>
 {
-    internal PvrVulkanTextureCache()
+    private readonly PvrVulkanContext _context;
+
+    internal PvrVulkanTextureCache(PvrVulkanContext context) : base(context.Module)
     {
-        PvrBaseTextureCacheData.SetDirectXColorOrder(false);
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        _context.Module.Registers.PalNeedsUpdate = true;
     }
 
-    protected override PvrVulkanTexture CreateTexture(TSP tsp, TCW tcw, int area) => new(tsp, tcw, area);
+    protected override PvrVulkanTexture CreateTexture(TSP tsp, TCW tcw, int area) => new(_context, tsp, tcw, area);
 
     internal void SetCurrentIndex(int index)
     {
@@ -233,7 +259,7 @@ internal sealed partial class PvrVulkanTextureCache : PvrBaseTextureCache<PvrVul
 
     internal new void Clear()
     {
-        PvrVulkanContext context = PvrVulkanContext.Instance;
+        PvrVulkanContext context = _context;
         foreach (var set in _inFlightTextures)
         {
             foreach (PvrVulkanTexture texture in set)

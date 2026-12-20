@@ -28,24 +28,24 @@ internal static unsafe partial class PvrOsd
 
     internal static ReadOnlySpan<uint> GetCrosshairTextureData() => LightgunCrosshairData;
 
-    internal static (float X, float Y) GetCrosshairPosition(int playerNum)
+    internal static (float X, float Y) GetCrosshairPosition(PvrGraphicsModule module, PvrDisplaySettings displaySettings, int playerNum)
     {
-        var aim = HollyChip.GraphicsReadPointingPosition(playerNum);
+        var aim = module.ReadPointingPosition(playerNum);
         float x = aim.X;
         float y = aim.Y;
         float width = 640f;
         float height = 480f;
-        if (HollyChip.GraphicsRotate90)
+        if (module.Rotate90)
         {
             float previousY = y;
             y = 639f - x;
             x = previousY;
             (width, height) = (height, width);
         }
-        float scale = height / PvrRuntime.DisplayHeight;
+        float scale = height / displaySettings.Height;
         y /= scale;
-        scale /= HollyChip.GraphicsScreenStretching / 100f;
-        x = x / scale + (PvrRuntime.DisplayWidth - width / scale) / 2f;
+        scale /= module.ScreenStretching / 100f;
+        x = x / scale + (displaySettings.Width - width / scale) / 2f;
         return (x, y);
     }
 }

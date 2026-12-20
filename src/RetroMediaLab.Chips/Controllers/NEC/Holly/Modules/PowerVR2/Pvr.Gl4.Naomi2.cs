@@ -12,7 +12,8 @@ internal sealed partial class PvrN2Vertex4Source
 
 """;
 
-    internal PvrN2Vertex4Source(PvrGl4PipelineShader? shader = null)
+    internal PvrN2Vertex4Source(PvrGlGraphicsContext context, PvrGl4PipelineShader? shader = null)
+        : base(context)
     {
         AddConstant("OIT_RENDER");
         AddConstant("DIV_POS_Z", 0);

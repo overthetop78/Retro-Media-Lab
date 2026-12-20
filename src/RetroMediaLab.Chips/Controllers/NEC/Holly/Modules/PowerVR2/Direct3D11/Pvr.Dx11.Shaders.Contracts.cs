@@ -19,6 +19,9 @@ internal delegate SharpGen.Runtime.Result PvrDx11ShaderCompiler(
 
 internal partial class PvrDx11CachedShaders
 {
+    protected PvrGraphicsModule Module { get; }
+    protected PvrDx11CachedShaders(PvrGraphicsModule module) => Module = module;
+
     protected void EnableCache(bool enable) => _enabled = enable;
 
     private readonly record struct ShaderBlob(uint Size, byte[] Blob);
@@ -29,6 +32,8 @@ internal partial class PvrDx11CachedShaders
 
 internal sealed partial class PvrDx11Shaders : PvrDx11CachedShaders
 {
+    internal PvrDx11Shaders(PvrGraphicsModule module) : base(module) { }
+
     private ID3D11Device? _device;
     private readonly Dictionary<uint, ID3D11PixelShader?> _shaders = [];
     private readonly ID3D11VertexShader?[] _vertexShaders = new ID3D11VertexShader?[8];

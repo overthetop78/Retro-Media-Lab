@@ -145,9 +145,9 @@ public sealed class Mega32XChipTests
         a.Program(0xe005, 0x4010, 0x8bfd, 0x0009, 0xaffe, 0x0009);
         a.Bytes.CopyTo(b.Bytes, 0);
         var native = new Sh7095(a); var reference = new Sh7095(b);
-        var original = new RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<Sh7095.CpuBus>(new Sh7095.CpuBus(reference));
+        var original = new RetroMediaLab.Chips.CPU.Hitachi.SH2.Common.Sh2<Sh7095.CpuBus>(new Sh7095.CpuBus(reference));
         original.Reset();
-        byte[] actual = new byte[RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<Sh7095.CpuBus>.ContextSize];
+        byte[] actual = new byte[RetroMediaLab.Chips.CPU.Hitachi.SH2.Common.Sh2<Sh7095.CpuBus>.ContextSize];
         byte[] expected = new byte[actual.Length];
         foreach (int budget in new[] { 1, 7, 31, 2, 84, 13 })
         {

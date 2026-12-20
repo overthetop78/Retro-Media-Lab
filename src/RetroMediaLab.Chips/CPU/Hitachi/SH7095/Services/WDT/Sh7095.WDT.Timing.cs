@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -13,16 +13,16 @@ public sealed partial class Sh7095
             _watchdogReleaseAt = 0; WatchdogOverflowChanged?.Invoke(false);
             if (generation != _signalGeneration) return;
         }
-        if ((_io[C.WatchdogControlRegister] & 0x20) != 0)
+        if ((_io[Sh7095Constants.WatchdogControlRegister] & 0x20) != 0)
         {
-            int shift = GetWatchdogShift(_io[C.WatchdogControlRegister]);
+            int shift = GetWatchdogShift(_io[Sh7095Constants.WatchdogControlRegister]);
             long elapsed = (long)_wdtRemainder + cycles;
             int count = _io[0x81] + (int)(elapsed >> shift);
             _wdtRemainder = (int)(elapsed & ((1 << shift) - 1));
             _io[0x81] = (byte)count;
             if (count > 255)
             {
-                if ((_io[C.WatchdogControlRegister] & 0x40) == 0) _io[C.WatchdogControlRegister] |= 0x80;
+                if ((_io[Sh7095Constants.WatchdogControlRegister] & 0x40) == 0) _io[Sh7095Constants.WatchdogControlRegister] |= 0x80;
                 else HandleWatchdogOverflow();
             }
         }
@@ -31,7 +31,7 @@ public sealed partial class Sh7095
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private ulong NextWatchdogEvent(ulong next)
     {
-        byte control = _io[C.WatchdogControlRegister];
+        byte control = _io[Sh7095Constants.WatchdogControlRegister];
         if ((control & 0x20) != 0)
         {
             if ((control & 0xc0) == 0x80) next = Math.Min(next, Ticks + int.MaxValue);

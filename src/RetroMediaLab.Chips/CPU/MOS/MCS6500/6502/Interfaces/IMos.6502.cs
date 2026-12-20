@@ -35,6 +35,11 @@ public interface ICpu6502
     void CompleteHostCall(byte result);
     void Reset();
     void Step();
+    /// <summary>Exécute des instructions entières tant que l'ordonnanceur propriétaire l'autorise.</summary>
+    void RunInstructionsWhile(Func<bool> canContinue);
+    /// <summary>Avance par cycles Clock jusqu'au compteur cible, avec la frontière de cycle existante.</summary>
+    void RunClockCyclesUntil(long target);
+    void ReleaseExecutionResources();
     /// <summary>Raccorde le niveau IRQ conservé par le CPU, sans consultation ultérieure du bus.</summary>
     void SetIrq(bool asserted);
     /// <summary>Raccorde NMI ; les fronts reçus sont mémorisés puis échantillonnés à la phase CPU prévue.</summary>

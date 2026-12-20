@@ -4,9 +4,9 @@ using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-public static unsafe partial class AicaInterface
+internal sealed unsafe partial class AicaInterface
 {
-    public static partial T ReadAicaRegister<T>(uint address) where T : unmanaged, IBinaryInteger<T>
+    public partial T ReadAicaRegister<T>(uint address) where T : unmanaged, IBinaryInteger<T>
     {
         address &= 0x7FFF;
         if (sizeof(T) == 1)
@@ -27,12 +27,12 @@ public static unsafe partial class AicaInterface
         }
 
         if (sizeof(T) == 4)
-            return T.CreateTruncating(AicaMemory.ReadRegisterInternal<ushort>(address));
+            return T.CreateTruncating(_aica.Memory.ReadRegisterInternal<ushort>(address));
         else
-            return AicaMemory.ReadRegisterInternal<T>(address);
+            return _aica.Memory.ReadRegisterInternal<T>(address);
     }
 
-    public static partial void WriteAicaRegister<T>(uint address, T data) where T : unmanaged, IBinaryInteger<T>
+    public partial void WriteAicaRegister<T>(uint address, T data) where T : unmanaged, IBinaryInteger<T>
     {
         address &= 0x7FFF;
         uint bits = uint.CreateTruncating(data);
@@ -63,17 +63,17 @@ public static unsafe partial class AicaInterface
         }
 
         if (sizeof(T) == 4)
-            AicaMemory.WriteRegisterInternal(address, (ushort)bits);
+            _aica.Memory.WriteRegisterInternal(address, (ushort)bits);
         else
-            AicaMemory.WriteRegisterInternal(address, data);
+            _aica.Memory.WriteRegisterInternal(address, data);
     }
 
-    private static void ArmSetReset()
+    private void ArmSetReset()
     {
         _armReset &= 1;
-        Arm7Di.Enable(_armReset == 0);
+        _aica.Arm.Enable(_armReset == 0);
     }
-    internal static void ResetControlRegisters()
+    internal void ResetControlRegisters()
     {
         _vreg = 0;
         _armReset = 0;

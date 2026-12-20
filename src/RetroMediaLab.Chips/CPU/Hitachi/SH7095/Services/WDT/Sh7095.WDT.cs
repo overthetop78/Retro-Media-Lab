@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -16,7 +16,7 @@ public sealed partial class Sh7095
         byte data = (byte)value;
         if (key == 0xa5)
         {
-            byte previous = _io[C.WatchdogControlRegister];
+            byte previous = _io[Sh7095Constants.WatchdogControlRegister];
             int overflow = previous & 0x80;
             if (_watchdogOverflowRead && (data & 0x80) == 0)
             {
@@ -26,7 +26,7 @@ public sealed partial class Sh7095
             byte next = (byte)(overflow | (data & 0x67) | 0x18);
             // As for BSC CKS, restarting the divider phase on a changed source is an explicit emulation assumption.
             if (((previous ^ next) & 7) != 0) _wdtRemainder = 0;
-            _io[C.WatchdogControlRegister] = next;
+            _io[Sh7095Constants.WatchdogControlRegister] = next;
         }
         else if (key == 0x5a) _io[0x81] = data;
     }

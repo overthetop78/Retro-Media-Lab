@@ -1,11 +1,11 @@
 using System.Buffers.Binary;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
-    private readonly byte[] _io = new byte[C.RegisterBytes];
+    private readonly byte[] _io = new byte[Sh7095Constants.RegisterBytes];
 
     private uint Io32(int offset) => BinaryPrimitives.ReadUInt32BigEndian(_io.AsSpan(offset, 4));
 

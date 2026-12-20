@@ -6,36 +6,36 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hard
 
 internal sealed unsafe partial class DreamcastMemoryMap
 {
-    private static void ProtectVram(uint address, uint size)
+    private void ProtectVram(uint address, uint size)
     {
-        address &= HollyChip.VideoRamMask;
-        if (Sh4Machine.NativeMemoryBase != 0)
+        address &= _holly.VideoRamMask;
+        if (_sh4.NativeMemoryBase != 0)
         {
-            Sh4Machine.LockMemoryRegion(Sh4Machine.NativeMemoryBase + 0x04000000 + address, size);
-            if (HollyChip.VideoRamSize == 0x800000)
-                Sh4Machine.LockMemoryRegion(Sh4Machine.NativeMemoryBase + 0x04000000 + address + HollyChip.VideoRamSize, size);
+            Sh4Machine.LockMemoryRegion(_sh4.NativeMemoryBase + 0x04000000 + address, size);
+            if (_holly.VideoRamSize == 0x800000)
+                Sh4Machine.LockMemoryRegion(_sh4.NativeMemoryBase + 0x04000000 + address + _holly.VideoRamSize, size);
         }
         else
         {
-            Sh4Machine.LockMemoryRegion((nuint)HollyChip.VideoRamPointer + address, size);
+            Sh4Machine.LockMemoryRegion((nuint)_holly.VideoRamPointer + address, size);
         }
     }
 
-    internal static void UnprotectVram(uint address, uint size)
+    internal void UnprotectVram(uint address, uint size)
     {
-        if ((nuint)HollyChip.VideoRamPointer == 0)
+        if ((nuint)_holly.VideoRamPointer == 0)
             return;
 
-        address &= HollyChip.VideoRamMask;
-        if (Sh4Machine.NativeMemoryBase != 0)
+        address &= _holly.VideoRamMask;
+        if (_sh4.NativeMemoryBase != 0)
         {
-            Sh4Machine.UnlockMemoryRegion(Sh4Machine.NativeMemoryBase + 0x04000000 + address, size);
-            if (HollyChip.VideoRamSize == 0x800000)
-                Sh4Machine.UnlockMemoryRegion(Sh4Machine.NativeMemoryBase + 0x04000000 + address + HollyChip.VideoRamSize, size);
+            Sh4Machine.UnlockMemoryRegion(_sh4.NativeMemoryBase + 0x04000000 + address, size);
+            if (_holly.VideoRamSize == 0x800000)
+                Sh4Machine.UnlockMemoryRegion(_sh4.NativeMemoryBase + 0x04000000 + address + _holly.VideoRamSize, size);
         }
         else
         {
-            Sh4Machine.UnlockMemoryRegion((nuint)HollyChip.VideoRamPointer + address, size);
+            Sh4Machine.UnlockMemoryRegion((nuint)_holly.VideoRamPointer + address, size);
         }
     }
 

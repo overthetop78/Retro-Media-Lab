@@ -1,65 +1,65 @@
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
 
-internal sealed class SaturnCartridgeChipSelect<TSh2>(
+internal sealed class SaturnCartridgeChipSelect(
     Func<byte> cartridgeId,
-    Func<TSh2, uint, byte> cartridgeReadByte,
-    Func<TSh2, uint, ushort> cartridgeReadWord,
-    Func<TSh2, uint, uint> cartridgeReadLong,
-    Action<TSh2, uint, byte> cartridgeWriteByte,
-    Action<TSh2, uint, ushort> cartridgeWriteWord,
-    Action<TSh2, uint, uint> cartridgeWriteLong)
+    Func<uint, byte> cartridgeReadByte,
+    Func<uint, ushort> cartridgeReadWord,
+    Func<uint, uint> cartridgeReadLong,
+    Action<uint, byte> cartridgeWriteByte,
+    Action<uint, ushort> cartridgeWriteWord,
+    Action<uint, uint> cartridgeWriteLong)
 {
-    internal byte Cs1ReadByte(TSh2 sh, uint address)
+    internal byte Cs1ReadByte(uint address)
     {
         address &= 0xFFFFFF;
         if (address == 0xFFFFFF)
             return cartridgeId();
 
-        return cartridgeReadByte(sh, address);
+        return cartridgeReadByte(address);
     }
 
-    internal ushort Cs1ReadWord(TSh2 sh, uint address)
+    internal ushort Cs1ReadWord(uint address)
     {
         address &= 0xFFFFFF;
         if (address == 0xFFFFFE)
             return (ushort)(0xFF00 | cartridgeId());
 
-        return cartridgeReadWord(sh, address);
+        return cartridgeReadWord(address);
     }
 
-    internal uint Cs1ReadLong(TSh2 sh, uint address)
+    internal uint Cs1ReadLong(uint address)
     {
         address &= 0xFFFFFF;
         if (address == 0xFFFFFC)
             return 0xFF00FF00u | ((uint)cartridgeId() << 16) | cartridgeId();
 
-        return cartridgeReadLong(sh, address);
+        return cartridgeReadLong(address);
     }
 
-    internal void Cs1WriteByte(TSh2 sh, uint address, byte value)
+    internal void Cs1WriteByte(uint address, byte value)
     {
         address &= 0xFFFFFF;
         if (address == 0xFFFFFF)
             return;
 
-        cartridgeWriteByte(sh, address, value);
+        cartridgeWriteByte(address, value);
     }
 
-    internal void Cs1WriteWord(TSh2 sh, uint address, ushort value)
+    internal void Cs1WriteWord(uint address, ushort value)
     {
         address &= 0xFFFFFF;
         if (address == 0xFFFFFE)
             return;
 
-        cartridgeWriteWord(sh, address, value);
+        cartridgeWriteWord(address, value);
     }
 
-    internal void Cs1WriteLong(TSh2 sh, uint address, uint value)
+    internal void Cs1WriteLong(uint address, uint value)
     {
         address &= 0xFFFFFF;
         if (address == 0xFFFFFC)
             return;
 
-        cartridgeWriteLong(sh, address, value);
+        cartridgeWriteLong(address, value);
     }
 }

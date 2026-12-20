@@ -11,6 +11,7 @@ internal sealed partial class Mega32X
     public void SaveContext(Span<byte> data)
     {
         if (data.Length != ContextSize) throw new ArgumentException(nameof(data)); data.Clear();
+        CloseCpuOwnerWorkers();
         uint[] words = [0x32ad0002, _control, _dreqControl, _source, _destination, _dmaLength, (uint)_romBank, (uint)_fifoHead, (uint)_fifoCount,
             (uint)_hintPeriod, (uint)_hintCounter, unchecked((uint)_lastPhysicalLine), _mask[0], _mask[1], _pending[0], _pending[1], _booted ? 1u : 0u];
         for (int i = 0; i < words.Length; i++) BinaryPrimitives.WriteUInt32LittleEndian(data[(i * 4)..], words[i]);
@@ -43,6 +44,8 @@ internal sealed partial class Mega32X
     public void LoadContext(ReadOnlySpan<byte> data)
     {
         if (!CanLoadContext(data)) throw new ArgumentException(nameof(data)); uint[] w = new uint[17];
+        CloseCpuOwnerWorkers();
+        ResetCpuSignals();
         for (int i = 0; i < w.Length; i++) w[i] = BinaryPrimitives.ReadUInt32LittleEndian(data[(i * 4)..]);
         _control = (ushort)w[1]; _dreqControl = (ushort)w[2]; _source = w[3]; _destination = w[4]; _dmaLength = (ushort)w[5]; _romBank = (int)w[6];
         _fifoHead = (int)w[7]; _fifoCount = (int)w[8]; _hintPeriod = (int)w[9]; _hintCounter = (int)w[10]; _lastPhysicalLine = unchecked((int)w[11]);

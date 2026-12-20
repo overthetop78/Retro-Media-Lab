@@ -14,17 +14,7 @@ internal static unsafe partial class PvrGl4
     internal const uint ShaderImageAccessBarrierBit = 0x00000020;
     internal const uint BufferUpdateBarrierBit = 0x00000200;
 
-    internal static readonly PvrGl4Context Gl = new();
-    internal static readonly PvrGl4ShaderUniforms ShaderUniforms = new();
 
-    internal static int MaxImageWidth;
-    internal static int MaxImageHeight;
-
-    internal static uint StencilTextureId;
-    internal static uint DepthTextureId;
-    internal static readonly uint[] OpaqueTextureId = new uint[2];
-    internal static readonly uint[] GeometryFbo = new uint[2];
-    internal static readonly uint[] TextureSamplers = new uint[2];
 }
 
 internal enum PvrGl4Pass { Depth, Color, Oit }
@@ -72,6 +62,15 @@ internal sealed unsafe partial class PvrGl4ModvolVertexArray : PvrGlVertexArray 
 
 internal sealed class PvrGl4Context
 {
+    internal int MaxImageWidth;
+    internal int MaxImageHeight;
+
+    internal uint StencilTextureId;
+    internal uint DepthTextureId;
+    internal readonly uint[] OpaqueTextureId = new uint[2];
+    internal readonly uint[] GeometryFbo = new uint[2];
+    internal readonly uint[] TextureSamplers = new uint[2];
+
     internal struct ModifierVolumeShader
     {
         internal uint Program;
@@ -106,17 +105,13 @@ internal sealed class PvrGl4Context
         internal void NextBuffer() => BufferIndex = (BufferIndex + 1) % Geometry.Length;
     }
 
-    internal ModifierVolumeShader ModvolShader;
-    internal Naomi2ModifierVolumeShader N2ModvolShader;
-    internal readonly Dictionary<uint, PvrGl4PipelineShader> Shaders = [];
-    internal readonly VertexBuffers Vbo = new();
 }
 
 internal class PvrOpenGl4Source : PvrOpenGlSource
 {
-    internal PvrOpenGl4Source() : base(PvrGles.Gl.IsGles ? "#version 320 es" : "#version 430")
+    internal PvrOpenGl4Source(PvrGlGraphicsContext context) : base(context.IsGles() ? "#version 320 es" : "#version 430")
     {
-        if (PvrGles.Gl.IsGles)
+        if (context.IsGles())
             AddSource("precision highp float;\n"
                 + "precision highp int;\n"
                 + "precision highp sampler2D;");
@@ -125,6 +120,10 @@ internal class PvrOpenGl4Source : PvrOpenGlSource
 
 internal sealed unsafe class PvrGl4ShaderUniforms
 {
+    private readonly PvrGraphicsModule _module;
+
+    internal PvrGl4ShaderUniforms(PvrGraphicsModule module) => _module = module;
+
     internal float PtAlpha;
     internal float FogDensity;
     internal readonly float[] FogColorRam = new float[3];
@@ -156,7 +155,7 @@ internal sealed unsafe class PvrGl4ShaderUniforms
             PvrGl.Uniform3fv(shader.FogColorRam, 1, values);
         fixed (float* values = FogColorVertex)
             PvrGl.Uniform3fv(shader.FogColorVertex, 1, values);
-        PvrGl.Uniform1f(shader.ShadeScaleFactor, FPU_SHAD_SCALE.scale_factor / 256f);
+        PvrGl.Uniform1f(shader.ShadeScaleFactor, _module.Registers.FPU_SHAD_SCALE.scale_factor / 256f);
 
         if (shader.BlendMode != -1)
         {

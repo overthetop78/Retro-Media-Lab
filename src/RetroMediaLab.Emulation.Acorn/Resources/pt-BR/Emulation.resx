@@ -86,4 +86,5 @@
   <data name="Emulation.Acorn.Arm26.Execution"><value>Modo de execução</value></data>
   <data name="Emulation.Acorn.Arm26.Interpreter"><value>Interpretador</value></data>
   <data name="Emulation.Acorn.Arm26.Dynarec"><value>Recompilador nativo (experimental)</value></data>
+  <data name="Emulation.Acorn.Coprocessor.Threading"><value>Executar o coprocessador em uma thread separada</value></data>
 </root>

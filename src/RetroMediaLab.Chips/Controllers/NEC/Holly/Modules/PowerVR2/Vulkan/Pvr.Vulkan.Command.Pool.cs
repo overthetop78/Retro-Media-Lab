@@ -7,7 +7,7 @@ internal sealed partial class PvrVulkanCommandPool
     internal void Init(int chainSize = 2)
     {
         _chainSize = chainSize;
-        _device = PvrVulkanContext.Instance.GetDevice();
+        _device = _context.GetDevice();
         if (_commandPools.Count > chainSize)
         {
             RemoveBack(_commandPools, chainSize);
@@ -18,7 +18,7 @@ internal sealed partial class PvrVulkanCommandPool
             while (_commandPools.Count < chainSize)
             {
                 _commandPools.Add(_device.CreateCommandPoolUnique(CommandPoolCreateFlags.TransientBit,
-                    PvrVulkanContext.Instance.GetGraphicsQueueFamilyIndex()));
+                    _context.GetGraphicsQueueFamilyIndex()));
                 _fences.Add(_device.CreateFenceUnique(FenceCreateFlags.SignaledBit));
             }
         }
@@ -89,7 +89,7 @@ internal sealed partial class PvrVulkanCommandPool
             }
         }
         _device!.ResetFences([_fences[_index].Handle]);
-        PvrVulkanContext.Instance.SubmitCommandBuffers(commandBuffers, _fences[_index].Handle);
+        _context.SubmitCommandBuffers(commandBuffers, _fences[_index].Handle);
     }
 
     internal CommandBuffer Allocate(bool submitLast = false)

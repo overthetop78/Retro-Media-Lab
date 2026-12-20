@@ -4,6 +4,16 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Vulkan;
 
 internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
 {
+    private readonly PvrVulkanContext _context;
+    private readonly IPvrVulkanOverlayRenderer? _overlay;
+
+    internal PvrVulkanDriver(PvrVulkanContext context, IPvrVulkanOverlayRenderer? overlay) : base(context.Module)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        _overlay = overlay;
+    }
+
     internal override void Reset()
     {
         base.Reset();
@@ -19,7 +29,7 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
         }
         finally
         {
-            PvrHostOverlay.Vulkan?.Shutdown();
+            _overlay?.Shutdown();
             _justStarted = true;
         }
     }
@@ -28,7 +38,7 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
 
     internal override void NewFrame()
     {
-        PvrHostOverlay.Vulkan?.NewFrame();
+        _overlay?.NewFrame();
     }
 
     internal override void RenderDrawData(nint drawData, bool guiOpen)
@@ -44,14 +54,14 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
             if (!rendering || _newFrameStarted)
             {
                 context.BeginRenderPass();
-                if (PvrRenderer.Backend!.RenderLastFrame())
+                if (_context.Module.Renderer.Backend!.RenderLastFrame())
                     context.PresentLastFrame();
             }
             if (!_justStarted)
             {
                 CommandBuffer target = GetCommandBuffer();
-                using var scope = new PvrVulkanCommandBufferDebugScope(target, "ImGui", [0.26f, 0.59f, 0.98f, 0.31f]);
-                PvrHostOverlay.Vulkan?.RenderDrawData(drawData, target);
+                using var scope = new PvrVulkanCommandBufferDebugScope(GetContext(), target, "ImGui", [0.26f, 0.59f, 0.98f, 0.31f]);
+                _overlay?.RenderDrawData(drawData, target);
             }
             _justStarted = false;
             if (!rendering || _newFrameStarted)
@@ -86,11 +96,11 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
 
     internal override nint UpdateTexture(string name, byte* data, int width, int height, bool nearestSampling)
     {
-        if (_justStarted || PvrHostOverlay.Vulkan is not { } renderer)
+        if (_justStarted || _overlay is not { } renderer)
             return 0;
         try
         {
-            var vkTexture = new VkTexture(new PvrVulkanTexture { TextureType = PvrTextureType._8888 });
+            var vkTexture = new VkTexture(new PvrVulkanTexture(GetContext()) { TextureType = PvrTextureType._8888 });
             bool stored = false;
             try
             {
@@ -147,7 +157,7 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
         if (_textures.TryGetValue(name, out var value))
         {
             PvrVulkanContext context = GetContext();
-            if (PvrHostOverlay.Vulkan is { } renderer)
+            if (_overlay is { } renderer)
                 context.AddToFlight(new DescriptorSetDeleter(renderer, new DescriptorSet((ulong)value.TextureId)));
             if (value.Texture != null)
             {
@@ -169,7 +179,7 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
         internal nint TextureId = textureId;
     }
 
-    private static PvrVulkanContext GetContext() => PvrVulkanContext.Instance;
+    private PvrVulkanContext GetContext() => _context;
 
     private CommandBuffer GetCommandBuffer()
     {

@@ -13,11 +13,11 @@ internal sealed unsafe partial class PvrVulkanOverlay
         for (int i = 0; i < _drawers.Length; i++)
         {
             _drawers[i]?.Dispose();
-            _drawers[i] = new PvrVulkanQuadDrawer();
+            _drawers[i] = new PvrVulkanQuadDrawer(_context);
             _drawers[i]!.Init(pipeline);
         }
         _crosshairDrawer?.Dispose();
-        _crosshairDrawer = new PvrVulkanQuadDrawer();
+        _crosshairDrawer = new PvrVulkanQuadDrawer(_context);
         _crosshairDrawer.Init(pipeline);
     }
 
@@ -49,9 +49,9 @@ internal sealed unsafe partial class PvrVulkanOverlay
         }
     }
 
-    private static PvrVulkanTexture CreateTexture(CommandBuffer commandBuffer, int width, int height, byte* data)
+    private PvrVulkanTexture CreateTexture(CommandBuffer commandBuffer, int width, int height, byte* data)
     {
-        var texture = new PvrVulkanTexture { TextureType = PvrTextureType._8888 };
+        var texture = new PvrVulkanTexture(_context) { TextureType = PvrTextureType._8888 };
         bool initialized = false;
         try
         {
@@ -79,7 +79,7 @@ internal sealed unsafe partial class PvrVulkanOverlay
 
     internal CommandBuffer Prepare(CommandPool commandPool, bool crosshair)
     {
-        PvrVulkanContext context = PvrVulkanContext.Instance;
+        PvrVulkanContext context = _context;
         int count = (int)context.GetSwapChainSize();
         while (_commandBuffers.Count > count)
         {
@@ -105,19 +105,19 @@ internal sealed unsafe partial class PvrVulkanOverlay
             new(-1f, -1f, 0f, 0f, 1f), new( 1f, -1f, 0f, 1f, 1f),
             new(-1f,  1f, 0f, 0f, 0f), new( 1f,  1f, 0f, 1f, 0f)
         };
-        Vk api = PvrVulkanContext.Instance.Api;
+        Vk api = _context.Api;
         if (crosshair)
         {
             _pipeline!.BindPipeline(commandBuffer);
             bool imageViewBound = false;
             float* color = stackalloc float[4];
-            for (int i = 0; i < HollyChip.GraphicsCrosshairColor.Length; i++)
+            for (int i = 0; i < _context.Module.CrosshairColor.Length; i++)
             {
-                if (!PvrOsd.CrosshairNeeded(i))
+                if (!PvrOsd.CrosshairNeeded(_context.Module, i))
                     continue;
-                (float x, float y) = PvrOsd.GetCrosshairPosition(i);
-                float width = HollyChip.GraphicsCrosshairSize * scaling;
-                float height = HollyChip.GraphicsCrosshairSize * scaling;
+                (float x, float y) = PvrOsd.GetCrosshairPosition(_context.Module, _context.DisplaySettings, i);
+                float width = _context.Module.CrosshairSize * scaling;
+                float height = _context.Module.CrosshairSize * scaling;
                 x -= width / 2;
                 y -= height / 2;
                 var view = new Viewport(x, y, width, height, 0f, 1f);
@@ -125,7 +125,7 @@ internal sealed unsafe partial class PvrVulkanOverlay
                     new Extent2D((uint)width, (uint)height));
                 api.CmdSetViewport(commandBuffer, 0, 1, &view);
                 api.CmdSetScissor(commandBuffer, 0, 1, &scissor);
-                uint packed = HollyChip.GraphicsCrosshairColor[i];
+                uint packed = _context.Module.CrosshairColor[i];
                 color[0] = (packed & 0xff) / 255f;
                 color[1] = ((packed >> 8) & 0xff) / 255f;
                 color[2] = ((packed >> 16) & 0xff) / 255f;

@@ -4,10 +4,10 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Vulkan;
 
 internal static class PvrVulkanImageLayout
 {
-    internal static void SetImageLayout(CommandBuffer commandBuffer, Image image, Format format, uint levels,
+    internal static void SetImageLayout(PvrVulkanContext context, CommandBuffer commandBuffer, Image image, Format format, uint levels,
         ImageLayout oldLayout, ImageLayout newLayout)
     {
-        using var scope = new PvrVulkanCommandBufferDebugScope(commandBuffer, "setImageLayout", [0.75f, 0.75f, 0f, 1f]);
+        using var scope = new PvrVulkanCommandBufferDebugScope(context, commandBuffer, "setImageLayout", [0.75f, 0.75f, 0f, 1f]);
         AccessFlags sourceAccess = default;
         PipelineStageFlags sourceStage = default;
         switch (oldLayout)
@@ -18,7 +18,7 @@ internal static class PvrVulkanImageLayout
             case ImageLayout.General:
             case ImageLayout.Undefined: break;
             case ImageLayout.ShaderReadOnlyOptimal: sourceAccess = AccessFlags.ShaderReadBit; break;
-            default: PvrRuntime.Verify(false); break;
+            default: context.Module.Verify(false); break;
         }
         switch (oldLayout)
         {
@@ -28,7 +28,7 @@ internal static class PvrVulkanImageLayout
             case ImageLayout.TransferSrcOptimal: sourceStage = PipelineStageFlags.TransferBit; break;
             case ImageLayout.Undefined: sourceStage = PipelineStageFlags.TopOfPipeBit; break;
             case ImageLayout.ShaderReadOnlyOptimal: sourceStage = PipelineStageFlags.FragmentShaderBit; break;
-            default: PvrRuntime.Verify(false); break;
+            default: context.Module.Verify(false); break;
         }
 
         AccessFlags destinationAccess = default;
@@ -44,7 +44,7 @@ internal static class PvrVulkanImageLayout
             case ImageLayout.TransferSrcOptimal: destinationAccess = AccessFlags.TransferReadBit; break;
             case ImageLayout.TransferDstOptimal: destinationAccess = AccessFlags.TransferWriteBit; break;
             case ImageLayout.DepthStencilReadOnlyOptimal: destinationAccess = AccessFlags.DepthStencilAttachmentReadBit; break;
-            default: PvrRuntime.Verify(false); break;
+            default: context.Module.Verify(false); break;
         }
         switch (newLayout)
         {
@@ -57,7 +57,7 @@ internal static class PvrVulkanImageLayout
             case ImageLayout.DepthStencilReadOnlyOptimal:
                 destinationStage = PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit;
                 break;
-            default: PvrRuntime.Verify(false); break;
+            default: context.Module.Verify(false); break;
         }
 
         ImageAspectFlags aspect;
@@ -125,7 +125,7 @@ internal sealed unsafe partial class PvrVulkanTexture
         if (mipmapped)
             MipmapLevels += (uint)Math.Floor(Math.Log2(Math.Max(width, height)));
 
-        PvrVulkanContext.Instance.Api.GetPhysicalDeviceFormatProperties(_physicalDevice, format, out FormatProperties properties);
+        _context.Api.GetPhysicalDeviceFormatProperties(_physicalDevice, format, out FormatProperties properties);
         ImageTiling tiling = (properties.OptimalTilingFeatures & FormatFeatureFlags.SampledImageBit) == FormatFeatureFlags.SampledImageBit
             ? ImageTiling.Optimal : ImageTiling.Linear;
 #if !OSX
@@ -139,13 +139,13 @@ internal sealed unsafe partial class PvrVulkanTexture
         if (NeedsStaging)
         {
             StagingBuffer?.Dispose();
-            StagingBuffer = new PvrVulkanBuffer(dataSize, BufferUsageFlags.TransferSrcBit);
+            StagingBuffer = new PvrVulkanBuffer(_context, dataSize, BufferUsageFlags.TransferSrcBit);
             usage |= ImageUsageFlags.TransferDstBit;
             initialLayout = ImageLayout.Undefined;
         }
         else
         {
-            PvrRuntime.Verify((properties.LinearTilingFeatures & FormatFeatureFlags.SampledImageBit) == FormatFeatureFlags.SampledImageBit);
+            _context.Module.Verify((properties.LinearTilingFeatures & FormatFeatureFlags.SampledImageBit) == FormatFeatureFlags.SampledImageBit);
             initialLayout = ImageLayout.Preinitialized;
         }
         if (mipmapped && !mipmapsIncluded)
@@ -175,7 +175,7 @@ internal sealed unsafe partial class PvrVulkanTexture
             allocationInfo.Flags = VmaAllocationCreateFlags.MappedBit;
 #endif
         Allocation?.Dispose();
-        Allocation = PvrVulkanContext.Instance.GetAllocator().AllocateForImage(ImageOwner.Handle, allocationInfo);
+        Allocation = _context.GetAllocator().AllocateForImage(ImageOwner.Handle, allocationInfo);
 
         var viewInfo = new ImageViewCreateInfo
         {
@@ -187,30 +187,30 @@ internal sealed unsafe partial class PvrVulkanTexture
         ImageViewOwner = Device.CreateImageViewUnique(viewInfo);
 #if VK_DEBUG
         string name = $"texture @ {StartAddress:x}";
-        PvrVulkanContext.Instance.SetObjectName(ImageOwner.Handle, name);
-        PvrVulkanContext.Instance.SetObjectName(ImageViewOwner.Handle, name);
+        _context.SetObjectName(ImageOwner.Handle, name);
+        _context.SetObjectName(ImageViewOwner.Handle, name);
 #endif
     }
 
     private void SetImage(uint size, void* sourceData, bool isNew, bool generateMipmaps)
     {
-        PvrRuntime.Verify(CommandBuffer.Handle != 0);
-        using var scope = new PvrVulkanCommandBufferDebugScope(CommandBuffer, "SetImage", [1f, 1f, 0f, 1f]);
+        _context.Module.Verify(CommandBuffer.Handle != 0);
+        using var scope = new PvrVulkanCommandBufferDebugScope(_context, CommandBuffer, "SetImage", [1f, 1f, 0f, 1f]);
         if (!isNew && !NeedsStaging)
-            PvrVulkanImageLayout.SetImageLayout(CommandBuffer, GetImage(), Format, MipmapLevels,
+            PvrVulkanImageLayout.SetImageLayout(_context, CommandBuffer, GetImage(), Format, MipmapLevels,
                 ImageLayout.ShaderReadOnlyOptimal, ImageLayout.General);
 
         void* data;
         if (NeedsStaging)
         {
-            StagingBuffer ??= new PvrVulkanBuffer(size, BufferUsageFlags.TransferSrcBit);
+            StagingBuffer ??= new PvrVulkanBuffer(_context, size, BufferUsageFlags.TransferSrcBit);
             data = StagingBuffer.MapMemory();
         }
         else
         {
             data = Allocation!.MapMemory();
         }
-        PvrRuntime.Verify(data != null);
+        _context.Module.Verify(data != null);
 
         bool packedMipmaps = MipmapLevels > 1 && !generateMipmaps && TextureType != PvrTextureType._8888;
         try
@@ -263,7 +263,7 @@ internal sealed unsafe partial class PvrVulkanTexture
 
         if (NeedsStaging)
         {
-            PvrVulkanImageLayout.SetImageLayout(CommandBuffer, GetImage(), Format, MipmapLevels,
+            PvrVulkanImageLayout.SetImageLayout(_context, CommandBuffer, GetImage(), Format, MipmapLevels,
                 isNew ? ImageLayout.Undefined : ImageLayout.ShaderReadOnlyOptimal, ImageLayout.TransferDstOptimal);
 
             if (MipmapLevels > 1 && !generateMipmaps)
@@ -289,7 +289,7 @@ internal sealed unsafe partial class PvrVulkanTexture
                 if (MipmapLevels > 1)
                     GenerateMipmaps();
             }
-            PvrVulkanImageLayout.SetImageLayout(CommandBuffer, GetImage(), Format, MipmapLevels,
+            PvrVulkanImageLayout.SetImageLayout(_context, CommandBuffer, GetImage(), Format, MipmapLevels,
                 ImageLayout.TransferDstOptimal, ImageLayout.ShaderReadOnlyOptimal);
         }
         else
@@ -297,14 +297,14 @@ internal sealed unsafe partial class PvrVulkanTexture
             if (MipmapLevels > 1)
                 GenerateMipmaps();
             else
-                PvrVulkanImageLayout.SetImageLayout(CommandBuffer, GetImage(), Format, MipmapLevels,
+                PvrVulkanImageLayout.SetImageLayout(_context, CommandBuffer, GetImage(), Format, MipmapLevels,
                     isNew ? ImageLayout.Preinitialized : ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal);
         }
     }
 
     private void GenerateMipmaps()
     {
-        using var scope = new PvrVulkanCommandBufferDebugScope(CommandBuffer, "GenerateMipmaps", [0.75f, 0.75f, 0f, 1f]);
+        using var scope = new PvrVulkanCommandBufferDebugScope(_context, CommandBuffer, "GenerateMipmaps", [0.75f, 0.75f, 0f, 1f]);
         uint mipWidth = Extent.Width;
         uint mipHeight = Extent.Height;
         var barrier = new ImageMemoryBarrier
@@ -404,7 +404,7 @@ internal sealed partial class PvrVulkanFramebufferAttachment
         if ((usage & ImageUsageFlags.TransferSrcBit) != 0)
         {
             _stagingBuffer?.Dispose();
-            _stagingBuffer = new PvrVulkanBuffer(width * height * 4, BufferUsageFlags.TransferSrcBit | BufferUsageFlags.TransferDstBit,
+            _stagingBuffer = new PvrVulkanBuffer(_context, width * height * 4, BufferUsageFlags.TransferSrcBit | BufferUsageFlags.TransferDstBit,
                 MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCachedBit | MemoryPropertyFlags.HostCoherentBit);
         }
 
@@ -419,13 +419,13 @@ internal sealed partial class PvrVulkanFramebufferAttachment
         _image = _device.CreateImageUnique(createInfo);
 #if VK_DEBUG
         if (name.Length != 0)
-            PvrVulkanContext.Instance.SetObjectName(_image.Handle, name);
+            _context.SetObjectName(_image.Handle, name);
 #endif
         var allocationInfo = new VmaAllocationCreateInfo { Usage = VmaMemoryUsage.GpuOnly };
         if ((usage & ImageUsageFlags.TransientAttachmentBit) != 0)
             allocationInfo.PreferredFlags = MemoryPropertyFlags.LazilyAllocatedBit;
         _allocation?.Dispose();
-        _allocation = PvrVulkanContext.Instance.GetAllocator().AllocateForImage(_image.Handle, allocationInfo);
+        _allocation = _context.GetAllocator().AllocateForImage(_image.Handle, allocationInfo);
 
         if ((usage & (ImageUsageFlags.ColorAttachmentBit | ImageUsageFlags.DepthStencilAttachmentBit)) != 0)
         {
@@ -439,7 +439,7 @@ internal sealed partial class PvrVulkanFramebufferAttachment
             _imageView = _device.CreateImageViewUnique(viewInfo);
 #if VK_DEBUG
             if (name.Length != 0)
-                PvrVulkanContext.Instance.SetObjectName(_imageView.Handle, name);
+                _context.SetObjectName(_imageView.Handle, name);
 #endif
             if ((usage & ImageUsageFlags.DepthStencilAttachmentBit) != 0 && (usage & ImageUsageFlags.InputAttachmentBit) != 0)
             {
@@ -448,7 +448,7 @@ internal sealed partial class PvrVulkanFramebufferAttachment
                 _stencilView = _device.CreateImageViewUnique(viewInfo);
 #if VK_DEBUG
                 if (name.Length != 0)
-                    PvrVulkanContext.Instance.SetObjectName(_stencilView.Handle, name);
+                    _context.SetObjectName(_stencilView.Handle, name);
 #endif
             }
         }
@@ -460,7 +460,7 @@ internal sealed partial class PvrVulkanTextureCache
     internal void Cleanup()
     {
         var ids = new List<ulong>();
-        uint targetFrame = Math.Max(120u, PvrRenderer.FrameCount) - 120;
+        uint targetFrame = Math.Max(120u, _context.Module.Renderer.FrameCount) - 120;
         foreach ((ulong id, PvrVulkanTexture texture) in Cache)
         {
             if (texture.Dirty != 0 && texture.Dirty < targetFrame)

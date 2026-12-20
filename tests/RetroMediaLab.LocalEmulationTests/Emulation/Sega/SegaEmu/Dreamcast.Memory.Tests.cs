@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Runtime.InteropServices;
@@ -5,6 +6,7 @@ using System.Numerics;
 using System.Reflection;
 using System.IO;
 using RetroMediaLab.Chips.Common.Memory;
+using RetroMediaLab.Chips.Common.Timing;
 using RetroMediaLab.Chips.Tests.Controllers.NEC.Holly;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
@@ -134,20 +136,19 @@ public sealed class DreamcastMemoryTests
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
         var current = typeof(PvrGl).GetField("_current", flags)!;
         object? previous = current.GetValue(null);
-        var ready = typeof(PvrGl4).GetField("_overflowReadbackReady", flags)!;
-        var available = typeof(PvrGl4).GetField("_overflowReadbackAvailable", flags)!;
-        object oldReady = ready.GetValue(null)!, oldAvailable = available.GetValue(null)!;
+        var abuffer = new PvrGl4ABuffer();
+        const BindingFlags instanceFlags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var ready = typeof(PvrGl4ABuffer).GetField("_overflowReadbackReady", instanceFlags)!;
+        var available = typeof(PvrGl4ABuffer).GetField("_overflowReadbackAvailable", instanceFlags)!;
         _oitResetCalls = 0;
         try
         {
-            ready.SetValue(null, false);
-            available.SetValue(null, false);
             PvrGl.Bind(name => name == "glBufferSubData"
                 ? (nint)(delegate* unmanaged<uint, nint, nint, void*, void>)&RecordOitCounterReset : 0);
-            PvrGl4.CheckOverflowAndReset();
-            PvrGl4.CheckOverflowAndReset();
-            Assert.False((bool)available.GetValue(null)!);
-            Assert.True((bool)ready.GetValue(null)!);
+            abuffer.CheckOverflowAndReset();
+            abuffer.CheckOverflowAndReset();
+            Assert.False((bool)available.GetValue(abuffer)!);
+            Assert.True((bool)ready.GetValue(abuffer)!);
             Assert.Equal(2, _oitResetCalls);
             Assert.Equal((uint)PvrGl4.AtomicCounterBuffer, _oitResetTarget);
             Assert.Equal((nint)0, _oitResetOffset);
@@ -157,8 +158,6 @@ public sealed class DreamcastMemoryTests
         finally
         {
             current.SetValue(null, previous);
-            ready.SetValue(null, oldReady);
-            available.SetValue(null, oldAvailable);
         }
     }
 
@@ -232,95 +231,95 @@ public sealed class DreamcastMemoryTests
     {
         using var hollyFixture = new HollyTestContext();
         var holly = hollyFixture.Chip;
-        var previousGeometry = (AicaInterface.RamSize, AicaInterface.RamMask);
-        byte[] registers = AicaMemory.RegisterBytes.ToArray();
-        var platform = Sh4DreamcastRuntime.Platform;
+        var previousGeometry = (global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize, global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamMask);
+        byte[] registers = Aica.Memory.RegisterBytes.ToArray();
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
         uint previousSize = platform.AramSize, previousMask = platform.AramMask;
-        bool ownsRam = AicaInterface.Ram == null;
-        byte[]? ram = ownsRam ? null : new ReadOnlySpan<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).ToArray();
+        bool ownsRam = global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram == null;
+        byte[]? ram = ownsRam ? null : new ReadOnlySpan<byte>(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram, (int)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize).ToArray();
         uint external = holly.SB_ISTEXT;
-        bool armInterrupt = AicaArmMemory.AicaInterrupt;
+        bool armInterrupt = Aica.ArmMemory.AicaInterrupt;
         try
         {
             if (ownsRam)
             {
                 platform.AramSize = ramSize;
                 platform.AramMask = platform.AramSize - 1;
-                AicaInterface.ConfigureRam(platform.AramSize, platform.AramMask);
-                AicaInterface.RamRegion.Allocate(AicaInterface.RamSize);
+                global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureRam(platform.AramSize, platform.AramMask);
+                global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamRegion.Allocate(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize);
             }
-            AicaMemory.RegisterBytes.Clear();
+            Aica.Memory.RegisterBytes.Clear();
             holly.SB_ISTEXT = 0;
-            new Span<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).Clear();
+            new Span<byte>(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram, (int)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize).Clear();
             void Run(uint wave, uint register, uint words, bool toWave, bool clear = false)
             {
-                AicaMemory.CommonData->DMEA_hi = wave >> 16;
-                AicaMemory.CommonData->DMEA_lo = (wave & 0xFFFF) >> 2;
-                AicaMemory.CommonData->DRGA = register >> 2;
-                AicaMemory.CommonData->DLG = words;
-                AicaMemory.CommonData->DDIR = toWave ? 1u : 0u;
-                AicaMemory.CommonData->DGATE = clear ? 1u : 0u;
-                AicaMemory.SCIPD->Full = AicaMemory.MCIPD->Full = 0;
-                Aica.WriteTimerAndInterruptRegister(0x288Cu, *(uint*)(AicaMemory.Registers + 0x288C) | 1u);
-                Assert.Equal(0u, AicaMemory.CommonData->DEXE);
-                Assert.Equal(1u << 4, AicaMemory.SCIPD->Full);
-                Assert.Equal(1u << 4, AicaMemory.MCIPD->Full);
+                Aica.Memory.CommonData->DMEA_hi = wave >> 16;
+                Aica.Memory.CommonData->DMEA_lo = (wave & 0xFFFF) >> 2;
+                Aica.Memory.CommonData->DRGA = register >> 2;
+                Aica.Memory.CommonData->DLG = words;
+                Aica.Memory.CommonData->DDIR = toWave ? 1u : 0u;
+                Aica.Memory.CommonData->DGATE = clear ? 1u : 0u;
+                Aica.Memory.SCIPD->Full = Aica.Memory.MCIPD->Full = 0;
+                Aica.WriteTimerAndInterruptRegister(0x288Cu, *(uint*)(Aica.Memory.Registers + 0x288C) | 1u);
+                Assert.Equal(0u, Aica.Memory.CommonData->DEXE);
+                Assert.Equal(1u << 4, Aica.Memory.SCIPD->Full);
+                Assert.Equal(1u << 4, Aica.Memory.MCIPD->Full);
             }
 
-            uint end = AicaInterface.RamSize - 4;
-            *(uint*)(AicaMemory.Registers + 0x2000) = 0x1234;
-            *(uint*)AicaInterface.Ram = 0x76543210;
+            uint end = global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize - 4;
+            *(uint*)(Aica.Memory.Registers + 0x2000) = 0x1234;
+            *(uint*)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram = 0x76543210;
             Run(end, 0x2000, 2, true);
-            Assert.Equal(0x1234u, *(uint*)(AicaInterface.Ram + end));
-            Assert.Equal(0x76543210u, *(uint*)AicaInterface.Ram);
-            *(uint*)(AicaMemory.Registers + 0x2004) = 0xA5A5;
+            Assert.Equal(0x1234u, *(uint*)(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram + end));
+            Assert.Equal(0x76543210u, *(uint*)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram);
+            *(uint*)(Aica.Memory.Registers + 0x2004) = 0xA5A5;
             Run(end, 0x2000, 2, false);
-            Assert.Equal(0x1234u, AicaInterface.ReadAicaRegister<uint>(0x2000));
-            Assert.Equal(0xA5A5u, *(uint*)(AicaMemory.Registers + 0x2004));
+            Assert.Equal(0x1234u, global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ReadAicaRegister<uint>(0x2000));
+            Assert.Equal(0xA5A5u, *(uint*)(Aica.Memory.Registers + 0x2004));
             Run(end, 0, 2, true, true);
-            Assert.Equal(0u, *(uint*)(AicaInterface.Ram + end));
-            Assert.Equal(0x76543210u, *(uint*)AicaInterface.Ram);
+            Assert.Equal(0u, *(uint*)(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram + end));
+            Assert.Equal(0x76543210u, *(uint*)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram);
 
-            *(uint*)AicaInterface.Ram = 0x3456;
-            *(uint*)(AicaInterface.Ram + 4) = 0xDEADBEEF;
-            *(uint*)(AicaMemory.Registers + 0x45C8) = 0xA5A5;
+            *(uint*)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram = 0x3456;
+            *(uint*)(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram + 4) = 0xDEADBEEF;
+            *(uint*)(Aica.Memory.Registers + 0x45C8) = 0xA5A5;
             Run(0, 0x45C4, 2, false);
-            Assert.Equal(0x3456u, AicaInterface.ReadAicaRegister<uint>(0x45C4));
-            Assert.Equal(0xA5A5u, *(uint*)(AicaMemory.Registers + 0x45C8));
+            Assert.Equal(0x3456u, global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ReadAicaRegister<uint>(0x45C4));
+            Assert.Equal(0xA5A5u, *(uint*)(Aica.Memory.Registers + 0x45C8));
             Run(0, 0x45C4, 2, false, true);
-            Assert.Equal(0u, AicaInterface.ReadAicaRegister<uint>(0x45C4));
-            Assert.Equal(0xA5A5u, *(uint*)(AicaMemory.Registers + 0x45C8));
+            Assert.Equal(0u, global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ReadAicaRegister<uint>(0x45C4));
+            Assert.Equal(0xA5A5u, *(uint*)(Aica.Memory.Registers + 0x45C8));
 
             // Illegal self-modification must neither recurse nor enlarge this transfer.
-            *(uint*)AicaInterface.Ram = 0x7FFD; // DEXE plus a much larger DLG.
-            *(uint*)(AicaMemory.Registers + 0x2890) = 0xA5A5;
+            *(uint*)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram = 0x7FFD; // DEXE plus a much larger DLG.
+            *(uint*)(Aica.Memory.Registers + 0x2890) = 0xA5A5;
             Run(0, 0x288C, 1, false);
-            Assert.Equal(0xA5A5u, *(uint*)(AicaMemory.Registers + 0x2890));
+            Assert.Equal(0xA5A5u, *(uint*)(Aica.Memory.Registers + 0x2890));
         }
         finally
         {
             if (ownsRam)
             {
-                AicaInterface.RamRegion.Free();
+                global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamRegion.Free();
                 platform.AramSize = previousSize;
                 platform.AramMask = previousMask;
             }
             else
             {
                 Assert.NotNull(ram);
-                ram.CopyTo(new Span<byte>(AicaInterface.Ram, ram.Length));
+                ram.CopyTo(new Span<byte>(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram, ram.Length));
             }
-            registers.CopyTo(AicaMemory.RegisterBytes);
+            registers.CopyTo(Aica.Memory.RegisterBytes);
             holly.SB_ISTEXT = external;
-            AicaArmMemory.AicaInterrupt = armInterrupt;
-            AicaInterface.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
+            Aica.ArmMemory.AicaInterrupt = armInterrupt;
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
         }
     }
 
     [Fact]
     public unsafe void PhysicalBlockCopiesKeepWordReadsAndContiguousOverlapSemantics()
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         void* allocation = NativeMemory.AlignedAlloc(256, 256);
         try
         {
@@ -353,7 +352,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void MmioBoundaryAccessesPreserveHandlerWidthAndSideEffects()
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var accesses = new List<(string Kind, uint Address, uint Value)>();
         int handler = memory.RegisterHandler(
             address => { accesses.Add(("r8", address, 0)); return 0x12; },
@@ -384,18 +383,18 @@ public sealed class DreamcastMemoryTests
     [InlineData(2, 1500000)]
     public unsafe void RenderDoneUsesSh4SchedulerDeadlineAndJitter(int mode, int expected)
     {
-        var space = new Sh4AddressSpace();
+        using var scanModule = new PvrGraphicsModule();
+        var space = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var cpu = space.RecompilerContext;
         var scheduler = space.Scheduler;
         var oldSystem = space.Platform.System;
-        int oldRenderId = PvrScanGenerator.RenderEndScheduleId;
         void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
         cpu.BindNativeAddress((nuint)storage);
-        Sh4Context? oldActive = Sh4Context.ExchangeActive(cpu);
         TaContext? first = null, second = null;
         int id = -1;
         try
         {
+            scanModule.BindClock(new SchedulerClock(scheduler), scheduler.Now64);
             space.Platform.System = Sh4PlatformSystem.Dreamcast;
             var calls = new List<(int Cycles, int Jitter, ulong Clock)>();
             id = scheduler.Register(0, (_, cycles, jitter, _) =>
@@ -403,22 +402,22 @@ public sealed class DreamcastMemoryTests
                 calls.Add((cycles, jitter, scheduler.Now64()));
                 return 0;
             });
-            PvrScanGenerator.RenderEndScheduleId = id;
+            scanModule.ScanGenerator.RenderEndScheduleId = id;
             if (mode != 0)
             {
-                first = new TaContext();
+                first = new TaContext(scanModule);
                 first.Allocate();
                 first.Tad.ThdData = first.Tad.ThdRoot + (mode == 1 ? 64 : 20000);
                 if (mode == 1)
                 {
-                    second = new TaContext();
+                    second = new TaContext(scanModule);
                     second.Allocate();
                     second.Tad.ThdData = second.Tad.ThdRoot + 32;
                     first.NextContext = second;
                 }
             }
             ulong start = scheduler.Now64();
-            PvrScanGenerator.ScheduleRenderDone(first);
+            scanModule.ScanGenerator.ScheduleRenderDone(first);
             Assert.Equal(expected, cpu.SchedulerNext);
             cpu.SchedulerNext -= expected - 1;
             scheduler.Tick(expected - 1);
@@ -436,20 +435,19 @@ public sealed class DreamcastMemoryTests
             first?.Dispose();
             second?.Dispose();
             if (id != -1) scheduler.Unregister(id);
-            PvrScanGenerator.RenderEndScheduleId = oldRenderId;
+            scanModule.ScanGenerator.RenderEndScheduleId = -1;
             space.Platform.System = oldSystem;
-            Sh4Context.ExchangeActive(oldActive);
             cpu.BindNativeAddress(0);
             NativeMemory.Free(storage);
         }
     }
 
-    private sealed class TaTextureTestBackend(Func<TSP, TCW, int, PvrBaseTextureCacheData?> resolve)
-        : PvrRenderBackend
+    private sealed class TaTextureTestBackend(PvrGraphicsModule module, Func<TSP, TCW, int, PvrBaseTextureCacheData?> resolve)
+        : PvrRenderBackend(module, new PvrDisplaySettings())
     {
         internal override bool Init() => true;
         internal override void Term() { }
-        internal override void Process(TaContext context) => PowerVr2Ta.Parse(context, true);
+        internal override void Process(TaContext context) => Module.Parser.Parse(Module, context, true);
         internal override bool Render() => true;
         internal override void RenderFramebuffer(in PvrFramebufferInfo info) { }
         internal override PvrBaseTextureCacheData? GetTexture(TSP tsp, TCW tcw, int area = 0) => resolve(tsp, tcw, area);
@@ -458,53 +456,55 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public unsafe void TaRequestsKeepListOrderPaletteChangesAndInheritedStripTextures()
     {
-        byte[] registers = (byte[])PvrRegisters.RegisterBytes.Clone();
-        uint[] colors16 = PvrTextureConversion.Palette16Ram.ToArray();
-        uint[] colors32 = PvrTextureConversion.Palette32Ram.ToArray();
-        uint[] hashes16 = PvrTextureConversion.PaletteHash16.ToArray();
-        uint[] hashes256 = PvrTextureConversion.PaletteHash256.ToArray();
-        bool oldNeedsUpdate = PvrRegisters.PalNeedsUpdate;
-        var oldBackend = PvrRenderer.Backend;
-        var platform = Sh4DreamcastRuntime.Platform;
+        using var testGraphicsModule = new PvrGraphicsModule();
+        var palette = new PvrTexturePalette(true);
+        byte[] registers = (byte[])testGraphicsModule.Registers.RegisterBytes.Clone();
+        uint[] colors16 = palette.Palette16Ram.ToArray();
+        uint[] colors32 = palette.Palette32Ram.ToArray();
+        uint[] hashes16 = palette.PaletteHash16.ToArray();
+        uint[] hashes256 = palette.PaletteHash256.ToArray();
+        bool oldNeedsUpdate = testGraphicsModule.Registers.PalNeedsUpdate;
+        var oldBackend = testGraphicsModule.Renderer.Backend;
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
         var oldSystem = platform.System;
-        uint oldSize = platform.VramSize, oldMask = platform.VramMask, oldClip = PowerVr2Ta.GetTileClip();
-        var oldRenderer = HollyChip.GraphicsRendererType;
-        int oldResolution = HollyChip.GraphicsRenderResolution;
-        bool oldSorting = HollyChip.GraphicsPerStripSorting;
-        var context = new TaContext();
+        uint oldSize = platform.VramSize, oldMask = platform.VramMask, oldClip = testGraphicsModule.Parser.GetTileClip();
+        var oldRenderer = testGraphicsModule.RendererType;
+        int oldResolution = testGraphicsModule.RenderResolution;
+        bool oldSorting = testGraphicsModule.PerStripSorting;
+        var context = new TaContext(testGraphicsModule);
         TaTextureTestBackend? backend = null;
-        PvrMemory.Vram.Allocate(8 * 1024 * 1024);
+        testGraphicsModule.VideoRam.Allocate(8 * 1024 * 1024);
         try
         {
             platform.System = Sh4PlatformSystem.Dreamcast;
             platform.VramSize = 8 * 1024 * 1024;
             platform.VramMask = platform.VramSize - 1;
-            PvrMemory.Vram.Zero();
-            HollyChip.GraphicsRendererType = PvrRenderType.DirectX11;
-            HollyChip.GraphicsRenderResolution = 480;
-            HollyChip.GraphicsPerStripSorting = false;
-            PvrRegisters.REGION_BASE = 0x1000;
-            PvrRegisters.FPU_PARAM_CFG = 1u << 21;
-            PvrRegisters.PAL_RAM_CTRL = 3;
-            PvrRegisters.Write(PvrRegisters.PALETTE_RAM_START_addr, 0xFF000000);
-            var first = new DecodedTexture(default, new TCW { PixelFmt = (uint)PixelFormat.PixelPal4 });
-            var second = new DecodedTexture(default, new TCW { PixelFmt = (uint)PixelFormat.PixelPal4 });
+            testGraphicsModule.VideoRam.Zero();
+            testGraphicsModule.RendererType = PvrRenderType.DirectX11;
+            testGraphicsModule.RenderResolution = 480;
+            testGraphicsModule.PerStripSorting = false;
+            testGraphicsModule.Registers.REGION_BASE = 0x1000;
+            testGraphicsModule.Registers.FPU_PARAM_CFG = 1u << 21;
+            testGraphicsModule.Registers.PAL_RAM_CTRL = 3;
+            testGraphicsModule.Registers.Write(PvrRegisters.PALETTE_RAM_START_addr, 0xFF000000);
+            var first = new DecodedTexture(testGraphicsModule, default, new TCW { PixelFmt = (uint)PixelFormat.PixelPal4 }, palette);
+            var second = new DecodedTexture(testGraphicsModule, default, new TCW { PixelFmt = (uint)PixelFormat.PixelPal4 }, palette);
             var addresses = new List<uint>();
             var colors = new List<uint>();
-            backend = new TaTextureTestBackend((tsp, tcw, area) =>
+            backend = new TaTextureTestBackend(testGraphicsModule, (tsp, tcw, area) =>
             {
                 Assert.Equal(0, area);
-                PvrTextureConversion.UpdatePalette();
+                PvrTextureConversion.UpdatePalette(testGraphicsModule, palette);
                 addresses.Add(tcw.TexAddr);
-                colors.Add(PvrTextureConversion.Palette32Ram[0]);
+                colors.Add(palette.Palette32Ram[0]);
                 if (addresses.Count == 1)
                 {
-                    PvrRegisters.Write(PvrRegisters.PALETTE_RAM_START_addr, 0xFFFFFFFF);
+                    testGraphicsModule.Registers.Write(PvrRegisters.PALETTE_RAM_START_addr, 0xFFFFFFFF);
                     return first;
                 }
                 return second;
             });
-            PvrRenderer.Backend = backend;
+            testGraphicsModule.Renderer.Backend = backend;
             context.Allocate();
             uint* words = (uint*)context.Tad.ThdRoot;
             new Span<uint>(words, 104).Clear();
@@ -531,7 +531,7 @@ public sealed class DreamcastMemoryTests
                 packet++;
             }
             context.Tad.ThdData = context.Tad.ThdRoot + packet * 32;
-            PowerVr2Ta.Parse(context, true);
+            testGraphicsModule.Parser.Parse(testGraphicsModule, context, true);
             Assert.Equal(new uint[] { 0x10, 0x20 }, addresses);
             Assert.Equal(new uint[] { 0xFF000000, 0xFFFFFFFF }, colors);
             Assert.Equal(2, context.Rend.GlobalParamTr.Count);
@@ -543,21 +543,21 @@ public sealed class DreamcastMemoryTests
         {
             context.Dispose();
             backend?.Dispose();
-            PvrRenderer.Backend = oldBackend;
-            PvrMemory.Vram.Free();
+            testGraphicsModule.Renderer.Backend = oldBackend;
+            testGraphicsModule.VideoRam.Free();
             platform.System = oldSystem;
             platform.VramSize = oldSize;
             platform.VramMask = oldMask;
-            HollyChip.GraphicsRendererType = oldRenderer;
-            HollyChip.GraphicsRenderResolution = oldResolution;
-            HollyChip.GraphicsPerStripSorting = oldSorting;
-            registers.CopyTo(PvrRegisters.RegisterBytes, 0);
-            colors16.CopyTo(PvrTextureConversion.Palette16Ram, 0);
-            colors32.CopyTo(PvrTextureConversion.Palette32Ram, 0);
-            hashes16.CopyTo(PvrTextureConversion.PaletteHash16, 0);
-            hashes256.CopyTo(PvrTextureConversion.PaletteHash256, 0);
-            PvrRegisters.PalNeedsUpdate = oldNeedsUpdate;
-            PowerVr2Ta.SetTileClip(oldClip);
+            testGraphicsModule.RendererType = oldRenderer;
+            testGraphicsModule.RenderResolution = oldResolution;
+            testGraphicsModule.PerStripSorting = oldSorting;
+            registers.CopyTo(testGraphicsModule.Registers.RegisterBytes, 0);
+            colors16.CopyTo(palette.Palette16Ram, 0);
+            colors32.CopyTo(palette.Palette32Ram, 0);
+            hashes16.CopyTo(palette.PaletteHash16, 0);
+            hashes256.CopyTo(palette.PaletteHash256, 0);
+            testGraphicsModule.Registers.PalNeedsUpdate = oldNeedsUpdate;
+            testGraphicsModule.Parser.SetTileClip(oldClip);
         }
     }
 
@@ -566,19 +566,20 @@ public sealed class DreamcastMemoryTests
     [InlineData(true)]
     public void TaProducerWaitsForRecyclingOrExit(bool cancel)
     {
-        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        FieldInfo Field(string name) => typeof(PowerVr2Ta).GetField(name, flags)!;
-        var pool = (List<TaContext>)Field("ContextPool").GetValue(null)!;
-        object poolMutex = Field("PoolMutex").GetValue(null)!;
-        Assert.Null(PowerVr2Ta.DequeueRender());
-        bool oldEnabled = PvrRenderer.IsEnabled(), oldThreaded = HollyChip.GraphicsThreadedRendering;
-        int oldSkip = HollyChip.GraphicsSkipFrame, oldAutoSkip = HollyChip.GraphicsAutoSkipFrame;
-        int oldRenderCount = (int)Field("_renderCount").GetValue(null)!;
-        bool oldFinished = (bool)Field("_frameFinished").GetValue(null)!;
-        object rollback = typeof(PvrRenderer).GetField("VramRollback", flags)!.GetValue(null)!;
+        using var queueModule = new PvrGraphicsModule();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo Field(string name) => typeof(PvrTaRenderQueue).GetField(name, flags)!;
+        var pool = (List<TaContext>)Field("ContextPool").GetValue(queueModule.RenderQueue)!;
+        object poolMutex = Field("PoolMutex").GetValue(queueModule.RenderQueue)!;
+        Assert.Null(queueModule.RenderQueue.DequeueRender());
+        bool oldEnabled = queueModule.Renderer.IsEnabled(), oldThreaded = queueModule.ThreadedRendering;
+        int oldSkip = queueModule.SkipFrame, oldAutoSkip = queueModule.AutoSkipFrame;
+        int oldRenderCount = (int)Field("_renderCount").GetValue(queueModule.RenderQueue)!;
+        bool oldFinished = (bool)Field("_frameFinished").GetValue(queueModule.RenderQueue)!;
+        object rollback = typeof(PvrRenderer).GetField("VramRollback", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(queueModule.Renderer)!;
         FieldInfo rollbackState = rollback.GetType().GetField("_state", BindingFlags.Instance | BindingFlags.NonPublic)!;
         bool oldRollback = (bool)rollbackState.GetValue(rollback)!;
-        uint oldFrame = PvrRenderer.FrameCount, oldSkipped = PowerVr2Ta.FrameSkipCount;
+        uint oldFrame = queueModule.Renderer.FrameCount, oldSkipped = queueModule.RenderQueue.FrameSkipCount;
         TaContext? first = null, second = null;
         Thread? producer = null;
         bool producerStarted = false;
@@ -588,21 +589,21 @@ public sealed class DreamcastMemoryTests
         using var finished = new ManualResetEventSlim();
         try
         {
-            PvrRenderer.Enable(true);
-            HollyChip.GraphicsThreadedRendering = true;
-            HollyChip.GraphicsSkipFrame = 0;
-            HollyChip.GraphicsAutoSkipFrame = 0;
-            first = new TaContext();
+            queueModule.Renderer.Enable(true);
+            queueModule.ThreadedRendering = true;
+            queueModule.SkipFrame = 0;
+            queueModule.AutoSkipFrame = 0;
+            first = new TaContext(queueModule);
             first.Allocate();
-            second = new TaContext();
+            second = new TaContext(queueModule);
             second.Allocate();
-            Assert.True(PowerVr2Ta.QueueRender(first));
+            Assert.True(queueModule.RenderQueue.QueueRender(first));
             producer = new Thread(() =>
             {
                 try
                 {
                     started.Set();
-                    admitted = PowerVr2Ta.QueueRender(second);
+                    admitted = queueModule.RenderQueue.QueueRender(second);
                 }
                 catch (Exception exception) { error = exception; }
                 finally { finished.Set(); }
@@ -613,24 +614,24 @@ public sealed class DreamcastMemoryTests
             Assert.True(SpinWait.SpinUntil(() =>
                 (producer.ThreadState & ThreadState.WaitSleepJoin) != 0, TimeSpan.FromSeconds(5)));
             Assert.False(finished.IsSet);
-            Assert.Same(first, PowerVr2Ta.DequeueRender());
-            PowerVr2Ta.FinishRender(cancel ? null : first);
+            Assert.Same(first, queueModule.RenderQueue.DequeueRender());
+            queueModule.RenderQueue.FinishRender(cancel ? null : first);
             Assert.True(finished.Wait(TimeSpan.FromSeconds(5)));
             Assert.True(producer.Join(TimeSpan.FromSeconds(5)));
             Assert.Null(error);
             Assert.Equal(!cancel, admitted);
-            Assert.Same(cancel ? first : second, PowerVr2Ta.DequeueRender());
+            Assert.Same(cancel ? first : second, queueModule.RenderQueue.DequeueRender());
         }
         finally
         {
-            PowerVr2Ta.FinishRender(null);
+            queueModule.RenderQueue.FinishRender(null);
             if (producerStarted)
             {
                 Assert.NotNull(producer);
                 Assert.True(producer.Join(TimeSpan.FromSeconds(5)));
             }
-            if (PowerVr2Ta.DequeueRender() is { } queued)
-                PowerVr2Ta.FinishRender(queued);
+            if (queueModule.RenderQueue.DequeueRender() is { } queued)
+                queueModule.RenderQueue.FinishRender(queued);
             lock (poolMutex)
             {
                 if (first is not null) pool.Remove(first);
@@ -639,14 +640,14 @@ public sealed class DreamcastMemoryTests
             first?.Dispose();
             second?.Dispose();
             rollbackState.SetValue(rollback, oldRollback);
-            PvrRenderer.Enable(oldEnabled);
-            HollyChip.GraphicsThreadedRendering = oldThreaded;
-            HollyChip.GraphicsSkipFrame = oldSkip;
-            HollyChip.GraphicsAutoSkipFrame = oldAutoSkip;
-            Field("_renderCount").SetValue(null, oldRenderCount);
-            Field("_frameFinished").SetValue(null, oldFinished);
-            PvrRenderer.FrameCount = oldFrame;
-            PowerVr2Ta.FrameSkipCount = oldSkipped;
+            queueModule.Renderer.Enable(oldEnabled);
+            queueModule.ThreadedRendering = oldThreaded;
+            queueModule.SkipFrame = oldSkip;
+            queueModule.AutoSkipFrame = oldAutoSkip;
+            Field("_renderCount").SetValue(queueModule.RenderQueue, oldRenderCount);
+            Field("_frameFinished").SetValue(queueModule.RenderQueue, oldFinished);
+            queueModule.Renderer.FrameCount = oldFrame;
+            queueModule.RenderQueue.FrameSkipCount = oldSkipped;
         }
     }
 
@@ -656,23 +657,24 @@ public sealed class DreamcastMemoryTests
     [InlineData(2)]
     public unsafe void TaPhysicalRegionSettingsSurviveAnEmptyIntermediatePass(int geometry)
     {
-        var platform = Sh4DreamcastRuntime.Platform;
+        using var testGraphicsModule = new PvrGraphicsModule();
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
         var oldSystem = platform.System;
         uint oldSize = platform.VramSize, oldMask = platform.VramMask;
-        uint oldRegion = PvrRegisters.REGION_BASE, oldParam = PvrRegisters.FPU_PARAM_CFG;
-        uint oldFeed = PvrRegisters.ISP_FEED_CFG, oldClip = PowerVr2Ta.GetTileClip();
-        bool oldDirty = PvrRenderer.FramebufferDirty;
-        var contexts = new[] { new TaContext(), new TaContext(), new TaContext() };
+        uint oldRegion = testGraphicsModule.Registers.REGION_BASE, oldParam = testGraphicsModule.Registers.FPU_PARAM_CFG;
+        uint oldFeed = testGraphicsModule.Registers.ISP_FEED_CFG, oldClip = testGraphicsModule.Parser.GetTileClip();
+        bool oldDirty = testGraphicsModule.Renderer.FramebufferDirty;
+        var contexts = new[] { new TaContext(testGraphicsModule), new TaContext(testGraphicsModule), new TaContext(testGraphicsModule) };
         int allocated = 0;
-        PvrMemory.Vram.Allocate(8 * 1024 * 1024);
+        testGraphicsModule.VideoRam.Allocate(8 * 1024 * 1024);
         try
         {
             platform.System = Sh4PlatformSystem.Dreamcast;
             platform.VramSize = 8 * 1024 * 1024;
             platform.VramMask = platform.VramSize - 1;
-            PvrMemory.Vram.Zero();
-            PvrRegisters.REGION_BASE = 0x1000;
-            PvrRegisters.FPU_PARAM_CFG = 1u << 21;
+            testGraphicsModule.VideoRam.Zero();
+            testGraphicsModule.Registers.REGION_BASE = 0x1000;
+            testGraphicsModule.Registers.FPU_PARAM_CFG = 1u << 21;
             for (int i = 0; i < contexts.Length; i++)
             {
                 contexts[i].Allocate();
@@ -681,9 +683,9 @@ public sealed class DreamcastMemoryTests
                 uint address = 0x1000u + (uint)i * 24;
                 var region = new RegionArrayTile { PreSort = i == 1 ? 1u : 0u,
                     NoZClear = i == 2 ? 1u : 0u, LastRegion = i == 2 ? 1u : 0u };
-                PvrMemory.Write32(address, region.full);
-                PvrMemory.Write32(address + 8, 0x100u);
-                PvrMemory.Write32(address + 16, i == 2 ? 0x100u : 0x200u);
+                PvrMemory.Write32(testGraphicsModule, address, region.full);
+                PvrMemory.Write32(testGraphicsModule, address + 8, 0x100u);
+                PvrMemory.Write32(testGraphicsModule, address + 16, i == 2 ? 0x100u : 0x200u);
             }
             uint* commands = (uint*)contexts[2].Tad.ThdRoot;
             new Span<uint>(commands, 72).Clear();
@@ -721,7 +723,7 @@ public sealed class DreamcastMemoryTests
                 }
             }
             contexts[2].Tad.ThdData = contexts[2].Tad.ThdRoot + (geometry == 0 ? 160 : 288);
-            PowerVr2Ta.Parse(contexts[0], true);
+            testGraphicsModule.Parser.Parse(testGraphicsModule, contexts[0], true);
             Assert.Equal(2, contexts[0].Rend.RenderPasses.Count);
             Assert.False(contexts[1].RegionSettings.AutoSort);
             Assert.True(contexts[1].RegionSettings.ZClear);
@@ -754,15 +756,15 @@ public sealed class DreamcastMemoryTests
         finally
         {
             for (int i = 0; i < allocated; i++) contexts[i].Dispose();
-            PvrMemory.Vram.Free();
+            testGraphicsModule.VideoRam.Free();
             platform.System = oldSystem;
             platform.VramSize = oldSize;
             platform.VramMask = oldMask;
-            PvrRegisters.REGION_BASE = oldRegion;
-            PvrRegisters.FPU_PARAM_CFG = oldParam;
-            PvrRegisters.ISP_FEED_CFG = oldFeed;
-            PvrRenderer.FramebufferDirty = oldDirty;
-            PowerVr2Ta.SetTileClip(oldClip);
+            testGraphicsModule.Registers.REGION_BASE = oldRegion;
+            testGraphicsModule.Registers.FPU_PARAM_CFG = oldParam;
+            testGraphicsModule.Registers.ISP_FEED_CFG = oldFeed;
+            testGraphicsModule.Renderer.FramebufferDirty = oldDirty;
+            testGraphicsModule.Parser.SetTileClip(oldClip);
         }
     }
 
@@ -777,18 +779,16 @@ public sealed class DreamcastMemoryTests
     public unsafe void PaletteMipTilesMatchMortonOracleAndPreserveSentinels(bool pal4, bool vq,
         uint width, uint height)
     {
-        uint[] previous16 = PvrTextureConversion.Palette16Ram.ToArray();
-        uint[] previous32 = PvrTextureConversion.Palette32Ram.ToArray();
-        uint oldIndex = PvrTextureConversion.PaletteIndex;
-        byte* oldCodebook = PvrTextureConversion.VqCodebook;
+        var palette = new PvrTexturePalette(false);
+        uint[] previous16 = palette.Palette16Ram.ToArray();
+        uint[] previous32 = palette.Palette32Ram.ToArray();
         try
         {
             for (int i = 0; i < 256; i++)
             {
-                PvrTextureConversion.Palette16Ram[i] = (uint)(0x1000 + i);
-                PvrTextureConversion.Palette32Ram[i] = 0xFF000000u | (uint)(i * 0x010101);
+                palette.Palette16Ram[i] = (uint)(0x1000 + i);
+                palette.Palette32Ram[i] = 0xFF000000u | (uint)(i * 0x010101);
             }
-            PvrTextureConversion.PaletteIndex = 0;
             uint tileWidth = pal4 ? 4u : 2u, tileHeight = 4;
             int length = vq ? (int)((width * height + tileWidth * tileHeight - 1) / (tileWidth * tileHeight))
                 : (int)((width * height * (pal4 ? 4u : 8u) + 7) / 8);
@@ -804,29 +804,29 @@ public sealed class DreamcastMemoryTests
             }
             var oracle = typeof(PvrTextureConversion).GetMethod("TwiddleSlow", BindingFlags.NonPublic | BindingFlags.Static)!
                 .CreateDelegate<Func<uint, uint, uint, uint, uint>>();
-            var format = PvrTextureConversion.Formats[(int)(pal4 ? PixelFormat.PixelPal4 : PixelFormat.PixelPal8)];
+            var format = PvrTextureConversion.OpenGl.Formats[(int)(pal4 ? PixelFormat.PixelPal4 : PixelFormat.PixelPal8)];
             fixed (byte* bytes = input)
             fixed (byte* book = dictionary)
             {
-                PvrTextureConversion.VqCodebook = book;
+                PvrTextureDecodeContext decode = new(book, 0,
+                    palette.Palette16Ram, palette.Palette32Ram);
                 VerifyPaletteTile(vq ? format.Vq32! : format.Tw32!, bytes, input, dictionary,
-                    pal4, vq, width, height, oracle, i => PvrTextureConversion.Palette32Ram[i], 0xD00DFEEDu);
+                    pal4, vq, width, height, oracle, i => palette.Palette32Ram[i], 0xD00DFEEDu, decode);
                 VerifyPaletteTile(vq ? format.Vq! : format.Tw!, bytes, input, dictionary,
-                    pal4, vq, width, height, oracle, i => (ushort)PvrTextureConversion.Palette16Ram[i], (ushort)0xA55A);
+                    pal4, vq, width, height, oracle, i => (ushort)palette.Palette16Ram[i], (ushort)0xA55A, decode);
             }
         }
         finally
         {
-            previous16.CopyTo(PvrTextureConversion.Palette16Ram, 0);
-            previous32.CopyTo(PvrTextureConversion.Palette32Ram, 0);
-            PvrTextureConversion.PaletteIndex = oldIndex;
-            PvrTextureConversion.VqCodebook = oldCodebook;
+            previous16.CopyTo(palette.Palette16Ram, 0);
+            previous32.CopyTo(palette.Palette32Ram, 0);
         }
     }
 
     private static unsafe void VerifyPaletteTile<T>(PvrTextureConverter<T> convert, byte* source,
         byte[] input, byte[] dictionary, bool pal4, bool vq, uint width, uint height,
-        Func<uint, uint, uint, uint, uint> oracle, Func<int, T> color, T sentinel)
+        Func<uint, uint, uint, uint, uint> oracle, Func<int, T> color, T sentinel,
+        in PvrTextureDecodeContext decode)
         where T : unmanaged, IEquatable<T>
     {
         int level = Math.Max(1, BitOperations.Log2(width));
@@ -846,7 +846,7 @@ public sealed class DreamcastMemoryTests
         T[] expected = new T[total];
         Array.Fill(expected, sentinel);
         buffer.SetMipmap(level);
-        convert(buffer, source, width, height);
+        convert(buffer, source, width, height, decode);
         uint tileWidth = pal4 ? 4u : 2u, tileHeight = 4;
         var xs = (uint[])typeof(PvrTextureConversion).GetField("DetwiddleX", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
         var ys = (uint[])typeof(PvrTextureConversion).GetField("DetwiddleY", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
@@ -915,7 +915,8 @@ public sealed class DreamcastMemoryTests
         Assert.Equal(last, (nuint)buffer.Data());
     }
 
-    private sealed unsafe class DecodedTexture(TSP tsp, TCW tcw) : PvrBaseTextureCacheData(tsp, tcw, 0)
+    private sealed unsafe class DecodedTexture(PvrGraphicsModule module, TSP tsp, TCW tcw, PvrTexturePalette? palette = null)
+        : PvrBaseTextureCacheData(palette ?? new PvrTexturePalette(false), module, tsp, tcw, 0)
     {
         internal uint[] Pixels = [];
         internal override string GetId() => nameof(DecodedTexture);
@@ -927,33 +928,33 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public unsafe void PlanarVqProtectsOnlyCompleteDecodedRowsAndRejectsTwiddledWrap()
     {
+        using var testGraphicsModule = new PvrGraphicsModule();
         if (!OperatingSystem.IsWindows())
             return;
         const uint size = 8 * 1024 * 1024, start = size - 2048 - 24;
-        var platform = Sh4DreamcastRuntime.Platform;
-        uint oldSize = platform.VramSize, oldMask = platform.VramMask, oldFrame = PvrRenderer.FrameCount;
-        uint oldTextControl = PvrRegisters.TEXT_CONTROL;
-        int oldUpscale = HollyChip.GraphicsTextureUpscale;
-        bool oldDump = HollyChip.GraphicsDumpTextures;
-        byte* oldCodebook = PvrTextureConversion.VqCodebook;
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
+        uint oldSize = platform.VramSize, oldMask = platform.VramMask, oldFrame = testGraphicsModule.Renderer.FrameCount;
+        uint oldTextControl = testGraphicsModule.Registers.TEXT_CONTROL;
+        int oldUpscale = testGraphicsModule.TextureUpscale;
+        bool oldDump = testGraphicsModule.DumpTextures;
         DecodedTexture? texture = null, twiddled = null;
-        PvrMemory.Vram.Allocate(size);
+        testGraphicsModule.VideoRam.Allocate(size);
         try
         {
             platform.VramSize = size;
             platform.VramMask = size - 1;
-            PvrRenderer.FrameCount = 7;
-            PvrRegisters.TEXT_CONTROL = 2;
-            HollyChip.GraphicsTextureUpscale = 1;
-            HollyChip.GraphicsDumpTextures = false;
-            PvrMemory.Vram.Zero();
-            new Span<byte>(PvrMemory.VramPointer + start, 8).Fill(0xFF);
+            testGraphicsModule.Renderer.FrameCount = 7;
+            testGraphicsModule.Registers.TEXT_CONTROL = 2;
+            testGraphicsModule.TextureUpscale = 1;
+            testGraphicsModule.DumpTextures = false;
+            testGraphicsModule.VideoRam.Zero();
+            new Span<byte>(testGraphicsModule.VramPointer + start, 8).Fill(0xFF);
             for (int i = 0; i < 24; i++)
-                PvrMemory.VramPointer[start + 2048 + i] = (byte)(i & 1);
+                testGraphicsModule.VramPointer[start + 2048 + i] = (byte)(i & 1);
             var tsp = new TSP { TexU = 3, TexV = 1 };
             var tcw = new TCW { TexAddr = start >> 3, PixelFmt = (uint)PixelFormat.Pixel565,
                 ScanOrder = 1, StrideSel = 1, VQ_Comp = 1 };
-            texture = new DecodedTexture(tsp, tcw);
+            texture = new DecodedTexture(testGraphicsModule, tsp, tcw);
             Assert.True(texture.Update());
             Assert.Equal(256u, texture.Size);
             Assert.Equal(start, texture.LockBlock!.Start);
@@ -963,27 +964,27 @@ public sealed class DreamcastMemoryTests
                 Assert.Equal(i / 4 % 2 == 0 ? uint.MaxValue : 0xFF000000u, texture.Pixels[i]);
             Assert.All(texture.Pixels.Skip(64), pixel => Assert.Equal(0u, pixel));
 
-            PvrTextureCache.PrepareManagedWrite(start, 2);
-            *(ushort*)(PvrMemory.VramPointer + start) = 0;
+            texture.Module.VramProtection.PrepareManagedWrite(start, 2);
+            *(ushort*)(testGraphicsModule.VramPointer + start) = 0;
             Assert.Equal(7u, texture.Dirty);
             Assert.Null(texture.LockBlock);
             Assert.True(texture.Update());
             Assert.Equal(0xFF000000u, texture.Pixels[0]);
-            PvrTextureCache.PrepareManagedWrite(texture.MipmapStartAddress, 1);
-            PvrMemory.VramPointer[texture.MipmapStartAddress] = 1;
+            texture.Module.VramProtection.PrepareManagedWrite(texture.MipmapStartAddress, 1);
+            testGraphicsModule.VramPointer[texture.MipmapStartAddress] = 1;
             Assert.Equal(7u, texture.Dirty);
             Assert.Null(texture.LockBlock);
             Assert.True(texture.Update());
             Assert.Equal(0xFF000000u, texture.Pixels[1]);
 
             tcw.ScanOrder = 0;
-            twiddled = new DecodedTexture(tsp, tcw);
+            twiddled = new DecodedTexture(testGraphicsModule, tsp, tcw);
             Assert.False(twiddled.Update());
             Assert.Null(twiddled.LockBlock);
             Assert.Empty(twiddled.Pixels);
             var lastPage = texture.LockBlock;
-            PvrTextureCache.PrepareManagedWrite(0, 8);
-            PvrMemory.VramPointer[0] = 1;
+            texture.Module.VramProtection.PrepareManagedWrite(0, 8);
+            testGraphicsModule.VramPointer[0] = 1;
             Assert.Equal(0u, texture.Dirty);
             Assert.Same(lastPage, texture.LockBlock);
         }
@@ -991,44 +992,43 @@ public sealed class DreamcastMemoryTests
         {
             texture?.UnprotectVram();
             twiddled?.UnprotectVram();
-            Sh4VirtualMemory.UnlockRegion((nuint)PvrMemory.VramPointer, size);
-            PvrMemory.Vram.Free();
+            Sh4VirtualMemory.UnlockRegion((nuint)testGraphicsModule.VramPointer, size);
+            testGraphicsModule.VideoRam.Free();
             platform.VramSize = oldSize;
             platform.VramMask = oldMask;
-            PvrRenderer.FrameCount = oldFrame;
-            PvrRegisters.TEXT_CONTROL = oldTextControl;
-            HollyChip.GraphicsTextureUpscale = oldUpscale;
-            HollyChip.GraphicsDumpTextures = oldDump;
-            PvrTextureConversion.VqCodebook = oldCodebook;
+            testGraphicsModule.Renderer.FrameCount = oldFrame;
+            testGraphicsModule.Registers.TEXT_CONTROL = oldTextControl;
+            testGraphicsModule.TextureUpscale = oldUpscale;
+            testGraphicsModule.DumpTextures = oldDump;
         }
     }
 
     [Fact]
     public unsafe void FirstVqMipInvalidatesTextureWhoseLastLevelIsOnAnotherPage()
     {
+        using var testGraphicsModule = new PvrGraphicsModule();
         if (!OperatingSystem.IsWindows())
             return;
         const uint size = 8 * 1024 * 1024, start = 0x1000;
-        var platform = Sh4DreamcastRuntime.Platform;
-        uint oldSize = platform.VramSize, oldMask = platform.VramMask, oldFrame = PvrRenderer.FrameCount;
-        int oldUpscale = HollyChip.GraphicsTextureUpscale;
-        bool oldDump = HollyChip.GraphicsDumpTextures, oldMipmaps = HollyChip.GraphicsUseMipmaps;
-        byte* oldCodebook = PvrTextureConversion.VqCodebook;
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
+        uint oldSize = platform.VramSize, oldMask = platform.VramMask, oldFrame = testGraphicsModule.Renderer.FrameCount;
+        int oldUpscale = testGraphicsModule.TextureUpscale;
+        bool oldDump = testGraphicsModule.DumpTextures, oldMipmaps = testGraphicsModule.UseMipmaps;
         DecodedTexture? texture = null;
-        PvrMemory.Vram.Allocate(size);
+        testGraphicsModule.VideoRam.Allocate(size);
         try
         {
             platform.VramSize = size;
             platform.VramMask = size - 1;
-            PvrRenderer.FrameCount = 7;
-            HollyChip.GraphicsTextureUpscale = 1;
-            HollyChip.GraphicsDumpTextures = false;
-            HollyChip.GraphicsUseMipmaps = true;
-            PvrMemory.Vram.Zero();
-            new Span<byte>(PvrMemory.VramPointer + start + 8, 8).Fill(0xFF);
+            testGraphicsModule.Renderer.FrameCount = 7;
+            testGraphicsModule.TextureUpscale = 1;
+            testGraphicsModule.DumpTextures = false;
+            testGraphicsModule.UseMipmaps = true;
+            testGraphicsModule.VideoRam.Zero();
+            new Span<byte>(testGraphicsModule.VramPointer + start + 8, 8).Fill(0xFF);
             uint firstMip = start + PvrTextureCache.VqMipPoint[0];
-            PvrMemory.VramPointer[firstMip] = 1;
-            texture = new DecodedTexture(new TSP { TexU = 5, TexV = 5 },
+            testGraphicsModule.VramPointer[firstMip] = 1;
+            texture = new DecodedTexture(testGraphicsModule, new TSP { TexU = 5, TexV = 5 },
                 new TCW { TexAddr = start >> 3, PixelFmt = (uint)PixelFormat.Pixel565,
                     VQ_Comp = 1, MipMapped = 1 });
             Assert.NotEqual(firstMip / 4096, texture.MipmapStartAddress / 4096);
@@ -1036,8 +1036,8 @@ public sealed class DreamcastMemoryTests
             Assert.Equal(uint.MaxValue, texture.Pixels[0]);
             Assert.Equal(start, texture.LockBlock!.Start);
             Assert.Equal(texture.MipmapStartAddress + texture.Size - 1, texture.LockBlock.End);
-            PvrTextureCache.PrepareManagedWrite(firstMip, 1);
-            PvrMemory.VramPointer[firstMip] = 0;
+            texture.Module.VramProtection.PrepareManagedWrite(firstMip, 1);
+            testGraphicsModule.VramPointer[firstMip] = 0;
             Assert.Equal(7u, texture.Dirty);
             Assert.Null(texture.LockBlock);
             Assert.True(texture.Update());
@@ -1046,15 +1046,14 @@ public sealed class DreamcastMemoryTests
         finally
         {
             texture?.UnprotectVram();
-            Sh4VirtualMemory.UnlockRegion((nuint)PvrMemory.VramPointer, size);
-            PvrMemory.Vram.Free();
+            Sh4VirtualMemory.UnlockRegion((nuint)testGraphicsModule.VramPointer, size);
+            testGraphicsModule.VideoRam.Free();
             platform.VramSize = oldSize;
             platform.VramMask = oldMask;
-            PvrRenderer.FrameCount = oldFrame;
-            HollyChip.GraphicsTextureUpscale = oldUpscale;
-            HollyChip.GraphicsDumpTextures = oldDump;
-            HollyChip.GraphicsUseMipmaps = oldMipmaps;
-            PvrTextureConversion.VqCodebook = oldCodebook;
+            testGraphicsModule.Renderer.FrameCount = oldFrame;
+            testGraphicsModule.TextureUpscale = oldUpscale;
+            testGraphicsModule.DumpTextures = oldDump;
+            testGraphicsModule.UseMipmaps = oldMipmaps;
         }
     }
 
@@ -1064,25 +1063,27 @@ public sealed class DreamcastMemoryTests
     public unsafe void PaletteHashesInvalidateOnlyTheSelectedPalette(uint format, uint selected,
         uint other, uint alias)
     {
-        byte[] registers = (byte[])PvrRegisters.RegisterBytes.Clone();
-        uint[] colors16 = PvrTextureConversion.Palette16Ram.ToArray();
-        uint[] colors32 = PvrTextureConversion.Palette32Ram.ToArray();
-        uint[] hashes16 = PvrTextureConversion.PaletteHash16.ToArray();
-        uint[] hashes256 = PvrTextureConversion.PaletteHash256.ToArray();
-        bool oldNeedsUpdate = PvrRegisters.PalNeedsUpdate;
-        var renderer = PvrRenderer.Backend;
+        using var testGraphicsModule = new PvrGraphicsModule();
+        var palette = new PvrTexturePalette(false);
+        byte[] registers = (byte[])testGraphicsModule.Registers.RegisterBytes.Clone();
+        uint[] colors16 = palette.Palette16Ram.ToArray();
+        uint[] colors32 = palette.Palette32Ram.ToArray();
+        uint[] hashes16 = palette.PaletteHash16.ToArray();
+        uint[] hashes256 = palette.PaletteHash256.ToArray();
+        bool oldNeedsUpdate = testGraphicsModule.Registers.PalNeedsUpdate;
+        var renderer = testGraphicsModule.Renderer.Backend;
         bool oldRendererUpdate = renderer?.UpdatePalette ?? false;
         try
         {
-            new Span<uint>(PvrRegisters.PALETTE_RAM, 1024).Clear();
-            PvrRegisters.PAL_RAM_CTRL = 3;
-            PvrRegisters.PalNeedsUpdate = true;
-            PvrTextureConversion.UpdatePalette();
+            new Span<uint>(testGraphicsModule.Registers.PALETTE_RAM, 1024).Clear();
+            testGraphicsModule.Registers.PAL_RAM_CTRL = 3;
+            testGraphicsModule.Registers.PalNeedsUpdate = true;
+            PvrTextureConversion.UpdatePalette(testGraphicsModule, palette);
             uint Hash(uint selector) => format == (uint)PixelFormat.PixelPal4
-                ? PvrTextureConversion.PaletteHash16[selector]
-                : PvrTextureConversion.PaletteHash256[selector >> 4];
+                ? palette.PaletteHash16[selector]
+                : palette.PaletteHash256[selector >> 4];
             DecodedTexture Texture(uint selector) => new(default,
-                new TCW { PixelFmt = format, PalSelect = selector })
+                new TCW { PixelFmt = format, PalSelect = selector }, palette)
                 { Dirty = 0, TextureType = PvrTextureType._8888, PaletteHash = Hash(selector) };
             var dependent = Texture(selected);
             var independent = Texture(other);
@@ -1094,9 +1095,9 @@ public sealed class DreamcastMemoryTests
             void Change(uint selector, uint color)
             {
                 uint entry = format == (uint)PixelFormat.PixelPal4 ? selector << 4 : (selector >> 4) << 8;
-                PvrRegisters.Write(PvrRegisters.PALETTE_RAM_START_addr + entry * 4, color);
-                Assert.True(PvrRegisters.PalNeedsUpdate);
-                PvrTextureConversion.UpdatePalette();
+                testGraphicsModule.Registers.Write(PvrRegisters.PALETTE_RAM_START_addr + entry * 4, color);
+                Assert.True(testGraphicsModule.Registers.PalNeedsUpdate);
+                PvrTextureConversion.UpdatePalette(testGraphicsModule, palette);
             }
             Change(selected, 0xFF123456);
             Assert.True(dependent.NeedsUpdate());
@@ -1113,18 +1114,18 @@ public sealed class DreamcastMemoryTests
         }
         finally
         {
-            registers.CopyTo(PvrRegisters.RegisterBytes, 0);
-            colors16.CopyTo(PvrTextureConversion.Palette16Ram, 0);
-            colors32.CopyTo(PvrTextureConversion.Palette32Ram, 0);
-            hashes16.CopyTo(PvrTextureConversion.PaletteHash16, 0);
-            hashes256.CopyTo(PvrTextureConversion.PaletteHash256, 0);
-            PvrRegisters.PalNeedsUpdate = oldNeedsUpdate;
+            registers.CopyTo(testGraphicsModule.Registers.RegisterBytes, 0);
+            colors16.CopyTo(palette.Palette16Ram, 0);
+            colors32.CopyTo(palette.Palette32Ram, 0);
+            hashes16.CopyTo(palette.PaletteHash16, 0);
+            hashes256.CopyTo(palette.PaletteHash256, 0);
+            testGraphicsModule.Registers.PalNeedsUpdate = oldNeedsUpdate;
             if (renderer is not null) renderer.UpdatePalette = oldRendererUpdate;
         }
     }
 
-    private sealed unsafe class YuvProtectedTexture(uint address)
-        : PvrBaseTextureCacheData(default, new TCW { TexAddr = address >> 3 }, 0)
+    private sealed unsafe class YuvProtectedTexture(PvrGraphicsModule module, uint address)
+        : PvrBaseTextureCacheData(new PvrTexturePalette(false), module, default, new TCW { TexAddr = address >> 3 }, 0)
     {
         internal override string GetId() => nameof(YuvProtectedTexture);
         internal override void UploadToGpu(int width, int height, byte* pixels, bool mipmapped,
@@ -1142,55 +1143,57 @@ public sealed class DreamcastMemoryTests
     [InlineData(0x7FFFF0u, true, true)]
     public unsafe void YuvMacroblocksPreserveVramBoundsAndCompletion(uint start, bool sq, bool unsupported)
     {
+        using var testGraphicsModule = new PvrGraphicsModule();
+        var yuv = testGraphicsModule.Yuv;
         using var hollyFixture = new HollyTestContext();
         var holly = hollyFixture.Chip;
         if (!OperatingSystem.IsWindows())
             return;
         const uint size = 8 * 1024 * 1024, mask = size - 1, yuvInterrupt = 1u << 6;
-        var platform = Sh4DreamcastRuntime.Platform;
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
         uint oldSize = platform.VramSize, oldMask = platform.VramMask;
-        uint oldFrame = PvrRenderer.FrameCount, oldNormal = holly.SB_ISTNRM;
-        var context = Sh4DreamcastRuntime.Context;
+        uint oldFrame = testGraphicsModule.Renderer.FrameCount, oldNormal = holly.SB_ISTNRM;
+        var context = DreamcastBoard.Instance.Sh4.Runtime.Context;
         nuint oldContextAddress = context.NativeAddress;
         uint oldPending = oldContextAddress == 0 ? 0u : context.PendingInterruptMask;
         Sh4ContextData temporaryContext = default;
-        byte[] registers = (byte[])PvrRegisters.RegisterBytes.Clone();
+        byte[] registers = (byte[])testGraphicsModule.Registers.RegisterBytes.Clone();
         using var snapshot = new MemoryStream();
         using (var writer = new BinaryWriter(snapshot, System.Text.Encoding.UTF8, true))
         {
-            PvrMemory.YuvSerialize(writer);
-            Sh4DreamcastRuntime.AddressSpace.Interrupts.Serialize(writer);
+            yuv.Serialize(writer);
+            DreamcastBoard.Instance.Sh4.Runtime.AddressSpace.Interrupts.Serialize(writer);
         }
-        using var interruptScope = new PvrInterruptScope((interrupt, secondary) =>
+        using var interruptScope = new PvrInterruptScope(yuv.Module, (interrupt, secondary) =>
         {
             Assert.Equal(PvrInterrupt.YuvDma, interrupt);
             if (secondary) holly.Interrupts.RaiseInterruptBothClx(HollyInterruptId.YuvDma);
             else holly.Interrupts.RaiseInterrupt(HollyInterruptId.YuvDma);
         });
         YuvProtectedTexture? first = null, last = null;
-        PvrMemory.Vram.Allocate(size);
+        testGraphicsModule.VideoRam.Allocate(size);
         try
         {
             if (oldContextAddress == 0)
                 context.BindNativeAddress((nuint)(&temporaryContext));
             platform.VramSize = size;
             platform.VramMask = mask;
-            PvrRenderer.FrameCount = 7;
+            testGraphicsModule.Renderer.FrameCount = 7;
             holly.SB_ISTNRM = 0;
-            new Span<byte>(PvrMemory.VramPointer, (int)size).Fill(0xA5);
+            new Span<byte>(testGraphicsModule.VramPointer, (int)size).Fill(0xA5);
             byte[] expected = new byte[size];
             Array.Fill(expected, (byte)0xA5);
-            first = new YuvProtectedTexture(0) { Dirty = 0 };
-            last = new YuvProtectedTexture(size - 128) { Dirty = 0 };
+            first = new YuvProtectedTexture(yuv.Module, 0) { Dirty = 0 };
+            last = new YuvProtectedTexture(yuv.Module, size - 128) { Dirty = 0 };
             first.ProtectVram();
             last.ProtectVram();
             Assert.NotNull(first.LockBlock);
             Assert.NotNull(last.LockBlock);
-            PvrRegisters.Write(PvrRegisters.TA_YUV_TEX_CTRL_addr,
+            testGraphicsModule.Registers.Write(PvrRegisters.TA_YUV_TEX_CTRL_addr,
                 new PvrRegisters.TA_YUV_TEX_CTRL_type
                 { yuv_u_size = 1, yuv_form = unsupported ? 1u : 0u }.full);
-            PvrRegisters.Write(PvrRegisters.TA_YUV_TEX_BASE_addr, start);
-            Assert.Equal(start, PvrRegisters.TA_YUV_TEX_BASE);
+            testGraphicsModule.Registers.Write(PvrRegisters.TA_YUV_TEX_BASE_addr, start);
+            Assert.Equal(start, testGraphicsModule.Registers.TA_YUV_TEX_BASE);
 
             byte[] source = new byte[2 * 384];
             for (int block = 0; block < 2; block++)
@@ -1210,7 +1213,7 @@ public sealed class DreamcastMemoryTests
                 fixed (byte* bytes = source)
                 {
                     if (!sq)
-                        PvrMemory.TaWrite(0x12800000, (MemoryBurst32*)(bytes + burst * 32), count);
+                        PvrMemory.TaWrite(yuv, 0x12800000, (MemoryBurst32*)(bytes + burst * 32), count);
                     else
                     {
                         MemoryBurst32* queues = stackalloc MemoryBurst32[2];
@@ -1218,18 +1221,18 @@ public sealed class DreamcastMemoryTests
                         {
                             new ReadOnlySpan<byte>(bytes + (burst + i) * 32, 32)
                                 .CopyTo(new Span<byte>(queues, 32));
-                            PvrMemory.TaWriteSq(0x12800000, queues);
+                            PvrMemory.WriteStoreQueueData(yuv.Module, 0x12800000, queues, 0, 0);
                         }
                     }
                 }
             }
             void CompareVram() => Assert.True(
-                new ReadOnlySpan<byte>(PvrMemory.VramPointer, (int)size).SequenceEqual(expected));
+                new ReadOnlySpan<byte>(testGraphicsModule.VramPointer, (int)size).SequenceEqual(expected));
             if (unsupported)
             {
                 Submit(0, 16);
                 CompareVram();
-                Assert.Equal(0u, PvrRegisters.TA_YUV_TEX_CNT);
+                Assert.Equal(0u, testGraphicsModule.Registers.TA_YUV_TEX_CNT);
                 Assert.Equal(0u, holly.SB_ISTNRM & yuvInterrupt);
                 Assert.Equal(0u, first.Dirty);
                 Assert.Equal(0u, last.Dirty);
@@ -1237,7 +1240,7 @@ public sealed class DreamcastMemoryTests
             }
             Submit(0, 11);
             CompareVram();
-            Assert.Equal(0u, PvrRegisters.TA_YUV_TEX_CNT);
+            Assert.Equal(0u, testGraphicsModule.Registers.TA_YUV_TEX_CNT);
             Assert.Equal(0u, holly.SB_ISTNRM & yuvInterrupt);
             Assert.Equal(0u, first.Dirty);
             Assert.Equal(0u, last.Dirty);
@@ -1258,7 +1261,7 @@ public sealed class DreamcastMemoryTests
                     expected[(destination + 3) & mask] = source[luma + 1];
                 }
                 CompareVram();
-                Assert.Equal((uint)block + 1, PvrRegisters.TA_YUV_TEX_CNT);
+                Assert.Equal((uint)block + 1, testGraphicsModule.Registers.TA_YUV_TEX_CNT);
                 Assert.Equal(block == 0 ? 0u : yuvInterrupt, holly.SB_ISTNRM & yuvInterrupt);
                 Assert.Equal(7u, first.Dirty);
                 Assert.Equal(start >= size - 32 ? 7u : 0u, last.Dirty);
@@ -1270,17 +1273,17 @@ public sealed class DreamcastMemoryTests
             {
                 first?.UnprotectVram();
                 last?.UnprotectVram();
-                Sh4VirtualMemory.UnlockRegion((nuint)PvrMemory.VramPointer, size);
-                PvrMemory.Vram.Free();
+                Sh4VirtualMemory.UnlockRegion((nuint)testGraphicsModule.VramPointer, size);
+                testGraphicsModule.VideoRam.Free();
                 platform.VramSize = oldSize;
                 platform.VramMask = oldMask;
-                registers.CopyTo(PvrRegisters.RegisterBytes, 0);
-                PvrRenderer.FrameCount = oldFrame;
+                registers.CopyTo(testGraphicsModule.Registers.RegisterBytes, 0);
+                testGraphicsModule.Renderer.FrameCount = oldFrame;
                 holly.SB_ISTNRM = oldNormal;
                 snapshot.Position = 0;
                 using var reader = new BinaryReader(snapshot, System.Text.Encoding.UTF8, true);
-                PvrMemory.YuvDeserialize(reader);
-                Sh4DreamcastRuntime.AddressSpace.Interrupts.Deserialize(reader);
+                yuv.Deserialize(reader);
+                DreamcastBoard.Instance.Sh4.Runtime.AddressSpace.Interrupts.Deserialize(reader);
                 context.PendingInterruptMask = oldPending;
             }
             finally { context.BindNativeAddress(oldContextAddress); }
@@ -1294,10 +1297,11 @@ public sealed class DreamcastMemoryTests
     [InlineData(3u, 0x5579u)]
     public unsafe void RttValueWritersPreserveClippingStrideAndEveryVramSentinel(uint mode, uint packed)
     {
+        using var testGraphicsModule = new PvrGraphicsModule();
         const uint size = 8 * 1024 * 1024;
-        var platform = Sh4DreamcastRuntime.Platform;
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
         uint oldSize = platform.VramSize, oldMask = platform.VramMask;
-        PvrMemory.Vram.Allocate(size);
+        testGraphicsModule.VideoRam.Allocate(size);
         try
         {
             platform.VramSize = size;
@@ -1321,7 +1325,7 @@ public sealed class DreamcastMemoryTests
             foreach (uint offset in new[] { 0u, size - 1, size - 4 })
             foreach (var clip in clips)
             {
-                new Span<byte>(PvrMemory.VramPointer, (int)size).Fill(0x5A);
+                new Span<byte>(testGraphicsModule.VramPointer, (int)size).Fill(0x5A);
                 Array.Fill(expected, (byte)0x5A);
                 int lastX = Math.Min(5, clip.Origin.X + clip.Size.X);
                 int lastY = Math.Min(4, clip.Origin.Y + clip.Size.Y);
@@ -1333,14 +1337,14 @@ public sealed class DreamcastMemoryTests
                     expected[(destination + 1) & (size - 1)] = (byte)(packed >> 8);
                 }
                 fixed (byte* pixels = source)
-                    PvrTextureCache.WriteTextureToVram(5, 4, pixels, (ushort*)(PvrMemory.VramPointer + offset),
+                    PvrTextureCache.WriteTextureToVram(testGraphicsModule, 5, 4, pixels, (ushort*)(testGraphicsModule.VramPointer + offset),
                         control, stride, clip, 2, 1, 0, 3);
-                Assert.True(new ReadOnlySpan<byte>(PvrMemory.VramPointer, (int)size).SequenceEqual(expected));
+                Assert.True(new ReadOnlySpan<byte>(testGraphicsModule.VramPointer, (int)size).SequenceEqual(expected));
             }
         }
         finally
         {
-            PvrMemory.Vram.Free();
+            testGraphicsModule.VideoRam.Free();
             platform.VramSize = oldSize;
             platform.VramMask = oldMask;
         }
@@ -1417,18 +1421,18 @@ public sealed class DreamcastMemoryTests
     [InlineData(3)]
     public unsafe void AicaDspMemoryCallsPreserveSamplesAndAddressInputs(int shift)
     {
-        var previousGeometry = (AicaInterface.RamSize, AicaInterface.RamMask);
+        var previousGeometry = (global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize, global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamMask);
         if (RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.X64)
             return;
-        byte[] registers = AicaMemory.RegisterBytes.ToArray();
-        AicaDsp.DspState saved = AicaDsp.State;
-        bool enabled = AicaConfiguration.DspEnabled;
-        bool native = AicaDsp.UseDynarec;
-        var platform = Sh4DreamcastRuntime.Platform;
+        byte[] registers = Aica.Memory.RegisterBytes.ToArray();
+        AicaDsp.DspState saved = Aica.Dsp.State;
+        bool enabled = Aica.Configuration.DspEnabled;
+        bool native = Aica.Dsp.UseDynarec;
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
         uint savedRamSize = platform.AramSize;
         uint savedRamMask = platform.AramMask;
-        bool ownsRam = AicaInterface.Ram == null;
-        byte[]? ram = ownsRam ? null : new ReadOnlySpan<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).ToArray();
+        bool ownsRam = global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram == null;
+        byte[]? ram = ownsRam ? null : new ReadOnlySpan<byte>(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram, (int)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize).ToArray();
         bool initialized = false;
         try
         {
@@ -1436,67 +1440,67 @@ public sealed class DreamcastMemoryTests
             {
                 platform.AramSize = 2 * 1024 * 1024;
                 platform.AramMask = platform.AramSize - 1;
-                AicaInterface.ConfigureRam(platform.AramSize, platform.AramMask);
-                AicaInterface.RamRegion.Allocate(AicaInterface.RamSize);
+                global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureRam(platform.AramSize, platform.AramMask);
+                global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamRegion.Allocate(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize);
             }
-            AicaDsp.Init();
+            Aica.Dsp.Init();
             initialized = true;
-            AicaMemory.RegisterBytes.Clear();
-            new Span<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).Clear();
-            AicaDsp.State.RBP = 0x2000;
-            AicaDsp.State.MIXS[3] = 0x20001;
-            for (int i = 0; i < 128; i++) ((AicaDsp.DspState*)AicaDsp.StateAddress)->TEMP[i] = 0x10000;
-            AicaMemory.DspData->COEF[0] = 0x4000;
-            AicaMemory.DspData->MADRS[0] = 0x100;
-            *(ushort*)(AicaInterface.Ram + 0x2200) = 0x5555;
-            uint* program = AicaMemory.DspData->MPRO;
+            Aica.Memory.RegisterBytes.Clear();
+            new Span<byte>(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram, (int)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize).Clear();
+            Aica.Dsp.State.RBP = 0x2000;
+            Aica.Dsp.State.MIXS[3] = 0x20001;
+            for (int i = 0; i < 128; i++) ((AicaDsp.DspState*)Aica.Dsp.StateAddress)->TEMP[i] = 0x10000;
+            Aica.Memory.DspData->COEF[0] = 0x4000;
+            Aica.Memory.DspData->MADRS[0] = 0x100;
+            *(ushort*)(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram + 0x2200) = 0x5555;
+            uint* program = Aica.Memory.DspData->MPRO;
             program[1] = 0xB180;
             program[2] = 2;
             program[5] = 0xB180;
             program[6] = (uint)(0xF0C2 | (shift << 4)); // MRD + MWT + EWT + ADRL, table.
             program[14] = 0xB002; // Read back and expose the MAC using FRC from step 1.
             program[21] = 0x0042; // Delayed input into MEMS[1].
-            AicaDsp.DspState before = AicaDsp.State;
-            byte[] beforeRegisters = AicaMemory.RegisterBytes.ToArray();
-            byte[] beforeRam = new ReadOnlySpan<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).ToArray();
-            AicaMachine.ConfigureDsp(true, false);
-            AicaDsp.Step();
-            uint[] effects = new ReadOnlySpan<uint>(AicaMemory.DspData->EFREG, 16).ToArray();
-            int[] memory = new ReadOnlySpan<int>(((AicaDsp.DspState*)AicaDsp.StateAddress)->MEMS, 32).ToArray();
-            int[] mixes = new ReadOnlySpan<int>(((AicaDsp.DspState*)AicaDsp.StateAddress)->MIXS, 16).ToArray();
-            byte[] delay = new ReadOnlySpan<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).ToArray();
-            uint count = AicaDsp.State.MDEC_CT;
+            AicaDsp.DspState before = Aica.Dsp.State;
+            byte[] beforeRegisters = Aica.Memory.RegisterBytes.ToArray();
+            byte[] beforeRam = new ReadOnlySpan<byte>(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram, (int)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize).ToArray();
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(true, false);
+            Aica.Dsp.Step();
+            uint[] effects = new ReadOnlySpan<uint>(Aica.Memory.DspData->EFREG, 16).ToArray();
+            int[] memory = new ReadOnlySpan<int>(((AicaDsp.DspState*)Aica.Dsp.StateAddress)->MEMS, 32).ToArray();
+            int[] mixes = new ReadOnlySpan<int>(((AicaDsp.DspState*)Aica.Dsp.StateAddress)->MIXS, 16).ToArray();
+            byte[] delay = new ReadOnlySpan<byte>(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram, (int)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize).ToArray();
+            uint count = Aica.Dsp.State.MDEC_CT;
             Assert.NotEqual(0u, effects[0]);
             Assert.NotEqual(0, memory[1]);
-            Assert.NotEqual((ushort)0x5555, *(ushort*)(AicaInterface.Ram + 0x2200));
-            AicaDsp.State = before;
-            beforeRegisters.CopyTo(AicaMemory.RegisterBytes);
-            beforeRam.CopyTo(new Span<byte>(AicaInterface.Ram, beforeRam.Length));
-            AicaMachine.ConfigureDsp(true, true);
-            AicaDsp.Step();
-            Assert.Equal(effects, new ReadOnlySpan<uint>(AicaMemory.DspData->EFREG, 16).ToArray());
-            Assert.Equal(memory, new ReadOnlySpan<int>(((AicaDsp.DspState*)AicaDsp.StateAddress)->MEMS, 32).ToArray());
-            Assert.Equal(mixes, new ReadOnlySpan<int>(((AicaDsp.DspState*)AicaDsp.StateAddress)->MIXS, 16).ToArray());
-            Assert.Equal(delay, new ReadOnlySpan<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).ToArray());
-            Assert.Equal(count, AicaDsp.State.MDEC_CT);
-            Assert.Equal(shift == 0 ? 512 : 8, AicaDsp.State.FRC_REG);
+            Assert.NotEqual((ushort)0x5555, *(ushort*)(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram + 0x2200));
+            Aica.Dsp.State = before;
+            beforeRegisters.CopyTo(Aica.Memory.RegisterBytes);
+            beforeRam.CopyTo(new Span<byte>(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram, beforeRam.Length));
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(true, true);
+            Aica.Dsp.Step();
+            Assert.Equal(effects, new ReadOnlySpan<uint>(Aica.Memory.DspData->EFREG, 16).ToArray());
+            Assert.Equal(memory, new ReadOnlySpan<int>(((AicaDsp.DspState*)Aica.Dsp.StateAddress)->MEMS, 32).ToArray());
+            Assert.Equal(mixes, new ReadOnlySpan<int>(((AicaDsp.DspState*)Aica.Dsp.StateAddress)->MIXS, 16).ToArray());
+            Assert.Equal(delay, new ReadOnlySpan<byte>(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram, (int)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize).ToArray());
+            Assert.Equal(count, Aica.Dsp.State.MDEC_CT);
+            Assert.Equal(shift == 0 ? 512 : 8, Aica.Dsp.State.FRC_REG);
         }
         finally
         {
             if (initialized)
-                AicaDsp.Term();
+                Aica.Dsp.Term();
             if (ownsRam)
             {
-                AicaInterface.RamRegion.Free();
+                global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamRegion.Free();
                 platform.AramSize = savedRamSize;
                 platform.AramMask = savedRamMask;
             }
             else
-                ram!.CopyTo(new Span<byte>(AicaInterface.Ram, ram!.Length));
-            registers.CopyTo(AicaMemory.RegisterBytes);
-            AicaMachine.ConfigureDsp(enabled, native);
-            AicaDsp.State = saved;
-            AicaInterface.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
+                ram!.CopyTo(new Span<byte>(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram, ram!.Length));
+            registers.CopyTo(Aica.Memory.RegisterBytes);
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(enabled, native);
+            Aica.Dsp.State = saved;
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
         }
     }
 
@@ -1505,87 +1509,87 @@ public sealed class DreamcastMemoryTests
     {
         if (RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.X64)
             return;
-        byte[] registers = AicaMemory.RegisterBytes.ToArray();
-        AicaDsp.DspState saved = AicaDsp.State;
-        bool enabled = AicaConfiguration.DspEnabled;
-        bool native = AicaDsp.UseDynarec;
+        byte[] registers = Aica.Memory.RegisterBytes.ToArray();
+        AicaDsp.DspState saved = Aica.Dsp.State;
+        bool enabled = Aica.Configuration.DspEnabled;
+        bool native = Aica.Dsp.UseDynarec;
         bool initialized = false;
         try
         {
-            AicaDsp.Init();
+            Aica.Dsp.Init();
             initialized = true;
-            AicaMemory.RegisterBytes.Clear();
-            uint* program = AicaMemory.DspData->MPRO;
-            AicaMemory.DspData->COEF[0] = 0x4000;
+            Aica.Memory.RegisterBytes.Clear();
+            uint* program = Aica.Memory.DspData->MPRO;
+            Aica.Memory.DspData->COEF[0] = 0x4000;
             program[1] = 0xA000;
             program[2] = 2;
             program[6] = 0x1002;
-            AicaDsp.State.MEMS[0] = 0x400000;
-            AicaMachine.ConfigureDsp(true, true);
-            AicaDsp.Step();
-            Assert.NotEqual(0u, AicaMemory.DspData->EFREG[0]);
+            Aica.Dsp.State.MEMS[0] = 0x400000;
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(true, true);
+            Aica.Dsp.Step();
+            Assert.NotEqual(0u, Aica.Memory.DspData->EFREG[0]);
 
-            AicaMachine.ConfigureDsp(true, false);
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(true, false);
             program[6] = 0x1712; // P2: doubled previous accumulator to effect 7.
-            AicaDsp.WriteProg(0x3418);
-            AicaDsp.Step();
-            Assert.False(AicaDsp.State.Dirty);
-            AicaDsp.DspState before = AicaDsp.State;
-            byte[] beforeRegisters = AicaMemory.RegisterBytes.ToArray();
-            AicaDsp.Step();
-            uint[] expected = new ReadOnlySpan<uint>(AicaMemory.DspData->EFREG, 16).ToArray();
-            uint count = AicaDsp.State.MDEC_CT;
+            Aica.Dsp.WriteProg(0x3418);
+            Aica.Dsp.Step();
+            Assert.False(Aica.Dsp.State.Dirty);
+            AicaDsp.DspState before = Aica.Dsp.State;
+            byte[] beforeRegisters = Aica.Memory.RegisterBytes.ToArray();
+            Aica.Dsp.Step();
+            uint[] expected = new ReadOnlySpan<uint>(Aica.Memory.DspData->EFREG, 16).ToArray();
+            uint count = Aica.Dsp.State.MDEC_CT;
             Assert.NotEqual(0u, expected[7]);
 
-            AicaDsp.State = before;
-            beforeRegisters.CopyTo(AicaMemory.RegisterBytes);
-            AicaMachine.ConfigureDsp(true, true);
-            AicaDsp.Step();
-            Assert.Equal(expected, new ReadOnlySpan<uint>(AicaMemory.DspData->EFREG, 16).ToArray());
-            Assert.Equal(count, AicaDsp.State.MDEC_CT);
+            Aica.Dsp.State = before;
+            beforeRegisters.CopyTo(Aica.Memory.RegisterBytes);
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(true, true);
+            Aica.Dsp.Step();
+            Assert.Equal(expected, new ReadOnlySpan<uint>(Aica.Memory.DspData->EFREG, 16).ToArray());
+            Assert.Equal(count, Aica.Dsp.State.MDEC_CT);
 
             new Span<uint>(program, 128 * 4).Clear();
-            AicaDsp.WriteProg(0x3400);
-            AicaDsp.Step();
-            Assert.True(AicaDsp.State.Stopped);
-            Assert.False(AicaDsp.State.Dirty);
+            Aica.Dsp.WriteProg(0x3400);
+            Aica.Dsp.Step();
+            Assert.True(Aica.Dsp.State.Stopped);
+            Assert.False(Aica.Dsp.State.Dirty);
         }
         finally
         {
             if (initialized)
-                AicaDsp.Term();
-            registers.CopyTo(AicaMemory.RegisterBytes);
-            AicaMachine.ConfigureDsp(enabled, native);
-            AicaDsp.State = saved;
+                Aica.Dsp.Term();
+            registers.CopyTo(Aica.Memory.RegisterBytes);
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(enabled, native);
+            Aica.Dsp.State = saved;
         }
     }
 
     [Fact]
     public void AicaDspEnteringNativeInvalidatesEvenWhenDisabled()
     {
-        bool enabled = AicaConfiguration.DspEnabled;
-        bool native = AicaDsp.UseDynarec;
-        bool dirty = AicaDsp.State.Dirty;
+        bool enabled = Aica.Configuration.DspEnabled;
+        bool native = Aica.Dsp.UseDynarec;
+        bool dirty = Aica.Dsp.State.Dirty;
         try
         {
-            AicaMachine.ConfigureDsp(false, false);
-            AicaDsp.State.Dirty = false;
-            AicaMachine.ConfigureDsp(false, false);
-            Assert.False(AicaDsp.State.Dirty);
-            AicaMachine.ConfigureDsp(false, true);
-            Assert.True(AicaDsp.State.Dirty);
-            Assert.False(AicaConfiguration.DspEnabled);
-            AicaDsp.State.Dirty = false;
-            AicaMachine.ConfigureDsp(true, true);
-            Assert.False(AicaDsp.State.Dirty);
-            Assert.True(AicaConfiguration.DspEnabled);
-            AicaMachine.ConfigureDsp(true, false);
-            Assert.False(AicaDsp.State.Dirty);
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(false, false);
+            Aica.Dsp.State.Dirty = false;
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(false, false);
+            Assert.False(Aica.Dsp.State.Dirty);
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(false, true);
+            Assert.True(Aica.Dsp.State.Dirty);
+            Assert.False(Aica.Configuration.DspEnabled);
+            Aica.Dsp.State.Dirty = false;
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(true, true);
+            Assert.False(Aica.Dsp.State.Dirty);
+            Assert.True(Aica.Configuration.DspEnabled);
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(true, false);
+            Assert.False(Aica.Dsp.State.Dirty);
         }
         finally
         {
-            AicaMachine.ConfigureDsp(enabled, native);
-            AicaDsp.State.Dirty = dirty;
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(enabled, native);
+            Aica.Dsp.State.Dirty = dirty;
         }
     }
 
@@ -1604,7 +1608,7 @@ public sealed class DreamcastMemoryTests
     [InlineData(63u, 3u, 0u, true)]
     public unsafe void FastTlbSearchAdvancesReplacementCounterOnHitAndMiss(uint counter, uint boundary, uint expected, bool hit)
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var context = memory.RecompilerContext;
         void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
         context.BindNativeAddress((nuint)storage);
@@ -1732,7 +1736,7 @@ public sealed class DreamcastMemoryTests
 
     private static unsafe void WithScheduler(Action<Sh4Scheduler, Sh4Context> verify)
     {
-        var context = new Sh4AddressSpace().RecompilerContext;
+        var context = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext;
         void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
         context.BindNativeAddress((nuint)storage);
         try
@@ -1755,35 +1759,35 @@ public sealed class DreamcastMemoryTests
     [MemberData(nameof(AicaTimerDivisors))]
     public unsafe void AicaTimerOverflowsOnTheExactDividedSample(int timerIndex, int divisor)
     {
-        byte[] previous = AicaMemory.RegisterBytes.ToArray();
+        byte[] previous = Aica.Memory.RegisterBytes.ToArray();
         try
         {
-            AicaMemory.SCIPD->Full = 0;
-            AicaMemory.MCIPD->Full = 0;
+            Aica.Memory.SCIPD->Full = 0;
+            Aica.Memory.MCIPD->Full = 0;
             uint address = 0x2890u + (uint)timerIndex * 4;
-            *(uint*)(AicaMemory.Registers + address) = 0xFFu | ((uint)divisor << 8);
+            *(uint*)(Aica.Memory.Registers + address) = 0xFFu | ((uint)divisor << 8);
             var timer = new AicaTimer();
-            timer.Init(AicaMemory.Registers, (uint)timerIndex);
+            timer.Init(Aica.Memory.Registers, (uint)timerIndex);
             int samples = 1 << divisor;
             for (int sample = 1; sample < samples; sample++)
             {
                 if ((sample & 1) != 0) timer.StepOneSample();
                 else timer.StepTimer(1);
-                Assert.Equal(0u, AicaMemory.SCIPD->Full);
-                Assert.Equal(0u, AicaMemory.MCIPD->Full);
-                Assert.Equal(0xFF, AicaMemory.Registers[address]);
+                Assert.Equal(0u, Aica.Memory.SCIPD->Full);
+                Assert.Equal(0u, Aica.Memory.MCIPD->Full);
+                Assert.Equal(0xFF, Aica.Memory.Registers[address]);
             }
             timer.StepOneSample();
-            Assert.Equal(0, AicaMemory.Registers[address]);
+            Assert.Equal(0, Aica.Memory.Registers[address]);
             uint expected = 1u << (6 + timerIndex);
-            Assert.Equal(expected, AicaMemory.SCIPD->Full);
-            Assert.Equal(expected, AicaMemory.MCIPD->Full);
+            Assert.Equal(expected, Aica.Memory.SCIPD->Full);
+            Assert.Equal(expected, Aica.Memory.MCIPD->Full);
             Assert.Equal((uint)samples, timer.MStep);
             Assert.Equal(samples, timer.CStep);
         }
         finally
         {
-            previous.AsSpan().CopyTo(AicaMemory.RegisterBytes);
+            previous.AsSpan().CopyTo(Aica.Memory.RegisterBytes);
         }
     }
 
@@ -1796,7 +1800,7 @@ public sealed class DreamcastMemoryTests
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
         var single = typeof(Sh4Interpreter).GetMethod("TryFastSingleArithmetic", flags)!.CreateDelegate<FastSingleArithmetic>();
         var wide = typeof(Sh4Interpreter).GetMethod("TryFastDoubleArithmetic", flags)!.CreateDelegate<FastDoubleArithmetic>();
-        var context = new Sh4AddressSpace().RecompilerContext;
+        var context = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext;
         void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
         context.BindNativeAddress((nuint)storage);
         try
@@ -1856,7 +1860,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public unsafe void VectorInnerProductClassifiesGuestNanAndVectorCauses()
     {
-        var context = new Sh4AddressSpace().RecompilerContext;
+        var context = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext;
         void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
         context.BindNativeAddress((nuint)storage);
         try
@@ -1896,7 +1900,7 @@ public sealed class DreamcastMemoryTests
         var fused = typeof(Sh4Interpreter).GetMethod("FusedMultiplyAddBits",
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!
             .CreateDelegate<Func<Sh4Context, uint, uint, uint, uint>>();
-        var context = new Sh4AddressSpace().RecompilerContext;
+        var context = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext;
         void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
         context.BindNativeAddress((nuint)storage);
         try
@@ -1947,7 +1951,7 @@ public sealed class DreamcastMemoryTests
             .CreateDelegate<Func<Sh4Context, ulong, ulong, int, int, ulong>>();
         var divide = typeof(Sh4Interpreter).GetMethod("DivideNormal", flags)!
             .CreateDelegate<Func<Sh4Context, ulong, ulong, int, int, ulong>>();
-        var context = new Sh4AddressSpace().RecompilerContext;
+        var context = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext;
         void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
         context.BindNativeAddress((nuint)storage);
         ulong[] values = [0, 0x8000000000000000, 0x3FF0000000000000, 0x3FF0000000000001,
@@ -2002,7 +2006,7 @@ public sealed class DreamcastMemoryTests
             .CreateDelegate<Func<Sh4Context, ulong, ulong, int, int, ulong>>();
         var divide = typeof(Sh4Interpreter).GetMethod("DivideNormal", flags)!
             .CreateDelegate<Func<Sh4Context, ulong, ulong, int, int, ulong>>();
-        var context = new Sh4AddressSpace().RecompilerContext;
+        var context = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext;
         void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
         context.BindNativeAddress((nuint)storage);
         uint[] values = [0, 0x80000000, 0x3F800000, 0x3F800001, 0x3F7FFFFF, 0x40000000,
@@ -2046,7 +2050,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbFlushInvalidatesHardwareEntriesBeforeDirectLookup()
     {
-        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        var mmu = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext.Mmu;
         mmu.UnifiedTlb[0] = new Sh4TlbEntry { Address = 0x10000, Data = 0x0C001174 };
         mmu.InstructionTlb[0] = mmu.UnifiedTlb[0];
         mmu.FlushTable();
@@ -2063,7 +2067,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbRestoreRebuildsHardwareSlotsWithoutEnablingTheMmu()
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var mmu = memory.RecompilerContext.Mmu;
         memory.CacheRegisters.MmuControl = 1;
         Assert.False(mmu.Enabled);
@@ -2087,7 +2091,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbDuplicateHardwareTranslationsRetainTheirPhysicalSlots()
     {
-        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        var mmu = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
@@ -2114,7 +2118,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public unsafe void FastTlbWindowsCeFallbackChargesCyclesThenYieldsToHardware()
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var context = memory.RecompilerContext;
         var mmu = context.Mmu;
         void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
@@ -2147,7 +2151,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbRestoredHardwareMappingOverridesWindowsCeTranslation()
     {
-        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        var mmu = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var origins = (bool[])typeof(Sh4Mmu).GetField("_windowsCeUnified", flags)!.GetValue(mmu)!;
@@ -2174,7 +2178,7 @@ public sealed class DreamcastMemoryTests
     [InlineData(857, true)]
     public void FastTlbRestoresWindowsCeProvenanceWithVersionedLayout(int version, bool expected)
     {
-        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        var mmu = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var origins = (bool[])typeof(Sh4Mmu).GetField("_windowsCeUnified", flags)!.GetValue(mmu)!;
@@ -2198,7 +2202,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbMissWithoutRamReturnsGuestMiss()
     {
-        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        var mmu = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext.Mmu;
         Assert.Equal(Sh4MmuError.TlbMiss, mmu.LookupFull(0x10000, out _, out _));
         var read = typeof(Sh4Mmu).GetMethod("ReadWindowsCeRam32",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
@@ -2215,7 +2219,7 @@ public sealed class DreamcastMemoryTests
     public unsafe void FastTlbStoreQueueChecksAlignmentSqmdAndWriteRights(
         uint address, uint control, bool supervisor, uint protection, bool dirty, int expected)
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var context = memory.RecompilerContext;
         var mmu = context.Mmu;
         void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
@@ -2245,7 +2249,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public unsafe void FastTlbRecentSupervisorPageBecomesProtectedInUserMode()
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var context = memory.RecompilerContext;
         var mmu = context.Mmu;
         void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
@@ -2275,7 +2279,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbAsidFlushIncludesTranslationsAboveThirtyTwoMiB()
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var mmu = memory.RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
@@ -2311,7 +2315,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbOverlapRejectsRecentFetchReadAndWrite()
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var mmu = memory.RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
@@ -2339,7 +2343,7 @@ public sealed class DreamcastMemoryTests
     [InlineData(3u, true, (int)Sh4MmuError.None)]
     public void FastTlbWritesRespectProtectionAndDirty(uint protection, bool dirty, int expected)
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var mmu = memory.RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
@@ -2363,7 +2367,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbKeepsFourOneKibMappingsDistinct()
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var mmu = memory.RecompilerContext.Mmu;
         uint[] attributes = [0x40, 0x64, 0x60, 0x44]; // RO/clean, RW/dirty, RW/clean, RO/dirty.
         const System.Reflection.BindingFlags flags =
@@ -2404,7 +2408,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbPrivateEntriesAtSameVpnRemainDistinct()
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var mmu = memory.RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
@@ -2434,7 +2438,7 @@ public sealed class DreamcastMemoryTests
     [InlineData(true, true, true)]
     public unsafe void FastTlbSupervisorOverrideRequiresSvAndMd(bool supervisor, bool sv, bool expected)
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var context = memory.RecompilerContext;
         var mmu = context.Mmu;
         void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
@@ -2466,7 +2470,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbSharedEntryRemainsVisibleUnderAnotherAsid()
     {
-        var memory = new Sh4AddressSpace();
+        var memory = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache);
         var mmu = memory.RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
@@ -2493,7 +2497,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbRepeatedReplacementReusesCacheStorage()
     {
-        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        var mmu = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         Assert.Equal(64, mmu.UnifiedTlb.Length);
@@ -2518,7 +2522,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbRestoreDiscardsDerivedTranslations()
     {
-        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        var mmu = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
@@ -2548,7 +2552,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbReplacementClearsBothNativeRangesAndPreservesNeighbor()
     {
-        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        var mmu = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
@@ -2572,7 +2576,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public void FastTlbReplacementRemovesOldIdentityAndRejectsInvalidEntries()
     {
-        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        var mmu = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
@@ -2599,91 +2603,91 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public unsafe void Arm7PendingFiqIsTakenOnlyWhenTheNextFetchIsDue()
     {
-        var previousGeometry = (AicaInterface.RamSize, AicaInterface.RamMask);
+        var previousGeometry = (global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize, global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamMask);
         var run = typeof(Arm7Di).GetMethod("RunInterpreter",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .CreateDelegate<Action<uint>>();
-        var registers = Arm7Di.Reg.ToArray();
-        var previous = (Arm7Di.Enabled, Arm7Di.Arm7ClockTicks, Arm7Di.ArmMode,
-            Arm7Di.ArmIrqEnable, Arm7Di.ArmFiqEnable);
-        var platform = Sh4DreamcastRuntime.Platform;
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .CreateDelegate<Action<uint>>(Aica.Arm);
+        var registers = Aica.Arm.Reg.ToArray();
+        var previous = (Aica.Arm.Enabled, Aica.Arm.Arm7ClockTicks, Aica.Arm.ArmMode,
+            Aica.Arm.ArmIrqEnable, Aica.Arm.ArmFiqEnable);
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
         uint oldMask = platform.AramMask;
-        bool ownsRam = AicaInterface.Ram == null;
+        bool ownsRam = global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram == null;
         if (ownsRam)
-            AicaInterface.RamRegion.Allocate(4096);
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamRegion.Allocate(4096);
         platform.AramMask = 4095;
-        AicaInterface.ConfigureRam(4096, 4095);
-        uint first = AicaArmMemory.ReadMemory<uint>(0x100);
-        uint vector = AicaArmMemory.ReadMemory<uint>(0x1C);
-        uint branch = AicaArmMemory.ReadMemory<uint>(0x20);
-        uint store = AicaArmMemory.ReadMemory<uint>(0x28);
-        uint swi = AicaArmMemory.ReadMemory<uint>(0x2C);
-        var irqState = (AicaArmMemory.E68kOutput, AicaArmMemory.AicaInterrupt);
+        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureRam(4096, 4095);
+        uint first = Aica.ArmMemory.ReadMemory<uint>(0x100);
+        uint vector = Aica.ArmMemory.ReadMemory<uint>(0x1C);
+        uint branch = Aica.ArmMemory.ReadMemory<uint>(0x20);
+        uint store = Aica.ArmMemory.ReadMemory<uint>(0x28);
+        uint swi = Aica.ArmMemory.ReadMemory<uint>(0x2C);
+        var irqState = (Aica.ArmMemory.E68kOutput, Aica.ArmMemory.AicaInterrupt);
         try
         {
-            Arm7Di.Reg.Clear();
-            Arm7Di.Enabled = true;
-            Arm7Di.ArmMode = 0x10;
-            Arm7Di.ArmFiqEnable = true;
-            Arm7Di.ArmNextPC = 0x100;
-            Arm7Di.Arm7ClockTicks = 0;
-            AicaArmMemory.WriteMemory(0x100, 0x03A00001u); // MOVEQ r0,#1 with Z clear
-            AicaArmMemory.WriteMemory(0x1C, 0xE1A0100Fu); // MOV r1,pc
+            Aica.Arm.Reg.Clear();
+            Aica.Arm.Enabled = true;
+            Aica.Arm.ArmMode = 0x10;
+            Aica.Arm.ArmFiqEnable = true;
+            Aica.Arm.ArmNextPC = 0x100;
+            Aica.Arm.Arm7ClockTicks = 0;
+            Aica.ArmMemory.WriteMemory(0x100, 0x03A00001u); // MOVEQ r0,#1 with Z clear
+            Aica.ArmMemory.WriteMemory(0x1C, 0xE1A0100Fu); // MOV r1,pc
 
             run(1);
-            Assert.Equal(0u, Arm7Di.Reg[0].I);
-            Assert.Equal(0x104u, Arm7Di.ArmNextPC);
-            Assert.Equal(5, Arm7Di.Arm7ClockTicks);
+            Assert.Equal(0u, Aica.Arm.Reg[0].I);
+            Assert.Equal(0x104u, Aica.Arm.ArmNextPC);
+            Assert.Equal(5, Aica.Arm.Arm7ClockTicks);
 
-            Arm7Di.Reg[(int)Arm7Register.INTR_PEND].I = 1;
+            Aica.Arm.Reg[(int)Arm7Register.INTR_PEND].I = 1;
             run(5);
-            Assert.Equal(0, Arm7Di.Arm7ClockTicks);
-            Assert.Equal(0x10, Arm7Di.ArmMode);
-            Assert.Equal(0x104u, Arm7Di.ArmNextPC);
+            Assert.Equal(0, Aica.Arm.Arm7ClockTicks);
+            Assert.Equal(0x10, Aica.Arm.ArmMode);
+            Assert.Equal(0x104u, Aica.Arm.ArmNextPC);
 
             run(1);
-            Assert.Equal(0x11, Arm7Di.ArmMode);
-            Assert.Equal(0x108u, Arm7Di.Reg[14].I);
-            Assert.Equal(0x24u, Arm7Di.Reg[1].I);
-            Assert.Equal(0x20u, Arm7Di.ArmNextPC);
-            Assert.Equal(5, Arm7Di.Arm7ClockTicks);
-            AicaArmMemory.WriteMemory(0x20, 0xEA000000u); // B 0x28
-            AicaArmMemory.WriteMemory(0x2C, 0xEF000000u); // SWI 0
-            AicaArmMemory.WriteMemory(0x28, 0xE5823000u); // STR r3,[r2]
-            Arm7Di.Reg[2].I = 0x802D04; // AICA interrupt acknowledge
-            Arm7Di.Reg[3].I = 1;
-            AicaArmMemory.AicaInterrupt = false;
-            AicaArmMemory.E68kOutput = true;
+            Assert.Equal(0x11, Aica.Arm.ArmMode);
+            Assert.Equal(0x108u, Aica.Arm.Reg[14].I);
+            Assert.Equal(0x24u, Aica.Arm.Reg[1].I);
+            Assert.Equal(0x20u, Aica.Arm.ArmNextPC);
+            Assert.Equal(5, Aica.Arm.Arm7ClockTicks);
+            Aica.ArmMemory.WriteMemory(0x20, 0xEA000000u); // B 0x28
+            Aica.ArmMemory.WriteMemory(0x2C, 0xEF000000u); // SWI 0
+            Aica.ArmMemory.WriteMemory(0x28, 0xE5823000u); // STR r3,[r2]
+            Aica.Arm.Reg[2].I = 0x802D04; // AICA interrupt acknowledge
+            Aica.Arm.Reg[3].I = 1;
+            Aica.ArmMemory.AicaInterrupt = false;
+            Aica.ArmMemory.E68kOutput = true;
             run(6);
-            Assert.Equal(0x28u, Arm7Di.ArmNextPC);
-            Assert.Equal(8, Arm7Di.Arm7ClockTicks);
+            Assert.Equal(0x28u, Aica.Arm.ArmNextPC);
+            Assert.Equal(8, Aica.Arm.Arm7ClockTicks);
             run(8);
-            Assert.True(AicaArmMemory.E68kOutput);
-            Assert.Equal(0x28u, Arm7Di.ArmNextPC);
+            Assert.True(Aica.ArmMemory.E68kOutput);
+            Assert.Equal(0x28u, Aica.Arm.ArmNextPC);
             run(1);
-            Assert.False(AicaArmMemory.E68kOutput);
-            Assert.Equal(0x2Cu, Arm7Di.ArmNextPC);
-            Assert.Equal(8, Arm7Di.Arm7ClockTicks);
+            Assert.False(Aica.ArmMemory.E68kOutput);
+            Assert.Equal(0x2Cu, Aica.Arm.ArmNextPC);
+            Assert.Equal(8, Aica.Arm.Arm7ClockTicks);
             run(9);
-            Assert.Equal(0x13, Arm7Di.ArmMode);
-            Assert.Equal(8u, Arm7Di.ArmNextPC);
-            Assert.Equal(8, Arm7Di.Arm7ClockTicks);
+            Assert.Equal(0x13, Aica.Arm.ArmMode);
+            Assert.Equal(8u, Aica.Arm.ArmNextPC);
+            Assert.Equal(8, Aica.Arm.Arm7ClockTicks);
         }
         finally
         {
-            AicaArmMemory.WriteMemory(0x100, first);
-            AicaArmMemory.WriteMemory(0x1C, vector);
-            AicaArmMemory.WriteMemory(0x20, branch);
-            AicaArmMemory.WriteMemory(0x2C, swi);
-            AicaArmMemory.WriteMemory(0x28, store);
-            (AicaArmMemory.E68kOutput, AicaArmMemory.AicaInterrupt) = irqState;
+            Aica.ArmMemory.WriteMemory(0x100, first);
+            Aica.ArmMemory.WriteMemory(0x1C, vector);
+            Aica.ArmMemory.WriteMemory(0x20, branch);
+            Aica.ArmMemory.WriteMemory(0x2C, swi);
+            Aica.ArmMemory.WriteMemory(0x28, store);
+            (Aica.ArmMemory.E68kOutput, Aica.ArmMemory.AicaInterrupt) = irqState;
             platform.AramMask = oldMask;
             if (ownsRam)
-                AicaInterface.RamRegion.Free();
-            registers.AsSpan().CopyTo(Arm7Di.Reg);
-            (Arm7Di.Enabled, Arm7Di.Arm7ClockTicks, Arm7Di.ArmMode,
-                Arm7Di.ArmIrqEnable, Arm7Di.ArmFiqEnable) = previous;
-            AicaInterface.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
+                global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamRegion.Free();
+            registers.AsSpan().CopyTo(Aica.Arm.Reg);
+            (Aica.Arm.Enabled, Aica.Arm.Arm7ClockTicks, Aica.Arm.ArmMode,
+                Aica.Arm.ArmIrqEnable, Aica.Arm.ArmFiqEnable) = previous;
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
         }
     }
 
@@ -2693,22 +2697,22 @@ public sealed class DreamcastMemoryTests
     [InlineData(0xE1B0021Fu, false, 0x208u, false, 7u)]
     public void Arm7MovsReadsCarryAndPipelinePc(uint opcode, bool carryIn, uint expected, bool carryOut, uint cycles)
     {
-        var before = Arm7Di.Reg.ToArray();
+        var before = Aica.Arm.Reg.ToArray();
         try
         {
-            Arm7Di.Reg[1].I = 3;
-            Arm7Di.Reg[2].I = 1;
-            Arm7Di.Reg[15].I = 0x100;
-            Arm7Di.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.C = carryIn;
-            uint ticks = Arm7Di.Reg[(int)Arm7Register.CYCL_CNT].I;
-            Arm7Di.Interpret(opcode);
-            Assert.Equal(expected, Arm7Di.Reg[0].I);
-            Assert.Equal(carryOut, Arm7Di.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.C);
-            Assert.Equal(unchecked(ticks - cycles), Arm7Di.Reg[(int)Arm7Register.CYCL_CNT].I);
+            Aica.Arm.Reg[1].I = 3;
+            Aica.Arm.Reg[2].I = 1;
+            Aica.Arm.Reg[15].I = 0x100;
+            Aica.Arm.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.C = carryIn;
+            uint ticks = Aica.Arm.Reg[(int)Arm7Register.CYCL_CNT].I;
+            Aica.Arm.Interpret(opcode);
+            Assert.Equal(expected, Aica.Arm.Reg[0].I);
+            Assert.Equal(carryOut, Aica.Arm.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.C);
+            Assert.Equal(unchecked(ticks - cycles), Aica.Arm.Reg[(int)Arm7Register.CYCL_CNT].I);
         }
         finally
         {
-            before.AsSpan().CopyTo(Arm7Di.Reg);
+            before.AsSpan().CopyTo(Aica.Arm.Reg);
         }
     }
 
@@ -2727,25 +2731,25 @@ public sealed class DreamcastMemoryTests
     [InlineData(3, 33, false, 0xC0000000u, true)]
     public void Arm7MovsRegisterShift(int type, int amount, bool carryIn, uint expected, bool carryOut)
     {
-        var previous = Arm7Di.Reg.ToArray();
+        var previous = Aica.Arm.Reg.ToArray();
         try
         {
-            Arm7Di.Reg[1].I = 0x80000001;
-            Arm7Di.Reg[2].I = (uint)amount;
-            Arm7Di.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.C = carryIn;
-            uint ticks = Arm7Di.Reg[(int)Arm7Register.CYCL_CNT].I;
-            Arm7Di.Interpret(0xE1B00211u | ((uint)type << 5));
-            Assert.Equal(expected, Arm7Di.Reg[0].I);
-            Assert.Equal(carryOut, Arm7Di.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.C);
-            Assert.Equal(expected == 0, Arm7Di.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.Z);
-            Assert.Equal((int)expected < 0, Arm7Di.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.N);
-            Assert.Equal(unchecked(ticks - 7), Arm7Di.Reg[(int)Arm7Register.CYCL_CNT].I);
-            Assert.Equal(0x80000001u, Arm7Di.Reg[1].I);
-            Assert.Equal((uint)amount, Arm7Di.Reg[2].I);
+            Aica.Arm.Reg[1].I = 0x80000001;
+            Aica.Arm.Reg[2].I = (uint)amount;
+            Aica.Arm.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.C = carryIn;
+            uint ticks = Aica.Arm.Reg[(int)Arm7Register.CYCL_CNT].I;
+            Aica.Arm.Interpret(0xE1B00211u | ((uint)type << 5));
+            Assert.Equal(expected, Aica.Arm.Reg[0].I);
+            Assert.Equal(carryOut, Aica.Arm.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.C);
+            Assert.Equal(expected == 0, Aica.Arm.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.Z);
+            Assert.Equal((int)expected < 0, Aica.Arm.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.N);
+            Assert.Equal(unchecked(ticks - 7), Aica.Arm.Reg[(int)Arm7Register.CYCL_CNT].I);
+            Assert.Equal(0x80000001u, Aica.Arm.Reg[1].I);
+            Assert.Equal((uint)amount, Aica.Arm.Reg[2].I);
         }
         finally
         {
-            previous.AsSpan().CopyTo(Arm7Di.Reg);
+            previous.AsSpan().CopyTo(Aica.Arm.Reg);
         }
     }
 
@@ -2764,7 +2768,7 @@ public sealed class DreamcastMemoryTests
     [InlineData(3, 0x13)]
     public unsafe void Arm7LdmWithPcRestoresUserStatusAndBank(int addressing, int mode)
     {
-        var previousGeometry = (AicaInterface.RamSize, AicaInterface.RamMask);
+        var previousGeometry = (global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize, global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamMask);
         const uint baseAddress = 0x100;
         const uint savedStatus = 0xA0000090;
         bool increment = (addressing & 1) != 0;
@@ -2773,49 +2777,49 @@ public sealed class DreamcastMemoryTests
         if (increment == before)
             first += 4;
 
-        var registers = Arm7Di.Reg.ToArray();
-        var previous = (Arm7Di.ArmMode, Arm7Di.ArmIrqEnable, Arm7Di.ArmFiqEnable);
-        var platform = Sh4DreamcastRuntime.Platform;
+        var registers = Aica.Arm.Reg.ToArray();
+        var previous = (Aica.Arm.ArmMode, Aica.Arm.ArmIrqEnable, Aica.Arm.ArmFiqEnable);
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
         uint oldMask = platform.AramMask;
-        bool ownsRam = AicaInterface.Ram == null;
+        bool ownsRam = global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram == null;
         if (ownsRam)
-            AicaInterface.RamRegion.Allocate(4096);
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamRegion.Allocate(4096);
         platform.AramMask = 4095;
-        AicaInterface.ConfigureRam(4096, 4095);
-        uint firstWord = AicaArmMemory.ReadMemory<uint>(first);
-        uint secondWord = AicaArmMemory.ReadMemory<uint>(first + 4);
+        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureRam(4096, 4095);
+        uint firstWord = Aica.ArmMemory.ReadMemory<uint>(first);
+        uint secondWord = Aica.ArmMemory.ReadMemory<uint>(first + 4);
         try
         {
-            Arm7Di.ArmMode = mode;
-            Arm7Di.Reg[1].I = baseAddress;
-            Arm7Di.Reg[13].I = 0x200;
-            Arm7Di.Reg[(int)Arm7Register.R13_USR].I = 0x304;
-            Arm7Di.Reg[(int)Arm7Register.RN_SPSR].I = savedStatus;
-            AicaArmMemory.WriteMemory(first, 0x12345678u);
-            AicaArmMemory.WriteMemory(first + 4, 0x407u);
+            Aica.Arm.ArmMode = mode;
+            Aica.Arm.Reg[1].I = baseAddress;
+            Aica.Arm.Reg[13].I = 0x200;
+            Aica.Arm.Reg[(int)Arm7Register.R13_USR].I = 0x304;
+            Aica.Arm.Reg[(int)Arm7Register.RN_SPSR].I = savedStatus;
+            Aica.ArmMemory.WriteMemory(first, 0x12345678u);
+            Aica.ArmMemory.WriteMemory(first + 4, 0x407u);
 
-            Arm7Di.Interpret(0xE8718001u | ((uint)addressing << 23));
+            Aica.Arm.Interpret(0xE8718001u | ((uint)addressing << 23));
 
-            Assert.Equal(0x12345678u, Arm7Di.Reg[0].I);
-            Assert.Equal(increment ? baseAddress + 8 : baseAddress - 8, Arm7Di.Reg[1].I);
-            Assert.Equal(0x404u, Arm7Di.ArmNextPC);
-            Assert.Equal(0x408u, Arm7Di.Reg[15].I);
-            Assert.Equal(0x10, Arm7Di.ArmMode);
-            Assert.Equal(savedStatus, Arm7Di.Reg[(int)Arm7Register.RN_CPSR].I);
-            Assert.False(Arm7Di.ArmIrqEnable);
-            Assert.True(Arm7Di.ArmFiqEnable);
-            Assert.Equal(0x304u, Arm7Di.Reg[13].I);
+            Assert.Equal(0x12345678u, Aica.Arm.Reg[0].I);
+            Assert.Equal(increment ? baseAddress + 8 : baseAddress - 8, Aica.Arm.Reg[1].I);
+            Assert.Equal(0x404u, Aica.Arm.ArmNextPC);
+            Assert.Equal(0x408u, Aica.Arm.Reg[15].I);
+            Assert.Equal(0x10, Aica.Arm.ArmMode);
+            Assert.Equal(savedStatus, Aica.Arm.Reg[(int)Arm7Register.RN_CPSR].I);
+            Assert.False(Aica.Arm.ArmIrqEnable);
+            Assert.True(Aica.Arm.ArmFiqEnable);
+            Assert.Equal(0x304u, Aica.Arm.Reg[13].I);
         }
         finally
         {
-            AicaArmMemory.WriteMemory(first, firstWord);
-            AicaArmMemory.WriteMemory(first + 4, secondWord);
+            Aica.ArmMemory.WriteMemory(first, firstWord);
+            Aica.ArmMemory.WriteMemory(first + 4, secondWord);
             platform.AramMask = oldMask;
             if (ownsRam)
-                AicaInterface.RamRegion.Free();
-            registers.AsSpan().CopyTo(Arm7Di.Reg);
-            (Arm7Di.ArmMode, Arm7Di.ArmIrqEnable, Arm7Di.ArmFiqEnable) = previous;
-            AicaInterface.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
+                global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamRegion.Free();
+            registers.AsSpan().CopyTo(Aica.Arm.Reg);
+            (Aica.Arm.ArmMode, Aica.Arm.ArmIrqEnable, Aica.Arm.ArmFiqEnable) = previous;
+            global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
         }
     }
 
@@ -2826,7 +2830,7 @@ public sealed class DreamcastMemoryTests
         const ushort nop = 0x0009;
         const ushort div0u = 0x0019;
         const ushort sleep = 0x001B;
-        var context = new Sh4AddressSpace().RecompilerContext;
+        var context = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext;
         var enabled = typeof(Sh4Mmu).GetProperty(nameof(Sh4Mmu.Enabled),
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var cycles = new Sh4Cycles();
@@ -2895,16 +2899,17 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public unsafe void RenderToTextureUsesClippedSourceRowsAndWrapsAtEndOfVram()
     {
+        using var testGraphicsModule = new PvrGraphicsModule();
         const uint vramSize = 4096;
-        var platform = Sh4DreamcastRuntime.Platform;
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
         uint previousSize = platform.VramSize;
         uint previousMask = platform.VramMask;
-        PvrMemory.Vram.Allocate(vramSize);
+        testGraphicsModule.VideoRam.Allocate(vramSize);
         try
         {
             platform.VramSize = vramSize;
             platform.VramMask = vramSize - 1;
-            PvrMemory.Vram.Zero();
+            testGraphicsModule.VideoRam.Zero();
 
             var source = new byte[4 * 3 * 4];
             source[(4 + 1) * 4] = 255;
@@ -2912,9 +2917,9 @@ public sealed class DreamcastMemoryTests
             source[(8 + 1) * 4 + 2] = 255;
             var clip = new PvrRect(new PvrInt2(1, 1), new PvrInt2(2, 2));
             var control = new PvrRegisters.FB_W_CTRL_type { fb_packmode = 1 };
-            byte* vram = PvrMemory.VramPointer;
+            byte* vram = testGraphicsModule.VramPointer;
             fixed (byte* pixels = source)
-                PvrTextureCache.WriteTextureToVram(4, 3, pixels, (ushort*)(vram + vramSize - 12),
+                PvrTextureCache.WriteTextureToVram(testGraphicsModule, 4, 3, pixels, (ushort*)(vram + vramSize - 12),
                     control, 8, clip);
 
             Assert.Equal(0xF800, *(ushort*)(vram + vramSize - 2));
@@ -2925,7 +2930,7 @@ public sealed class DreamcastMemoryTests
         }
         finally
         {
-            PvrMemory.Vram.Free();
+            testGraphicsModule.VideoRam.Free();
             platform.VramSize = previousSize;
             platform.VramMask = previousMask;
         }
@@ -2944,16 +2949,17 @@ public sealed class DreamcastMemoryTests
     [InlineData(6u, false, 0xA9AB57CBu)]
     public unsafe void RenderToTexturePackersPreserveRoundingAndSplitPixels(uint mode, bool round, uint packed)
     {
+        using var testGraphicsModule = new PvrGraphicsModule();
         const uint size = 4096;
-        var platform = Sh4DreamcastRuntime.Platform;
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
         uint previousSize = platform.VramSize, previousMask = platform.VramMask;
-        bool previousEmulate = HollyChip.GraphicsEmulateFramebuffer;
-        PvrMemory.Vram.Allocate(size);
+        bool previousEmulate = testGraphicsModule.EmulateFramebuffer;
+        testGraphicsModule.VideoRam.Allocate(size);
         try
         {
             platform.VramSize = size;
             platform.VramMask = size - 1;
-            HollyChip.GraphicsEmulateFramebuffer = true;
+            testGraphicsModule.EmulateFramebuffer = true;
             uint pixelSize = mode == 6 ? 4u : 2u;
             byte[] source = [0, 0, 0, 0, 203, 87, 171, 169, 203, 87, 171, 170];
             var control = new PvrRegisters.FB_W_CTRL_type
@@ -2962,7 +2968,7 @@ public sealed class DreamcastMemoryTests
                 fb_kval = 0x80, fb_alpha_threshold = 170
             };
             var clip = new PvrRect(new PvrInt2(1, 0), new PvrInt2(2, 1));
-            byte* vram = PvrMemory.VramPointer;
+            byte* vram = testGraphicsModule.VramPointer;
             foreach (uint offset in new[] { size - 1, size - 3, size - 4 })
             {
                 new Span<byte>(vram, (int)size).Fill(0x5a);
@@ -2976,29 +2982,40 @@ public sealed class DreamcastMemoryTests
                         expected[(offset + pixel * pixelSize + b) & (size - 1)] = (byte)(value >> (int)(b * 8));
                 }
                 fixed (byte* pixels = source)
-                    PvrTextureCache.WriteTextureToVram(3, 1, pixels, (ushort*)(vram + offset - pixelSize),
+                    PvrTextureCache.WriteTextureToVram(testGraphicsModule, 3, 1, pixels, (ushort*)(vram + offset - pixelSize),
                         control, 0, clip, 2, 1, 0, 3);
                 Assert.True(new ReadOnlySpan<byte>(vram, (int)size).SequenceEqual(expected));
             }
         }
         finally
         {
-            PvrMemory.Vram.Free();
+            testGraphicsModule.VideoRam.Free();
             platform.VramSize = previousSize;
             platform.VramMask = previousMask;
-            HollyChip.GraphicsEmulateFramebuffer = previousEmulate;
+            testGraphicsModule.EmulateFramebuffer = previousEmulate;
         }
+    }
+
+    private sealed class SchedulerClock(Sh4Scheduler scheduler) : IHollyClock
+    {
+        public uint Frequency => Sh4Machine.MainClock;
+        public int ServiceQuantum => Sh4Machine.PeripheralServiceQuantum;
+        public int Register(int tag, ChipSchedulerCallback callback) => scheduler.Register(tag, callback);
+        public void Request(int id, int cycles) => scheduler.Request(id, cycles);
+        public void Unregister(int id) => scheduler.Unregister(id);
     }
 
     private sealed class PvrInterruptScope : IDisposable
     {
-        private readonly FieldInfo _field = typeof(PvrRuntime).GetField("_interrupt", BindingFlags.Static | BindingFlags.NonPublic)!;
+        private readonly FieldInfo _field = typeof(PvrGraphicsModule).GetField("_interrupt", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        private readonly PvrGraphicsModule _module;
         private readonly object? _previous;
-        internal PvrInterruptScope(Action<PvrInterrupt, bool> callback)
+        internal PvrInterruptScope(PvrGraphicsModule module, Action<PvrInterrupt, bool> callback)
         {
-            _previous = _field.GetValue(null);
-            _field.SetValue(null, callback);
+            _module = module;
+            _previous = _field.GetValue(module);
+            _field.SetValue(module, callback);
         }
-        public void Dispose() => _field.SetValue(null, _previous);
+        public void Dispose() => _field.SetValue(_module, _previous);
     }
 }

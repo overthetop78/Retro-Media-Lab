@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.IO;
@@ -32,16 +33,16 @@ internal sealed partial class ManagedCore
             DreamcastEmulator machine = DreamcastEmulator.Instance;
             _dreamcast = machine;
             DreamcastDiscDrive.PrecacheEnabled = () => GetOption(OptionConstants.CdPrecache) == EmulationSettingConstants.Enabled;
-            Sh4Machine.BindContent(static () =>
+            DreamcastBoard.Instance.Sh4.BindContent(static () =>
                 (DreamcastSettings.Content.Path, DreamcastSettings.Content.GameId, DreamcastSettings.Content.FileName));
             BindDreamcastInput();
-            HollyChip.GraphicsBindFrameSynchronization(Ggpo.Active, Ggpo.EndOfFrame);
             var network = ConfigureDreamcastNetwork(machine);
             ConfigureDreamcastExecution();
             DreamcastHost.RequestShutdown = _lifetime.Cancel;
             DreamcastAudioOutput.Bind(CollectDreamcastAudio);
             ConfigureDreamcastPorts();
             _dreamcast.LoadGame(DreamcastDiscPath);
+            _dreamcast.Holly.GraphicsBindFrameSynchronization(Ggpo.Active, Ggpo.EndOfFrame);
             CompleteDreamcastNetwork(network);
             InitializeDreamcastVideo();
             _dreamcast.Start();
@@ -63,6 +64,7 @@ internal sealed partial class ManagedCore
         {
             machine.UnloadGame();
             machine.LoadGame(DreamcastDiscPath);
+            machine.Holly.GraphicsBindFrameSynchronization(Ggpo.Active, Ggpo.EndOfFrame);
             DreamcastNetwork.WriteBridgeIpv4();
             DreamcastNetwork.UpdateForwardProfile(DreamcastDiscPath is null ? null : DreamcastSettings.Content.GameId);
         }
@@ -94,7 +96,7 @@ internal sealed partial class ManagedCore
         _dreamcast = null;
         try
         {
-            machine.Term();
+            machine.Stop();
         }
         finally
         {
@@ -105,26 +107,32 @@ internal sealed partial class ManagedCore
             finally
             {
                 _dreamcastVideo = null;
-                DreamcastDiscDrive.PrecacheEnabled = null;
-                DreamcastHost.RequestShutdown = null;
-                DreamcastAudioOutput.Bind(null);
-                AicaMachine.ConfigureArm7(true);
-                AicaMachine.ConfigureDsp(false, true);
-                Sh4Machine.BindContent(null);
-                MapleMachine.BindInputRefresh(null);
-                MapleMachine.BindHostedPeripherals(null);
-                lock (_dreamcastVibrationGate)
-                    Array.Clear(_dreamcastVibration);
-                MapleMachine.BindPeripherals(null);
-                MapleMachine.BindArcadeSettings(null);
-                HollyChip.GraphicsBindFrameSynchronization(null, null);
                 try
                 {
-                    DreamcastNetwork.Release();
+                    machine.Term();
                 }
                 finally
                 {
-                    Volatile.Write(ref _dreamcastInUse, 0);
+                    DreamcastDiscDrive.PrecacheEnabled = null;
+                    DreamcastHost.RequestShutdown = null;
+                    DreamcastAudioOutput.Bind(null);
+                    global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureArm7(true);
+                    global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(false, true);
+                    DreamcastBoard.Instance.Sh4.BindContent(null);
+                    MapleMachine.BindInputRefresh(null);
+                    MapleMachine.BindHostedPeripherals(null);
+                    lock (_dreamcastVibrationGate)
+                        Array.Clear(_dreamcastVibration);
+                    MapleMachine.BindPeripherals(null);
+                    MapleMachine.BindArcadeSettings(null);
+                    try
+                    {
+                        DreamcastNetwork.Release();
+                    }
+                    finally
+                    {
+                        Volatile.Write(ref _dreamcastInUse, 0);
+                    }
                 }
             }
         }

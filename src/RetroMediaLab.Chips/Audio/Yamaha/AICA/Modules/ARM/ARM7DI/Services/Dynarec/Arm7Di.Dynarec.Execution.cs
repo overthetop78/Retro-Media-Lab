@@ -1,41 +1,56 @@
+using System.Threading;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
-using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
-using Arm7JitConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7JitConstants;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
+using Arm7DiCompilationConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7DiCompilationConstants;
 using Arm7Register = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7Register;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
-internal static unsafe partial class Arm7Di
+internal sealed unsafe partial class Arm7Di
 {
-    private static readonly object PortableGate = new();
-    private static PortableFrontend? _portableFrontend;
-    private static bool _portableRunning;
-    private static bool _portableTermPending;
-    private static bool _useDynarec = true;
+    private readonly object PortableGate = new();
+    private PortableFrontend? _portableFrontend;
+    private bool _portableRunning;
+    private bool _portableTermPending;
+    private bool _useDynarec = true;
+    private int _executionExitGeneration;
+    internal uint LastAdvancedSamples { get; private set; }
+    internal void RequestExecutionExit() => Interlocked.Increment(ref _executionExitGeneration);
 
-    internal static bool UseDynarec
+
+    internal bool UseDynarec
     {
         get => _useDynarec;
-        set { lock (PortableGate) _useDynarec = value; }
+        set
+        {
+            lock (PortableGate)
+            {
+                if (value) _ = Dynarec.HostTarget.Current;
+                _useDynarec = value;
+            }
+        }
     }
 
-    private static void RunSelected(uint samples)
+    private void RunSelected(uint samples)
     {
         lock (PortableGate)
         {
-            if (_portableRunning) throw new InvalidOperationException(Arm7JitConstants.StateError);
+            if (_portableRunning) throw new InvalidOperationException(Arm7DiCompilationConstants.StateError);
+            int exitGeneration = Volatile.Read(ref _executionExitGeneration);
+            LastAdvancedSamples = 0;
             _portableRunning = true;
             PortableFrontend? frontend = null;
             try
             {
-                bool native = _useDynarec && Native.Platform.IsSupported;
+                bool native = _useDynarec;
                 if (native)
                 {
-                    frontend = _portableFrontend ??= new PortableFrontend();
+                    frontend = _portableFrontend ??= new PortableFrontend(this);
                     frontend.BeginBatch();
                 }
                 for (uint sample = 0; sample < samples && !_portableTermPending; sample++)
                 {
+                    if (Volatile.Read(ref _executionExitGeneration) != exitGeneration) break;
                     if (native)
                     {
                         if (Enabled)
@@ -46,9 +61,9 @@ internal static unsafe partial class Arm7Di
                                 if (Reg[(int)Arm7Register.INTR_PEND].I != 0)
                                     CPUFiq();
                                 uint address = ArmNextPC;
-                                Reg[15].I = unchecked(address + Arm7JitConstants.PcOperandAdvance);
+                                Reg[15].I = unchecked(address + Arm7DiCompilationConstants.PcOperandAdvance);
                                 uint opcode = CPUReadMemoryQuick(address);
-                                ArmNextPC = unchecked(ArmNextPC + Arm7JitConstants.InstructionBytes);
+                                ArmNextPC = unchecked(ArmNextPC + Arm7DiCompilationConstants.InstructionBytes);
                                 frontend!.ExecuteBody(opcode, address);
                             }
                         }
@@ -58,7 +73,10 @@ internal static unsafe partial class Arm7Di
                         RunInterpreter(ArmCyclesPerSample);
                     }
                     if (!_portableTermPending)
-                        AicaInterface.TimeStep();
+                    {
+                        _aica.Port.TimeStep();
+                        LastAdvancedSamples++;
+                    }
                 }
             }
             finally
@@ -74,24 +92,35 @@ internal static unsafe partial class Arm7Di
         }
     }
 
-    private static void InvalidatePortableCode()
+    private void InvalidatePortableCode()
     {
         lock (PortableGate)
             _portableFrontend?.Invalidate();
     }
 
-    private static void ClosePortableFrontend()
+    internal void ReleaseExecutionResources()
+    {
+        lock (PortableGate)
+        {
+            if (_portableRunning)
+                throw new InvalidOperationException(Arm7DiCompilationConstants.StateError);
+            _portableFrontend?.Dispose();
+            _portableFrontend = null;
+        }
+    }
+
+    private void ClosePortableFrontend()
     {
         try { _portableFrontend?.Dispose(); }
         finally
         {
             _portableFrontend = null;
             _portableTermPending = false;
-            PortableWord(Arm7JitConstants.PointWord) = (uint)Arm7JitConstants.Point.None;
+            PortableWord(Arm7DiCompilationConstants.PointWord) = (uint)Arm7DiCompilationConstants.Point.None;
         }
     }
 
-    private static void TermPortable()
+    private void TermPortable()
     {
         lock (PortableGate)
         {

@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Models;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -11,7 +11,7 @@ public sealed partial class Sh7095
         transaction = default;
         if ((_io[0x1b3] & 7) != 1) return false;
         int firstChannel = FirstDmaChannel;
-        for (int candidate = 0; candidate < C.DmaChannelCount; candidate++)
+        for (int candidate = 0; candidate < Sh7095Constants.DmaChannelCount; candidate++)
         {
             int channel = (firstChannel + candidate) & 1;
             int offset = 0x180 + channel * 16; uint control = Io32(offset + 12);
@@ -26,7 +26,7 @@ public sealed partial class Sh7095
                     throw new NotSupportedException("Single-address DMA requires a physical bus wired to the DACK device.");
                 if (sizeCode == 3 || (control & 0x200) != 0 || (_io[0x71 + channel] & 3) != 0)
                     throw new InvalidOperationException("Single-address DMA requires external DREQ and a byte, word or longword transfer.");
-                uint address = (toMemory ? destination : source) & C.PhysicalAddressMask;
+                uint address = (toMemory ? destination : source) & Sh7095Constants.PhysicalAddressMask;
                 if (address >= 0x08000000 || DecodeBusMemory((int)(address >> 25), (ushort)Io32(0x1e0)) == Sh7095BscMemory.Sdram)
                     throw new InvalidOperationException("Single-address DMA requires external memory other than SDRAM.");
             }

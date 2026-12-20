@@ -1,4 +1,4 @@
-using System.Runtime.ExceptionServices;
+using RetroMediaLab.Chips.Common.Multithreading;
 using System.Runtime.InteropServices;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
@@ -14,6 +14,11 @@ internal sealed partial class SaturnScspHost : IDisposable
     private readonly bool _useNewScsp;
     private readonly bool _useScsp2;
     public Scsp Chip { get; }
+    public bool UseDspDynarec
+    {
+        get => Chip.UseDspDynarec;
+        set => InvokeScsp2Owner(() => Chip.UseDspDynarec = value);
+    }
 
     public SaturnScspHost(Connections connections, Scsp.RegisterConnections hardware,
         bool useNewScsp, bool useScsp2 = false, bool useThreads = false)
@@ -73,8 +78,7 @@ internal sealed partial class SaturnScspHost : IDisposable
 
     public void Reset()
     {
-        SynchronizeScsp2Thread();
-        Chip.Reset();
+        InvokeScsp2Owner(Chip.Reset);
         if (_useScsp2)
         {
             _soundCpuRunning = false;
@@ -85,8 +89,8 @@ internal sealed partial class SaturnScspHost : IDisposable
             _legacyNewOutputPosition = 0;
     }
 
-    public void StartSoundCpu() { SynchronizeScsp2Thread(); StartSoundProcessor(); }
-    public void StopSoundCpu() { SynchronizeScsp2Thread(); StopSoundProcessor(); }
+    public void StartSoundCpu() => InvokeScsp2Owner(StartSoundProcessor);
+    public void StopSoundCpu() => InvokeScsp2Owner(StopSoundProcessor);
     public void SynchronizeSoundCpu()
     {
         if (_useScsp2) SynchronizeScsp2Thread();
@@ -95,7 +99,7 @@ internal sealed partial class SaturnScspHost : IDisposable
     public void SetFrameAccurate(bool enabled) => SynchronizeScsp2Thread();
     private void RequestMainInterrupt()
     {
-        if (_scsp2Thread is null) _sendMainInterrupt();
+        if (_scsp2Worker is null) _sendMainInterrupt();
         else Interlocked.Exchange(ref _scsp2MainInterruptPending, 1);
     }
     public void WriteByte(uint address, byte data)
@@ -145,163 +149,138 @@ internal sealed partial class SaturnScspHost : IDisposable
     private const uint ScspClockIncrementPal = (uint)(((ulong)ScspClockFrequency << 20) / 50 / 313 / 10);
     private uint _scspClockIncrement = ScspClockIncrementNtsc;
     private uint _scspClockFraction;
-    private Thread? _scsp2Thread;
-    private AutoResetEvent? _scsp2WakeEvent;
-    private bool _scsp2ThreadRunning;
-    private ExceptionDispatchInfo? _scsp2ThreadFailure;
+    private ExecutionWorker? _scsp2Worker;
+    private long _scsp2Sequence;
+    private bool _scsp2WorkPending;
     private uint _scsp2Clock;
     private uint _scsp2ClockTarget;
-    private uint _scsp2WriteAddress;
-    private uint _scsp2WriteData;
-    private int _scsp2WriteSize;
     private int _scsp2MainInterruptPending;
 
     private void StartScsp2Thread()
     {
-        var thread = new Thread(RunScsp2Thread) { IsBackground = true, Name = "Saturn SCSP2" };
-        var wakeEvent = new AutoResetEvent(false);
-        _scsp2WakeEvent = wakeEvent;
-        Volatile.Write(ref _scsp2ThreadRunning, true);
+        var worker = new ExecutionWorker(
+            () => new ManagedExecution(RunScsp2Work, static () => { }, ReleaseScsp2Owner),
+            "Saturn SCSP2");
+        bool started = false;
         try
         {
-            thread.Start();
-            _scsp2Thread = thread;
+            worker.Start();
+            _scsp2Worker = worker;
+            started = true;
         }
-        catch (ThreadStateException) { }
-        catch (OutOfMemoryException) { }
         finally
         {
-            if (_scsp2Thread is null)
-            {
-                Volatile.Write(ref _scsp2ThreadRunning, false);
-                _scsp2WakeEvent = null;
-                wakeEvent.Dispose();
-            }
+            if (!started) worker.Dispose();
         }
     }
+
+    private void ReleaseScsp2Owner()
+    {
+        try { Chip.ReleaseExecutionResources(); }
+        finally { _soundCpu.ReleaseExecutionResources(); }
+    }
+
     private void StopScsp2Thread()
     {
-        Thread? thread = _scsp2Thread;
-        if (thread is null)
-            return;
-
-        AutoResetEvent wakeEvent = _scsp2WakeEvent!;
-        try
-        {
-            Volatile.Write(ref _scsp2ThreadRunning, false);
-            wakeEvent.Set();
-        }
+        ExecutionWorker? worker = _scsp2Worker;
+        if (worker is null) return;
+        try { worker.Dispose(); }
         finally
         {
-            try { thread.Join(); }
-            finally
-            {
-                _scsp2Thread = null;
-                _scsp2WakeEvent = null;
-                wakeEvent.Dispose();
-            }
+            _scsp2Worker = null;
+            _scsp2WorkPending = false;
         }
     }
-    private void WaitForScsp2Progress()
+
+    private void DispatchScsp2Work()
     {
-        Volatile.Read(ref _scsp2ThreadFailure)?.Throw();
-        if (!Volatile.Read(ref _scsp2ThreadRunning))
-        {
-            Volatile.Read(ref _scsp2ThreadFailure)?.Throw();
-            throw new ObjectDisposedException(nameof(Scsp));
-        }
-        _scsp2WakeEvent!.Set();
-        Thread.Yield();
+        if (_scsp2WorkPending) return;
+        _scsp2Sequence = _scsp2Worker!.Dispatch(1);
+        _scsp2WorkPending = true;
     }
+
+    private void CompleteScsp2Work()
+    {
+        if (!_scsp2WorkPending) return;
+        _scsp2Worker!.WaitCompletion(_scsp2Sequence);
+        _scsp2WorkPending = false;
+    }
+
     private void SynchronizeScsp2Thread()
     {
-        if (_scsp2Thread is null)
-            return;
-
-        Volatile.Read(ref _scsp2ThreadFailure)?.Throw();
+        if (_scsp2Worker is null) return;
+        CompleteScsp2Work();
         while (Volatile.Read(ref _scsp2Clock) != _scsp2ClockTarget)
-            WaitForScsp2Progress();
+        {
+            DispatchScsp2Work();
+            CompleteScsp2Work();
+        }
     }
+
+    private void InvokeScsp2Owner(Action action)
+    {
+        if (_scsp2Worker is null) { action(); return; }
+        SynchronizeScsp2Thread();
+        _scsp2Worker.InvokeOwner(_ => action());
+    }
+
     private bool QueueScsp2Write(uint address, uint data, int size)
     {
-        if (_scsp2Thread is null)
-            return false;
-
-        Volatile.Read(ref _scsp2ThreadFailure)?.Throw();
-        _scsp2WriteAddress = address & 0xFFF;
-        _scsp2WriteData = data;
-        Volatile.Write(ref _scsp2WriteSize, size);
-        while (Volatile.Read(ref _scsp2WriteSize) != 0)
-            WaitForScsp2Progress();
+        if (_scsp2Worker is null) return false;
+        InvokeScsp2Owner(() =>
+        {
+            address &= 0xFFF;
+            if (size == 1) Chip.WriteByte(address, unchecked((byte)data));
+            else if (size == 2) Chip.WriteWord(address, unchecked((ushort)data));
+            else
+            {
+                Chip.WriteWord(address, (ushort)(data >> 16));
+                Chip.WriteWord(address + 2, unchecked((ushort)data));
+            }
+        });
         return true;
     }
+
     public void ExecuteNewScsp(uint decilines)
     {
         _scspClockFraction = unchecked(_scspClockFraction + _scspClockIncrement * decilines);
         uint cycles = _scspClockFraction >> 20;
         _scspClockFraction &= 0xFFFFF;
-        if (_scsp2Thread is null)
+        if (_scsp2Worker is null)
         {
             ExecuteScspCycles(cycles);
             return;
         }
 
-        Volatile.Read(ref _scsp2ThreadFailure)?.Throw();
         uint newTarget = unchecked(_scsp2ClockTarget + cycles);
         Volatile.Write(ref _scsp2ClockTarget, newTarget);
         while (unchecked(newTarget - Volatile.Read(ref _scsp2Clock)) > ScspClockMaxExecution)
-            WaitForScsp2Progress();
+        {
+            DispatchScsp2Work();
+            CompleteScsp2Work();
+        }
+        if (!_scsp2WorkPending && Volatile.Read(ref _scsp2Clock) != newTarget)
+            DispatchScsp2Work();
         if (Interlocked.Exchange(ref _scsp2MainInterruptPending, 0) != 0)
             _sendMainInterrupt();
     }
-    private void RunScsp2Thread()
+
+    private ExecutionWorkResult RunScsp2Work(ulong budget, CancellationToken cancellationToken)
     {
-        AutoResetEvent wakeEvent = _scsp2WakeEvent!;
-        try
+        while (!cancellationToken.IsCancellationRequested)
         {
-            while (Volatile.Read(ref _scsp2ThreadRunning))
-            {
-                int writeSize = Volatile.Read(ref _scsp2WriteSize);
-                if (writeSize != 0)
-                {
-                    uint address = _scsp2WriteAddress;
-                    uint data = _scsp2WriteData;
-                    if (writeSize == 1)
-                        Chip.WriteByte(address, unchecked((byte)data));
-                    else if (writeSize == 2)
-                        Chip.WriteWord(address, unchecked((ushort)data));
-                    else
-                    {
-                        Chip.WriteWord(address, (ushort)(data >> 16));
-                        Chip.WriteWord(address + 2, unchecked((ushort)data));
-                    }
-
-                    Volatile.Write(ref _scsp2WriteSize, 0);
-                }
-
-                uint clock = _scsp2Clock;
-                uint cycles = Math.Min(unchecked(Volatile.Read(ref _scsp2ClockTarget) - clock), ScspClockMaxExecution);
-                if (cycles > 0)
-                {
-                    ExecuteScspCycles(cycles);
-                    Volatile.Write(ref _scsp2Clock, unchecked(clock + cycles));
-                    Thread.Yield();
-                }
-                else
-                    wakeEvent.WaitOne();
-            }
+            uint clock = _scsp2Clock;
+            uint cycles = Math.Min(unchecked(Volatile.Read(ref _scsp2ClockTarget) - clock),
+                ScspClockMaxExecution);
+            if (cycles == 0) break;
+            ExecuteScspCycles(cycles);
+            Volatile.Write(ref _scsp2Clock, unchecked(clock + cycles));
         }
-        catch (Exception failure)
-        {
-            Volatile.Write(ref _scsp2ThreadFailure, ExceptionDispatchInfo.Capture(failure));
-        }
-        finally
-        {
-            Volatile.Write(ref _scsp2ThreadRunning, false);
-        }
+        return new(budget, cancellationToken.IsCancellationRequested);
     }
     public void ChangeVideoFormat(bool pal)
     {
+        SynchronizeScsp2Thread();
         _scspClockIncrement = pal ? ScspClockIncrementPal : ScspClockIncrementNtsc;
         int frameRate = pal ? 50 : 60;
         _soundLength = 44100 / frameRate;

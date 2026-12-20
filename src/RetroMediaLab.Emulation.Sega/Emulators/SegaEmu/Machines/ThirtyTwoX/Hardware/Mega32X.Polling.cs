@@ -11,7 +11,7 @@ internal sealed partial class Mega32X
     private readonly uint[] _pollEpoch = new uint[2];
     private uint PollRead(int cpu, uint address, uint value, int threshold)
     {
-        var core = _cpus[cpu]!.Cpu;
+        var core = _cpus[cpu]!;
         ulong elapsed = core.Cycles - _pollCycle[cpu];
         address &= ~0x20000000u;
         if (unchecked(address - _pollAddress[cpu]) <= 3 && elapsed <= 20)
@@ -34,7 +34,20 @@ internal sealed partial class Mega32X
         _pollEpoch[cpu] = core.PollingEpoch;
         return value;
     }
-    private void WakePolling(int cpu) { _polling[cpu] = false; _pollCount[cpu] = 0; }
+    private bool CpuIsPolling(int cpu)
+    {
+        if (!_parallelCpuSlice) return _polling[cpu];
+        lock (_cpuTransactionGate) return _polling[cpu];
+    }
+    private void WakePolling(int cpu)
+    {
+        if (_parallelCpuSlice)
+        {
+            lock (_cpuTransactionGate) { _polling[cpu] = false; _pollCount[cpu] = 0; }
+            return;
+        }
+        _polling[cpu] = false; _pollCount[cpu] = 0;
+    }
     private void PollWrite(uint address)
     {
         address &= ~0x20000000u;

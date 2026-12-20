@@ -1,8 +1,7 @@
-using RetroMediaLab.Chips.CPU.NEC.UPD780C.UPD780C1.Models;
-using RetroMediaLab.Chips.CPU.Zilog.Z80.Z80.Contracts;
-using RetroMediaLab.Chips.CPU.Zilog.Z80.Z80.Enums;
-using RetroMediaLab.Chips.CPU.Zilog.Z80.Z80.Models;
-using RetroMediaLab.Chips.CPU.Zilog.Z80.Z80.Services;
+using RetroMediaLab.Chips.CPU.Zilog.Z80.Bus.Contracts;
+using RetroMediaLab.Chips.CPU.Zilog.Z80.Bus.Enums;
+using RetroMediaLab.Chips.CPU.Zilog.Z80.Bus.Models;
+using RetroMediaLab.Chips.CPU.Zilog.Z80.Bus.Services;
 using Xunit;
 
 namespace RetroMediaLab.Chips.Tests.CPU.Common.Z80;
@@ -29,9 +28,10 @@ internal sealed class Z80TestCircuit : IDisposable
         Memory = restore is null ? new byte[65536] : (byte[])program.Clone();
         if (restore is null) program.CopyTo(Memory, initial.PC);
         var selectedTiming = timing ?? restore?.Bus.Timing ?? Z80BusTiming.ZilogZ80AMaximum;
-        var hardware = silicon == Z80SiliconVariant.NecNmos ? Upd780C1Profile.Hardware : Z80HardwareProfile.ZilogNmos;
         _halfPeriod = selectedTiming.MinimumPeriod / 2;
-        Cpu = new CpuZ80(hardware, selectedTiming, initial, interrupts ?? default, 0xff);
+        Cpu = silicon == Z80SiliconVariant.NecNmos
+            ? CpuZ80.CreateUpd780C1(initial, interrupts ?? default, 0xff, selectedTiming)
+            : new CpuZ80(Z80HardwareProfile.ZilogNmos, selectedTiming, initial, interrupts ?? default, 0xff);
         if (restore is not null) Cpu.RestoreState(restore);
         _previous = Cpu.Pins;
         _clockHigh = restore?.Bus.ClockHigh ?? false;
@@ -100,7 +100,7 @@ internal sealed class Z80TestCircuit : IDisposable
         var interrupts = new Z80InterruptState(true, true, Z80InterruptMode.Mode2, 0, false, false, false);
         using var circuit = new Z80TestCircuit(fromHalt ? [0x76] : [0x21, 0x34, 0x12], initial,
             interrupts, silicon: silicon, timing: silicon == Z80SiliconVariant.NecNmos
-                ? Upd780C1Profile.Timing : Z80BusTiming.ZilogZ80AMaximum);
+                ? CpuZ80.Upd780C1MaximumTiming : Z80BusTiming.ZilogZ80AMaximum);
         circuit.Cpu.SetWait(!fromHalt); circuit.AdvanceTo(1500);
         Assert.Equal(fromHalt, circuit.Cpu.IsHalted);
         circuit.Cpu.SetReset(true); circuit.AdvanceTo(2500);

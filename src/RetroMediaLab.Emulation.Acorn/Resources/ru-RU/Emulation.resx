@@ -86,4 +86,5 @@
   <data name="Emulation.Acorn.Arm26.Execution"><value>Режим выполнения</value></data>
   <data name="Emulation.Acorn.Arm26.Interpreter"><value>Интерпретатор</value></data>
   <data name="Emulation.Acorn.Arm26.Dynarec"><value>Нативный рекомпилятор (экспериментальный)</value></data>
+  <data name="Emulation.Acorn.Coprocessor.Threading"><value>Запуск сопроцессора в отдельном потоке</value></data>
 </root>

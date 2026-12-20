@@ -18,9 +18,9 @@ internal sealed partial class SaturnCdBlock
     private static bool IsCdRegister(uint register) =>
         register is 0x90008 or 0x9000C or 0x90018 or 0x9001C or 0x90020 or 0x90024 or 0x90028;
 
-    public byte ReadByte<TSh2>(SaturnCartridge<TSh2> cartridge, TSh2 sh, uint address)
+    public byte ReadByte(SaturnCartridge cartridge, uint address)
     {
-        return cartridge.ReadCs2Byte(sh, address);
+        return cartridge.ReadCs2Byte(address);
     }
 
     public ushort ReadWord(uint address)

@@ -3830,4 +3830,6 @@
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.mame (ym2612)"><value>MAME (YM2612)</value></data>
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.nuked (ym2612)"><value>ติดกับ (YM2612)</value></data>
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.nuked (ym3438)"><value>ติดกับ (YM3438)</value></data>
+  <data name="Emulation.Option.segaemu.CpuMultithreading"><value>ประมวลผลหน่วยประมวลผลแบบขนาน</value></data>
+  <data name="Emulation.Option.segaemu.MegaCdSubCpuThread"><value>เรียกใช้ตัวประมวลผลรองบนเธรดแยกต่างหาก</value></data>
 </root>

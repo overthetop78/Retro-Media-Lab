@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -23,7 +23,7 @@ public sealed partial class Sh7095
     private void AdvanceFreeRunningTimer(int cycles)
     {
         if (TimerModuleStopped) return;
-        int select = _io[C.FrtControlRegister] & 3;
+        int select = _io[Sh7095Constants.FrtControlRegister] & 3;
         if (select == 3) return;
         int shift = 3 + (select << 1);
         uint elapsed = (uint)_frtRemainder + (uint)cycles;
@@ -82,7 +82,7 @@ public sealed partial class Sh7095
     private ulong NextFreeRunningTimerEvent(ulong next)
     {
         if (TimerModuleStopped) return next;
-        int select = _io[C.FrtControlRegister] & 3;
+        int select = _io[Sh7095Constants.FrtControlRegister] & 3;
         if (select == 3) return next;
         int shift = 3 + (select << 1);
         int counter = _io[0x12] << 8 | _io[0x13];

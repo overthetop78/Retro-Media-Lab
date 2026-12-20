@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -8,7 +8,7 @@ public sealed partial class Sh7095
 {
     private readonly byte[] _nativeReadPolicy = [1];
 
-    public Sh2NativeReadMap GetNativeReadMap()
+    private Sh2NativeReadMap GetNativeReadMap()
     {
         if (UbcEnabled || _physicalBus is not null) return default; // External reads must complete their physical transaction.
         Sh2NativeReadMap map = _external is ISh2NativeMappedBus provider ? provider.GetNativeReadMap() : default;
@@ -17,7 +17,7 @@ public sealed partial class Sh7095
 
     private bool TryMapFetch(uint address, out ReadOnlyMemory<byte> memory, out uint start, out int waitStates)
     {
-        waitStates = 0; uint area = DecodeCompatibleRegion(address), physical = address & C.PhysicalAddressMask;
+        waitStates = 0; uint area = DecodeCompatibleRegion(address), physical = address & Sh7095Constants.PhysicalAddressMask;
         if (area == 6) { memory = _cache; start = address & ~4095u; return true; }
         if (area < 2)
         {

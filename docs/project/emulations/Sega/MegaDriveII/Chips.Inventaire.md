@@ -2,6 +2,8 @@
 
 Montage SegaEmu. Les extensions et les variantes sont indiquées dans les lignes concernées.
 
+Le Z80 utilisé par ce montage conserve son frontend `Instruction`. Les tables de flags, la classification des opcodes et la traduction ALU native sont partagées sous `CPU/Zilog/Z80/Common/` avec le frontend `Bus`. Les états, transactions et continuations restent propres à chaque mode d’exécution. Le moteur natif est celui de `Chips/Common/Dynarec` ; aucun worker n’est créé par le CPU. Reprise des sources non compilée et non testée.
+
 | Fonction | Puce représentée et identité matérielle | Modules contenus dans la puce |
 | --- | --- | --- |
 | CPU | Cpu68000 — Motorola 68000 ; seconde source/révision selon carte | ALU, registres et interruptions. |
@@ -36,6 +38,20 @@ Les mappings de cartouche restent dans SegaEmu. Ne pas attribuer une intégratio
 
 - Moteur PSG intégré placé sous Video/Sega/VDP/Modules/PSG, avec types internes distincts du PSG discret. Le VDP possède son instance et expose les opérations audio et de contexte par son API publique. Les blocs de sauvegarde existants sont conservés.
 - Aucun test ni build exécuté.
+
+## Intérêt du multithreading
+
+Analyse statique du montage et des responsabilités des unités. « Potentiel » désigne un travail à permettre et à raccorder, pas un gain mesuré ni un raccordement déjà terminé. La machine choisit les travaux selon l’option utilisateur ; les modules intégrés restent accessibles uniquement par leur puce propriétaire.
+
+| Unité | Intérêt d’un worker | Motif et conditions |
+| --- | --- | --- |
+| Cpu68000 — Motorola 68000 ; seconde source/révision selon carte | Intérêt potentiel, selon les échanges | CPU distinct des autres unités ; regrouper le travail entre rendez-vous de bus, de mémoire et d’interruption. La présence d’un second CPU ne démontre pas à elle seule un gain. |
+| CpuZ80 — Zilog Z80 ; seconde source/révision physique selon carte | Intérêt potentiel, selon les échanges | CPU distinct des autres unités ; regrouper le travail entre rendez-vous de bus, de mémoire et d’interruption. La présence d’un second CPU ne démontre pas à elle seule un gain. |
+| Vdp — VDP Sega ; référence exacte dépendante du modèle et de la carte | Intérêt potentiel pour le rendu par lots | Rendu sur snapshots de VRAM, palette et registres ; garder les effets de registres, interruptions et DMA aux rendez-vous machine. Gain à mesurer. |
+| PSG — module interne du VDP Sega | Aucun intérêt identifié comme worker seul | Peu de générateurs et mises à jour courtes ; l’intégrer à un lot audio avec d’autres traitements plutôt qu’un thread par PSG. |
+| YM2612 / YM3438 — Yamaha, modèle sélectionné dans SoundUnit | Intérêt potentiel en lot audio | Synthèse ou décodage regroupé en blocs d’échantillons ; éviter un rendez-vous par échantillon ou par registre. Gain isolé non mesuré. |
+| SVP — Sega Virtua Processor, cartouche Virtua Racing | Intérêt potentiel fort sur programme actif | Calcul programmable par blocs ; synchroniser les commandes, la mémoire et le résultat. Un DSP intégré reste commandé par l’API de sa puce propriétaire. |
+| EepromI2c / Eeprom93c / EepromSpi / FlashCfi, selon cartouche | Aucun intérêt isolé identifié | Stockage et petits protocoles de registres ; un thread par mémoire ajouterait des échanges sans calcul indépendant. |
 
 ## Sources du montage
 

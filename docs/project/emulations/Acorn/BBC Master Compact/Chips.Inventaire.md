@@ -46,6 +46,24 @@ Les coprocesseurs Turbo/512, lorsqu’ils sont présents, sont des puces distinc
 
 - Le câblage PB4/PB5 appartient à BbcMaster.Compact.Board.Eeprom.cs. La puce Eeprom128 reçoit les niveaux SCL/SDA par SetLines et expose leurs niveaux effectifs ; son code ne connaît plus le port du Compact. Les transitions I²C et les constantes temporelles existantes sont conservées. Aucun build ni test exécuté.
 
+## Intérêt du multithreading
+
+Analyse statique du montage et des responsabilités des unités. « Potentiel » désigne un travail à permettre et à raccorder, pas un gain mesuré ni un raccordement déjà terminé. La machine choisit les travaux selon l’option utilisateur ; les modules intégrés restent accessibles uniquement par leur puce propriétaire.
+
+| Unité | Intérêt d’un worker | Motif et conditions |
+| --- | --- | --- |
+| Cpu65C12 — famille 65C12 ; fabricant de la révision montée à confirmer | Pas de gain parallèle avec ce CPU seul | Un worker peut héberger le CPU, mais déplacer sa boucle seul ne réduit pas le travail. Un gain suppose un rendu ou un traitement audio indépendant en parallèle. |
+| Crtc6845 (Hitachi HD6845S sélectionné dans Video.cs) | Aucun intérêt isolé pour les compteurs | Le CRTC fournit les adresses et synchronisations ; paralléliser éventuellement le rendu des pixels, pas chaque transition de compteur. |
+| VideoUla — Acorn Video ULA ; référence exacte à préciser selon modèle | Intérêt éventuel pour le rendu groupé | Palette et sérialisation dépendent des écritures CPU et du CRTC ; des snapshots de ligne sont nécessaires. Aucun bénéfice de worker isolé démontré. |
+| TeletextSaa5050 — Philips SAA5050 | Pas de worker par caractère | Travail court lié au rendu ; intégrer un éventuel lot télétexte au worker vidéo plutôt que créer un worker SAA5050 dédié. |
+| SN76489A — Texas Instruments | Aucun intérêt identifié comme worker seul | Peu de générateurs et mises à jour courtes ; l’intégrer à un lot audio avec d’autres traitements plutôt qu’un thread par PSG. |
+| Via6522 — MOS Technology 6522, système et port utilisateur selon configuration | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Acia6850 — Motorola MC6850, selon équipement du modèle | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| BbcSerialUla — Acorn Serial ULA, selon équipement du modèle | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| Adc7002 — NEC µPD7002, selon interface analogique | Aucun intérêt isolé identifié | Ports, signaux ou commandes courtes dans le montage actuel ; conserver leur traitement par événement. Une fréquence d’appel élevée ne prouve pas une charge indépendante lourde. |
+| WD1770 — Western Digital, interface disquette | Pas de worker dédié aux petits événements | Registres, DRQ, IRQ et séquencement restent liés aux accès bus ; regrouper d’éventuels gros traitements ou lectures de médias sans réveil par octet. Gain du contrôleur seul non établi. |
+| Eeprom128 — EEPROM I²C de 128 octets ; référence et fabricant non confirmés | Aucun intérêt isolé identifié | Stockage et petits protocoles de registres ; un thread par mémoire ajouterait des échanges sans calcul indépendant. |
+
 ## Sources du montage
 
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/BbcMaster.Compact.Board.cs`

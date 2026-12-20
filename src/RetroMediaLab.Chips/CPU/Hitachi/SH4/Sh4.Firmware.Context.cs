@@ -6,9 +6,8 @@ public readonly struct Sh4FirmwareContext
 {
     private readonly Sh4Context _context;
 
-    private Sh4FirmwareContext(Sh4Context context) => _context = context;
+    internal Sh4FirmwareContext(Sh4Context context) => _context = context;
 
-    public static Sh4FirmwareContext Active => new(Sh4Context.Active);
 
     public Sh4FirmwareMemory AddressSpace => new(_context.AddressSpace);
 

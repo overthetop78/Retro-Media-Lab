@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Runtime.InteropServices;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -22,10 +23,10 @@ public sealed class DreamcastMemoryMappingTests
         const uint aramSize = 2 * 1024 * 1024;
         const uint mirror = 0x0CFFFFFC;
         const uint contiguous = 0x0C001000;
-        var platform = Sh4DreamcastRuntime.Platform;
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
         var previous = (platform.RamSize, platform.RamMask, platform.VramSize, platform.VramMask,
             platform.AramSize, platform.AramMask);
-        var memory = Sh4DreamcastRuntime.AddressSpace;
+        var memory = DreamcastBoard.Instance.Sh4.Runtime.AddressSpace;
         using var mapping = new MappingScope();
         var map = mapping.Map;
         try
@@ -176,10 +177,10 @@ public sealed class DreamcastMemoryMappingTests
         const uint vramSize = 8 * 1024 * 1024;
         const uint aramSize = 2 * 1024 * 1024;
         const uint burst = 32;
-        var platform = Sh4DreamcastRuntime.Platform;
+        var platform = DreamcastBoard.Instance.Sh4.Runtime.Platform;
         var previous = (platform.RamSize, platform.RamMask, platform.VramSize, platform.VramMask,
             platform.AramSize, platform.AramMask);
-        var memory = Sh4DreamcastRuntime.AddressSpace;
+        var memory = DreamcastBoard.Instance.Sh4.Runtime.AddressSpace;
         using var mapping = new MappingScope();
         var map = mapping.Map;
         try
@@ -237,17 +238,17 @@ public sealed class DreamcastMemoryMappingTests
 
     private sealed class MappingScope : IDisposable
     {
-        private readonly ISh4MemoryMap _previous = Sh4DreamcastRuntime.AddressSpace.ExternalMemoryMap;
+        private readonly ISh4MemoryMap _previous = DreamcastBoard.Instance.Sh4.Runtime.AddressSpace.ExternalMemoryMap;
         private readonly HollyChip _holly;
-        internal DreamcastMemoryMap Map { get; } = new(new NaomiSerialIds());
+        internal DreamcastMemoryMap Map { get; } = new(DreamcastBoard.Instance.Sh4, new NaomiSerialIds(), DreamcastBoard.Instance.AicaChip);
         internal MappingScope()
         {
-            _holly = new(new DreamcastHollyHost(() => { }), new DreamcastHollyGpu(), MapleMachine.Bus);
+            _holly = new(new DreamcastHollyHost(DreamcastBoard.Instance.Sh4, DreamcastBoard.Instance.AicaChip, () => { }), new DreamcastHollyGpu(), MapleMachine.Bus);
             bool connected = false;
             try
             {
                 Map.BindHolly(_holly);
-                Sh4Machine.BindMemoryMap(Map);
+                DreamcastBoard.Instance.Sh4.BindMemoryMap(Map);
                 connected = true;
             }
             finally { if (!connected) _holly.Dispose(); }
@@ -255,7 +256,7 @@ public sealed class DreamcastMemoryMappingTests
         public void Dispose()
         {
             try { _holly.Dispose(); }
-            finally { Sh4DreamcastRuntime.AddressSpace.ExternalMemoryMap = _previous; }
+            finally { DreamcastBoard.Instance.Sh4.Runtime.AddressSpace.ExternalMemoryMap = _previous; }
         }
     }
 }

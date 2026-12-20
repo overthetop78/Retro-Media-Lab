@@ -42,6 +42,9 @@ internal sealed partial class Mega32X
     }
     private sealed class Sh2Bus(Mega32X owner, int cpu) : ISh2Bus, ISh2NativeIdleBus
     {
+        private CpuTransaction EnterMemory(uint address)
+            => address < 0x4000 || address is >= 0x02000000 and < 0x04000000
+                ? default : owner.EnterCpuTransaction(cpu);
         public bool TryGetNativeIdleClocks(uint firstAddress, int words, out int clocks)
         {
             clocks = 0;
@@ -50,10 +53,15 @@ internal sealed partial class Mega32X
             clocks = words + 1 + words * wait; return true;
         }
         public long CodeVersion(uint address) => address < 0x4000 || address is >= 0x02000000 and < 0x04000000 ? 0
-            : address is >= 0x06000000 and < 0x06040000 ? owner._sdramVersions[(address & 0x3ffff) >> 4] : -1;
+            : address is >= 0x06000000 and < 0x06040000 ? System.Threading.Volatile.Read(ref owner._sdramVersions[(address & 0x3ffff) >> 4]) : -1;
         public ulong CodeEpoch(uint address) => address < 0x4000 || address is >= 0x02000000 and < 0x04000000 ? 1
-            : address is >= 0x06000000 and < 0x06040000 ? owner._sdramEpoch + 1 : 0;
+            : address is >= 0x06000000 and < 0x06040000 ? System.Threading.Volatile.Read(ref owner._sdramEpoch) + 1 : 0;
         public void MarkCode(uint address, int length)
+        {
+            if (!owner._useCpuOwnerWorkers) { MarkCodeCore(address, length); return; }
+            lock (owner._cpuTransactionGate) MarkCodeCore(address, length);
+        }
+        private void MarkCodeCore(uint address, int length)
         {
             address &= 0x1fffffff;
             if (length <= 0 || address is < 0x06000000 or >= 0x06040000) return;
@@ -64,23 +72,29 @@ internal sealed partial class Mega32X
             for (int word = first; word <= last; word++)
                 owner._sdramCodeWords[word >> 5] |= 1u << (word & 31);
         }
-        public ulong NextEventCycle => owner.PwmDeadlineSh2;
+        public ulong NextEventCycle => owner.CpuEventDeadline(cpu);
         public void AdvanceCycles(int cycles)
         {
+            if (owner._parallelCpuSlice) { owner.AdvanceParallelCpuBus(cpu); return; }
             long edge = owner.Pwm.NextEventTime;
             if (edge == long.MaxValue) return;
-            long localTime = checked((long)owner._cpuOriginMaster * 3 + (long)owner._cpus[cpu]!.Cpu.Cycles * 7 - (long)owner._epoch * 3);
+            long localTime = checked((long)owner._cpuOriginMaster * 3 + (long)owner._cpus[cpu]!.Cycles * 7 - (long)owner._epoch * 3);
             if (localTime < edge) return;
             owner.SynchronizeOther(cpu);
-            ulong common = Math.Min(owner.Master.Cpu.Cycles, owner.Slave.Cpu.Cycles);
+            ulong common = Math.Min(owner.Master.Cycles, owner.Slave.Cycles);
             long time = checked((long)owner._cpuOriginMaster * 3 + (long)common * 7 - (long)owner._epoch * 3);
             if (time >= 0) owner.Pwm.UpdateAtMasterClockThirds(time);
         }
-        public bool IsTimedAccess(uint address) => !(address < 0x4000
+        public bool IsTimedAccess(uint address) => owner._useCpuOwnerWorkers &&
+            !(address < 0x4000 || address is >= 0x02000000 and < 0x04000000) || !(address < 0x4000
             || address is >= 0x02000000 and < 0x06040000);
         public int MaximumWaitStates => 6;
         public int WaitStates(uint address, bool write) => address switch { >= 0x02000000 and < 0x04000000 => 6, >= 0x04000000 and < 0x06000000 => write ? 0 : 4, >= 0x06000000 and < 0x06040000 => write ? 0 : 2, _ => 0 };
-        public byte Read8(uint address) => Read8Core(address, true);
+        public byte Read8(uint address)
+        {
+            using var transaction = EnterMemory(address);
+            return Read8Core(address, true);
+        }
         private byte Read8Core(uint address, bool poll)
         {
             if (address < 0x4000) { var rom = cpu == 0 ? owner._masterRom : owner._slaveRom; return rom[address % (uint)rom.Length]; }
@@ -89,11 +103,18 @@ internal sealed partial class Mega32X
             if (address is >= 0x06000000 and < 0x06040000) return owner._sdram[address & 0x3ffff];
             return (byte)(Read16Core(address & ~1u, poll) >> ((1 - (int)(address & 1)) * 8));
         }
-        public ushort Fetch16(uint address) => Read16Core(address, false);
+        public ushort Fetch16(uint address)
+        {
+            using var transaction = EnterMemory(address);
+            return Read16Core(address, false);
+        }
         public bool TryMapFetch(uint address, out ReadOnlyMemory<byte> memory, out uint start, out int waitStates)
         {
             if (address is >= 0x06000000 and < 0x06040000)
-            { memory = owner._sdram; start = 0x06000000; waitStates = 2; return true; }
+            {
+                if (owner._useCpuOwnerWorkers) { memory = default; start = 0; waitStates = 0; return false; }
+                memory = owner._sdram; start = 0x06000000; waitStates = 2; return true;
+            }
             if (address < 0x4000)
             {
                 byte[] rom = cpu == 0 ? owner._masterRom : owner._slaveRom;
@@ -105,14 +126,31 @@ internal sealed partial class Mega32X
         }
         public uint Fetch32(uint address)
         {
+            using var transaction = EnterMemory(address);
             if (address is >= 0x06000000 and < 0x06040000)
                 return BinaryPrimitives.ReadUInt32BigEndian(owner._sdram.AsSpan((int)(address & 0x3fffc), 4));
             return (uint)Read16Core(address, false) << 16 | Read16Core(address + 2, false);
         }
-        public ushort Read16(uint address) => Read16Core(address, true);
-        public byte ReadDma8(uint address) => Read8Core(address, false);
-        public ushort ReadDma16(uint address) => Read16Core(address, false);
-        public uint ReadDma32(uint address) => Read32Core(address, false);
+        public ushort Read16(uint address)
+        {
+            using var transaction = EnterMemory(address);
+            return Read16Core(address, true);
+        }
+        public byte ReadDma8(uint address)
+        {
+            using var transaction = EnterMemory(address);
+            return Read8Core(address, false);
+        }
+        public ushort ReadDma16(uint address)
+        {
+            using var transaction = EnterMemory(address);
+            return Read16Core(address, false);
+        }
+        public uint ReadDma32(uint address)
+        {
+            using var transaction = EnterMemory(address);
+            return Read32Core(address, false);
+        }
         private ushort Read16Core(uint address, bool poll)
         {
             if (address < 0x4000) { var rom = cpu == 0 ? owner._masterRom : owner._slaveRom; return BinaryPrimitives.ReadUInt16BigEndian(rom.AsSpan((int)(address % (uint)rom.Length & ~1u), 2)); }
@@ -136,7 +174,11 @@ internal sealed partial class Mega32X
             if (address is >= 0x4000 and < 0x02000000 || address >= 0x06040000) return 0;
             return (ushort)((Read8(address) << 8) | Read8(address + 1));
         }
-        public uint Read32(uint address) => Read32Core(address, true);
+        public uint Read32(uint address)
+        {
+            using var transaction = EnterMemory(address);
+            return Read32Core(address, true);
+        }
         private uint Read32Core(uint address, bool poll)
         {
             if (address is >= 0x06000000 and < 0x06040000)
@@ -148,6 +190,11 @@ internal sealed partial class Mega32X
             return poll && address is >= 0x4020 and <= 0x402b ? owner.PollRead(cpu, address, result, 9) : result;
         }
         public void Write8(uint address, byte value)
+        {
+            using var transaction = EnterMemory(address);
+            Write8Core(address, value);
+        }
+        private void Write8Core(uint address, byte value)
         {
             if (address is >= 0x06000000 and < 0x06040000)
             {
@@ -165,6 +212,11 @@ internal sealed partial class Mega32X
         }
         public void Write16(uint address, ushort value)
         {
+            using var transaction = EnterMemory(address);
+            Write16Core(address, value);
+        }
+        private void Write16Core(uint address, ushort value)
+        {
             owner.PollWrite(address);
             if (address is >= 0x4000 and <= 0x403f) owner.WriteRegisters((int)(address & 63), value, 0xffff, cpu);
             else if (address is >= 0x4100 and <= 0x410b) { if (owner.Video.Sh2Access) owner.Video.WriteRegister((int)address, value); }
@@ -180,7 +232,12 @@ internal sealed partial class Mega32X
                 BinaryPrimitives.WriteUInt16BigEndian(owner._sdram.AsSpan(offset, 2), value);
             }
         }
-        public void Write32(uint address, uint value) { Write16(address, (ushort)(value >> 16)); Write16(address + 2, (ushort)value); }
+        public void Write32(uint address, uint value)
+        {
+            using var transaction = EnterMemory(address);
+            Write16Core(address, (ushort)(value >> 16));
+            Write16Core(address + 2, (ushort)value);
+        }
     }
 }
 

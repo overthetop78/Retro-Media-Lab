@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-internal static unsafe partial class AicaDsp
+internal sealed unsafe partial class AicaDsp
 {
     internal static void DecodeInstruction(uint* instruction, out Instruction decoded)
     {

@@ -243,11 +243,27 @@ internal sealed unsafe class PvrGl
     private nint _VertexAttribPointer;
     private nint _Viewport;
 
+    private readonly PvrGlCache _commandCache = new();
+    internal static PvrGlCache CommandCache => Current._commandCache;
+
     private PvrGl(Func<string, nint> resolve) => _resolve = resolve;
 
-    internal static void Bind(Func<string, nint> resolve) => _current = new PvrGl(resolve);
+    internal static PvrGl Bind(Func<string, nint> resolve) => _current = new PvrGl(resolve);
 
-    internal static void Release() => _current = null;
+    internal static void Release(PvrGl? binding)
+    {
+        if (ReferenceEquals(_current, binding))
+        {
+            try
+            {
+                binding?._commandCache.Reset();
+            }
+            finally
+            {
+                _current = null;
+            }
+        }
+    }
 
     private static PvrGl Current =>
         _current ?? throw new InvalidOperationException("No PowerVR2 OpenGL context is bound to the current thread.");
@@ -271,7 +287,7 @@ internal sealed unsafe class PvrGl
         }
     }
 
-    internal static void Check() => PvrRuntime.Verify(GetError() == NoError);
+    internal static void Check(PvrGraphicsModule module) => module.Verify(GetError() == NoError);
 
     internal static void ActiveTexture(uint texture)
     {
@@ -753,10 +769,10 @@ internal sealed unsafe class PvrGl
 
     internal static void FinishCapture() => ((delegate* unmanaged<void>)Current._Finish)();
 
-    internal static bool SupportsPackReadback()
+    internal static bool SupportsPackReadback(PvrGlGraphicsContext context)
     {
         var api = Current;
-        return !PvrGles.Gl.IsGles && PvrGles.Gl.Major >= 3 && SupportsCaptureFence()
+        return !context.IsGles() && context.GetMajorVersion() >= 3 && SupportsCaptureFence()
             && api.Lookup(ref api._ClientWaitSync, "glClientWaitSync") != 0
             && api.Lookup(ref api._MapBufferRange, "glMapBufferRange") != 0
             && api.Lookup(ref api._UnmapBuffer, "glUnmapBuffer") != 0;

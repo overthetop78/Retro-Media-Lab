@@ -2,6 +2,7 @@ using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using System;
 using Silk.NET.Vulkan;
 using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PowerVr2Ta;
+using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrTaVertexParser;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Vulkan;
 
@@ -82,7 +83,7 @@ internal unsafe partial class PvrVulkanPipelineManager
                 : ColorComponentFlags.RBit | ColorComponentFlags.GBit | ColorComponentFlags.BBit | ColorComponentFlags.ABit
         };
         CullModeFlags culling = cullMode == 3 ? CullModeFlags.BackBit : cullMode == 2 ? CullModeFlags.FrontBit : 0;
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !GetContext().Module.IsGeometryEnabled && GetContext().Module.NativeDepthInterpolation;
         ShaderModule vertex = ShaderManager!.GetModVolVertexShader(new(naomi2, divPosZ));
         ShaderModule fragment = ShaderManager.GetModVolShader(divPosZ);
         _modVolPipelines[Hash(mode, cullMode, naomi2)] =
@@ -113,7 +114,7 @@ internal unsafe partial class PvrVulkanPipelineManager
             ColorWriteMask = 0
         };
         CullModeFlags culling = cullMode == 3 ? CullModeFlags.BackBit : cullMode == 2 ? CullModeFlags.FrontBit : 0;
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !GetContext().Module.IsGeometryEnabled && GetContext().Module.NativeDepthInterpolation;
         ShaderModule vertex = ShaderManager!.GetModVolVertexShader(new(naomi2, divPosZ));
         ShaderModule fragment = ShaderManager.GetModVolShader(divPosZ);
         _depthPassPipelines[Hash(cullMode, naomi2)] = CreateGraphicsPipeline(MainBindings, GetMainVertexInputStateCreateInfo(false, false),
@@ -127,7 +128,7 @@ internal unsafe partial class PvrVulkanPipelineManager
 
         PrimitiveTopology topology;
         bool restart = false;
-        if (sortTriangles && !HollyChip.GraphicsPerStripSorting)
+        if (sortTriangles && !GetContext().Module.PerStripSorting)
             topology = PrimitiveTopology.TriangleList;
         else
         {
@@ -195,16 +196,16 @@ internal unsafe partial class PvrVulkanPipelineManager
         PipelineColorBlendAttachmentState blend = new()
         {
             BlendEnable = true,
-            SrcColorBlendFactor = PvrVulkanUtilities.GetBlendFactor(src, true),
-            DstColorBlendFactor = PvrVulkanUtilities.GetBlendFactor(dst, false),
+            SrcColorBlendFactor = PvrVulkanUtilities.GetBlendFactor(GetContext().Module, src, true),
+            DstColorBlendFactor = PvrVulkanUtilities.GetBlendFactor(GetContext().Module, dst, false),
             ColorBlendOp = BlendOp.Add,
-            SrcAlphaBlendFactor = PvrVulkanUtilities.GetBlendFactor(src, true),
-            DstAlphaBlendFactor = PvrVulkanUtilities.GetBlendFactor(dst, false),
+            SrcAlphaBlendFactor = PvrVulkanUtilities.GetBlendFactor(GetContext().Module, src, true),
+            DstAlphaBlendFactor = PvrVulkanUtilities.GetBlendFactor(GetContext().Module, dst, false),
             AlphaBlendOp = BlendOp.Add,
             ColorWriteMask = ColorComponentFlags.RBit | ColorComponentFlags.GBit | ColorComponentFlags.BBit | ColorComponentFlags.ABit
         };
 
-        bool divPosZ = !HollyChip.GraphicsIsNaomi2 && HollyChip.GraphicsNativeDepthInterpolation;
+        bool divPosZ = !GetContext().Module.IsGeometryEnabled && GetContext().Module.NativeDepthInterpolation;
         ShaderModule vertex = ShaderManager!.GetVertexShader(new(poly.Pcw.Gouraud == 1, naomi2, divPosZ, naomi2 && poly.Pcw.Texture == 1));
         PvrVulkanFragmentShaderParams parameters = new()
         {
@@ -212,7 +213,7 @@ internal unsafe partial class PvrVulkanPipelineManager
             Bumpmap = poly.Tcw.PixelFmt == (uint)PixelFormat.PixelBumpMap,
             Clamping = poly.Tsp.ColorClamp != 0,
             InsideClipTest = (poly.TileClip >> 28) == 3,
-            Fog = HollyChip.GraphicsFog ? (int)poly.Tsp.FogCtrl : 2,
+            Fog = GetContext().Module.Fog ? (int)poly.Tsp.FogCtrl : 2,
             Gouraud = poly.Pcw.Gouraud != 0,
             IgnoreTexAlpha = poly.Tsp.IgnoreTexA != 0 || poly.Tcw.PixelFmt == (uint)PixelFormat.Pixel565,
             Offset = poly.Pcw.Offset != 0,

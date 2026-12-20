@@ -6,7 +6,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed unsafe partial class Sh4AddressSpace
 {
-    private static nuint GetBlockMapping(uint address, out uint contiguousBytes)
+    private nuint GetBlockMapping(uint address, out uint contiguousBytes)
     {
         nuint mapping = MemoryInformation[address >> 24];
         nuint pointer = mapping & ~(nuint)HandlerMax;

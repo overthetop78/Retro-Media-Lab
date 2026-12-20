@@ -68,8 +68,8 @@ internal sealed partial class MegaDriveMachine : ISegaMachine, ICpuZ80Bus, IVdpB
             if (_cdComponent is null)
             {
                 _cdComponent = new(this,_addresses,_pcmAudio,_cdAudio,_openFile,_cancellation,config.CdMceRevision ?? throw new InvalidOperationException(),config.CdDataControllerProfile);
-                _cdComponent.Cpu.UseDynamicBlocks = _useDynamicCpuBlocks;
-                _cdComponent.UseNative68000Blocks = _useNative68000Blocks;
+                _cdComponent.ConfigureSubCpuExecution(
+                    _useDynamicCpuBlocks, _useNative68000Blocks, config.UseMegaCdSubCpuThread);
             }
             return _cdComponent;
         }

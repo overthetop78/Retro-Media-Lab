@@ -18,14 +18,11 @@ internal static unsafe partial class PvrGles
     internal const uint VertexUv1Array = 6;
     internal const uint VertexNormArray = 7;
 
-    internal static readonly PvrGlContext Gl = new();
-    internal static readonly PvrGlShaderUniforms ShaderUniforms = new();
-    internal static readonly PvrGlTextureCache TexCache = new();
 
-    internal static void Check()
+    internal static void Check(PvrGraphicsModule module)
     {
-        if (HollyChip.GraphicsOpenGlChecks)
-            PvrRuntime.Verify(PvrGl.GetError() == PvrGl.NoError);
+        if (module.OpenGlChecks)
+            module.Verify(PvrGl.GetError() == PvrGl.NoError);
     }
 }
 
@@ -129,11 +126,12 @@ internal sealed unsafe partial class PvrGlFramebuffer : IDisposable
 
 internal abstract unsafe class PvrGlVertexArray
 {
-    internal void Bind(PvrGlBuffer buffer, PvrGlBuffer? indexBuffer = null)
+    internal void Bind(PvrGlGraphicsContext context, PvrGlBuffer buffer, PvrGlBuffer? indexBuffer = null)
     {
         if (_vertexArray == 0)
         {
-            if (PvrGles.Gl.Major >= 3)
+            _hasVertexArraySupport = context.GetMajorVersion() >= 3;
+            if (_hasVertexArraySupport)
             {
                 fixed (uint* vao = &_vertexArray)
                     PvrGl.GenVertexArrays(1, vao);
@@ -144,7 +142,7 @@ internal abstract unsafe class PvrGlVertexArray
                 indexBuffer.Bind();
             else
                 PvrGl.BindBuffer(PvrGl.ElementArrayBuffer, 0);
-            DefineVtxAttribs();
+            DefineVtxAttribs(context);
         }
         else
         {
@@ -157,24 +155,29 @@ internal abstract unsafe class PvrGlVertexArray
         }
     }
 
-    internal static void Unbind() => BindVertexArray(0);
+    internal static void Unbind(PvrGlGraphicsContext context)
+    {
+        if (context.GetMajorVersion() >= 3)
+            PvrGl.BindVertexArray(0);
+    }
 
     internal void Term()
     {
-        if (PvrGles.Gl.Major >= 3)
+        if (_hasVertexArraySupport)
             fixed (uint* vao = &_vertexArray)
                 PvrGl.DeleteVertexArrays(1, vao);
         _vertexArray = 0;
     }
 
-    protected abstract void DefineVtxAttribs();
+    protected abstract void DefineVtxAttribs(PvrGlGraphicsContext graphicsContext);
 
-    private static void BindVertexArray(uint vao)
+    private void BindVertexArray(uint vao)
     {
-        if (PvrGles.Gl.Major >= 3)
+        if (_hasVertexArraySupport)
             PvrGl.BindVertexArray(vao);
     }
 
+    private bool _hasVertexArraySupport;
     private uint _vertexArray;
 }
 
@@ -238,17 +241,6 @@ internal sealed class PvrGlContext
 
     internal struct VideoRouting { internal PvrGlFramebuffer? Framebuffer; }
 
-    internal ModifierVolumeShader ModvolShader;
-    internal Naomi2ModifierVolumeShader N2ModvolShader;
-    internal readonly Dictionary<uint, PvrGlPipelineShader> Shaders = [];
-    internal readonly VertexBuffers Vbo = new();
-    internal RenderToTexture Rtt;
-    internal OutputFramebuffer Ofbo;
-    internal DreamcastFramebuffer Dcfb;
-    internal FramebufferScaling FbScaling;
-    internal SecondOutputFramebuffer Ofbo2;
-    internal VideoRouting Routing;
-    internal PvrGlQuadDrawer? QuadDrawer;
     internal string Version = null!;
     internal string GlslVersionHeader = null!;
     internal int Major;
@@ -266,8 +258,6 @@ internal sealed class PvrGlContext
     internal bool PrimRestartSupported;
     internal bool PrimRestartFixedSupported;
     internal bool BogusBlitFramebuffer;
-    internal RenderContext? RendContext;
-    internal readonly PvrTransformMatrix Matrices = new();
 
     internal int GetIndexSize() => IndexType == PvrGl.UnsignedInt ? sizeof(uint) : sizeof(ushort);
 }
@@ -329,12 +319,27 @@ internal sealed unsafe class PvrGlShaderUniforms
 
 internal sealed unsafe partial class PvrGlTextureCacheData : PvrBaseTextureCacheData
 {
-    internal PvrGlTextureCacheData(TSP tsp, TCW tcw, int area) : base(tsp, tcw, area)
+    private readonly PvrGlTextureCache _cache;
+
+    internal PvrGlTextureCacheData(PvrGlTextureCache cache, TSP tsp, TCW tcw, int area) : base(cache.Context.TexturePalette, cache.Context.Module, tsp, tcw, area)
     {
+        ArgumentNullException.ThrowIfNull(cache);
+        _cache = cache;
+        PvrGlGraphicsContext context = cache.Context;
+        int major = context.GetMajorVersion();
+        bool immutableStorage = major > 4 || (major == 4 && context.GetMinorVersion() >= 2)
+            || (context.IsGles() && major >= 3);
+        _uploadToGpu = immutableStorage
+            ? static (texture, width, height, buffer, mipmapped, mipmapsIncluded) =>
+                texture.UploadToGpuGl4(width, height, buffer, mipmapped, mipmapsIncluded)
+            : static (texture, width, height, buffer, mipmapped, mipmapsIncluded) =>
+                texture.UploadToGpuGl2(width, height, buffer, mipmapped, mipmapsIncluded);
     }
 
     internal PvrGlTextureCacheData(PvrGlTextureCacheData other) : base(other)
     {
+        _cache = other._cache;
+        _uploadToGpu = other._uploadToGpu;
         (TextureId, other.TextureId) = (other.TextureId, TextureId);
         (Storage, other.Storage) = (other.Storage, Storage);
     }
@@ -346,21 +351,29 @@ internal sealed unsafe partial class PvrGlTextureCacheData : PvrBaseTextureCache
 
     private delegate void UploadFlavor(PvrGlTextureCacheData texture, int width, int height,
         byte* buffer, bool mipmapped, bool mipmapsIncluded);
-    private static UploadFlavor? _uploadToGpu;
+    private readonly UploadFlavor _uploadToGpu;
 }
 
 internal sealed unsafe class PvrGlTextureCache : PvrBaseTextureCache<PvrGlTextureCacheData>
 {
+    internal PvrGlGraphicsContext Context { get; }
+
+    internal PvrGlTextureCache(PvrGlGraphicsContext context) : base(context.Module)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Context = context;
+    }
+
     private readonly List<uint> _texturesToDelete = [];
 
-    protected override PvrGlTextureCacheData CreateTexture(TSP tsp, TCW tcw, int area) => new(tsp, tcw, area);
+    protected override PvrGlTextureCacheData CreateTexture(TSP tsp, TCW tcw, int area) => new(this, tsp, tcw, area);
 
     internal void Cleanup()
     {
         if (_texturesToDelete.Count != 0)
         {
             fixed (uint* ids = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_texturesToDelete))
-                PvrGlCache.Instance.DeleteTextures(_texturesToDelete.Count, ids);
+                PvrGl.CommandCache.DeleteTextures(_texturesToDelete.Count, ids);
             _texturesToDelete.Clear();
         }
         CollectCleanup();
@@ -371,6 +384,16 @@ internal sealed unsafe class PvrGlTextureCache : PvrBaseTextureCache<PvrGlTextur
 
 internal unsafe partial class PvrOpenGlRenderer : PvrRenderBackend
 {
+    internal override PvrTexturePalette TexturePalette => HostContext.TexturePalette;
+
+    protected readonly PvrGlGraphicsContext HostContext;
+
+    internal PvrOpenGlRenderer(PvrGlGraphicsContext context) : base(context.Module, context.DisplaySettings)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        HostContext = context;
+    }
+
     internal override bool RenderLastFrame()
     {
         if (ClearLastFrame)
@@ -390,7 +413,7 @@ internal unsafe partial class PvrOpenGlRenderer : PvrRenderBackend
     {
         if (!FrameRendered || ClearLastFrame)
             return false;
-        PvrGlGraphicsContext.Instance.ImGuiDriver.SetFrameRendered();
+        HostContext.ImGuiDriver.SetFrameRendered();
         FrameRendered = false;
         return true;
     }
@@ -398,15 +421,15 @@ internal unsafe partial class PvrOpenGlRenderer : PvrRenderBackend
     protected virtual uint GetFogTextureSlot() => PvrGl.Texture1;
     protected virtual uint GetPaletteTextureSlot() => PvrGl.Texture2;
 
-    protected static void SaveCurrentFramebuffer()
+    protected void SaveCurrentFramebuffer()
     {
-        PvrGles.Gl.Ofbo.OriginalFbo = 0;
-        fixed (uint* original = &PvrGles.Gl.Ofbo.OriginalFbo)
+        HostContext.OutputFramebuffer.OriginalFbo = 0;
+        fixed (uint* original = &HostContext.OutputFramebuffer.OriginalFbo)
             PvrGl.GetIntegerv(PvrGl.FramebufferBinding, (int*)original);
     }
 
-    protected static void RestoreCurrentFramebuffer() =>
-        PvrGl.BindFramebuffer(PvrGl.Framebuffer, PvrGles.Gl.Ofbo.OriginalFbo);
+    protected void RestoreCurrentFramebuffer() =>
+        PvrGl.BindFramebuffer(PvrGl.Framebuffer, HostContext.OutputFramebuffer.OriginalFbo);
 
     protected bool FrameRendered;
     protected int Width = 640;
@@ -417,9 +440,9 @@ internal class PvrOpenGlSource
 {
     private readonly PvrShaderSource _source;
 
-    internal PvrOpenGlSource() : this(PvrGles.Gl.GlslVersionHeader)
+    internal PvrOpenGlSource(string header, string target) : this(header)
     {
-        AddConstant("TARGET_GL", PvrGles.Gl.Version);
+        AddConstant("TARGET_GL", target);
         AddSource(PvrGles.ShaderCompatSource);
     }
 

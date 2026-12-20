@@ -1,12 +1,12 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
-    public readonly partial struct CpuBus
+    internal readonly partial struct CpuBus
     {
         public bool TryGetNativeIdleClocks(uint firstAddress, int words, out int clocks)
         {
@@ -45,7 +45,7 @@ public sealed partial class Sh7095
         {
             if (address >= 0x40000000u) return (address >> 29) != 6;
             if (owner._physicalBus is not null && (address & 0x1fffffffu) < 0x08000000u) return true;
-            bool timed = owner._external.IsTimedAccess(address & C.PhysicalAddressMask);
+            bool timed = owner._external.IsTimedAccess(address & Sh7095Constants.PhysicalAddressMask);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
             return timed;
         }

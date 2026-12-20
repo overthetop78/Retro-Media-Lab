@@ -3830,4 +3830,6 @@
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.mame (ym2612)"><value>MAME (YM2612)</value></data>
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.nuked (ym2612)"><value>Nu()YM2612)</value></data>
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.nuked (ym3438)"><value>Nu()YM3438)</value></data>
+  <data name="Emulation.Option.segaemu.CpuMultithreading"><value>Exécuter les processeurs en parallèle</value></data>
+  <data name="Emulation.Option.segaemu.MegaCdSubCpuThread"><value>Exécuter le processeur secondaire sur un thread distinct</value></data>
 </root>

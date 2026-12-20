@@ -1,29 +1,29 @@
 using System.Numerics;
-using JitApi = RetroMediaLab.Chips.Common.Dynarec.Jit;
-using Arm7JitConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7JitConstants;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
+using Arm7DiCompilationConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7DiCompilationConstants;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
-internal static unsafe partial class Arm7Di
+internal sealed unsafe partial class Arm7Di
 {
     private sealed partial class PortableInstructionEmitter
     {
-        private readonly record struct Shifted(JitApi.Value Value, JitApi.Value Carry);
-        private Shifted ShiftImmediate(JitApi.Value operand, int type, int count, JitApi.Value oldCarry)
+        private readonly record struct Shifted(Dynarec.Value Value, Dynarec.Value Carry);
+        private Shifted ShiftImmediate(Dynarec.Value operand, int type, int count, Dynarec.Value oldCarry)
         {
             if (count == 0)
             {
-                JitApi.Value sign = NonZero(And(operand, Arm7JitConstants.Negative));
+                Dynarec.Value sign = NonZero(And(operand, Arm7DiCompilationConstants.Negative));
                 return type switch
                 {
                     0 => new(operand, oldCarry),
                     1 => new(U(0), sign),
-                    2 => new(_b.Choose(sign, U(uint.MaxValue), U(0)), sign),
+                    2 => new(Choose(sign, U(uint.MaxValue), U(0)), sign),
                     _ => new(Or(ShiftRight(operand, U(1)), ShiftLeft(oldCarry, U(31))), And(operand, 1))
                 };
             }
-            JitApi.Value carry = And(ShiftRight(operand, U((uint)(type == 0 ? 32 - count : count - 1))), 1);
-            JitApi.Value result = type switch
+            Dynarec.Value carry = And(ShiftRight(operand, U((uint)(type == 0 ? 32 - count : count - 1))), 1);
+            Dynarec.Value result = type switch
             {
                 0 => ShiftLeft(operand, U((uint)count)),
                 1 => ShiftRight(operand, U((uint)count)),
@@ -32,36 +32,36 @@ internal static unsafe partial class Arm7Di
             };
             return new(result, carry);
         }
-        private Shifted ShiftRegister(JitApi.Value operand, int type, JitApi.Value inputCount, JitApi.Value oldCarry)
+        private Shifted ShiftRegister(Dynarec.Value operand, int type, Dynarec.Value inputCount, Dynarec.Value oldCarry)
         {
-            JitApi.Value count = And(inputCount, byte.MaxValue);
-            JitApi.Value zero = Equal(count, 0);
-            JitApi.Value small = Binary(JitApi.IrOp.LessUnsigned, count, U(32));
-            JitApi.Value sign = NonZero(And(operand, Arm7JitConstants.Negative));
-            JitApi.Value ordinary = type switch
+            Dynarec.Value count = And(inputCount, byte.MaxValue);
+            Dynarec.Value zero = Equal(count, 0);
+            Dynarec.Value small = Binary(Dynarec.IrOp.LessUnsigned, count, U(32));
+            Dynarec.Value sign = NonZero(And(operand, Arm7DiCompilationConstants.Negative));
+            Dynarec.Value ordinary = type switch
             {
                 0 => ShiftLeft(operand, count),
                 1 => ShiftRight(operand, count),
                 2 => ShiftArithmetic(operand, count),
                 _ => RotateRight(operand, count)
             };
-            JitApi.Value ordinaryCarry = And(ShiftRight(operand,
+            Dynarec.Value ordinaryCarry = And(ShiftRight(operand,
                 type == 0 ? Sub(U(32), count) : Sub(count, U(1))), 1);
-            JitApi.Value large = type switch
+            Dynarec.Value large = type switch
             {
                 0 or 1 => U(0),
-                2 => _b.Choose(sign, U(uint.MaxValue), U(0)),
+                2 => Choose(sign, U(uint.MaxValue), U(0)),
                 _ => ordinary
             };
-            JitApi.Value largeCarry = type switch
+            Dynarec.Value largeCarry = type switch
             {
-                0 => Binary(JitApi.IrOp.And, Equal(count, 32), And(operand, 1)),
-                1 => Binary(JitApi.IrOp.And, Equal(count, 32), sign),
+                0 => Binary(Dynarec.IrOp.And, Equal(count, 32), And(operand, 1)),
+                1 => Binary(Dynarec.IrOp.And, Equal(count, 32), sign),
                 2 => sign,
-                _ => NonZero(And(ordinary, Arm7JitConstants.Negative))
+                _ => NonZero(And(ordinary, Arm7DiCompilationConstants.Negative))
             };
-            return new(_b.Choose(zero, operand, _b.Choose(small, ordinary, large)),
-                _b.Choose(zero, oldCarry, _b.Choose(small, ordinaryCarry, largeCarry)));
+            return new(Choose(zero, operand, Choose(small, ordinary, large)),
+                Choose(zero, oldCarry, Choose(small, ordinaryCarry, largeCarry)));
         }
         private Shifted ImmediateOperand()
         {

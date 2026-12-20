@@ -21,7 +21,10 @@ internal sealed partial class Sh4TimerRegisters() : RegisterBank(12);
 
 internal sealed partial class Sh4SerialCommunicationRegisters() : RegisterBank(8);
 
-internal sealed partial class Sh4SerialFifoRegisters() : RegisterBank(10);
+internal sealed partial class Sh4SerialFifoRegisters(Sh4AddressSpace memory) : RegisterBank(10)
+{
+    private readonly Sh4AddressSpace _memory = memory;
+}
 
 internal sealed partial class Sh4SerialFifoPort : Sh4SerialPort
 {

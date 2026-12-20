@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 using System.Buffers.Binary;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
@@ -7,15 +7,15 @@ public sealed partial class Sh7095
 {
     public void LoadContext(ReadOnlySpan<byte> data)
     {
-        if (!CanLoadContext(data) || data[C.ClockStateOffset] != (byte)_clockMode
-            || (data[C.PhysicalBusOffset + 77] != 0) != (_physicalBus is not null)) throw new ArgumentException(nameof(data));
+        if (!CanLoadContext(data) || data[Sh7095Constants.ClockStateOffset] != (byte)_clockMode
+            || (data[Sh7095Constants.PhysicalBusOffset + 77] != 0) != (_physicalBus is not null)) throw new ArgumentException(nameof(data));
         _signalGeneration++;
         _fallingClockEdge = false;
         _watchdogResetGeneration = 0; _watchdogCpuResetDue = false;
         ResetCodeTracking();
         Array.Clear(_codeVersions);
         _fetchMapVersion++;
-        RequestCpuRestore(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.ContextSize)); int offset = 140;
+        RequestCpuRestore(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Common.Sh2<CpuBus>.ContextSize)); int offset = 140;
         data.Slice(offset, _io.Length).CopyTo(_io); offset += _io.Length;
         RefreshUbcEnabled();
         data.Slice(offset, _cache.Length).CopyTo(_cache); offset += _cache.Length;
@@ -28,32 +28,32 @@ public sealed partial class Sh7095
         Ticks = BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]); _serialReady = BinaryPrimitives.ReadUInt64LittleEndian(data[(offset + 8)..]); _peripheralTicks = Ticks;
         LoadPhysicalBusState(data);
         LoadDmaState(data);
-        _divisionCompletesAt = BinaryPrimitives.ReadUInt64LittleEndian(data[C.DivisionStateOffset..]);
-        _divisionQuotient = BinaryPrimitives.ReadUInt32LittleEndian(data[(C.DivisionStateOffset + 8)..]);
-        _divisionRemainder = BinaryPrimitives.ReadUInt32LittleEndian(data[(C.DivisionStateOffset + 12)..]);
-        _divisionOverflow = data[C.DivisionStateOffset + 16] != 0;
-        _ubcSequenceMatched = (data[C.UbcStateOffset] & 1) != 0; _ubcPending = (data[C.UbcStateOffset] & 2) != 0;
-        _ubcAfterInstruction = data[C.UbcAfterOffset];
-        _externalIrlInputs = data[C.ExternalIrlModeOffset] != 0; _resolvedExternalInterrupt = false;
-        _powerState = (Enums.Sh7095PowerState)data[C.PowerStateOffset];
-        _standbyWakeDeadline = BinaryPrimitives.ReadUInt64LittleEndian(data[C.StandbyWakeOffset..]);
-        _standbyNmiEligibleAt = BinaryPrimitives.ReadUInt64LittleEndian(data[C.StandbyNmiOffset..]);
-        _nextDmaChannel = data[C.DmaNextChannelOffset];
-        _nmiInput = data[C.NmiInputOffset] != 0;
-        _nmiPending = data[C.NmiPendingOffset] != 0;
-        _dmaStatusRead = data[C.DmaStatusReadOffset];
-        _refreshCompareRead = (data[C.RefreshCompareReadOffset] & 1) != 0;
-        _refreshPending = (data[C.RefreshCompareReadOffset] & 2) != 0;
-        _watchdogOverflowRead = (data[C.WatchdogOverflowReadOffset] & 1) != 0;
-        _watchdogResetRead = (data[C.WatchdogOverflowReadOffset] & 2) != 0;
-        byte pins = data[C.SignalPinsOffset];
+        _divisionCompletesAt = BinaryPrimitives.ReadUInt64LittleEndian(data[Sh7095Constants.DivisionStateOffset..]);
+        _divisionQuotient = BinaryPrimitives.ReadUInt32LittleEndian(data[(Sh7095Constants.DivisionStateOffset + 8)..]);
+        _divisionRemainder = BinaryPrimitives.ReadUInt32LittleEndian(data[(Sh7095Constants.DivisionStateOffset + 12)..]);
+        _divisionOverflow = data[Sh7095Constants.DivisionStateOffset + 16] != 0;
+        _ubcSequenceMatched = (data[Sh7095Constants.UbcStateOffset] & 1) != 0; _ubcPending = (data[Sh7095Constants.UbcStateOffset] & 2) != 0;
+        _ubcAfterInstruction = data[Sh7095Constants.UbcAfterOffset];
+        _externalIrlInputs = data[Sh7095Constants.ExternalIrlModeOffset] != 0; _resolvedExternalInterrupt = false;
+        _powerState = (Enums.Sh7095PowerState)data[Sh7095Constants.PowerStateOffset];
+        _standbyWakeDeadline = BinaryPrimitives.ReadUInt64LittleEndian(data[Sh7095Constants.StandbyWakeOffset..]);
+        _standbyNmiEligibleAt = BinaryPrimitives.ReadUInt64LittleEndian(data[Sh7095Constants.StandbyNmiOffset..]);
+        _nextDmaChannel = data[Sh7095Constants.DmaNextChannelOffset];
+        _nmiInput = data[Sh7095Constants.NmiInputOffset] != 0;
+        _nmiPending = data[Sh7095Constants.NmiPendingOffset] != 0;
+        _dmaStatusRead = data[Sh7095Constants.DmaStatusReadOffset];
+        _refreshCompareRead = (data[Sh7095Constants.RefreshCompareReadOffset] & 1) != 0;
+        _refreshPending = (data[Sh7095Constants.RefreshCompareReadOffset] & 2) != 0;
+        _watchdogOverflowRead = (data[Sh7095Constants.WatchdogOverflowReadOffset] & 1) != 0;
+        _watchdogResetRead = (data[Sh7095Constants.WatchdogOverflowReadOffset] & 2) != 0;
+        byte pins = data[Sh7095Constants.SignalPinsOffset];
         _timerClockInput = (pins & 1) != 0; _timerCaptureInput = (pins & 2) != 0;
         _timerOutputA = (pins & 4) != 0; _timerOutputB = (pins & 8) != 0;
-        _watchdogReleaseAt = BinaryPrimitives.ReadUInt64LittleEndian(data[C.WatchdogReleaseOffset..]);
-        _watchdogInternalResetUntil = BinaryPrimitives.ReadUInt64LittleEndian(data[C.WatchdogInternalResetOffset..]);
+        _watchdogReleaseAt = BinaryPrimitives.ReadUInt64LittleEndian(data[Sh7095Constants.WatchdogReleaseOffset..]);
+        _watchdogInternalResetUntil = BinaryPrimitives.ReadUInt64LittleEndian(data[Sh7095Constants.WatchdogInternalResetOffset..]);
         LoadSerialState(data);
         LoadClockState(data);
-        _refreshRemainder = BinaryPrimitives.ReadUInt16LittleEndian(data[C.RefreshRemainderOffset..]);
+        _refreshRemainder = BinaryPrimitives.ReadUInt16LittleEndian(data[Sh7095Constants.RefreshRemainderOffset..]);
         UpdateInterrupt(); SchedulePeripheralEvent(); if (!_executingCpu) Cpu.SynchronizeBusClock();
     }
 }

@@ -1,5 +1,4 @@
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
-using System.IO.Hashing;
 using System.Numerics;
 using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrRegisters;
 
@@ -7,12 +6,6 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2;
 
 internal static unsafe partial class PvrTextureConversion
 {
-    internal static byte* VqCodebook;
-    internal static uint PaletteIndex;
-    internal static readonly uint[] Palette16Ram = new uint[1024];
-    internal static readonly uint[] Palette32Ram = new uint[1024];
-    internal static readonly uint[] PaletteHash256 = new uint[4];
-    internal static readonly uint[] PaletteHash16 = new uint[64];
 
     private const int CoordinateBits = 10;
     private const int CoordinateCount = 1 << CoordinateBits;
@@ -62,80 +55,15 @@ internal static unsafe partial class PvrTextureConversion
         return result;
     }
 
-    internal static void UpdatePalette()
+    internal static void UpdatePalette(PvrGraphicsModule module) => UpdatePalette(module, module.Renderer.Backend?.TexturePalette);
+
+    internal static void UpdatePalette(PvrGraphicsModule module, PvrTexturePalette? palette)
     {
-        if (!PalNeedsUpdate)
+        if (!module.Registers.PalNeedsUpdate || palette is null)
             return;
-        PalNeedsUpdate = false;
-        PvrRenderer.UpdatePalette();
-
-        if (!PvrRuntime.IsDirectX(HollyChip.GraphicsRendererType))
-        {
-            switch (PAL_RAM_CTRL & 3)
-            {
-                case 0:
-                    for (int i = 0; i < 1024; i++)
-                    {
-                        Palette16Ram[i] = PvrUnpacker1555.Unpack(PALETTE_RAM[i]);
-                        Palette32Ram[i] = PvrUnpacker1555To32<PvrRgbaPacker>.Unpack(PALETTE_RAM[i]);
-                    }
-                    break;
-                case 1:
-                    for (int i = 0; i < 1024; i++)
-                    {
-                        Palette16Ram[i] = PvrNopUnpacker<ushort>.Unpack(PALETTE_RAM[i]);
-                        Palette32Ram[i] = PvrUnpacker565To32<PvrRgbaPacker>.Unpack(PALETTE_RAM[i]);
-                    }
-                    break;
-                case 2:
-                    for (int i = 0; i < 1024; i++)
-                    {
-                        Palette16Ram[i] = PvrUnpacker4444.Unpack(PALETTE_RAM[i]);
-                        Palette32Ram[i] = PvrUnpacker4444To32<PvrRgbaPacker>.Unpack(PALETTE_RAM[i]);
-                    }
-                    break;
-                case 3:
-                    for (int i = 0; i < 1024; i++)
-                        Palette32Ram[i] = PvrUnpacker8888<PvrRgbaPacker>.Unpack(PALETTE_RAM[i]);
-                    break;
-            }
-        }
-        else
-        {
-            switch (PAL_RAM_CTRL & 3)
-            {
-                case 0:
-                    for (int i = 0; i < 1024; i++)
-                    {
-                        Palette16Ram[i] = PvrNopUnpacker<ushort>.Unpack(PALETTE_RAM[i]);
-                        Palette32Ram[i] = PvrUnpacker1555To32<PvrBgraPacker>.Unpack(PALETTE_RAM[i]);
-                    }
-                    break;
-                case 1:
-                    for (int i = 0; i < 1024; i++)
-                    {
-                        Palette16Ram[i] = PvrNopUnpacker<ushort>.Unpack(PALETTE_RAM[i]);
-                        Palette32Ram[i] = PvrUnpacker565To32<PvrBgraPacker>.Unpack(PALETTE_RAM[i]);
-                    }
-                    break;
-                case 2:
-                    for (int i = 0; i < 1024; i++)
-                    {
-                        Palette16Ram[i] = PvrNopUnpacker<ushort>.Unpack(PALETTE_RAM[i]);
-                        Palette32Ram[i] = PvrUnpacker4444To32<PvrBgraPacker>.Unpack(PALETTE_RAM[i]);
-                    }
-                    break;
-                case 3:
-                    for (int i = 0; i < 1024; i++)
-                        Palette32Ram[i] = PvrNopUnpacker<uint>.Unpack(PALETTE_RAM[i]);
-                    break;
-            }
-        }
-
-        for (int i = 0; i < PaletteHash16.Length; i++)
-            PaletteHash16[i] = XxHash32.HashToUInt32(new ReadOnlySpan<byte>(PALETTE_RAM + (i << 4), 16 * 4), 7);
-        for (int i = 0; i < PaletteHash256.Length; i++)
-            PaletteHash256[i] = XxHash32.HashToUInt32(new ReadOnlySpan<byte>(PALETTE_RAM + (i << 8), 256 * 4), 7);
+        module.Registers.PalNeedsUpdate = false;
+        module.Renderer.UpdatePalette();
+        palette.Update(new ReadOnlySpan<uint>(module.Registers.PALETTE_RAM, 1024), module.Registers.PAL_RAM_CTRL);
     }
 
     private static uint Yuv422<TPacker>(int y, int u, int v) where TPacker : IPvrColorPacker
@@ -152,7 +80,7 @@ internal static unsafe partial class PvrTextureConversion
     {
         static abstract uint Xpp { get; }
         static abstract uint Ypp { get; }
-        static abstract void Convert(PvrPixelBuffer<T> buffer, byte* input);
+        static abstract void Convert(PvrPixelBuffer<T> buffer, byte* input, in PvrTextureDecodeContext decode);
     }
 
     private readonly struct Planar<T, TUnpacker> : IConvert<T>
@@ -160,7 +88,7 @@ internal static unsafe partial class PvrTextureConversion
     {
         public static uint Xpp => 4;
         public static uint Ypp => 1;
-        public static void Convert(PvrPixelBuffer<T> buffer, byte* data)
+        public static void Convert(PvrPixelBuffer<T> buffer, byte* data, in PvrTextureDecodeContext decode)
         {
             ushort* input = (ushort*)data;
             buffer.Prel(0, TUnpacker.Unpack(input[0]));
@@ -174,7 +102,7 @@ internal static unsafe partial class PvrTextureConversion
     {
         public static uint Xpp => 4;
         public static uint Ypp => 1;
-        public static void Convert(PvrPixelBuffer<uint> buffer, byte* data)
+        public static void Convert(PvrPixelBuffer<uint> buffer, byte* data, in PvrTextureDecodeContext decode)
         {
             uint* input = (uint*)data;
             int y0 = (int)((input[0] >> 8) & 255);
@@ -201,7 +129,7 @@ internal static unsafe partial class PvrTextureConversion
     {
         public static uint Xpp => 2;
         public static uint Ypp => 2;
-        public static void Convert(PvrPixelBuffer<T> buffer, byte* data)
+        public static void Convert(PvrPixelBuffer<T> buffer, byte* data, in PvrTextureDecodeContext decode)
         {
             ushort* input = (ushort*)data;
             buffer.Prel(0, 0, TUnpacker.Unpack(input[0]));
@@ -215,7 +143,7 @@ internal static unsafe partial class PvrTextureConversion
     {
         public static uint Xpp => 2;
         public static uint Ypp => 2;
-        public static void Convert(PvrPixelBuffer<uint> buffer, byte* data)
+        public static void Convert(PvrPixelBuffer<uint> buffer, byte* data, in PvrTextureDecodeContext decode)
         {
             ushort* input = (ushort*)data;
             int y0 = (input[0] >> 8) & 255;
@@ -234,60 +162,70 @@ internal static unsafe partial class PvrTextureConversion
         }
     }
 
-    private readonly struct PaletteUnpacker<T> : IPvrUnpacker<T> where T : unmanaged, IBinaryInteger<T>
+    private interface IPaletteUnpacker<T> where T : unmanaged
     {
-        public static T Unpack(uint color)
+        static abstract T Unpack(uint color, in PvrTextureDecodeContext decode);
+    }
+
+    private readonly struct PaletteIndexUnpacker : IPaletteUnpacker<byte>
+    {
+        public static byte Unpack(uint color, in PvrTextureDecodeContext decode) => (byte)color;
+    }
+
+    private readonly struct PaletteUnpacker<T> : IPaletteUnpacker<T> where T : unmanaged, IBinaryInteger<T>
+    {
+        public static T Unpack(uint color, in PvrTextureDecodeContext decode)
         {
-            uint[] palette = sizeof(T) == 2 ? Palette16Ram : Palette32Ram;
-            return T.CreateTruncating(palette[PaletteIndex + color]);
+            uint[] palette = sizeof(T) == 2 ? decode.Palette16 : decode.Palette32;
+            return T.CreateTruncating(palette[decode.PaletteIndex + color]);
         }
     }
 
     private readonly struct TwiddlePal4<T, TUnpacker> : IConvert<T>
-        where T : unmanaged where TUnpacker : IPvrUnpacker<T>
+        where T : unmanaged where TUnpacker : IPaletteUnpacker<T>
     {
         public static uint Xpp => 4;
         public static uint Ypp => 4;
-        public static void Convert(PvrPixelBuffer<T> buffer, byte* input)
+        public static void Convert(PvrPixelBuffer<T> buffer, byte* input, in PvrTextureDecodeContext decode)
         {
-            buffer.Prel(0, 0, TUnpacker.Unpack((uint)(input[0] & 0xF)));
-            buffer.Prel(0, 1, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF))); input++;
-            buffer.Prel(1, 0, TUnpacker.Unpack((uint)(input[0] & 0xF)));
-            buffer.Prel(1, 1, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF))); input++;
-            buffer.Prel(0, 2, TUnpacker.Unpack((uint)(input[0] & 0xF)));
-            buffer.Prel(0, 3, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF))); input++;
-            buffer.Prel(1, 2, TUnpacker.Unpack((uint)(input[0] & 0xF)));
-            buffer.Prel(1, 3, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF))); input++;
-            buffer.Prel(2, 0, TUnpacker.Unpack((uint)(input[0] & 0xF)));
-            buffer.Prel(2, 1, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF))); input++;
-            buffer.Prel(3, 0, TUnpacker.Unpack((uint)(input[0] & 0xF)));
-            buffer.Prel(3, 1, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF))); input++;
-            buffer.Prel(2, 2, TUnpacker.Unpack((uint)(input[0] & 0xF)));
-            buffer.Prel(2, 3, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF))); input++;
-            buffer.Prel(3, 2, TUnpacker.Unpack((uint)(input[0] & 0xF)));
-            buffer.Prel(3, 3, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF))); input++;
+            buffer.Prel(0, 0, TUnpacker.Unpack((uint)(input[0] & 0xF), decode));
+            buffer.Prel(0, 1, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF), decode)); input++;
+            buffer.Prel(1, 0, TUnpacker.Unpack((uint)(input[0] & 0xF), decode));
+            buffer.Prel(1, 1, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF), decode)); input++;
+            buffer.Prel(0, 2, TUnpacker.Unpack((uint)(input[0] & 0xF), decode));
+            buffer.Prel(0, 3, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF), decode)); input++;
+            buffer.Prel(1, 2, TUnpacker.Unpack((uint)(input[0] & 0xF), decode));
+            buffer.Prel(1, 3, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF), decode)); input++;
+            buffer.Prel(2, 0, TUnpacker.Unpack((uint)(input[0] & 0xF), decode));
+            buffer.Prel(2, 1, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF), decode)); input++;
+            buffer.Prel(3, 0, TUnpacker.Unpack((uint)(input[0] & 0xF), decode));
+            buffer.Prel(3, 1, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF), decode)); input++;
+            buffer.Prel(2, 2, TUnpacker.Unpack((uint)(input[0] & 0xF), decode));
+            buffer.Prel(2, 3, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF), decode)); input++;
+            buffer.Prel(3, 2, TUnpacker.Unpack((uint)(input[0] & 0xF), decode));
+            buffer.Prel(3, 3, TUnpacker.Unpack((uint)((input[0] >> 4) & 0xF), decode)); input++;
         }
     }
 
     private readonly struct TwiddlePal8<T, TUnpacker> : IConvert<T>
-        where T : unmanaged where TUnpacker : IPvrUnpacker<T>
+        where T : unmanaged where TUnpacker : IPaletteUnpacker<T>
     {
         public static uint Xpp => 2;
         public static uint Ypp => 4;
-        public static void Convert(PvrPixelBuffer<T> buffer, byte* input)
+        public static void Convert(PvrPixelBuffer<T> buffer, byte* input, in PvrTextureDecodeContext decode)
         {
-            buffer.Prel(0, 0, TUnpacker.Unpack(*input++));
-            buffer.Prel(0, 1, TUnpacker.Unpack(*input++));
-            buffer.Prel(1, 0, TUnpacker.Unpack(*input++));
-            buffer.Prel(1, 1, TUnpacker.Unpack(*input++));
-            buffer.Prel(0, 2, TUnpacker.Unpack(*input++));
-            buffer.Prel(0, 3, TUnpacker.Unpack(*input++));
-            buffer.Prel(1, 2, TUnpacker.Unpack(*input++));
-            buffer.Prel(1, 3, TUnpacker.Unpack(*input++));
+            buffer.Prel(0, 0, TUnpacker.Unpack(*input++, decode));
+            buffer.Prel(0, 1, TUnpacker.Unpack(*input++, decode));
+            buffer.Prel(1, 0, TUnpacker.Unpack(*input++, decode));
+            buffer.Prel(1, 1, TUnpacker.Unpack(*input++, decode));
+            buffer.Prel(0, 2, TUnpacker.Unpack(*input++, decode));
+            buffer.Prel(0, 3, TUnpacker.Unpack(*input++, decode));
+            buffer.Prel(1, 2, TUnpacker.Unpack(*input++, decode));
+            buffer.Prel(1, 3, TUnpacker.Unpack(*input++, decode));
         }
     }
 
-    private static void TexturePlanar<T, TConverter>(PvrPixelBuffer<T> buffer, byte* input, uint width, uint height)
+    private static void TexturePlanar<T, TConverter>(PvrPixelBuffer<T> buffer, byte* input, uint width, uint height, in PvrTextureDecodeContext decode)
         where T : unmanaged where TConverter : IConvert<T>
     {
         buffer.Amove(0, 0);
@@ -298,7 +236,7 @@ internal static unsafe partial class PvrTextureConversion
             for (uint x = 0; x < width; x++)
             {
                 byte* source = input;
-                TConverter.Convert(buffer, source);
+                TConverter.Convert(buffer, source, decode);
                 input += 8;
                 buffer.RmoveX(TConverter.Xpp);
             }
@@ -306,7 +244,7 @@ internal static unsafe partial class PvrTextureConversion
         }
     }
 
-    private static void TexturePlanarVq<T, TConverter>(PvrPixelBuffer<T> buffer, byte* input, uint width, uint height)
+    private static void TexturePlanarVq<T, TConverter>(PvrPixelBuffer<T> buffer, byte* input, uint width, uint height, in PvrTextureDecodeContext decode)
         where T : unmanaged where TConverter : IConvert<T>
     {
         buffer.Amove(0, 0);
@@ -317,7 +255,7 @@ internal static unsafe partial class PvrTextureConversion
             for (uint x = 0; x < width; x++)
             {
                 byte code = *input++;
-                TConverter.Convert(buffer, &VqCodebook[code * 8]);
+                TConverter.Convert(buffer, &decode.Codebook[code * 8], decode);
                 buffer.RmoveX(TConverter.Xpp);
             }
             buffer.RmoveY(TConverter.Ypp);
@@ -325,13 +263,13 @@ internal static unsafe partial class PvrTextureConversion
     }
 
     private static void DecodeSmallMip<T, TConverter>(PvrPixelBuffer<T> destination,
-        byte* input, uint size, bool vectorQuantized)
+        byte* input, uint size, bool vectorQuantized, in PvrTextureDecodeContext decode)
         where T : unmanaged where TConverter : IConvert<T>
     {
         byte* raw = stackalloc byte[8];
         if (vectorQuantized)
         {
-            raw = VqCodebook + *input * 8;
+            raw = decode.Codebook + *input * 8;
         }
         else
         {
@@ -343,19 +281,19 @@ internal static unsafe partial class PvrTextureConversion
 
         using var tile = new PvrPixelBuffer<T>();
         tile.Init(TConverter.Xpp, TConverter.Ypp);
-        TConverter.Convert(tile, raw);
+        TConverter.Convert(tile, raw, decode);
         for (uint row = 0; row < size; row++)
             new ReadOnlySpan<T>(tile.Data(0, row), (int)size)
                 .CopyTo(new Span<T>(destination.Data(0, row), (int)size));
     }
 
-    private static void TextureTwiddle<T, TConverter>(PvrPixelBuffer<T> buffer, byte* input, uint width, uint height)
+    private static void TextureTwiddle<T, TConverter>(PvrPixelBuffer<T> buffer, byte* input, uint width, uint height, in PvrTextureDecodeContext decode)
         where T : unmanaged where TConverter : IConvert<T>
     {
         if (width == height && width <= TConverter.Xpp && height <= TConverter.Ypp
             && (width < TConverter.Xpp || height < TConverter.Ypp))
         {
-            DecodeSmallMip<T, TConverter>(buffer, input, width, vectorQuantized: false);
+            DecodeSmallMip<T, TConverter>(buffer, input, width, vectorQuantized: false, decode: decode);
             return;
         }
 
@@ -370,20 +308,20 @@ internal static unsafe partial class PvrTextureConversion
             {
                 uint tileIndex = (DetwiddleX[xBase + (int)x] + rowBits) >> tileShift;
                 byte* source = input + (tileIndex << 3);
-                TConverter.Convert(buffer, source);
+                TConverter.Convert(buffer, source, decode);
                 buffer.RmoveX(TConverter.Xpp);
             }
             buffer.RmoveY(TConverter.Ypp);
         }
     }
 
-    private static void TextureVq<T, TConverter>(PvrPixelBuffer<T> buffer, byte* input, uint width, uint height)
+    private static void TextureVq<T, TConverter>(PvrPixelBuffer<T> buffer, byte* input, uint width, uint height, in PvrTextureDecodeContext decode)
         where T : unmanaged where TConverter : IConvert<T>
     {
         if (width == height && width <= TConverter.Xpp && height <= TConverter.Ypp
             && (width < TConverter.Xpp || height < TConverter.Ypp))
         {
-            DecodeSmallMip<T, TConverter>(buffer, input, width, vectorQuantized: true);
+            DecodeSmallMip<T, TConverter>(buffer, input, width, vectorQuantized: true, decode: decode);
             return;
         }
 
@@ -398,7 +336,7 @@ internal static unsafe partial class PvrTextureConversion
             {
                 uint tileIndex = (DetwiddleX[xBase + (int)x] + rowBits) >> tileShift;
                 byte code = input[tileIndex];
-                TConverter.Convert(buffer, &VqCodebook[code * 8]);
+                TConverter.Convert(buffer, &decode.Codebook[code * 8], decode);
                 buffer.RmoveX(TConverter.Xpp);
             }
             buffer.RmoveY(TConverter.Ypp);
@@ -410,8 +348,8 @@ internal static unsafe partial class PvrTextureConversion
     internal static readonly PvrTextureConverter<ushort> texPAL8_TW = TextureTwiddle<ushort, TwiddlePal8<ushort, PaletteUnpacker<ushort>>>;
     internal static readonly PvrTextureConverter<uint> texPAL4_TW32 = TextureTwiddle<uint, TwiddlePal4<uint, PaletteUnpacker<uint>>>;
     internal static readonly PvrTextureConverter<uint> texPAL8_TW32 = TextureTwiddle<uint, TwiddlePal8<uint, PaletteUnpacker<uint>>>;
-    internal static readonly PvrTextureConverter<byte> texPAL4PT_TW = TextureTwiddle<byte, TwiddlePal4<byte, PvrNopUnpacker<byte>>>;
-    internal static readonly PvrTextureConverter<byte> texPAL8PT_TW = TextureTwiddle<byte, TwiddlePal8<byte, PvrNopUnpacker<byte>>>;
+    internal static readonly PvrTextureConverter<byte> texPAL4PT_TW = TextureTwiddle<byte, TwiddlePal4<byte, PaletteIndexUnpacker>>;
+    internal static readonly PvrTextureConverter<byte> texPAL8PT_TW = TextureTwiddle<byte, TwiddlePal8<byte, PaletteIndexUnpacker>>;
     internal static readonly PvrTextureConverter<ushort> tex565_VQ = TextureVq<ushort, Twiddle<ushort, PvrNopUnpacker<ushort>>>;
     internal static readonly PvrTextureConverter<ushort> texPAL4_VQ = TextureVq<ushort, TwiddlePal4<ushort, PaletteUnpacker<ushort>>>;
     internal static readonly PvrTextureConverter<ushort> texPAL8_VQ = TextureVq<ushort, TwiddlePal8<ushort, PaletteUnpacker<ushort>>>;
@@ -494,5 +432,4 @@ internal static unsafe partial class PvrTextureConversion
         ];
     }
 
-    internal static PvrTextureInfo[] Formats = OpenGl.Formats;
 }

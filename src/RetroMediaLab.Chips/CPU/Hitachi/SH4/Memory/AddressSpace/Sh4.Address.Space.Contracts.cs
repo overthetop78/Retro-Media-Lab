@@ -12,13 +12,13 @@ internal sealed unsafe partial class Sh4AddressSpace
 
     internal uint MaximumRamSize => 32 * 1024 * 1024;
 
-    internal uint RamSize => Sh4DreamcastRuntime.Platform.RamSize;
+    internal uint RamSize => Platform.RamSize;
 
-    internal uint RamMask => Sh4DreamcastRuntime.Platform.RamMask;
+    internal uint RamMask => Platform.RamMask;
 
-    private static nuint VideoRamBuffer => ProtectedMemory.Pointer;
+    private nuint VideoRamBuffer => ProtectedMemory.Pointer;
 
-    private static uint VideoRamMask => ProtectedMemory.Mask;
+    private uint VideoRamMask => ProtectedMemory.Mask;
 
     internal void MapBlockMirror(nuint address, uint start, uint end, uint blockLength)
     {

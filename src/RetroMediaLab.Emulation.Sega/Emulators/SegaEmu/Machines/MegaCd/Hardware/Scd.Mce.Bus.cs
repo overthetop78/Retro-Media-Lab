@@ -41,13 +41,13 @@ internal sealed partial class Scd
         memory_map[cd_boot + 3].@base = memory_map[cd_boot + 2].@base + MemoryPageSize;
     }
 
-    void IMceBus.SynchronizeSubCpu() => _host.SynchronizeSubCpu();
-    void IMceBus.DetectMainPolling(uint mask) => _host.DetectMainPolling(mask);
-    void IMceBus.SynchronizeMainPolling(uint mask) => _host.SynchronizeMainPolling(mask);
-    void IMceBus.ResetSubCpu() => _cpu.Reset();
-    void IMceBus.HaltSubCpu() => _cpu.Halt();
-    void IMceBus.ReleaseSubHalt() => _cpu.ClearHalt();
-    void IMceBus.ReleaseSubWait() => _cpu.ClearWait();
+    void IMceBus.SynchronizeSubCpu() { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(() => _host.SynchronizeSubCpu()); else _host.SynchronizeSubCpu(); }
+    void IMceBus.DetectMainPolling(uint mask) { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(mask, static (board, requested) => board._host.DetectMainPolling(requested)); else _host.DetectMainPolling(mask); }
+    void IMceBus.SynchronizeMainPolling(uint mask) { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(mask, static (board, requested) => board._host.SynchronizeMainPolling(requested)); else _host.SynchronizeMainPolling(mask); }
+    void IMceBus.ResetSubCpu() => ResetSubCpu();
+    void IMceBus.HaltSubCpu() => HaltSubCpu();
+    void IMceBus.ReleaseSubHalt() => ReleaseSubHalt();
+    void IMceBus.ReleaseSubWait() => ReleaseSubWait();
     void IMceBus.SuspendProgramRamDma()
     {
         if (cdc_dma != ProgramDmaCallback)

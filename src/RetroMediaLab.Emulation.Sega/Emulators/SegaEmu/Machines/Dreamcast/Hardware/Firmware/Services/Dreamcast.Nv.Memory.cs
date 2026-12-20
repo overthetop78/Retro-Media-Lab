@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -12,7 +13,7 @@ internal static unsafe partial class DreamcastNvMemory
     private static DreamcastMemoryChip _rom = null!;
     private static DreamcastWritableChip _flash = null!;
 
-    private static Sh4MachinePlatform Platform => Sh4Machine.Platform;
+    private static Sh4MachinePlatform Platform => DreamcastBoard.Instance.Sh4.Platform;
     private static Bindings _bindings = null!;
 
     internal static bool BiosLoaded { get; set; }
@@ -174,7 +175,7 @@ internal static unsafe partial class DreamcastNvMemory
             syscfg.Mono = 0;
             syscfg.AutoStart = 1;
         }
-        uint now = AicaMachine.GetRtcNow();
+        uint now = global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.GetRtcNow();
         syscfg.TimeLow = (ushort)(now & 0xffff);
         syscfg.TimeHigh = (ushort)(now >> 16);
         if (settings.Language <= 5)

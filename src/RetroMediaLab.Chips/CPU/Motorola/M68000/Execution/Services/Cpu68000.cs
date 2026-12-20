@@ -1,6 +1,7 @@
-using M68000JitConstants = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.M68000JitConstants;
+using M68000NativeConstants = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.M68000NativeConstants;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
 
@@ -11,14 +12,14 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
     private readonly ushort[] _instructionCycles;
     public Cpu68000Configuration Configuration { get; }
     private readonly bool _addressErrors;
-    private readonly uint[] _registers = GC.AllocateArray<uint>(M68000JitConstants.StorageWords, pinned: true);
+    private readonly uint[] _registers = GC.AllocateArray<uint>(M68000NativeConstants.StorageWords, pinned: true);
     private readonly uint[] _stackPointers = new uint[5];
     private readonly uint[] _previousData = new uint[8];
     private readonly uint[] _previousAddress = new uint[8];
     private readonly ushort[] _exceptionCycles = new ushort[256];
     private readonly uint[] _interruptCycles = new uint[10];
     private ref Cpu68000State _state
-        => ref Unsafe.As<uint, Cpu68000State>(ref _registers[M68000JitConstants.RegisterCount]);
+        => ref Unsafe.As<uint, Cpu68000State>(ref _registers[M68000NativeConstants.RegisterCount]);
     private bool _irqLatency;
     private int _cycleRatio = 1;
     private int _cycleShift;
@@ -29,7 +30,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
     private ReadOnlySpan<uint> m68ki_cycle_interrupts => _interruptCycles;
     private uint[] REG_SP_BASE => _stackPointers;
     internal ref Cpu68000State State => ref _state;
-    internal Span<uint> Registers => _registers.AsSpan(0, M68000JitConstants.RegisterCount);
+    internal Span<uint> Registers => _registers.AsSpan(0, M68000NativeConstants.RegisterCount);
     internal Span<uint> StackPointers => _stackPointers;
     internal Span<uint> PreviousData => _previousData;
     internal Span<uint> PreviousAddress => _previousAddress;
@@ -41,7 +42,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         if (destination.Length < ContextSize) throw new ArgumentException("The CPU context buffer is too short.", nameof(destination));
         int offset = 0;
         CopyContext(MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref _state,1)), destination, ref offset);
-        CopyContext(MemoryMarshal.AsBytes(_registers.AsSpan(0, M68000JitConstants.RegisterCount)), destination, ref offset);
+        CopyContext(MemoryMarshal.AsBytes(_registers.AsSpan(0, M68000NativeConstants.RegisterCount)), destination, ref offset);
         CopyContext(MemoryMarshal.AsBytes(_stackPointers.AsSpan()), destination, ref offset);
         CopyContext(MemoryMarshal.AsBytes(_previousData.AsSpan()), destination, ref offset);
         CopyContext(MemoryMarshal.AsBytes(_previousAddress.AsSpan()), destination, ref offset);
@@ -54,7 +55,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         if (source.Length < ContextSize) throw new ArgumentException("The CPU context buffer is too short.", nameof(source));
         int offset = 0;
         RestoreContext(source, MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref _state,1)), ref offset);
-        RestoreContext(source, MemoryMarshal.AsBytes(_registers.AsSpan(0, M68000JitConstants.RegisterCount)), ref offset);
+        RestoreContext(source, MemoryMarshal.AsBytes(_registers.AsSpan(0, M68000NativeConstants.RegisterCount)), ref offset);
         RestoreContext(source, MemoryMarshal.AsBytes(_stackPointers.AsSpan()), ref offset);
         RestoreContext(source, MemoryMarshal.AsBytes(_previousData.AsSpan()), ref offset);
         RestoreContext(source, MemoryMarshal.AsBytes(_previousAddress.AsSpan()), ref offset);
@@ -154,6 +155,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
 
     private void RunInterpreted(uint cycles)
     {
+        if (Volatile.Read(ref _executionExitRequested) != 0) return;
         if (unchecked((uint)_state.cycles) >= cycles) return;
         m68ki_check_interrupts();
         if (CPU_STOPPED != 0) { _state.cycles = unchecked((int)cycles); return; }
@@ -180,7 +182,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
                         }
                         ExecuteInstruction();
                         USE_CYCLES(instructionCycles[(int)REG_IR]);
-                        if (_portableDisposePending) break;
+                        if (_portableDisposePending || Volatile.Read(ref _executionExitRequested) != 0) break;
                     }
                     break;
                 }
@@ -192,6 +194,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
 
     public void Reset()
     {
+        Interlocked.Exchange(ref _executionExitRequested, 0);
         CPU_STOPPED = 0;
         if (_addressErrors) CPU_RUN_MODE = RUN_MODE_BERR_AERR_RESET;
         FLAG_T1 = 0;

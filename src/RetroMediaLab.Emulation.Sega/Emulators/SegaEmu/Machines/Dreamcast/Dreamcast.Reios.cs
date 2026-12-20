@@ -1,3 +1,4 @@
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using System.Buffers.Binary;
@@ -28,7 +29,7 @@ internal static unsafe partial class DreamcastReios
     private static uint _baseFad = 45150;
     private static bool _descramble;
     private static uint _bootSectors;
-    private static Sh4FirmwareContext Context => Sh4FirmwareContext.Active;
+    private static Sh4FirmwareContext Context => DreamcastBoard.Instance.Sh4.FirmwareContext;
 
     private static void PreInit()
     {
@@ -268,7 +269,7 @@ internal static unsafe partial class DreamcastReios
                 DreamcastEmulator.Instance.Holly.SetGdRomDmaStartAddress(0xc010000 + _bootSectors * 2048);
                 DreamcastEmulator.Instance.Holly.SetLevel2NormalInterruptMask(0);
                 r[0] = 0xc0bebc;
-                HollyChip.GraphicsSetBorderColor(r[0]);
+                DreamcastEmulator.Instance.Holly.GraphicsSetBorderColor(r[0]);
                 break;
             case 1:
                 Debug.WriteLine("SYS_MISC 1");
@@ -328,11 +329,11 @@ internal static unsafe partial class DreamcastReios
             checksum += *current++;
         }
 
-        AicaMachine.WriteInterruptConfiguration(0x48, 0x18, 0x50, 0x08);
-        Sh4Machine.WriteDmaOperation(0x8201);
+        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.WriteInterruptConfiguration(0x48, 0x18, 0x50, 0x08);
+        DreamcastBoard.Instance.Sh4.WriteDmaOperation(0x8201);
         if (DreamcastOptions.Broadcast.Value == 1)
-            Sh4Machine.WritePortAData(4);
-        Sh4Machine.WritePortAControl(0x000a03f0);
+            DreamcastBoard.Instance.Sh4.WritePortAData(4);
+        DreamcastBoard.Instance.Sh4.WritePortAControl(0x000a03f0);
 
         Sh4FirmwareContext context = Context;
         context.Registers[15] = 0x8d000000;
@@ -403,7 +404,7 @@ internal static unsafe partial class DreamcastReios
                 throw new DreamcastException(Sh4HostNotifications.Translate("Failed to open ELF %s").Replace("%s", path, StringComparison.Ordinal));
             SetupState(0x8c010000);
         }
-        else if (Sh4Machine.Platform.IsConsole)
+        else if (DreamcastBoard.Instance.Sh4.Platform.IsConsole)
         {
             ReadOnlySpan<byte> filename = IpMetadata.BootFileName;
             int terminator = filename.IndexOf((byte)0);
@@ -416,7 +417,7 @@ internal static unsafe partial class DreamcastReios
         }
         else
         {
-            Sh4Machine.Verify(Sh4Machine.Platform.IsNaomi);
+            Sh4Machine.Verify(DreamcastBoard.Instance.Sh4.Platform.IsNaomi);
             var cartridge = DreamcastHost.RequireArcadeDevices().Cartridge;
             if (cartridge is null)
             {
@@ -430,7 +431,7 @@ internal static unsafe partial class DreamcastReios
 
             uint size = *sizePointer;
             dataSize = 1;
-            if (size > Sh4Machine.Platform.RamSize || cartridge.GetPointer(size - 1, ref dataSize) == null)
+            if (size > DreamcastBoard.Instance.Sh4.Platform.RamSize || cartridge.GetPointer(size - 1, ref dataSize) == null)
                 throw new DreamcastException(Sh4HostNotifications.Translate("Invalid cart size"));
 
             dataSize = size;
@@ -477,10 +478,10 @@ internal static unsafe partial class DreamcastReios
 
     internal static partial void Reset(Span<byte> rom)
     {
-        int biosSize = (int)Sh4Machine.Platform.BiosSize;
+        int biosSize = (int)DreamcastBoard.Instance.Sh4.Platform.BiosSize;
         rom[..biosSize].Clear();
-        new Span<byte>(Context.AddressSpace.GetWritableMemoryPointer(0x8c000000, Sh4Machine.Platform.RamSize),
-            (int)Sh4Machine.Platform.RamSize).Clear();
+        new Span<byte>(Context.AddressSpace.GetWritableMemoryPointer(0x8c000000, DreamcastBoard.Instance.Sh4.Platform.RamSize),
+            (int)DreamcastBoard.Instance.Sh4.Platform.RamSize).Clear();
 
         BinaryPrimitives.WriteUInt16LittleEndian(rom, Opcode);
         BinaryPrimitives.WriteUInt32LittleEndian(rom[0x44c..], 0xe303d463);

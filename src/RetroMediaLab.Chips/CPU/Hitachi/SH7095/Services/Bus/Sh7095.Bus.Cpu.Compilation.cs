@@ -1,18 +1,18 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
-    public readonly partial struct CpuBus
+    internal readonly partial struct CpuBus
     {
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public long CodeVersion(uint address)
         {
             if (address >= 0x40000000u)
                 return (address >> 29) == 6 ? owner._codeVersions[address >> 4 & 255] : -1;
-            uint physical = address & C.PhysicalAddressMask;
+            uint physical = address & Sh7095Constants.PhysicalAddressMask;
             long external = owner._external.CodeVersion(physical);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
             if (owner._memoryMode == Sh7095MemoryMode.DirectMapped) return external;
@@ -39,7 +39,7 @@ public sealed partial class Sh7095
                 // ID may mix resident cache code and uncached mapped instructions in one block.
                 if ((ccr & 1) != 0) return (ccr & 2) != 0 ? 0 : owner.CacheCodeEpoch;
             }
-            return ExternalCodeEpoch(address & C.PhysicalAddressMask);
+            return ExternalCodeEpoch(address & Sh7095Constants.PhysicalAddressMask);
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]

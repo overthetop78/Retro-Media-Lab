@@ -71,7 +71,6 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     private uint drive_cycles { get => _cdd.Cycles; set => _cdd.Cycles = value; }
     private ArrayPointer<ushort> drive_fader => new(_cdd.Fader);
 
-    public Cpu68000<MegaCdCpuBus> Cpu => _cpu;
     public Lc8951 DataController => _cdc;
     public CdDrive Drive => _cdd;
     public Mce Controller => _mce;
@@ -107,25 +106,25 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
         _cdcTransfers = [null, DmaPcm, DmaProgramRam, DmaWordRam0, DmaWordRam1, DmaWordRam2M];
     }
     public void Initialize() => scd_init();
-    public void Reset(bool hard) => scd_reset(hard ? 1 : 0);
+    public void Reset(bool hard) { CloseSubCpuWorker(); scd_reset(hard ? 1 : 0); }
     public void Update(uint mainCycles) => scd_update(mainCycles);
     public void EndFrame(uint cycles) => scd_end_frame(cycles);
     public void SwitchWordRam(byte mode) => word_ram_switch(mode);
 
-    private void m68k_run(uint cycles) => _host.RunMain(cycles);
-    internal bool UseNative68000Blocks { get; set; }
-    private void s68k_run(uint cycles) { if (UseNative68000Blocks) _cpu.RunNative(cycles); else if (_cpu.UseDynamicBlocks) _cpu.RunDynamic(cycles); else _cpu.Run(cycles); }
-    private void s68k_pulse_wait(uint address, uint write) => _cpu.PulseWait(address, write != 0);
-    private void s68k_pulse_reset() => _cpu.Reset();
-    private void s68k_pulse_halt() => _cpu.Halt();
-    private void s68k_update_irq(uint mask) => _cpu.SetIrq(mask == 0 ? 0u : (uint)(32 - System.Numerics.BitOperations.LeadingZeroCount(mask & 63)));
-    private uint m68k_read_bus_8(uint address) => _host.ReadMainBus8(address);
-    private uint m68k_read_bus_16(uint address) => _host.ReadMainBus16(address);
-    private void m68k_unused_8_w(uint address, uint data) => _host.WriteMainUnused8(address, data);
-    private void m68k_unused_16_w(uint address, uint data) => _host.WriteMainUnused16(address, data);
-    private uint zbank_unused_r(uint address) => _host.ReadZ80Unused(address);
-    private void zbank_unused_w(uint address, uint data) => _host.WriteZ80Unused(address, data);
-    private void cd_cart_init() => _host.InitializeCdCartridge();
+    private void m68k_run(uint cycles) { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(cycles, static (board, requested) => board._host.RunMain(requested)); else _host.RunMain(cycles); }
+    private bool UseNative68000Blocks { get; set; }
+    private void s68k_run(uint cycles) => RunSubCpu(cycles);
+    private void s68k_pulse_wait(uint address, uint write) { if (NeedsSubCpuDispatch) ExecuteSubCpuOperation((address, write), static (board, requested) => board._cpu.PulseWait(requested.address, requested.write != 0)); else _cpu.PulseWait(address, write != 0); }
+    private void s68k_pulse_reset() => ResetSubCpu();
+    private void s68k_pulse_halt() => HaltSubCpu();
+    private void s68k_update_irq(uint mask) => UpdateSubIrq(mask);
+    private uint m68k_read_bus_8(uint address) => NeedsHostCpuDispatch ? ReadHostCpu(address, static (board, requested) => board._host.ReadMainBus8(requested)) : _host.ReadMainBus8(address);
+    private uint m68k_read_bus_16(uint address) => NeedsHostCpuDispatch ? ReadHostCpu(address, static (board, requested) => board._host.ReadMainBus16(requested)) : _host.ReadMainBus16(address);
+    private void m68k_unused_8_w(uint address, uint data) { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation((address, data), static (board, requested) => board._host.WriteMainUnused8(requested.address, requested.data)); else _host.WriteMainUnused8(address, data); }
+    private void m68k_unused_16_w(uint address, uint data) { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation((address, data), static (board, requested) => board._host.WriteMainUnused16(requested.address, requested.data)); else _host.WriteMainUnused16(address, data); }
+    private uint zbank_unused_r(uint address) => NeedsHostCpuDispatch ? ReadHostCpu(address, static (board, requested) => board._host.ReadZ80Unused(requested)) : _host.ReadZ80Unused(address);
+    private void zbank_unused_w(uint address, uint data) { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation((address, data), static (board, requested) => board._host.WriteZ80Unused(requested.address, requested.data)); else _host.WriteZ80Unused(address, data); }
+    private void cd_cart_init() { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(() => _host.InitializeCdCartridge()); else _host.InitializeCdCartridge(); }
     private void cdc_reset() => _cdc.Reset();
     private void cdc_dma_init() => _cdc.InitializeDma();
     private void cdc_dma_update(uint cycles) => _cdc.UpdateDma(cycles);
@@ -139,9 +138,13 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     private void ClearMainPolling() { MainPollingProgramCounter = MainPollingDeadline = MainPollingFlags = 0; }
     private void ClearSubPolling() { SubPollingProgramCounter = SubPollingDeadline = SubPollingFlags = 0; }
 
-    public int SubCycles { get => SubCycles; set => SubCycles = value; }
     public uint SubStopped { get => SubSuspensionMask; set => SubSuspensionMask = value; }
-    public void UpdateSubIrq(uint mask) => _cpu.SetIrq(mask == 0 ? 0u : (uint)(32 - System.Numerics.BitOperations.LeadingZeroCount(mask & 63)));
+    public void UpdateSubIrq(uint mask)
+    {
+        uint level = mask == 0 ? 0u : (uint)(32 - System.Numerics.BitOperations.LeadingZeroCount(mask & 63));
+        if (NeedsSubCpuDispatch) ExecuteSubCpuOperation(level, static (board, requested) => board._cpu.SetIrq(requested));
+        else _cpu.SetIrq(level);
+    }
     public void DmaPcm(uint length)
     {
         int source = _cdc.DataAddress.Word & 0x3fff;
@@ -166,8 +169,13 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     public void ReadCdData(Span<byte> destination, Span<byte> subheader) => _cdd.ReadData(destination, subheader);
     public void UpdateDecoder(uint header) => _cdc.UpdateDecoder(header);
     public bool MegaSdEnabled => _host.MegaSdEnabled;
-    public void UpdateMegaSdCdda(uint samples) => _host.UpdateMegaSdCdda(samples);
+    public void UpdateMegaSdCdda(uint samples) { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(samples, static (board, requested) => board._host.UpdateMegaSdCdda(requested)); else _host.UpdateMegaSdCdda(samples); }
     public void Dispose()
+    {
+        try { CloseSubCpuWorker(); }
+        finally { DisposeCdResources(); }
+    }
+    private void DisposeCdResources()
     {
         try { _cdd.Dispose(); }
         finally

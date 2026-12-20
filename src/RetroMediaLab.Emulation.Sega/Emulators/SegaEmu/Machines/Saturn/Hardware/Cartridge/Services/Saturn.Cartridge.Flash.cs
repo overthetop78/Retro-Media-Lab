@@ -4,7 +4,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Mo
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
 
-internal sealed partial class SaturnCartridge<TSh2>
+internal sealed partial class SaturnCartridge
 {
 
     private enum FlashState

@@ -6,7 +6,7 @@ using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tube.Services;
 
 /// <summary>Carte 80186 à 10 MHz : RAM 512 Kio, BIOS 16 Kio, Tube en E/S et DMA du processeur.</summary>
-internal sealed class Master512Board : IDisposable
+internal sealed partial class Master512Board : IDisposable
 {
     private const int TubeDmaChannel = 0;
     private const int TubeInterruptPin = 0;
@@ -31,9 +31,9 @@ internal sealed class Master512Board : IDisposable
         _cpu.HoldAcknowledgeChanged = HoldAcknowledgeChanged;
         _cpu.BusClocksAdvanced = _refresh.AdvanceClocks;
         _cpu.ChipSelectChanged = selected => _refresh.UpperMemorySelected((selected & Cpu80186ChipSelect.Upper) != 0);
-        _resetChanged = _cpu.SetReset;
-        _dmaChanged = asserted => _cpu.SetDmaRequest(TubeDmaChannel, asserted);
-        _irqChanged = asserted => _cpu.SetExternalInterrupt(TubeInterruptPin, asserted);
+        _resetChanged = asserted => RouteSignal(TubeSignalKind.Reset, asserted);
+        _dmaChanged = asserted => RouteSignal(TubeSignalKind.Dma, asserted);
+        _irqChanged = asserted => RouteSignal(TubeSignalKind.Irq, asserted);
         _tube.ParasiteResetChanged = _resetChanged;
         _tube.DmaRequestChanged = _dmaChanged;
         _tube.ParasiteIrqChanged = _irqChanged;
@@ -56,6 +56,11 @@ internal sealed class Master512Board : IDisposable
     }
     internal void Reset()
     {
+        ApplyPendingSignals();
+        ResetCore();
+    }
+    private void ResetCore()
+    {
         _refresh.Reset();
         _cpu.HoldInput = false;
         _cpu.Reset();
@@ -67,11 +72,19 @@ internal sealed class Master512Board : IDisposable
     }
     internal void RunHostCycle()
     {
+        ApplyPendingSignals();
         _target += Master512BoardConstants.CyclesPerHostCycle;
         while (_cpu.Cycles < _target)
         {
             _cpu.Step();
         }
+    }
+    internal void RunHostCycles(long hostCycles)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(hostCycles);
+        ApplyPendingSignals();
+        _target = checked(_target + checked(hostCycles * Master512BoardConstants.CyclesPerHostCycle));
+        while (_cpu.Cycles < _target) _cpu.Step();
     }
     internal byte ReadMemory(int address)
     {
@@ -87,7 +100,7 @@ internal sealed class Master512Board : IDisposable
     private bool TubeSelected => (_cpu.ActiveChipSelect & Cpu80186ChipSelect.Peripheral1) != 0;
     private byte ReadBusMemory(int address)
     {
-        if (TubeSelected) return (address & 1) == 0 ? _tube.ParasiteRead((address >> 1) & TubeUla.RegisterAddressMask) : byte.MaxValue;
+        if (TubeSelected) return (address & 1) == 0 ? ReadTube((address >> 1) & TubeUla.RegisterAddressMask) : byte.MaxValue;
         if ((_cpu.ActiveChipSelect & Cpu80186ChipSelect.Upper) != 0) return _rom[address & (Master512BoardConstants.RomBytes - 1)];
         return address < Master512BoardConstants.RomStart ? ReadMemory(address) : byte.MaxValue;
     }
@@ -95,15 +108,15 @@ internal sealed class Master512Board : IDisposable
     {
         if (TubeSelected)
         {
-            if ((address & 1) == 0) _tube.ParasiteWrite((address >> 1) & TubeUla.RegisterAddressMask, value);
+            if ((address & 1) == 0) WriteTube((address >> 1) & TubeUla.RegisterAddressMask, value);
         }
         else if ((_cpu.ActiveChipSelect & Cpu80186ChipSelect.Upper) == 0) WriteMemory(address, value);
     }
     private byte ReadPort(ushort port) => TubeSelected && (port & 1) == 0
-        ? _tube.ParasiteRead((port >> 1) & TubeUla.RegisterAddressMask) : byte.MaxValue;
+        ? ReadTube((port >> 1) & TubeUla.RegisterAddressMask) : byte.MaxValue;
     private void WritePort(ushort port, byte value)
     {
-        if (TubeSelected && (port & 1) == 0) _tube.ParasiteWrite((port >> 1) & TubeUla.RegisterAddressMask, value);
+        if (TubeSelected && (port & 1) == 0) WriteTube((port >> 1) & TubeUla.RegisterAddressMask, value);
     }
     internal bool UseDynarec
     {
@@ -124,7 +137,11 @@ internal sealed class Master512Board : IDisposable
             _cpu.BusClocksAdvanced = null;
             _cpu.ChipSelectChanged = null;
         }
-        finally { _cpu.Dispose(); }
+        finally
+        {
+            try { _cpu.Dispose(); }
+            finally { DisableTubeOwnerDispatch(); }
+        }
     }
 
 }

@@ -1,7 +1,7 @@
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Interfaces;
-using Arm26JitConstants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26JitConstants;
+using Arm26CompilationConstants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26CompilationConstants;
 using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
@@ -24,7 +24,7 @@ public sealed partial class CpuArm26 : ICpuArm26
         this.bus = bus;
         this.model = model;
     }
-    private readonly uint[] _registers = GC.AllocateArray<uint>(Arm26JitConstants.StateWords, pinned: true);
+    private readonly uint[] _registers = GC.AllocateArray<uint>(Arm26CompilationConstants.StateWords, pinned: true);
     private readonly uint[,] _banks = new uint[Arm26Constants.ModeCount, Arm26Constants.FiqBankedRegisters];
     private readonly uint[] _pipeline = new uint[Arm26Constants.PipelineWords];
     private readonly bool[] _prefetchAborts = new bool[Arm26Constants.PipelineWords];

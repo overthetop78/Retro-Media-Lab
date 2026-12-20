@@ -4,6 +4,7 @@ using Silk.NET.Vulkan;
 using Buffer = Silk.NET.Vulkan.Buffer;
 using VkRenderPass = Silk.NET.Vulkan.RenderPass;
 using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PowerVr2Ta;
+using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrTaVertexParser;
 using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.PvrRegisters;
 using static RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Vulkan.PvrVulkanImageLayout;
 
@@ -32,7 +33,7 @@ internal abstract unsafe partial class PvrVulkanBaseDrawer
 
     protected void ScaleAndWriteFramebuffer(CommandBuffer commandBuffer, PvrVulkanFramebufferAttachment finalFramebuffer)
     {
-        using var scope = new PvrVulkanCommandBufferDebugScope(commandBuffer, "scaleAndWriteFramebuffer", [0.25f, 0.25f, 0.25f, 0.25f]);
+        using var scope = new PvrVulkanCommandBufferDebugScope(GetContext(), commandBuffer, "scaleAndWriteFramebuffer", [0.25f, 0.25f, 0.25f, 0.25f]);
         RenderContext context = RendContext!;
         uint width = (uint)context.GlobClip.X;
         uint height = (uint)context.GlobClip.Y;
@@ -46,10 +47,10 @@ internal abstract unsafe partial class PvrVulkanBaseDrawer
             {
                 uint scaledWidth = (uint)scaledSize.X;
                 uint scaledHeight = (uint)scaledSize.Y;
-                scaledFramebuffer = new PvrVulkanFramebufferAttachment(vulkan.GetPhysicalDevice(), vulkan.GetDevice());
+                scaledFramebuffer = new PvrVulkanFramebufferAttachment(vulkan);
                 scaledFramebuffer.Init(scaledWidth, scaledHeight, Format.R8G8B8A8Unorm,
                     ImageUsageFlags.TransferSrcBit | ImageUsageFlags.TransferDstBit, "SCALED FRAMEBUFFER");
-                SetImageLayout(commandBuffer, scaledFramebuffer.GetImage(), Format.R8G8B8A8Unorm, 1,
+                SetImageLayout(GetContext(), commandBuffer, scaledFramebuffer.GetImage(), Format.R8G8B8A8Unorm, 1,
                     ImageLayout.Undefined, ImageLayout.TransferDstOptimal);
                 ImageBlit blit = new()
                 {
@@ -62,7 +63,7 @@ internal abstract unsafe partial class PvrVulkanBaseDrawer
                 blit.DstSubresource = blit.SrcSubresource;
                 api.CmdBlitImage(commandBuffer, finalFramebuffer.GetImage(), ImageLayout.TransferSrcOptimal,
                     scaledFramebuffer.GetImage(), ImageLayout.TransferDstOptimal, 1, &blit, Filter.Linear);
-                SetImageLayout(commandBuffer, scaledFramebuffer.GetImage(), Format.R8G8B8A8Unorm, 1,
+                SetImageLayout(GetContext(), commandBuffer, scaledFramebuffer.GetImage(), Format.R8G8B8A8Unorm, 1,
                     ImageLayout.TransferDstOptimal, ImageLayout.TransferSrcOptimal);
                 finalFramebuffer = scaledFramebuffer;
                 width = scaledWidth;
@@ -75,7 +76,7 @@ internal abstract unsafe partial class PvrVulkanBaseDrawer
             using var temporary = new PvrPixelBuffer<uint>();
             temporary.Init(width, height);
             finalFramebuffer.GetBufferData()!.Download(width * height * 4, temporary.Data());
-            PvrTextureCache.WriteFramebuffer(width, height, (byte*)temporary.Data(), context.FbWSof1 & PvrMemory.VramMask,
+            PvrTextureCache.WriteFramebuffer(GetContext().Module, width, height, (byte*)temporary.Data(), context.FbWSof1 & GetContext().Module.VramMask,
                 context.FbWCtrl, context.FbWLineStride * 8, finalClip);
         }
         finally
@@ -111,7 +112,7 @@ internal abstract unsafe partial class PvrVulkanDrawer
 {
     private void DrawPoly(CommandBuffer commandBuffer, uint listType, bool sortTriangles, in PolyParam poly, uint first, uint count, int polygonIndex)
     {
-        using var scope = new PvrVulkanCommandBufferDebugScope(commandBuffer, "DrawPoly", [0.25f, 0.50f, 0.25f, 1f]);
+        using var scope = new PvrVulkanCommandBufferDebugScope(GetContext(), commandBuffer, "DrawPoly", [0.25f, 0.50f, 0.25f, 1f]);
         TileClipping tileClip = SetTileClip(commandBuffer, poly.TileClip, out Rect2D scissor);
 
         float trilinearAlpha = 1f;
@@ -125,9 +126,9 @@ internal abstract unsafe partial class PvrVulkanDrawer
         float paletteIndex = 0;
         if (gpuPalette != 0)
         {
-            if (HollyChip.GraphicsTextureFiltering == 1)
+            if (GetContext().Module.TextureFiltering == 1)
                 gpuPalette = 1;
-            else if (HollyChip.GraphicsTextureFiltering == 2)
+            else if (GetContext().Module.TextureFiltering == 2)
                 gpuPalette = 2;
             paletteIndex = poly.Tcw.PixelFmt == (uint)PixelFormat.PixelPal4
                 ? (poly.Tcw.PalSelect << 4) / 1023f : ((poly.Tcw.PalSelect >> 4) << 8) / 1023f;
@@ -179,7 +180,7 @@ internal abstract unsafe partial class PvrVulkanDrawer
         if (first == last)
             return;
 
-        using var scope = new PvrVulkanCommandBufferDebugScope(commandBuffer, "DrawSorted", [0.25f, 0.50f, 0.50f, 1f]);
+        using var scope = new PvrVulkanCommandBufferDebugScope(GetContext(), commandBuffer, "DrawSorted", [0.25f, 0.50f, 0.50f, 1f]);
         Span<PolyParam> polygons = CollectionsMarshal.AsSpan(RendContext!.GlobalParamTr);
         for (uint index = first; index < last; index++)
         {
@@ -188,7 +189,7 @@ internal abstract unsafe partial class PvrVulkanDrawer
                 (int)triangle.PolyIndex);
         }
 
-        if (multipass && HollyChip.GraphicsTranslucentPolygonDepthMask)
+        if (multipass && GetContext().Module.TranslucentPolygonDepthMask)
         {
             Vk api = GetContext().Api;
             for (uint index = first; index < last; index++)
@@ -210,7 +211,7 @@ internal abstract unsafe partial class PvrVulkanDrawer
         if (first == last)
             return;
 
-        using var scope = new PvrVulkanCommandBufferDebugScope(commandBuffer, "DrawList", [0.50f, 0.25f, 0.50f, 1f]);
+        using var scope = new PvrVulkanCommandBufferDebugScope(GetContext(), commandBuffer, "DrawList", [0.50f, 0.25f, 0.50f, 1f]);
         Span<PolyParam> polygons = CollectionsMarshal.AsSpan(polys);
         for (int index = (int)first; index < last; index++)
         {
@@ -222,10 +223,10 @@ internal abstract unsafe partial class PvrVulkanDrawer
 
     private void DrawModVols(CommandBuffer commandBuffer, int first, int count)
     {
-        if (count == 0 || RendContext!.ModTrig.Count == 0 || !HollyChip.GraphicsModifierVolumes)
+        if (count == 0 || RendContext!.ModTrig.Count == 0 || !GetContext().Module.ModifierVolumes)
             return;
 
-        using var scope = new PvrVulkanCommandBufferDebugScope(commandBuffer, "DrawModVols", [0.75f, 0.25f, 0.25f, 1f]);
+        using var scope = new PvrVulkanCommandBufferDebugScope(GetContext(), commandBuffer, "DrawModVols", [0.75f, 0.25f, 0.25f, 1f]);
         Vk api = GetContext().Api;
         BindMainVertexBuffer(commandBuffer, _offsets.ModVolOffset);
         Span<ModifierVolumeParam> parameters = CollectionsMarshal.AsSpan(RendContext.GlobalParamMvo).Slice(first, count);
@@ -258,7 +259,7 @@ internal abstract unsafe partial class PvrVulkanDrawer
 
         BindMainVertexBuffer(commandBuffer, 0);
         SetTileClip(commandBuffer, 0, out _);
-        float* constants = stackalloc float[6] { 1 - FPU_SHAD_SCALE.scale_factor / 256f, 0, 0, 0, 0, 0 };
+        float* constants = stackalloc float[6] { 1 - GetContext().Module.Registers.FPU_SHAD_SCALE.scale_factor / 256f, 0, 0, 0, 0, 0 };
         api.CmdPushConstants(commandBuffer, _pipelineManager!.GetPipelineLayout(), ShaderStageFlags.FragmentBit, 0, sizeof(float) * 6, constants);
         Pipeline final = _pipelineManager.GetModifierVolumePipeline(PvrVulkanModVolMode.Final, 0, false);
         api.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, final);
@@ -267,7 +268,7 @@ internal abstract unsafe partial class PvrVulkanDrawer
 
     private void UploadMainBuffer(in PvrVulkanVertexShaderUniforms vertexUniforms, in PvrVulkanFragmentShaderUniforms fragmentUniforms)
     {
-        var packer = new PvrVulkanBufferPacker();
+        var packer = new PvrVulkanBufferPacker(GetContext());
         RenderContext context = RendContext!;
         fixed (TaVertex* vertices = CollectionsMarshal.AsSpan(context.Verts))
         fixed (ModTriangle* modifierVolumes = CollectionsMarshal.AsSpan(context.ModTrig))
@@ -283,7 +284,7 @@ internal abstract unsafe partial class PvrVulkanDrawer
             _offsets.FragmentUniformOffset = packer.AddUniform(fragmentData, (uint)sizeof(PvrVulkanFragmentShaderUniforms));
 
             byte[]? naomi2Uniforms = null;
-            if (HollyChip.GraphicsIsNaomi2)
+            if (GetContext().Module.IsGeometryEnabled)
             {
                 naomi2Uniforms = PackNaomi2Uniforms(packer, false, out _offsets.Naomi2OpaqueOffset,
                     out _offsets.Naomi2PunchThroughOffset, out _offsets.Naomi2TranslucentOffset,
@@ -302,7 +303,7 @@ internal abstract unsafe partial class PvrVulkanDrawer
     {
         RenderContext context = RendContext!;
         PvrVulkanFragmentShaderUniforms fragmentUniforms = MakeFragmentUniforms<PvrVulkanFragmentShaderUniforms>();
-        _dithering = HollyChip.GraphicsEmulateFramebuffer && context.FbWCtrl.fb_dither != 0 && context.FbWCtrl.fb_packmode <= 3;
+        _dithering = GetContext().Module.EmulateFramebuffer && context.FbWCtrl.fb_dither != 0 && context.FbWCtrl.fb_packmode <= 3;
         if (_dithering)
         {
             switch (context.FbWCtrl.fb_packmode)
@@ -324,7 +325,7 @@ internal abstract unsafe partial class PvrVulkanDrawer
         CurrentScissor = default;
 
         CommandBuffer commandBuffer = BeginRenderPass();
-        using var scope = new PvrVulkanCommandBufferDebugScope(commandBuffer, "Draw", [0.75f, 0.75f, 0.75f, 1f]);
+        using var scope = new PvrVulkanCommandBufferDebugScope(GetContext(), commandBuffer, "Draw", [0.75f, 0.75f, 0.75f, 1f]);
         if (!GetContext().HasProvokingVertex())
             PvrSorter.SetFirstProvokingVertex(context);
 
@@ -352,7 +353,7 @@ internal abstract unsafe partial class PvrVulkanDrawer
             DrawModVols(commandBuffer, (int)previous.MvoCount, (int)(current.MvoCount - previous.MvoCount));
             if (current.AutoSort)
             {
-                if (!HollyChip.GraphicsPerStripSorting)
+                if (!GetContext().Module.PerStripSorting)
                     DrawSorted(commandBuffer, context.SortedTriangles, previous.SortedTrCount, current.SortedTrCount,
                         index + 1 < context.RenderPasses.Count);
                 else
@@ -398,7 +399,7 @@ internal unsafe sealed partial class PvrVulkanTextureDrawer
 {
     internal void Init(PvrVulkanSamplerManager samplerManager, PvrVulkanShaders shaderManager, PvrVulkanTextureCache textureCache)
     {
-        _rttPipelineManager ??= new PvrVulkanRttPipelineManager();
+        _rttPipelineManager ??= new PvrVulkanRttPipelineManager(GetContext());
         _rttPipelineManager.Init(shaderManager);
         base.Init(samplerManager, _rttPipelineManager);
         _textureCache = textureCache;
@@ -409,9 +410,9 @@ internal unsafe sealed partial class PvrVulkanTextureDrawer
         RenderContext context = RendContext!;
         PvrRuntime.Log.Debug("RenderToTexture packmode={0} stride={1} - {2} x {3} @ {4:x6}",
             context.FbWCtrl.fb_packmode, context.FbWLineStride * 8, context.FbClip.Size.X, context.FbClip.Size.Y,
-            context.FbWSof1 & PvrMemory.VramMask);
+            context.FbWSof1 & GetContext().Module.VramMask);
 
-        _textureAddr = context.FbWSof1 & PvrMemory.VramMask;
+        _textureAddr = context.FbWSof1 & GetContext().Module.VramMask;
         uint width = context.FramebufferWidth;
         uint height = context.FramebufferHeight;
         Matrices.CalcMatrices(context, (int)width, (int)height);
@@ -426,22 +427,22 @@ internal unsafe sealed partial class PvrVulkanTextureDrawer
         if (_depthAttachment == null || width > _depthAttachment.GetExtent().Width || height > _depthAttachment.GetExtent().Height)
         {
             if (_depthAttachment == null)
-                _depthAttachment = new PvrVulkanFramebufferAttachment(vulkan.GetPhysicalDevice(), device);
+                _depthAttachment = new PvrVulkanFramebufferAttachment(vulkan);
             else
                 vulkan.WaitIdle();
 
             _depthAttachment.Init(width, height, vulkan.GetDepthFormat(),
                 ImageUsageFlags.DepthStencilAttachmentBit | ImageUsageFlags.TransientAttachmentBit, "RTT DEPTH ATTACHMENT");
-            SetImageLayout(commandBuffer, _depthAttachment.GetImage(), vulkan.GetDepthFormat(), 1,
+            SetImageLayout(GetContext(), commandBuffer, _depthAttachment.GetImage(), vulkan.GetDepthFormat(), 1,
                 ImageLayout.Undefined, ImageLayout.DepthStencilAttachmentOptimal);
         }
 
         Image colorImage;
         ImageView colorImageView;
         ImageLayout currentLayout;
-        if (!HollyChip.GraphicsRenderToTextureBuffer)
+        if (!GetContext().Module.RenderToTextureBuffer)
         {
-            PvrTransformMatrix.GetPvrFramebufferSize(context, out int wpo2, out int hpo2);
+            PvrTransformMatrix.GetPvrFramebufferSize(GetContext().Module, context, out int wpo2, out int hpo2);
             _texture = _textureCache!.GetRenderToTexture(_textureAddr, context.FbWCtrl.fb_packmode, (uint)wpo2, (uint)hpo2);
             if (_textureCache.IsInFlight(_texture, false))
             {
@@ -472,7 +473,7 @@ internal unsafe sealed partial class PvrVulkanTextureDrawer
             if (_colorAttachment == null || width > _colorAttachment.GetExtent().Width || height > _colorAttachment.GetExtent().Height)
             {
                 if (_colorAttachment == null)
-                    _colorAttachment = new PvrVulkanFramebufferAttachment(vulkan.GetPhysicalDevice(), device);
+                    _colorAttachment = new PvrVulkanFramebufferAttachment(vulkan);
                 else
                     vulkan.WaitIdle();
                 _colorAttachment.Init(width, height, Format.R8G8B8A8Unorm,
@@ -489,7 +490,7 @@ internal unsafe sealed partial class PvrVulkanTextureDrawer
 
         _width = width;
         _height = height;
-        SetImageLayout(commandBuffer, colorImage, Format.R8G8B8A8Unorm, 1, currentLayout, ImageLayout.ColorAttachmentOptimal);
+        SetImageLayout(GetContext(), commandBuffer, colorImage, Format.R8G8B8A8Unorm, 1, currentLayout, ImageLayout.ColorAttachmentOptimal);
 
         ImageView[] views = [colorImageView, _depthAttachment.GetImageView()];
         int swapChainSize = (int)vulkan.GetSwapChainSize();
@@ -522,20 +523,20 @@ internal unsafe sealed partial class PvrVulkanTextureDrawer
         RenderContext context = RendContext!;
         uint width = context.FramebufferWidth;
         uint height = context.FramebufferHeight;
-        if (HollyChip.GraphicsRenderToTextureBuffer)
+        if (GetContext().Module.RenderToTextureBuffer)
             CopyFramebufferToBuffer(CurrentCommandBuffer, _colorAttachment!, width, height);
 
         PvrVk.End(CurrentCommandBuffer);
         CurrentCommandBuffer = default;
 
-        if (HollyChip.GraphicsRenderToTextureBuffer)
+        if (GetContext().Module.RenderToTextureBuffer)
         {
             CommandPool!.EndFrameAndWait();
-            ushort* destination = (ushort*)(PvrMemory.VramPointer + _textureAddr);
+            ushort* destination = (ushort*)(GetContext().Module.VramPointer + _textureAddr);
             using var temporary = new PvrPixelBuffer<uint>();
             temporary.Init(width, height);
             _colorAttachment!.GetBufferData()!.Download(width * height * 4, temporary.Data());
-            PvrTextureCache.WriteTextureToVram(width, height, (byte*)temporary.Data(), destination,
+            PvrTextureCache.WriteTextureToVram(GetContext().Module, width, height, (byte*)temporary.Data(), destination,
                 context.FbWCtrl, context.FbWLineStride * 8, context.FbClip);
         }
         else
@@ -552,13 +553,13 @@ internal unsafe sealed partial class PvrVulkanScreenDrawer
 {
     internal void Init(PvrVulkanSamplerManager samplerManager, PvrVulkanShaders shaderManager, in Extent2D viewport)
     {
-        _emulateFramebuffer = HollyChip.GraphicsEmulateFramebuffer;
+        _emulateFramebuffer = GetContext().Module.EmulateFramebuffer;
         _shaderManager = shaderManager;
         if (!_viewport.Equals(viewport))
         {
             if (_framebuffers.Count != 0)
             {
-                PvrRuntime.Verify(CommandPool != null);
+                GetContext().Module.Verify(CommandPool != null);
                 foreach (PvrVulkanOwned<Framebuffer> framebuffer in _framebuffers)
                     CommandPool!.AddToFlight(new PvrVulkanDeleter<PvrVulkanOwned<Framebuffer>>(framebuffer));
                 _framebuffers.Clear();
@@ -580,14 +581,14 @@ internal unsafe sealed partial class PvrVulkanScreenDrawer
         var device = vulkan.GetDevice();
         if (_depthAttachment == null)
         {
-            _depthAttachment = new PvrVulkanFramebufferAttachment(vulkan.GetPhysicalDevice(), device);
+            _depthAttachment = new PvrVulkanFramebufferAttachment(vulkan);
             _depthAttachment.Init(viewport.Width, viewport.Height, vulkan.GetDepthFormat(),
                 ImageUsageFlags.DepthStencilAttachmentBit | ImageUsageFlags.TransientAttachmentBit, "DEPTH ATTACHMENT");
         }
 
         if (_renderPassLoad == null)
         {
-            ImageLayout layout = HollyChip.GraphicsEmulateFramebuffer ? ImageLayout.TransferSrcOptimal : ImageLayout.ShaderReadOnlyOptimal;
+            ImageLayout layout = GetContext().Module.EmulateFramebuffer ? ImageLayout.TransferSrcOptimal : ImageLayout.ShaderReadOnlyOptimal;
             AttachmentDescription[] attachments =
             [
                 new(0, Format.R8G8B8A8Unorm, SampleCountFlags.Count1Bit,
@@ -642,7 +643,7 @@ internal unsafe sealed partial class PvrVulkanScreenDrawer
                 PvrVulkanFramebufferAttachment attachment = new(vulkan.GetPhysicalDevice(), device);
                 _colorAttachments.Add(attachment);
                 ImageUsageFlags usage = ImageUsageFlags.ColorAttachmentBit;
-                if (HollyChip.GraphicsEmulateFramebuffer)
+                if (GetContext().Module.EmulateFramebuffer)
                     usage |= ImageUsageFlags.TransferSrcBit;
                 else
                     usage |= ImageUsageFlags.SampledBit;
@@ -656,7 +657,7 @@ internal unsafe sealed partial class PvrVulkanScreenDrawer
         }
         _frameRendered = false;
 
-        _screenPipelineManager ??= new PvrVulkanPipelineManager();
+        _screenPipelineManager ??= new PvrVulkanPipelineManager(GetContext());
         _screenPipelineManager.Init(shaderManager, _renderPassLoad.Handle);
         base.Init(samplerManager, _screenPipelineManager);
     }
@@ -674,7 +675,7 @@ internal unsafe sealed partial class PvrVulkanScreenDrawer
             int index = GetCurrentImage();
             if (_transitionNeeded[index])
             {
-                SetImageLayout(commandBuffer, _colorAttachments[index].GetImage(), Format.R8G8B8A8Unorm, 1,
+                SetImageLayout(GetContext(), commandBuffer, _colorAttachments[index].GetImage(), Format.R8G8B8A8Unorm, 1,
                     ImageLayout.Undefined, _emulateFramebuffer ? ImageLayout.TransferSrcOptimal : ImageLayout.ShaderReadOnlyOptimal);
                 _transitionNeeded[index] = false;
             }
@@ -709,7 +710,7 @@ internal unsafe sealed partial class PvrVulkanScreenDrawer
         {
             PvrVk.End(CurrentCommandBuffer);
             CommandPool!.EndFrame();
-            _aspectRatio = PvrTransformMatrix.GetOutputFramebufferAspectRatio();
+            _aspectRatio = PvrTransformMatrix.GetOutputFramebufferAspectRatio(GetContext().Module, GetContext().DisplaySettings);
         }
         CurrentCommandBuffer = default;
         base.EndRenderPass();

@@ -1,0 +1,306 @@
+using Z80CompilationArithmetic = RetroMediaLab.Chips.CPU.Zilog.Z80.Common.Services.Compilation.Z80CompilationArithmetic;
+using Z80InstructionCompilationConstants = RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Z80InstructionCompilationConstants;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
+using Z80CompilationFlags = RetroMediaLab.Chips.CPU.Zilog.Z80.Common.Services.Compilation.Z80CompilationFlags;
+
+namespace RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction;
+
+public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
+{
+    private sealed unsafe partial class PortableFrontend
+    {
+        private sealed partial class InstructionEmitter
+        {
+            private readonly Dynarec.TranslationLocation _key;
+            private Z80CompilationFlags.Access FlagsAccess => new(_key,
+                Z80InstructionCompilationConstants.FirstFlagsSpace, Z80InstructionCompilationConstants.FirstFlagsReadHelper);
+            private readonly Dynarec.RegionBuilder _b;
+            private readonly int _entry;
+            private Dynarec.ExitReason _exit = Dynarec.ExitReason.None;
+            private static readonly Dynarec.StateField[] Fields = CreateFields();
+            private static Dynarec.StateField[] CreateFields()
+            {
+                var fields = new List<Dynarec.StateField>();
+                for (int offset = 0; offset < Z80InstructionCompilationConstants.StateBytes; offset += sizeof(uint))
+                {
+                    bool wide = offset == Z80InstructionCompilationConstants.ModeOffset ||
+                        offset == Z80InstructionCompilationConstants.VariantOffset ||
+                        offset == Z80InstructionCompilationConstants.NativeEntriesOffset;
+                    fields.Add(new(fields.Count, offset, wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32));
+                    if (wide) offset += sizeof(uint);
+                }
+                return fields.ToArray();
+            }
+            private static int Field(int offset)
+            {
+                for (int field = 0; field < Fields.Length; field++)
+                    if (Fields[field].Offset == offset) return field;
+                throw new InvalidOperationException(Z80InstructionCompilationConstants.StateError);
+            }
+            private byte Opcode => (byte)(_key.Mode >> Z80InstructionCompilationConstants.OpcodeKeyShift);
+            private Z80InstructionCompilationConstants.Page Page => (Z80InstructionCompilationConstants.Page)(byte)(_key.Mode >> Z80InstructionCompilationConstants.PageKeyShift);
+
+            internal InstructionEmitter(Dynarec.TranslationLocation key)
+            {
+                _key = key;
+                _b = new(new(new Guid(Z80InstructionCompilationConstants.FrontendId),
+                    Z80InstructionCompilationConstants.FrontendRevision, Z80InstructionCompilationConstants.StateRevision,
+                    Z80InstructionCompilationConstants.HelperRevision), key, Z80InstructionCompilationConstants.StateBytes, Fields);
+                _entry = _b.CreateBlock();
+                _b.SelectBlock(_entry);
+                _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None,
+                    immediate: Z80InstructionCompilationConstants.ContinuationBudget, auxiliary: _b.AddExit(key, [], false));
+                Dynarec.Value entries = _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I64,
+                    auxiliary: Field(Z80InstructionCompilationConstants.NativeEntriesOffset));
+                _b.Effect(Dynarec.IrOp.StoreState,
+                    _b.Emit(Dynarec.IrOp.Add, Dynarec.DataType.I64, entries, _b.Constant(Dynarec.DataType.I64, 1)),
+                    Dynarec.Value.None, Dynarec.Value.None, auxiliary: Field(Z80InstructionCompilationConstants.NativeEntriesOffset));
+            }
+            private Dynarec.Value Const(uint value) => _b.Constant(Dynarec.DataType.I32, value);
+            private Dynarec.Value Load(Z80InstructionCompilationConstants.Word slot)
+                => _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I32, auxiliary: Field(Z80InstructionCompilationConstants.Offset(slot)));
+            private void Store(Z80InstructionCompilationConstants.Word slot, Dynarec.Value value)
+                => _b.Effect(Dynarec.IrOp.StoreState, value, Dynarec.Value.None, Dynarec.Value.None,
+                    auxiliary: Field(Z80InstructionCompilationConstants.Offset(slot)));
+            private Dynarec.Value Bin(Dynarec.IrOp op, Dynarec.Value a, Dynarec.Value b) => _b.Emit(op, Dynarec.DataType.I32, a, b);
+            private Dynarec.Value Unary(Dynarec.IrOp operation, Dynarec.Value value, Dynarec.DataType type)
+                => _b.Emit(operation, type, value);
+            private Dynarec.Value Choose(Dynarec.Value condition, Dynarec.Value taken, Dynarec.Value other)
+                => _b.Emit(Dynarec.IrOp.Select, taken.Type, condition, taken, other);
+            private Dynarec.Value Add(Dynarec.Value a, Dynarec.Value b) => Bin(Dynarec.IrOp.Add, a, b);
+            private Dynarec.Value Sub(Dynarec.Value a, Dynarec.Value b) => Bin(Dynarec.IrOp.Subtract, a, b);
+            private Dynarec.Value And(Dynarec.Value value, uint mask) => Bin(Dynarec.IrOp.And, value, Const(mask));
+            private Dynarec.Value Or(Dynarec.Value a, Dynarec.Value b) => Bin(Dynarec.IrOp.Or, a, b);
+            private Dynarec.Value Xor(Dynarec.Value a, Dynarec.Value b) => Bin(Dynarec.IrOp.Xor, a, b);
+            private Dynarec.Value Equal(Dynarec.Value a, Dynarec.Value b) => Bin(Dynarec.IrOp.Equal, a, b);
+            private Dynarec.Value NonZero(Dynarec.Value value) => Bin(Dynarec.IrOp.LessUnsigned, Const(0), value);
+            private Dynarec.Value NotBool(Dynarec.Value value) => Xor(value, Const(1));
+            private Dynarec.Value Byte(Dynarec.Value value) => And(value, Z80InstructionCompilationConstants.ByteMask);
+            private Dynarec.Value Word(Dynarec.Value value) => And(value, Z80InstructionCompilationConstants.WordMask);
+            private Dynarec.Value Shl(Dynarec.Value value, int bits) => Bin(Dynarec.IrOp.ShiftLeft, value, Const(checked((uint)bits)));
+            private Dynarec.Value Shr(Dynarec.Value value, int bits) => Bin(Dynarec.IrOp.ShiftRight, value, Const(checked((uint)bits)));
+            private Dynarec.Value SignedByte(Dynarec.Value value)
+                => Bin(Dynarec.IrOp.ShiftArithmetic, Shl(Byte(value), Z80InstructionCompilationConstants.StateBits - Z80InstructionCompilationConstants.ByteBits), Const(Z80InstructionCompilationConstants.StateBits - Z80InstructionCompilationConstants.ByteBits));
+            private Dynarec.Value CallService(int helper, Dynarec.DataType? type, ReadOnlySpan<Dynarec.Value> arguments)
+            {
+                Dynarec.Value result = _b.Call(helper, arguments, type, _b.AddExit(_key, [], false), out int site);
+                _b.SetCallSuccessExit(site, _b.AddExit(_key, [], true));
+                return result;
+            }
+            private void Call(int helper, ReadOnlySpan<Dynarec.Value> arguments) => CallService(helper, null, arguments);
+            private Dynarec.Value CallValue(int helper, ReadOnlySpan<Dynarec.Value> arguments) => CallService(helper, Dynarec.DataType.I32, arguments);
+            private Dynarec.Value PairWord(Z80InstructionCompilationConstants.Word pair) => Word(Load(pair));
+            private Dynarec.Value Low(Z80InstructionCompilationConstants.Word pair) => Byte(Load(pair));
+            private Dynarec.Value High(Z80InstructionCompilationConstants.Word pair) => Byte(Shr(Load(pair), Z80InstructionCompilationConstants.ByteBits));
+            private void PairWord(Z80InstructionCompilationConstants.Word pair, Dynarec.Value value)
+                => Store(pair, Or(And(Load(pair), Z80InstructionCompilationConstants.PairUpperMask), Word(value)));
+            private void Low(Z80InstructionCompilationConstants.Word pair, Dynarec.Value value)
+                => Store(pair, Or(And(Load(pair), Z80InstructionCompilationConstants.ByteUpperMask), Byte(value)));
+            private void High(Z80InstructionCompilationConstants.Word pair, Dynarec.Value value)
+                => Store(pair, Or(And(Load(pair), Z80InstructionCompilationConstants.PairWithoutHighByte), Shl(Byte(value), Z80InstructionCompilationConstants.ByteBits)));
+            private Dynarec.Value A() => High(Z80InstructionCompilationConstants.Word.Af);
+            private void A(Dynarec.Value value) => High(Z80InstructionCompilationConstants.Word.Af, value);
+            private Dynarec.Value F() => Low(Z80InstructionCompilationConstants.Word.Af);
+            private void F(Dynarec.Value value) => Low(Z80InstructionCompilationConstants.Word.Af, value);
+            private Dynarec.Value Has(uint mask) => NonZero(And(F(), mask));
+            private readonly Stack<int> _joins = new();
+            private void BeginIf(Dynarec.Value condition)
+            {
+                int taken = _b.CreateBlock(), next = _b.CreateBlock();
+                _b.Branch(condition, taken, next);
+                _joins.Push(next);
+                _b.SelectBlock(taken);
+            }
+            private void EndIf()
+            {
+                int next = _joins.Pop();
+                _b.Jump(next);
+                _b.SelectBlock(next);
+            }
+            private Dynarec.Value ReadSpace(ulong space, Dynarec.Value address)
+            {
+                int helper = space == Z80InstructionCompilationConstants.DataReadSpace
+                    ? Z80InstructionCompilationConstants.ReadDataHelper : Z80InstructionCompilationConstants.ReadCodeHelper;
+                Dynarec.Value wideAddress = Unary(Dynarec.IrOp.ZeroExtend, address, Dynarec.DataType.I64);
+                Dynarec.Value ready = Load(Z80InstructionCompilationConstants.Word.WindowReady);
+                BeginIf(ready);
+                Store(Z80InstructionCompilationConstants.Word.MemoryValue, _b.Emit(Dynarec.IrOp.LoadMemory,
+                    Dynarec.DataType.I32, wideAddress, immediate: (ulong)_b.AddExit(_key, [], false),
+                    high: (ulong)_b.AddExit(_key, [], true), auxiliary: _b.AddMemoryAccess(
+                        new(space, sizeof(byte), sizeof(byte), false, false, helper))));
+                EndIf();
+                BeginIf(NotBool(ready));
+                Store(Z80InstructionCompilationConstants.Word.MemoryValue,
+                    CallValue(helper, [wideAddress]));
+                EndIf();
+                return Load(Z80InstructionCompilationConstants.Word.MemoryValue);
+            }
+            private Dynarec.Value Read(Dynarec.Value address) => ReadSpace(Z80InstructionCompilationConstants.DataReadSpace, address);
+            private void Write(Dynarec.Value address, Dynarec.Value value)
+            {
+                Dynarec.Value wideAddress = Unary(Dynarec.IrOp.ZeroExtend, address, Dynarec.DataType.I64);
+                Dynarec.Value ready = Load(Z80InstructionCompilationConstants.Word.WindowReady);
+                BeginIf(ready);
+                _b.Effect(Dynarec.IrOp.StoreMemory, wideAddress, Byte(value), Dynarec.Value.None,
+                    immediate: (ulong)_b.AddExit(_key, [], false), high: (ulong)_b.AddExit(_key, [], true),
+                    auxiliary: _b.AddMemoryAccess(new(Z80InstructionCompilationConstants.DataWriteSpace,
+                        sizeof(byte), sizeof(byte), false, false, -1, Z80InstructionCompilationConstants.WriteDataHelper)));
+                EndIf();
+                BeginIf(NotBool(ready));
+                Call(Z80InstructionCompilationConstants.WriteDataHelper, [wideAddress, Byte(value)]);
+                EndIf();
+            }
+            private Dynarec.Value Input(Dynarec.Value port) => CallValue(Z80InstructionCompilationConstants.InputHelper, [port]);
+            private void Output(Dynarec.Value port, Dynarec.Value value) => Call(Z80InstructionCompilationConstants.OutputHelper, [port, Byte(value)]);
+            private Dynarec.Value Argument()
+            {
+                Dynarec.Value address = Load(Z80InstructionCompilationConstants.Word.Pc);
+                PairWord(Z80InstructionCompilationConstants.Word.Pc, Add(PairWord(Z80InstructionCompilationConstants.Word.Pc), Const(1)));
+                return ReadSpace(Z80InstructionCompilationConstants.CodeReadSpace, address);
+            }
+            private Dynarec.Value ArgumentWord()
+            {
+                Dynarec.Value address = Load(Z80InstructionCompilationConstants.Word.Pc);
+                PairWord(Z80InstructionCompilationConstants.Word.Pc, Add(PairWord(Z80InstructionCompilationConstants.Word.Pc), Const(sizeof(ushort))));
+                Dynarec.Value low = ReadSpace(Z80InstructionCompilationConstants.CodeReadSpace, address);
+                Dynarec.Value high = ReadSpace(Z80InstructionCompilationConstants.CodeReadSpace, Word(Add(address, Const(1))));
+                return Or(low, Shl(high, Z80InstructionCompilationConstants.ByteBits));
+            }
+            private Dynarec.Value FetchOpcode()
+            {
+                Dynarec.Value opcode = Argument();
+                Store(Z80InstructionCompilationConstants.Word.LastFetch, opcode);
+                return opcode;
+            }
+            private void Refresh() => Store(Z80InstructionCompilationConstants.Word.R, Byte(Add(Load(Z80InstructionCompilationConstants.Word.R), Const(1))));
+            private void Charge(int table, int opcode, Dynarec.Value? enabled = null)
+                => Call(Z80InstructionCompilationConstants.ChargeHelper, [Const(checked((uint)table)), Const(checked((uint)opcode)), enabled ?? Const(1)]);
+            private void Extra(int opcode, Dynarec.Value? enabled = null) => Charge(Z80InstructionCompilationConstants.ExtraTable, opcode, enabled);
+            private void Finish()
+            {
+                Call(Z80InstructionCompilationConstants.FinishHelper, []);
+                _exit = Dynarec.ExitReason.None;
+            }
+            private void Acquire(Z80InstructionCompilationConstants.Page page, bool refresh, bool opcodeFetch = true)
+            {
+                if (refresh) Refresh();
+                Dynarec.Value opcode = opcodeFetch ? FetchOpcode() : Argument();
+                Store(Z80InstructionCompilationConstants.Word.OpcodePage, Const((uint)page));
+                Store(Z80InstructionCompilationConstants.Word.Opcode, opcode);
+                Store(Z80InstructionCompilationConstants.Word.Continuation, Const((uint)Z80InstructionCompilationConstants.Stage.Execute));
+            }
+            private int Destination()
+            {
+                Dynarec.Value stage = Load(Z80InstructionCompilationConstants.Word.Continuation);
+                Dynarec.Value mode = Choose(Equal(stage, Const((uint)Z80InstructionCompilationConstants.Stage.Boundary)), Const(0),
+                    Or(stage, Or(Shl(Load(Z80InstructionCompilationConstants.Word.OpcodePage), Z80InstructionCompilationConstants.PageKeyShift), Shl(Load(Z80InstructionCompilationConstants.Word.Opcode), Z80InstructionCompilationConstants.OpcodeKeyShift))));
+                return _b.AddExit(new(0, 0, 0, 0), [], true,
+                [
+                    new(Dynarec.LocationField.Pc, Unary(Dynarec.IrOp.ZeroExtend,
+                        Load(Z80InstructionCompilationConstants.Word.Pc), Dynarec.DataType.I64)),
+                    new(Dynarec.LocationField.Mode, Unary(Dynarec.IrOp.ZeroExtend, mode, Dynarec.DataType.I64))
+                ]);
+            }
+            private void ChargeContinuation() => _b.Effect(Dynarec.IrOp.ChargeCycles,
+                Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None,
+                immediate: Z80InstructionCompilationConstants.ContinuationBudget);
+            private void Guard(Dynarec.Value condition, int snapshot, Dynarec.ExitReason reason)
+            {
+                int leave = _b.CreateBlock(), next = _b.CreateBlock();
+                _b.Branch(condition, leave, next);
+                _b.SelectBlock(leave);
+                ChargeContinuation();
+                _b.Exit(reason, snapshot);
+                _b.SelectBlock(next);
+            }
+            private void Taken(Dynarec.Value condition)
+            {
+                Store(Z80InstructionCompilationConstants.Word.Continuation, Choose(condition, Const((uint)Z80InstructionCompilationConstants.Stage.Conditional), Load(Z80InstructionCompilationConstants.Word.Continuation)));
+                Guard(condition, Destination(), Dynarec.ExitReason.None);
+            }
+            private void Exchange(Z80InstructionCompilationConstants.Word a, Z80InstructionCompilationConstants.Word b)
+            {
+                Dynarec.Value first = Load(a);
+                Dynarec.Value second = Load(b);
+                Store(a, second);
+                Store(b, first);
+            }
+            private Dynarec.Value ReadWordValue(Dynarec.Value address)
+            {
+                Dynarec.Value low = Read(address);
+                Dynarec.Value high = Read(Word(Add(address, Const(1))));
+                return Or(low, Shl(high, Z80InstructionCompilationConstants.ByteBits));
+            }
+            private void ReadPair(Dynarec.Value address, Z80InstructionCompilationConstants.Word pair)
+            {
+                Low(pair, Read(address));
+                High(pair, Read(Word(Add(address, Const(1)))));
+            }
+            private void WritePair(Dynarec.Value address, Z80InstructionCompilationConstants.Word pair)
+            {
+                Write(address, Low(pair));
+                Write(Word(Add(address, Const(1))), High(pair));
+            }
+            private void Push(Z80InstructionCompilationConstants.Word pair)
+            {
+                PairWord(Z80InstructionCompilationConstants.Word.Sp, Sub(PairWord(Z80InstructionCompilationConstants.Word.Sp), Const(sizeof(ushort))));
+                WritePair(Load(Z80InstructionCompilationConstants.Word.Sp), pair);
+            }
+            private void Pop(Z80InstructionCompilationConstants.Word pair)
+            {
+                ReadPair(Load(Z80InstructionCompilationConstants.Word.Sp), pair);
+                PairWord(Z80InstructionCompilationConstants.Word.Sp, Add(PairWord(Z80InstructionCompilationConstants.Word.Sp), Const(sizeof(ushort))));
+            }
+            private void ExchangeStack(Z80InstructionCompilationConstants.Word pair)
+            {
+                Dynarec.Value temporary = ReadWordValue(Load(Z80InstructionCompilationConstants.Word.Sp));
+                WritePair(Load(Z80InstructionCompilationConstants.Word.Sp), pair);
+                Store(pair, temporary);
+                PairWord(Z80InstructionCompilationConstants.Word.Wz, Load(pair));
+            }
+            private void IndexedAddress(Z80InstructionCompilationConstants.Word pair)
+            {
+                Dynarec.Value basis = PairWord(pair);
+                Dynarec.Value offset = SignedByte(Argument());
+                Dynarec.Value address = Word(Add(basis, offset));
+                Store(Z80InstructionCompilationConstants.Word.EffectiveAddress, address);
+                PairWord(Z80InstructionCompilationConstants.Word.Wz, address);
+            }
+            private static Z80InstructionCompilationConstants.Word BytePair(int register, Z80InstructionCompilationConstants.Word hl = Z80InstructionCompilationConstants.Word.Hl) => register switch
+            {
+                0 or 1 => Z80InstructionCompilationConstants.Word.Bc,
+                2 or 3 => Z80InstructionCompilationConstants.Word.De,
+                4 or 5 => hl,
+                7 => Z80InstructionCompilationConstants.Word.Af,
+                _ => throw new ArgumentOutOfRangeException(nameof(register))
+            };
+            private Dynarec.Value Register(int register, Z80InstructionCompilationConstants.Word hl = Z80InstructionCompilationConstants.Word.Hl)
+            {
+                if (register == 6) return Read(PairWord(Z80InstructionCompilationConstants.Word.Hl));
+                Z80InstructionCompilationConstants.Word pair = BytePair(register, hl);
+                return register == 7 || (register & 1) == 0 ? High(pair) : Low(pair);
+            }
+            private void Register(int register, Dynarec.Value value, Z80InstructionCompilationConstants.Word hl = Z80InstructionCompilationConstants.Word.Hl)
+            {
+                if (register == 6) { Write(PairWord(Z80InstructionCompilationConstants.Word.Hl), value); return; }
+                Z80InstructionCompilationConstants.Word pair = BytePair(register, hl);
+                if (register == 7 || (register & 1) == 0) High(pair, value);
+                else Low(pair, value);
+            }
+            private Dynarec.Value Apply(Z80CompilationArithmetic.Result result)
+            {
+                F(result.Flags);
+                return result.Value;
+            }
+            private void Alu(int operation, Dynarec.Value operand)
+            {
+                Dynarec.Value result;
+                if (operation <= 3 || operation == 7)
+                    result = Apply(Z80CompilationArithmetic.Arithmetic(_b, FlagsAccess, A(), operand, F(),
+                        operation is 2 or 3 or 7, operation is 1 or 3, operation == 7));
+                else result = Apply(Z80CompilationArithmetic.Logic(_b, FlagsAccess, operation, A(), operand));
+                if (operation != 7) A(result);
+            }
+        }
+    }
+}

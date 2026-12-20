@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
@@ -7,7 +8,9 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardwar
 
 public sealed partial class SaturnMemory
 {
-    private uint AccessDma(Sh2Bus master, Peripherals peripherals, (Sh2Bus.MemoryHandlers Cs0, Sh2Bus.MemoryHandlers Cs1, Sh2Bus.MemoryHandlers Cs2) cartridge, uint address, uint data, bool read, int size)
+    private uint AccessDma(Action<uint, ushort> captureMaster, Action<uint, ushort> captureSlave,
+        Peripherals peripherals, (Sh2MemoryHandlers Cs0, Sh2MemoryHandlers Cs1, Sh2MemoryHandlers Cs2) cartridge,
+        uint address, uint data, bool read, int size)
     {
         address &= 0x0FFFFFFF;
 
@@ -107,14 +110,14 @@ public sealed partial class SaturnMemory
         {
             // Slave SH-2 input capture
             if (!read && size == 1)
-                master.CaptureDmaSlave();
+                captureSlave(0, 0);
             return 0;
         }
         else if (address is >= 0x1800000 and <= 0x1FFFFFF)
         {
             // Master SH-2 input capture
             if (!read && size == 1)
-                master.Core.InputCaptureWriteWord();
+                captureMaster(0, 0);
             return 0;
         }
         else if (address is >= 0x2000000 and <= 0x3FFFFFF)

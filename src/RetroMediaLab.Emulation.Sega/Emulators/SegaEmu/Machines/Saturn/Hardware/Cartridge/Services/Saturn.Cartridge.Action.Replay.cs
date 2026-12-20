@@ -4,10 +4,10 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Mo
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
 
-internal sealed partial class SaturnCartridge<TSh2>
+internal sealed partial class SaturnCartridge
 {
 
-    private byte AR4MCs0ReadByte(TSh2 sh, uint address)
+    private byte AR4MCs0ReadByte(uint address)
     {
         address &= 0x1FFFFFF;
 
@@ -35,7 +35,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         return 0xFF;
     }
 
-    private ushort AR4MCs0ReadWord(TSh2 sh, uint address)
+    private ushort AR4MCs0ReadWord(uint address)
     {
         address &= 0x1FFFFFF;
 
@@ -73,7 +73,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         return 0xFFFF;
     }
 
-    private uint AR4MCs0ReadLong(TSh2 sh, uint address)
+    private uint AR4MCs0ReadLong(uint address)
     {
         address &= 0x1FFFFFF;
 
@@ -111,7 +111,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         return 0xFFFFFFFF;
     }
 
-    private void AR4MCs0WriteByte(TSh2 sh, uint address, byte value)
+    private void AR4MCs0WriteByte(uint address, byte value)
     {
         address &= 0x1FFFFFF;
 
@@ -138,7 +138,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         }
     }
 
-    private void AR4MCs0WriteWord(TSh2 sh, uint address, ushort value)
+    private void AR4MCs0WriteWord(uint address, ushort value)
     {
         address &= 0x1FFFFFF;
 
@@ -165,7 +165,7 @@ internal sealed partial class SaturnCartridge<TSh2>
         }
     }
 
-    private void AR4MCs0WriteLong(TSh2 sh, uint address, uint value)
+    private void AR4MCs0WriteLong(uint address, uint value)
     {
         address &= 0x1FFFFFF;
 

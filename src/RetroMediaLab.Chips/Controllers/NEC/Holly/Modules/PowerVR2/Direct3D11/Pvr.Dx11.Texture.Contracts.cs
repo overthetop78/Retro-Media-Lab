@@ -6,12 +6,15 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Direct3D11;
 
 internal sealed unsafe partial class PvrDx11Texture : PvrBaseTextureCacheData
 {
-    internal PvrDx11Texture(TSP tsp = default, TCW tcw = default, int area = 0) : base(tsp, tcw, area)
+    private readonly PvrDx11Context _context;
+    internal PvrDx11Texture(PvrDx11Context context, TSP tsp = default, TCW tcw = default, int area = 0) : base(context.TexturePalette, context.Module, tsp, tcw, area)
     {
+        _context = context;
     }
 
     internal PvrDx11Texture(PvrDx11Texture other) : base(other)
     {
+        _context = other._context;
         (Texture, other.Texture) = (other.Texture, Texture);
         (TextureView, other.TextureView) = (other.TextureView, TextureView);
     }
@@ -26,12 +29,15 @@ internal sealed class PvrDx11TextureCache : PvrBaseTextureCache<PvrDx11Texture>,
 {
     private readonly List<ID3D11Texture2D> _texturesToDelete = [];
 
-    internal PvrDx11TextureCache()
+    private readonly PvrDx11Context _context;
+
+    internal PvrDx11TextureCache(PvrDx11Context context) : base(context.Module)
     {
-        PvrBaseTextureCacheData.SetDirectXColorOrder(true);
+        _context = context;
+        _context.Module.Registers.PalNeedsUpdate = true;
     }
 
-    protected override PvrDx11Texture CreateTexture(TSP tsp, TCW tcw, int area) => new(tsp, tcw, area);
+    protected override PvrDx11Texture CreateTexture(TSP tsp, TCW tcw, int area) => new(_context, tsp, tcw, area);
 
     public void Dispose()
     {
@@ -63,6 +69,10 @@ internal sealed class PvrDx11TextureCache : PvrBaseTextureCache<PvrDx11Texture>,
 
 internal sealed partial class PvrDx11Samplers
 {
+    private readonly PvrDx11Context _context;
+
+    internal PvrDx11Samplers(PvrDx11Context context) => _context = context;
+
     private readonly Dictionary<int, ID3D11SamplerState?> _samplers = [];
 
     internal ID3D11SamplerState? GetSampler(bool linear, bool clampU = true, bool clampV = true,
@@ -77,7 +87,7 @@ internal sealed partial class PvrDx11Samplers
             {
                 if (punchThrough)
                     description.Filter = Filter.MinMagLinearMipPoint;
-                else if (HollyChip.GraphicsAnisotropicFiltering > 1)
+                else if (_context.Module.AnisotropicFiltering > 1)
                     description.Filter = Filter.Anisotropic;
                 else
                     description.Filter = Filter.MinMagMipLinear;
@@ -91,7 +101,7 @@ internal sealed partial class PvrDx11Samplers
             description.AddressV = clampV ? TextureAddressMode.Clamp : flipV ? TextureAddressMode.Mirror : TextureAddressMode.Wrap;
             description.AddressW = TextureAddressMode.Wrap;
             description.ComparisonFunc = ComparisonFunction.Never;
-            description.MaxAnisotropy = (uint)HollyChip.GraphicsAnisotropicFiltering;
+            description.MaxAnisotropy = (uint)_context.Module.AnisotropicFiltering;
             description.MaxLOD = float.MaxValue;
             description.MipLODBias = -1.5f;
             CreateSampler(description, out sampler);

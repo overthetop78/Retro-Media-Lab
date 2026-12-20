@@ -11,6 +11,7 @@ internal sealed partial class BbcMasterTurboBoard
     public object CaptureState()
     {
         if (StateType is null) throw new NotSupportedException();
+        CloseCoprocessorWorker();
         var masterClock = _masterClock.CaptureState();
         return new BbcMicroState
         {
@@ -69,6 +70,7 @@ internal sealed partial class BbcMasterTurboBoard
             || saved.CyclesPerFrame != _cyclesPerFrame || (_userVia is null) != (saved.UserVia is null)
             || (_adc is null) != (saved.Adc is null) || saved.PlusMemory is not null)
             throw new ArgumentException(nameof(state));
+        CloseCoprocessorWorker();
         saved.Ram.CopyTo(_ram, 0);
         _ticks = saved.Ticks;
         _masterMemory.RestoreState(saved.MasterMemory!);

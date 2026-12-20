@@ -5,15 +5,19 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tu
 
 internal sealed partial class TurboBoard
 {
-    internal TurboBoardState CaptureState() => new()
+    internal TurboBoardState CaptureState()
     {
+        ApplyPendingSignals();
+        return new()
+        {
         Version = TurboBoardConstants.StateVersion,
         Ram = (byte[])_ram.Clone(),
         Cpu = _cpu.CaptureState(),
         RomMapped = _romMapped,
         ResetHeld = _resetHeld,
         Target = _target
-    };
+        };
+    }
 
     internal void RestoreState(TurboBoardState state)
     {
@@ -26,5 +30,8 @@ internal sealed partial class TurboBoard
         _resetHeld = state.ResetHeld;
         _target = state.Target;
         _cpu.RestoreState(state.Cpu);
+        _pendingSignals?.Clear();
+        _irqLevel = _tube.ParasiteIrq;
+        _nmiLevel = _tube.ParasiteNmi;
     }
 }

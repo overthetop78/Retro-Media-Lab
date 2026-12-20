@@ -1,8 +1,15 @@
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
-public sealed partial class Sh2State
+internal sealed partial class Sh2State
 {
     internal const int MaxInterrupts = 50;
+
+    private int _executionExitGeneration;
+    private int _activeExitGeneration;
+    internal bool ExecutionExitRequested => System.Threading.Volatile.Read(ref _executionExitGeneration) != _activeExitGeneration;
+    internal void RequestExecutionExit() => System.Threading.Interlocked.Increment(ref _executionExitGeneration);
+    internal void BeginExecution() => _activeExitGeneration = System.Threading.Volatile.Read(ref _executionExitGeneration);
+
 
     public readonly uint[] R = GC.AllocateArray<uint>(16, pinned: true);
     public StatusRegister SR;

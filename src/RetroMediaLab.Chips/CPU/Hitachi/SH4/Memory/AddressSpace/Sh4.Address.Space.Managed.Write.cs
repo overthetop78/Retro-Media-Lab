@@ -4,9 +4,9 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed unsafe partial class Sh4AddressSpace
 {
-    internal static Sh4MemoryWriteRegion ProtectedMemory;
+    internal Sh4MemoryWriteRegion ProtectedMemory;
 
-    private static void PrepareManagedWrite(nuint address, uint size)
+    private void PrepareManagedWrite(nuint address, uint size)
     {
 
         uint vramOffset = GetProtectedMemoryOffset(address);
@@ -18,13 +18,13 @@ internal sealed unsafe partial class Sh4AddressSpace
         PrepareManagedRamWrite(address, size);
     }
 
-    private static void PrepareManagedRamWrite(nuint address, uint size)
+    private void PrepareManagedRamWrite(nuint address, uint size)
     {
-        if (Sh4DreamcastRuntime.Configuration.DynarecEnabled)
-            Sh4RecompilerDriver.Current?.BlockManager.PrepareManagedWrite(address, size);
+        if (Configuration.DynarecEnabled)
+            Recompiler?.BlockManager.PrepareManagedWrite(address, size);
     }
 
-    private static void WriteManagedValue<T>(nuint address, T value) where T : unmanaged
+    private void WriteManagedValue<T>(nuint address, T value) where T : unmanaged
     {
         uint offset = GetProtectedMemoryOffset(address);
         if (offset != uint.MaxValue)
@@ -42,7 +42,7 @@ internal sealed unsafe partial class Sh4AddressSpace
         }
     }
 
-    private static void CopyManagedMemory(nuint destination, void* source, uint size)
+    private void CopyManagedMemory(nuint destination, void* source, uint size)
     {
         if (size == 0)
             return;
@@ -62,7 +62,7 @@ internal sealed unsafe partial class Sh4AddressSpace
         }
     }
 
-    internal static uint GetProtectedMemoryOffset(nuint address)
+    internal uint GetProtectedMemoryOffset(nuint address)
     {
         if (_ramBase != 0)
         {

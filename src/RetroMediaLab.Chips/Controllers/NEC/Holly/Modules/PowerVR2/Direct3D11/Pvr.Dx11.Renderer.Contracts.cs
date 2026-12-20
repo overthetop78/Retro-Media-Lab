@@ -6,12 +6,26 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Direct3D11;
 
 internal unsafe partial class PvrDx11Renderer : PvrRenderBackend
 {
+    internal override PvrTexturePalette TexturePalette => HostContext.TexturePalette;
+
+    protected readonly PvrDx11Context HostContext;
+
+    internal PvrDx11Renderer(PvrDx11Context context) : base(context.Module, context.DisplaySettings)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        HostContext = context;
+        Matrices = new PvrTransformMatrix(context.Module, context.DisplaySettings, true);
+        BlendStates = new PvrDx11BlendStates(context);
+        DepthStencilStates = new PvrDx11DepthStencilStates(context);
+        _texCache = new PvrDx11TextureCache(context);
+    }
+
     internal override bool Present()
     {
         if (!FrameRendered || ClearLastFrame)
             return false;
         FrameRendered = false;
-        PvrDx11Context.Instance.ImGuiDriver!.SetFrameRendered();
+        HostContext.ImGuiDriver!.SetFrameRendered();
         return true;
     }
 
@@ -62,10 +76,10 @@ internal unsafe partial class PvrDx11Renderer : PvrRenderBackend
     protected ID3D11Texture2D? FbTex;
     protected ID3D11ShaderResourceView? FbTextureView;
 
-    protected readonly PvrDx11BlendStates BlendStates = new();
-    protected readonly PvrDx11DepthStencilStates DepthStencilStates = new();
+    protected readonly PvrDx11BlendStates BlendStates;
+    protected readonly PvrDx11DepthStencilStates DepthStencilStates;
     protected PvrDx11Samplers Samplers = null!;
-    protected readonly PvrTransformMatrix Matrices = new(true);
+    protected readonly PvrTransformMatrix Matrices;
     protected RawRect ScissorRect;
     protected uint Width;
     protected uint Height;
@@ -103,7 +117,7 @@ internal unsafe partial class PvrDx11Renderer : PvrRenderBackend
     private ID3D11RasterizerState? _rasterCullFront;
     private ID3D11RasterizerState? _rasterCullBack;
 
-    private readonly PvrDx11TextureCache _texCache = new();
+    private readonly PvrDx11TextureCache _texCache;
     private PvrDx11Shaders _shaders = null!;
     private PvrDx11Quad? _quad;
     private ID3D11Buffer? _vtxConstants;

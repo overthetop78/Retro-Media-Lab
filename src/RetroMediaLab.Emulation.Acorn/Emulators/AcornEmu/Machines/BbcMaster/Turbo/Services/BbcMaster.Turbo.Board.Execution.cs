@@ -8,6 +8,7 @@ internal sealed partial class BbcMasterTurboBoard : IDisposable
     private bool TryConfigure6502Execution(string key, string value)
     {
         if (key != Mos6502ExecutionConstants.Option) return false;
+        CloseCoprocessorWorker();
         bool enabled = Mos6502ExecutionFunctions.ReadValue(value);
         Cpu.UseDynarec = enabled;
         _turbo.UseDynarec = enabled;
@@ -15,6 +16,11 @@ internal sealed partial class BbcMasterTurboBoard : IDisposable
     }
 
     public void Dispose()
+    {
+        try { CloseCoprocessorWorker(); }
+        finally { DisposeBoardResources(); }
+    }
+    private void DisposeBoardResources()
     {
         try
         {

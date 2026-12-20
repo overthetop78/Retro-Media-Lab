@@ -6,9 +6,9 @@ internal static class Ssp1601DynarecConstants
     internal const int CodePageShift = 12;
     internal const int CodePageBytes = 1 << CodePageShift;
     internal const int MaximumBlockInstructions = 32;
-    internal const uint HotThreshold = 2;
-    internal const uint RetryDispatches = 64;
-    internal const int MaximumBindings = 4096;
+    internal const uint MaximumInstructionCycles = 2;
+    internal const int DispatchAddressBits = 16;
+    internal const int ArenaBytes = 16 * 1024 * 1024;
 
     internal const int RawPcOffset = Ssp1601.ContextSize;
     internal const int StateBytes = Ssp1601.ContextSize + sizeof(int);
@@ -30,7 +30,7 @@ internal static class Ssp1601DynarecConstants
     internal const int ProgramAddressBits = 17;
     internal const int PageShift = 10;
     internal const string FrontendId = "d4947a2c-fde7-43cb-8501-c9eb78891107";
-    internal const int Revision = 1;
+    internal const int Revision = 2;
     internal const string StateError = "Invalid SSP1601 dynarec state.";
 
     internal enum Helper
@@ -41,6 +41,8 @@ internal static class Ssp1601DynarecConstants
         AccumulatorLowRead,
         StackRead,
         StackWrite,
-        ShouldYield
+        ShouldYield,
+        ReadRam,
+        WriteRam
     }
 }

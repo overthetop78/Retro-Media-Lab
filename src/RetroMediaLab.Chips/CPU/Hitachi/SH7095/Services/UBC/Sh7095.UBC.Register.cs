@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -13,7 +13,7 @@ public sealed partial class Sh7095
     };
 
     private static bool IsUbcRegister32(uint address) => address >= 0xffffff40 && (int)(address & 511) is
-        C.UbBarA or C.UbBamrA or C.UbBbrA or C.UbBarB or C.UbBamrB or C.UbBbrB or C.UbBdrB or C.UbBdmrB or C.UbBrcr;
+        Sh7095Constants.UbBarA or Sh7095Constants.UbBamrA or Sh7095Constants.UbBbrA or Sh7095Constants.UbBarB or Sh7095Constants.UbBamrB or Sh7095Constants.UbBbrB or Sh7095Constants.UbBdrB or Sh7095Constants.UbBdmrB or Sh7095Constants.UbBrcr;
 
     private ushort ReadUbc16(int offset) => (ushort)(_io[offset] << 8 | _io[offset + 1]);
 
@@ -26,15 +26,15 @@ public sealed partial class Sh7095
     private void SetUbc16(int offset, ushort value)
     {
         ushort old = ReadUbc16(offset);
-        if (offset == C.UbBrcr)
+        if (offset == Sh7095Constants.UbBrcr)
         {
             // Flags are hardware-set and software-cleared (manual 6.2.7).
-            value = (ushort)((value & ~C.UbcFlags | old & value & C.UbcFlags) & C.UbcDefined);
-            if ((value & C.UbcFlags) == 0) _ubcPending = false;
+            value = (ushort)((value & ~Sh7095Constants.UbcFlags | old & value & Sh7095Constants.UbcFlags) & Sh7095Constants.UbcDefined);
+            if ((value & Sh7095Constants.UbcFlags) == 0) _ubcPending = false;
         }
-        if (offset is C.UbBbrA or C.UbBbrB) value &= 0xff;
+        if (offset is Sh7095Constants.UbBbrA or Sh7095Constants.UbBbrB) value &= 0xff;
         SetUbc16Raw(offset, value);
-        if (offset is C.UbBbrA or C.UbBbrB or C.UbBrcr) RefreshUbcEnabled();
+        if (offset is Sh7095Constants.UbBbrA or Sh7095Constants.UbBbrB or Sh7095Constants.UbBrcr) RefreshUbcEnabled();
         if (old != value)
         {
             _ubcSequenceMatched = false;
@@ -48,7 +48,7 @@ public sealed partial class Sh7095
 
     private void WriteUbc32(int offset, uint value)
     {
-        if (offset is C.UbBbrA or C.UbBbrB or C.UbBrcr) { SetUbc16(offset, (ushort)(value >> 16)); return; }
+        if (offset is Sh7095Constants.UbBbrA or Sh7095Constants.UbBbrB or Sh7095Constants.UbBrcr) { SetUbc16(offset, (ushort)(value >> 16)); return; }
         if (Io32(offset) == value) return;
         SetIo32(offset, value);
         _ubcSequenceMatched = false;

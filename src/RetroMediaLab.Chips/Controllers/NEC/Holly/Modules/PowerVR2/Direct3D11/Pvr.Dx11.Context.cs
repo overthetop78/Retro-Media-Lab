@@ -12,8 +12,11 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Direct3D11;
 
 internal sealed partial class PvrDx11Context
 {
-    private PvrDx11Context(nint window, nint display) : base(window, display)
+    private PvrDx11Context(PvrGraphicsModule module, PvrDisplaySettings displaySettings, nint window, nint display) : base(module, displaySettings, window, display, directXColorOrder: true)
     {
+        _shaders = new PvrDx11Shaders(module);
+        _samplers = new PvrDx11Samplers(this);
+        _overlay = new PvrDx11Overlay(this);
         bool initialized = false;
         try
         {
@@ -106,9 +109,9 @@ internal sealed partial class PvrDx11Context
                 Trace.TraceInformation("No system-provided shader cache");
         }
 
-        ImGuiDriver = new PvrDx11Driver(Device, DeviceContext);
+        ImGuiDriver = new PvrDx11Driver(this, Module.Overlay.Direct3D11);
         Resize();
-        _shaders.Init(Device, GetCompiler());
+        _shaders.Init(Device, GetCompiler(), HasShaderCache());
         _overlay.Init(Device, DeviceContext, _shaders, _samplers);
         bool success = CheckTextureSupport();
         if (!success)
@@ -175,8 +178,8 @@ internal sealed partial class PvrDx11Context
 
     private void ResizeOffscreen()
     {
-        uint width = checked((uint)Math.Max(1, PvrRuntime.Display.Width));
-        uint height = checked((uint)Math.Max(1, PvrRuntime.Display.Height));
+        uint width = checked((uint)Math.Max(1, DisplaySettings.Width));
+        uint height = checked((uint)Math.Max(1, DisplaySettings.Height));
         Texture2DDescription description = new()
         {
             Width = width, Height = height, MipLevels = 1, ArraySize = 1,
@@ -256,13 +259,13 @@ internal sealed partial class PvrDx11Context
         _frameRendered = false;
         if (Window == 0)
             return;
-        bool swapOnVSync = !HollyChip.GraphicsFastForwardMode && HollyChip.GraphicsVSync;
+        bool swapOnVSync = !Module.HostInputs.FastForward() && Module.VSync;
         Result result;
         if (_swapChain is null)
             result = Vortice.DXGI.ResultCode.DeviceReset;
         else if (swapOnVSync)
         {
-            int swapInterval = Math.Clamp((int)(PvrRuntime.Display.RefreshRate / 60f * _gameSwapInterval), 1, 4);
+            int swapInterval = Math.Clamp((int)(DisplaySettings.RefreshRate / 60f * _gameSwapInterval), 1, 4);
             result = _swapChain.Present((uint)swapInterval, PresentFlags.None);
         }
         else
@@ -286,16 +289,16 @@ internal sealed partial class PvrDx11Context
         if (_device is not null && _deviceContext is not null && _renderTargetView is not null)
         {
             if (_overlayOnly)
-                _overlay.Draw(PvrRuntime.Display.Width, PvrRuntime.Display.Height, true);
+                _overlay.Draw(DisplaySettings.Width, DisplaySettings.Height, true);
             else
             {
                 DeviceContext.BindRenderTarget(_renderTargetView, null);
                 DeviceContext.ClearRenderTargetView(_renderTargetView, new Color4(0f, 0f, 0f, 1f));
-                if (PvrRenderer.Backend is not null)
-                    PvrRenderer.Backend.RenderLastFrame();
+                if (Module.Renderer.Backend is not null)
+                    Module.Renderer.Backend.RenderLastFrame();
             }
             if (drawData != 0)
-                PvrHostOverlay.Direct3D11?.RenderDrawData(drawData);
+                Module.Overlay.Direct3D11?.RenderDrawData(drawData);
         }
         _frameRendered = true;
     }
@@ -349,44 +352,56 @@ internal sealed partial class PvrDx11Context
             if (_swapChain1 is not null)
             {
                 SwapChainDescription1 description = _swapChain1.Description1;
-                PvrRuntime.Display.Width = (int)description.Width;
-                PvrRuntime.Display.Height = (int)description.Height;
+                DisplaySettings.Width = (int)description.Width;
+                DisplaySettings.Height = (int)description.Height;
                 Trace.TraceInformation($"Swapchain resized: {description.Width} x {description.Height}");
             }
             else
             {
                 SwapChainDescription description = _swapChain.Description;
-                PvrRuntime.Display.Width = (int)description.BufferDescription.Width;
-                PvrRuntime.Display.Height = (int)description.BufferDescription.Height;
+                DisplaySettings.Width = (int)description.BufferDescription.Width;
+                DisplaySettings.Height = (int)description.BufferDescription.Height;
                 Trace.TraceInformation($"Swapchain resized: {description.BufferDescription.Width} x {description.BufferDescription.Height}");
             }
 
-            PvrRuntime.Display.Width = Math.Max(PvrRuntime.Display.Width, 1);
-            PvrRuntime.Display.Height = Math.Max(PvrRuntime.Display.Height, 1);
+            DisplaySettings.Width = Math.Max(DisplaySettings.Width, 1);
+            DisplaySettings.Height = Math.Max(DisplaySettings.Height, 1);
         }
     }
 
     private void HandleDeviceLost()
     {
-        bool wasOit = PvrRenderer.Backend is PvrDx11OitRenderer;
+        bool selected = ReferenceEquals(Module.Renderer.Backend, Renderer);
+        bool wasOit = Renderer is PvrDx11OitRenderer;
         if (_device is not null)
         {
             Result result = Device.DeviceRemovedReason;
             Trace.TraceWarning($"Device removed reason: {result.Code:x}");
         }
-        PvrRenderer.Term();
+        try
+        {
+            Module.Renderer.Term(Renderer);
+        }
+        finally
+        {
+            Renderer = null;
+        }
         Term();
         if (Init(true))
         {
-            PvrRenderer.Backend = wasOit
-                ? PvrDx11OitRenderer.Create()
-                : PvrDx11Renderer.Create();
-            PvrRenderer.Init();
+            Renderer = wasOit
+                ? PvrDx11OitRenderer.Create(this)
+                : PvrDx11Renderer.Create(this);
+            if (selected)
+                Module.Renderer.Backend = Renderer;
+            Module.Renderer.Init(this);
         }
         else
         {
-            PvrRenderer.Backend = new PvrNoRenderer();
-            PvrRenderer.Backend.Init();
+            Renderer = new PvrNoRenderer(Module, DisplaySettings);
+            if (selected)
+                Module.Renderer.Backend = Renderer;
+            Renderer.Init();
         }
     }
 

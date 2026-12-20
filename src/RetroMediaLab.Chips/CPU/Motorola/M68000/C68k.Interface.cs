@@ -37,6 +37,8 @@ internal sealed class C68kInterface
 
     internal void Reset() => Core.Reset();
 
+    internal void ReleaseExecutionResources() => Core.ReleaseExecutionResources();
+
     internal int Execute(int cycles) => Core.Execute(cycles);
 
     internal void Sync()

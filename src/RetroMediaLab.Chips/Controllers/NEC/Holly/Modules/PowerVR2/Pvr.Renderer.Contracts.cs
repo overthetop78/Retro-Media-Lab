@@ -13,38 +13,49 @@ internal partial struct PvrFramebufferInfo
     internal PvrRegisters.VO_CONTROL_type VideoControl;
     internal PvrRegisters.VO_BORDER_COL_type VideoBorderColor;
 
-    internal void Update()
+    internal void Update(PvrGraphicsModule module)
     {
-        ReadSize.full = PvrRegisters.FB_R_SIZE.full;
-        ReadControl.full = PvrRegisters.FB_R_CTRL.full;
-        SpgControl.full = PvrRegisters.SPG_CONTROL.full;
-        SpgStatus.full = PvrRegisters.SPG_STATUS.full;
-        ReadStart1 = PvrRegisters.FB_R_SOF1;
-        ReadStart2 = PvrRegisters.FB_R_SOF2;
-        VideoControl.full = PvrRegisters.VO_CONTROL.full;
-        VideoBorderColor.full = PvrRegisters.VO_BORDER_COL.full;
+        ReadSize.full = module.Registers.FB_R_SIZE.full;
+        ReadControl.full = module.Registers.FB_R_CTRL.full;
+        SpgControl.full = module.Registers.SPG_CONTROL.full;
+        SpgStatus.full = module.Registers.SPG_STATUS.full;
+        ReadStart1 = module.Registers.FB_R_SOF1;
+        ReadStart2 = module.Registers.FB_R_SOF2;
+        VideoControl.full = module.Registers.VO_CONTROL.full;
+        VideoBorderColor.full = module.Registers.VO_BORDER_COL.full;
     }
 }
 
 internal abstract class PvrRenderBackend : IDisposable
 {
-    protected PvrRenderBackend()
+    internal PvrGraphicsModule Module { get; }
+    internal PvrEventManager Events => Module.Events;
+    internal PvrDisplaySettings DisplaySettings { get; }
+    internal PvrSwapIntervalDetector SwapIntervals { get; }
+
+    protected PvrRenderBackend(PvrGraphicsModule module, PvrDisplaySettings displaySettings)
     {
-        PvrRuntime.Events.Listen(PvrEvent.Terminate, OnEvent, this);
-        PvrRuntime.Events.Listen(PvrEvent.LoadState, OnEvent, this);
+        Module = module;
+        DisplaySettings = displaySettings;
+        SwapIntervals = new PvrSwapIntervalDetector(module);
+        Events.Listen(PvrEvent.Terminate, OnEvent, this);
+        Events.Listen(PvrEvent.LoadState, OnEvent, this);
     }
 
     public void Dispose()
     {
         try
         {
-            PvrRuntime.Events.Unlisten(PvrEvent.Terminate, OnEvent, this);
+            Events.Unlisten(PvrEvent.Terminate, OnEvent, this);
         }
         finally
         {
-            PvrRuntime.Events.Unlisten(PvrEvent.LoadState, OnEvent, this);
+            try { Events.Unlisten(PvrEvent.LoadState, OnEvent, this); }
+            finally { SwapIntervals.Dispose(); }
         }
     }
+
+    internal virtual PvrTexturePalette? TexturePalette => null;
 
     internal abstract bool Init();
     internal abstract void Term();
@@ -72,34 +83,34 @@ internal abstract class PvrRenderBackend : IDisposable
     }
 }
 
-internal static partial class PvrRenderer
+internal sealed partial class PvrRenderer
 {
-    internal static partial bool Init();
-    internal static partial void Term();
-    internal static partial void Vblank();
-    internal static unsafe partial void StartRender();
-    internal static partial int EndRender(int tag, int cycles, int jitter, nint argument);
-    internal static partial void CancelEmulationWait();
-    internal static partial bool SingleFrame(in bool enabled);
-    internal static partial void SwapFrame(uint framebufferReadStart);
-    internal static partial void SetFramebufferWriteAddress(uint framebufferWriteStart);
-    internal static partial void Reset();
-    internal static partial void DisableRollback();
-    internal static partial void StartRollback();
-    internal static partial void AllowRollback();
-    internal static partial void Enable(bool enabled);
-    internal static partial bool IsEnabled();
-    internal static partial void Serialize(BinaryWriter serializer);
-    internal static partial void Deserialize(BinaryReader deserializer, int version);
-    internal static partial void CheckFramebufferWrite();
+    internal partial bool Init();
+    internal partial void Term();
+    internal partial void Vblank();
+    internal unsafe partial void StartRender();
+    internal partial int EndRender(int tag, int cycles, int jitter, nint argument);
+    internal partial void CancelEmulationWait();
+    internal partial bool SingleFrame(in bool enabled);
+    internal partial void SwapFrame(uint framebufferReadStart);
+    internal partial void SetFramebufferWriteAddress(uint framebufferWriteStart);
+    internal partial void Reset();
+    internal partial void DisableRollback();
+    internal partial void StartRollback();
+    internal partial void AllowRollback();
+    internal partial void Enable(bool enabled);
+    internal partial bool IsEnabled();
+    internal partial void Serialize(BinaryWriter serializer);
+    internal partial void Deserialize(BinaryReader deserializer, int version);
+    internal partial void CheckFramebufferWrite();
 
-    internal static void UpdatePalette()
+    internal void UpdatePalette()
     {
         if (Backend is not null)
             Backend.UpdatePalette = true;
     }
 
-    internal static void UpdateFogTable()
+    internal void UpdateFogTable()
     {
         if (Backend is not null)
             Backend.UpdateFogTable = true;

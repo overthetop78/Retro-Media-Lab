@@ -3,63 +3,66 @@ using System.Runtime.CompilerServices;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-public static partial class Sh4Machine
+public sealed partial class Sh4Machine
 {
-    private static Sh4AddressSpace Memory => Sh4DreamcastRuntime.AddressSpace;
-    private static Sh4Scheduler Scheduler => Sh4DreamcastRuntime.Scheduler;
+    internal Sh4DreamcastRuntime Runtime { get; } = new();
+
+    public Sh4Machine() => Platform = new Sh4MachinePlatform(Runtime.Platform);
+    private Sh4AddressSpace Memory => Runtime.AddressSpace;
+    private Sh4Scheduler Scheduler => Runtime.Scheduler;
 
     public const int MainClock = Sh4Scheduler.MainClock;
-    public static uint ProgramCounter => Sh4DreamcastRuntime.Context.ProgramCounter;
-    public static Sh4MachinePlatform Platform { get; } = new(Sh4DreamcastRuntime.Platform);
+    public uint ProgramCounter => Runtime.Context.ProgramCounter;
+    public Sh4MachinePlatform Platform { get; }
 
-    public static void SetDynarecEnabled(bool enabled) => Sh4DreamcastRuntime.Configuration.DynarecEnabled = enabled;
-    public static void SetClock(int clock) => Sh4DreamcastRuntime.Configuration.Sh4Clock = clock;
-    public static void AttachSerialFifoPeripheral(Sh4SerialPipe peripheral) =>
-        Sh4SerialFifoPort.Instance.SetPipe(peripheral);
+    public void SetDynarecEnabled(bool enabled) => Runtime.Configuration.DynarecEnabled = enabled;
+    public void SetClock(int clock) => Runtime.Configuration.Sh4Clock = clock;
+    public void AttachSerialFifoPeripheral(Sh4SerialPipe peripheral) =>
+        Memory.SerialFifoPort.SetPipe(peripheral);
 
-    public static void DetachSerialFifoPeripheral(Sh4SerialPipe peripheral)
+    public void DetachSerialFifoPeripheral(Sh4SerialPipe peripheral)
     {
-        if (ReferenceEquals(Sh4SerialFifoPort.Instance.GetPipe(), peripheral))
-            Sh4SerialFifoPort.Instance.SetPipe(null);
+        if (ReferenceEquals(Memory.SerialFifoPort.GetPipe(), peripheral))
+            Memory.SerialFifoPort.SetPipe(null);
     }
 
-    public static void SetCable(int cable) => Sh4DreamcastRuntime.Configuration.Cable = cable;
-    public static void SetRollbackEnabled(bool enabled) => Sh4Configuration.RollbackEnabled = enabled;
-    public static void BindContent(Func<(string Path, string GameId, string FileName)>? readContent) =>
-        Sh4DreamcastRuntime.ReadContent = readContent;
+    public void SetCable(int cable) => Runtime.Configuration.Cable = cable;
+    public void SetRollbackEnabled(bool enabled) => Memory.Configuration.RollbackEnabled = enabled;
+    public void BindContent(Func<(string Path, string GameId, string FileName)>? readContent) =>
+        Runtime.ReadContent = readContent;
 
-    public static bool ReserveAddressSpace() => Memory.ExternalMemoryMap.ReserveAddressSpace();
-    public static void ReleaseAddressSpace() => Memory.ExternalMemoryMap.ReleaseAddressSpace();
-    public static void InitializeMappings() => Memory.ExternalMemoryMap.InitializeMappings();
-    public static void InitializeMemory() => Memory.InitializeMemory();
-    public static void ResetMemory(bool hard) => Memory.ResetMemory(hard);
-    public static void TerminateMemory() => Memory.TerminateMemory();
-    public static void MapDefaultMemory() => Memory.MapDefaultMemory();
-    public static void SetMemoryHandlers() => Memory.SetMemoryHandlers();
-    public static void ProtectWatchedMemory() => Memory.ExternalMemoryMap.ProtectWatchedMemory();
-    public static void UnprotectWatchedMemory() => Memory.ExternalMemoryMap.UnprotectWatchedMemory();
-    public static void ResetMemoryWatch() => Memory.ExternalMemoryMap.ResetMemoryWatch();
+    public bool ReserveAddressSpace() => Memory.ExternalMemoryMap.ReserveAddressSpace();
+    public void ReleaseAddressSpace() => Memory.ExternalMemoryMap.ReleaseAddressSpace();
+    public void InitializeMappings() => Memory.ExternalMemoryMap.InitializeMappings();
+    public void InitializeMemory() => Memory.InitializeMemory();
+    public void ResetMemory(bool hard) => Memory.ResetMemory(hard);
+    public void TerminateMemory() => Memory.TerminateMemory();
+    public void MapDefaultMemory() => Memory.MapDefaultMemory();
+    public void SetMemoryHandlers() => Memory.SetMemoryHandlers();
+    public void ProtectWatchedMemory() => Memory.ExternalMemoryMap.ProtectWatchedMemory();
+    public void UnprotectWatchedMemory() => Memory.ExternalMemoryMap.UnprotectWatchedMemory();
+    public void ResetMemoryWatch() => Memory.ExternalMemoryMap.ResetMemoryWatch();
 
-    public static void FlushMmuTable() => Memory.FlushMmuTable();
-    public static void SetMmuState() => Memory.SetMmuState();
-    public static void SerializeRegisters(BinaryWriter writer, bool rollback) => Memory.SerializeRegisters(writer, rollback);
-    public static void DeserializeRegisters(BinaryReader reader, int version, bool rollback) =>
+    public void FlushMmuTable() => Memory.FlushMmuTable();
+    public void SetMmuState() => Memory.SetMmuState();
+    public void SerializeRegisters(BinaryWriter writer, bool rollback) => Memory.SerializeRegisters(writer, rollback);
+    public void DeserializeRegisters(BinaryReader reader, int version, bool rollback) =>
         Memory.DeserializeRegisters(reader, version, rollback);
-    public static void SerializeTimerAndMmu(BinaryWriter writer) => Memory.SerializeTimerAndMmu(writer);
-    public static void DeserializeTimerAndMmu(BinaryReader reader, int version) => Memory.DeserializeTimerAndMmu(reader, version);
+    public void SerializeTimerAndMmu(BinaryWriter writer) => Memory.SerializeTimerAndMmu(writer);
+    public void DeserializeTimerAndMmu(BinaryReader reader, int version) => Memory.DeserializeTimerAndMmu(reader, version);
 
-    public static void ResetScheduler(bool hard) => Scheduler.Reset(hard);
-    public static ulong GetClockCycles() => Scheduler.Now64();
-    public static void RecomputeNextEvent() => Scheduler.RecomputeNext();
+    public void ResetScheduler(bool hard) => Scheduler.Reset(hard);
+    public ulong GetClockCycles() => Scheduler.Now64();
+    public void RecomputeNextEvent() => Scheduler.RecomputeNext();
 
-    public static void WriteDmaOperation(uint operation) => Sh4DreamcastRuntime.Dma.DmaOperation = operation;
-    public static void WritePortAData(uint data) => Sh4DreamcastRuntime.BusState.PortAData = data;
-    public static void WritePortAControl(uint control) => Sh4DreamcastRuntime.BusState.PortAControl = control;
+    public void WriteDmaOperation(uint operation) => Runtime.Dma.DmaOperation = operation;
+    public void WritePortAData(uint data) => Runtime.BusState.PortAData = data;
+    public void WritePortAControl(uint control) => Runtime.BusState.PortAControl = control;
 
-    public static void SetUserDataDirectory(string directory) => Sh4Platform.SetUserDataDirectory(directory);
-    public static string GetWritableDataPath(string name) => Sh4Platform.GetWritableDataPath(name);
-    public static void TerminateDebugger() => Sh4DreamcastRuntime.Debugger.Terminate();
-    public static void SetUpSerialPort() => Sh4SerialFifoPort.SetUpPtyPipe();
+    public void SetUserDataDirectory(string directory) => Memory.Platform.SetUserDataDirectory(directory);
+    public string GetWritableDataPath(string name) => Memory.Platform.GetWritableDataPath(name);
+    public void TerminateDebugger() => Runtime.Debugger.Terminate();
+    public void SetUpSerialPort() => Memory.SerialFifoPort.SetUpPtyPipe();
     public static bool IsInstructionException(Exception exception) => exception is Sh4InstructionException;
 
 

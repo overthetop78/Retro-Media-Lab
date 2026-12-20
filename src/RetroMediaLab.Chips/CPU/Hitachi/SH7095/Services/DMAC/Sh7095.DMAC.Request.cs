@@ -1,10 +1,10 @@
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
-    private readonly bool[] _dreq = new bool[C.DreqChannelCount];
+    private readonly bool[] _dreq = new bool[Sh7095Constants.DreqChannelCount];
 
     private byte _dreqEdgePending, _dreqEdgeBurst;
 

@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Services;
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Modules.Peripherals;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 
@@ -48,7 +48,7 @@ public sealed class Sh7034BusTests
     public void ExternalAccessPreservesAddressWidthAndValue(uint address)
     {
         Trace trace = new();
-        Sh7034<Bus> chip = new(new(trace), () => false, () => trace.Clears++, (_, _) => { });
+        Sh7034Peripherals<Bus> chip = new(new(trace), () => false, () => trace.Clears++, (_, _) => { });
         chip.Initialize();
         Assert.Equal(1, trace.Clears);
         Assert.Equal((byte)0x78, chip.Read8(address));
@@ -70,7 +70,7 @@ public sealed class Sh7034BusTests
     public void InternalRamDoesNotReachTheExternalBus()
     {
         Trace trace = new();
-        Sh7034<Bus> chip = new(new(trace), () => false, () => trace.Clears++, (_, _) => { });
+        Sh7034Peripherals<Bus> chip = new(new(trace), () => false, () => trace.Clears++, (_, _) => { });
         chip.Initialize();
         chip.Write32(0x07000004, 0x12345678);
         Assert.Equal(0x12345678u, chip.Read32(0x0F000004));

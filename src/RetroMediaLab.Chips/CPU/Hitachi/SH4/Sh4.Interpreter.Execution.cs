@@ -33,8 +33,6 @@ internal partial class Sh4Interpreter
     internal override void Run()
     {
         Sh4Context context = Context;
-        Sh4Context? previousContext = Sh4Context.ExchangeActive(context);
-        Instance = this;
         try
         {
             context.RestoreHostRoundingMode();
@@ -75,8 +73,6 @@ internal partial class Sh4Interpreter
         finally
         {
             context.CpuRunning = false;
-            Instance = null;
-            Sh4Context.ExchangeActive(previousContext);
         }
     }
 
@@ -90,8 +86,6 @@ internal partial class Sh4Interpreter
 
     internal override void Step()
     {
-        Sh4Context? previousContext = Sh4Context.ExchangeActive(Context);
-        Instance = this;
         try
         {
             Context.RestoreHostRoundingMode();
@@ -104,11 +98,6 @@ internal partial class Sh4Interpreter
         }
         catch (Sh4DebuggerStopException)
         {
-        }
-        finally
-        {
-            Instance = null;
-            Sh4Context.ExchangeActive(previousContext);
         }
     }
 
@@ -227,10 +216,9 @@ internal partial class Sh4Interpreter
 
 internal abstract partial class Sh4Executor
 {
-    internal static partial Sh4Executor GetSh4Interpreter()
+    internal static partial Sh4Executor GetSh4Interpreter(Sh4AddressSpace addressSpace, Sh4Debugger debugger)
     {
-        var interpreter = new Sh4Interpreter(Sh4DreamcastRuntime.AddressSpace, Sh4DreamcastRuntime.Debugger);
-        Sh4Interpreter.Instance = interpreter;
+        var interpreter = new Sh4Interpreter(addressSpace, debugger);
         return interpreter;
     }
 

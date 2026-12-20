@@ -2,6 +2,8 @@
 
 Montage SegaEmu. Les extensions et les variantes sont indiquées dans les lignes concernées.
 
+Le Z80 utilisé par ce montage conserve son frontend `Instruction`. Les tables de flags, la classification des opcodes et la traduction ALU native sont partagées sous `CPU/Zilog/Z80/Common/` avec le frontend `Bus`. Les états, transactions et continuations restent propres à chaque mode d’exécution. Le moteur natif est celui de `Chips/Common/Dynarec` ; aucun worker n’est créé par le CPU. Reprise des sources non compilée et non testée.
+
 | Fonction | Puce représentée et identité matérielle | Modules contenus dans la puce |
 | --- | --- | --- |
 | CPU | Cpu68000 — Motorola 68000 ; seconde source/révision selon carte | ALU, registres et interruptions. |
@@ -40,9 +42,85 @@ Les mappings de cartouche restent dans SegaEmu. Ne pas attribuer une intégratio
 - Moteur PSG intégré placé sous Video/Sega/VDP/Modules/PSG, avec types internes distincts du PSG discret. Le VDP possède son instance et expose les opérations audio et de contexte par son API publique. Les blocs de sauvegarde existants sont conservés.
 - Aucun test ni build exécuté.
 
+## Intérêt du multithreading
+
+Analyse statique du montage et des responsabilités des unités. « Potentiel » désigne un travail à permettre et à raccorder, pas un gain mesuré ni un raccordement déjà terminé. La machine choisit les travaux selon l’option utilisateur ; les modules intégrés restent accessibles uniquement par leur puce propriétaire.
+
+| Unité | Intérêt d’un worker | Motif et conditions |
+| --- | --- | --- |
+| Cpu68000 — Motorola 68000 ; seconde source/révision selon carte | Intérêt potentiel, selon les échanges | CPU distinct des autres unités ; regrouper le travail entre rendez-vous de bus, de mémoire et d’interruption. La présence d’un second CPU ne démontre pas à elle seule un gain. |
+| CpuZ80 — Zilog Z80 ; seconde source/révision physique selon carte | Intérêt potentiel, selon les échanges | CPU distinct des autres unités ; regrouper le travail entre rendez-vous de bus, de mémoire et d’interruption. La présence d’un second CPU ne démontre pas à elle seule un gain. |
+| Vdp — VDP Sega ; référence exacte dépendante du modèle et de la carte | Intérêt potentiel pour le rendu par lots | Rendu sur snapshots de VRAM, palette et registres ; garder les effets de registres, interruptions et DMA aux rendez-vous machine. Gain à mesurer. |
+| PSG — module interne du VDP Sega | Aucun intérêt identifié comme worker seul | Peu de générateurs et mises à jour courtes ; l’intégrer à un lot audio avec d’autres traitements plutôt qu’un thread par PSG. |
+| YM2612 / YM3438 — Yamaha, modèle sélectionné dans SoundUnit | Intérêt potentiel en lot audio | Synthèse ou décodage regroupé en blocs d’échantillons ; éviter un rendez-vous par échantillon ou par registre. Gain isolé non mesuré. |
+| SVP — Sega Virtua Processor, cartouche Virtua Racing | Intérêt potentiel fort sur programme actif | Calcul programmable par blocs ; synchroniser les commandes, la mémoire et le résultat. Un DSP intégré reste commandé par l’API de sa puce propriétaire. |
+| EepromI2c / Eeprom93c / EepromSpi / FlashCfi, selon cartouche | Aucun intérêt isolé identifié | Stockage et petits protocoles de registres ; un thread par mémoire ajouterait des échanges sans calcul indépendant. |
+| Deux Sh7095 — Hitachi SH-2 | Intérêt potentiel fort | Charge programmable distincte ; prévoir un propriétaire dédié et coordonner RAM partagée, interruptions, DMA et échéances avant exécution simultanée. |
+| Vdp32X — bloc vidéo 32X ; référence de l’ASIC non établie ici | Intérêt potentiel pour le rendu par lots | Rendu sur snapshots de VRAM, palette et registres ; garder les effets de registres, interruptions et DMA aux rendez-vous machine. Gain à mesurer. |
+| Pwm32X — bloc PWM 32X ; référence du propriétaire physique à établir | Intérêt potentiel en lot audio | Synthèse ou décodage regroupé en blocs d’échantillons ; éviter un rendez-vous par échantillon ou par registre. Gain isolé non mesuré. |
+
 ## Sources du montage
+
+- `Sh7095.ReleaseExecutionResources()` libère les ressources natives de son module SH-2 inactif sur leur propriétaire, sans réinitialiser la puce ni exposer le module. Cette API ne parallélise pas les deux processeurs ; leur ordonnancement et la synchronisation de la mémoire partagée restent à raccorder dans la machine. Aucune compilation ni exécution de validation effectuée.
 
 - `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/ThirtyTwoX/ThirtyTwoX.Board.cs`
 - `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Audio/Sound.Unit.cs`
 - `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/ThirtyTwoX/Hardware/Mega32X.cs`
+## Raccordement du cœur SH-2 interne au SH7095
 
+- `Sh2<TBus>` utilise `RegionBuilder` et `NativeRuntime`. Les registres et l’accumulateur restent ceux du cœur ; le bus continue de gérer ses cycles et échéances. Les douze services matériels typés et les cinq services internes de mémoire sont raccordés par un pont SH-2 non générique, nécessaire pour les points d’entrée natifs C#. Les accès aux registres conservent leur chemin lent ; une vue interne manquante produit une erreur explicite.
+- Les vues de lecture directe et les métadonnées du cache conservent leurs contrôles, leur ordre des octets et leurs pins. Un changement de pointeur de page est demandé pendant l’instruction et appliqué après son retour ; la lecture de bus existante termine cette instruction avant le nouveau mapping.
+- La capacité `CompiledBlockCacheCapacity` reste appliquée par le frontend. Les anciennes adresses sont retirées avec l’API générique d’invalidation. Les paramètres et la politique SH-2 restent dans la puce.
+- Les ressources du runtime sont libérées sur le propriétaire. L’état scalaire reste emprunté pendant le batch épinglé par le CPU. Le frontend ne crée aucun worker ; la répartition des processeurs par la machine reste à raccorder.
+- Le cœur `Sh2<TBus>`, sa table d’opcodes, ses constantes et son frontend sont internes sous `CPU/Hitachi/SH7095/Modules/SH2/`. Les fichiers portent les noms `Sh2.Compilation.*` et `Sh2.Dynarec.*`. Le cache du SH7095 est utilisé au sein de cette même puce, sans dépendance d’un CPU externe vers ses constantes.
+- La machine utilise `Sh7095` pour l’exécution, les cycles, les accès aux registres nécessaires, la sortie coopérative et le contrôle du dynarec. L’instance `Cpu` et son raccordement `CpuBus` sont internes ; la machine libère le processeur par `Sh7095.Dispose()`.
+- Le module possède également son enum de décodage et son helper de pages mémoire ; il n’importe plus les types d’implémentation de l’autre réalisation SH2. Le helper est interne et les tests existants le visent par leur accès de test au module. Aucun build ni test exécuté pour cette reprise.
+- Portage source effectué sans compilation, test ni mesure de performances ; fonctionnement natif à valider sur instruction utilisateur.
+
+## Signaux des instances SH7095
+
+Mega32X.Cpu.Signals.cs route les données série, DREQ et interruptions vers le propriétaire de chaque instance. Les appels provenant d'un autre thread sont conservés dans sa file et appliqués avant sa tranche ; le reset vide ces files. Le scheduler actuel peut encore exécuter récursivement l'autre CPU depuis SynchronizeOther : cette synchronisation et les accès mémoire directs restent à adapter avant le lancement des deux CPU sur des workers distincts. Modifications source non compilées et non testées.
+
+Le changement de vue cartouche route aussi ClearCodeCache vers chaque propriétaire. La restauration d'un contexte valide vide les signaux de l'ancien état avant de charger le nouvel état. Une commande de mapping partagée doit encore être coordonnée avec l'arrêt des exécutions avant l'utilisation simultanée de workers.
+
+## Propriétaires CPU distincts : étape intermédiaire
+
+Mega32X.Cpu.Workers.cs fournit un ExecutionWorker par instance SH7095, sélectionnable par le paramètre machine useCpuOwnerWorkers. Le scheduler conserve actuellement ses rendez-vous imbriqués : le CPU appelant attend la progression du CPU destinataire. Les deux états ont des propriétaires distincts, mais cette étape ne fait pas tourner simultanément leurs calculs et ne démontre aucun gain de performances. Le choix utilisateur des boards reste à raccorder après le travail sur cet ordonnancement.
+
+Les ressources natives sont libérées sur chaque propriétaire. La machine ferme et rejoint les workers avant changement de vue cartouche, reset, capture, restauration ou destruction. Le mode mono conserve ses appels directs. Cette adaptation source reste non compilée et non testée ; le parallélisme effectif et la coordination temporelle restent à réaliser.
+
+Le rendez-vous avec un propriétaire CPU est omis lorsque ce CPU inactif a déjà atteint la cible et que sa file de signaux est vide. Une file non vide impose toujours un passage sur le propriétaire pour appliquer les entrées. Aucun gain chiffré n'est attribué à cette condition source.
+
+La fermeture tente de rejoindre les deux propriétaires CPU même si la première libération échoue. Si les deux fermetures échouent, leurs exceptions sont conservées ensemble au lieu de masquer la première.
+
+## Exécution des deux propriétaires sur un intervalle commun
+
+L'option segaemu_32x_cpu_threads est transmise par la configuration aux boards 32X et Mega-CD/32X. Elle réutilise le libellé traduit dans tous les catalogues Sega et reste indépendante du choix interpréteur/dynarec. Les deux workers reçoivent le même intervalle ; la machine attend leurs résultats avant de poursuivre ses événements vidéo et audio.
+
+Mega32X.Cpu.Arbitration.cs publie la progression des CPU et ordonne les transactions partagées. Les registres, FIFO, accès SDRAM et DMA passent par cet arbitrage ; les vues immuables des ROM restent directes. Les accès natifs directs à la SDRAM sont exclus de ce mode pour éviter de contourner la coordination. Les marqueurs de code sont protégés et les échéances PWM sont calculées sur la progression commune.
+
+Les signaux étrangers sont triés par échéance et ordre de soumission. Les instructions pouvant dépasser la fin d'un intervalle, leurs signaux sont rattachés au plus tard à cette fin d'intervalle : c'est une quantification du scheduler, pas une temporisation matérielle mesurée. Les signaux dus sont consommés sur leur propriétaire avant la poursuite de la machine. Les transactions au même instant sont départagées par l'ordre des indices CPU du scheduler ; ce choix ne prétend pas reproduire une priorité électrique du bus.
+
+Cette section remplace l'état intermédiaire précédent où les CPU se rendaient la main. Le raccordement est écrit dans les sources, mais reste non compilé, non testé et non mesuré. Aucune fidélité temporelle ou amélioration de performances n'est démontrée pour cette nouvelle exécution parallèle.
+
+
+## Cœur SH-2 partagé et API de la puce
+
+Le moteur interne auparavant placé dans `CPU/Hitachi/SH7095/Modules/SH2/` est déplacé dans `CPU/Hitachi/SH2/Common/` : interpréteur, décodage, table d’opcodes, traduction native, contexte et vues mémoire. Le type `Sh2<TBus>` reste interne. La puce complète `Sh7095` possède son instance de ce moteur et reste le point d’entrée public utilisé par la machine ; aucun accès machine à un sous-module SH-2 n’est ajouté.
+
+La géométrie du profil de cache natif optionnel est exprimée par son contrat `Sh2NativeReadCache` : 4 voies, 64 ensembles, lignes de 16 octets, soit les mêmes 4096 octets qu’auparavant. Le moteur ne lit plus les constantes privées de SH7095. Ce profil précis reste optionnel et validé par ses vues ; il n’est pas présenté comme la géométrie de toutes les variantes SH-2. Les modes et algorithmes existants sont conservés. Les consommateurs internes et les références des tests sont actualisés ; aucune compilation ni exécution effectuée.
+
+La vue native contenant les registres IO et la politique de cache de SH7095 n’est plus exposée publiquement : `GetNativeReadMap()` est privé et la puce ne déclare plus `ISh2NativeMappedBus`. Son `CpuBus` interne conserve ce contrat pour raccorder le moteur partagé. Les vues retournées et leur utilisation interne sont identiques ; les consommateurs extérieurs utilisent les opérations publiques de la puce et les contrats de leur propre bus.
+
+
+`Sh7095.RequestExecutionExit()` publie désormais une demande indépendante du rendement matériel `YieldExecution()`. Le propriétaire la consomme à une frontière d’instruction complète, dans les chemins interprété et natif. Elle ne force pas de retour au milieu d’un helper natif et ne charge pas les cycles restants comme si la tranche avait été exécutée. Le rendement matériel conserve son ancien comportement de consommation du reliquat.
+
+La demande d’arrêt reste publiée pendant les appels d’exécution imbriqués jusqu’au retour extérieur. Une demande présente avant l’entrée empêche cette entrée. La boucle de la puce ne relance pas le cœur après une sortie coopérative. La lecture normale réutilise le contrôle de fin d’instruction ; les opérations atomiques de modification concernent les demandes et leur consommation, sans verrou de durée de vie dans le chemin normal. Aucun appel de signalement au moteur Dynarec commun n’est ajouté. Ce raccordement est écrit mais non exécuté ; les workers utilisent cette demande et interrompent les nouvelles tranches lorsque leur jeton est annulé.
+
+
+Les workers CPU 32X utilisent maintenant `Sh7095.RequestExecutionExit()` comme demande de sortie de `ManagedExecution`. Leur jeton d’annulation est transmis à `RunProcessorCore()` ; après le retour de la puce, la boucle ne redemande pas de nouvelle tranche si l’annulation est présente. Le résultat du travail indique cette interruption. Le compteur CPU n’est pas placé artificiellement à la cible ; les horloges réellement effectuées restent dans la puce. Le `finally` existant publie toujours la fin du participant parallèle et la fermeture conserve la libération native sur son propriétaire. Les appels mono utilisent le jeton par défaut et le même ordonnanceur.
+
+L’exécution et la pause/fermeture de ce raccordement ne sont pas encore validées. La demande termine une instruction complète ou une opération déjà regroupée ; elle ne suspend pas un helper au milieu de ses effets.
+
+
+La fermeture demande l’arrêt des deux workers SH7095 avant de rejoindre le premier. Chaque demande et chaque libération est tentée même si une autre échoue ; les exceptions sont conservées ensemble. Chaque worker conserve la libération de ses ressources natives sur son propriétaire avant sa terminaison. Cet ordre de fermeture est écrit dans `Mega32X.Cpu.Workers.cs` ; son comportement en exécution reste à valider.

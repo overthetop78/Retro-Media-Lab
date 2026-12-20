@@ -23,6 +23,8 @@ internal sealed unsafe class AicaTimer
     }
 
     private AicaTimerData* _data;
+    private AicaInterruptInfo* _armPending;
+    private AicaInterruptInfo* _mainPending;
     private uint _id;
     internal int CStep;
     internal uint MStep;
@@ -30,6 +32,8 @@ internal sealed unsafe class AicaTimer
     internal void Init(byte* registerBase, uint timer)
     {
         _data = (AicaTimerData*)&registerBase[0x2890 + timer * 4];
+        _armPending = (AicaInterruptInfo*)(registerBase + Aica.SCIPD_addr);
+        _mainPending = (AicaInterruptInfo*)(registerBase + Aica.MCIPD_addr);
         _id = timer;
         MStep = 1u << _data->Mode;
         CStep = (int)MStep;
@@ -44,8 +48,8 @@ internal sealed unsafe class AicaTimer
         if (_data->Count != 0)
             return;
         uint bit = 1u << (6 + (int)_id);
-        AicaMemory.SCIPD->Full |= bit;
-        AicaMemory.MCIPD->Full |= bit;
+        _armPending->Full |= bit;
+        _mainPending->Full |= bit;
     }
 
     internal void StepTimer(uint samples)

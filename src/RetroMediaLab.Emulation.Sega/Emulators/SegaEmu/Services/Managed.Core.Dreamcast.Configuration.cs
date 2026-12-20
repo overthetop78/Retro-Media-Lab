@@ -14,9 +14,9 @@ internal sealed partial class ManagedCore
         DreamcastHostStorage.Configure(_systemDirectory, _contentDirectory, _saveDirectory, _firmwarePaths);
         bool useDynarec = DreamcastUseDynarec && GetOption(OptionConstants.DreamcastCpu) != OptionConstants.Interpreter;
         DreamcastOptions.DynarecEnabled.Configure(useDynarec);
-        AicaMachine.ConfigureArm7(GetOption(OptionConstants.DreamcastArm7) != OptionConstants.Interpreter);
+        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureArm7(GetOption(OptionConstants.DreamcastArm7) != OptionConstants.Interpreter);
         string dspMode = GetOption(OptionConstants.DreamcastDsp);
-        AicaMachine.ConfigureDsp(dspMode is OptionConstants.Interpreter or OptionConstants.Dynarec,
+        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(dspMode is OptionConstants.Interpreter or OptionConstants.Dynarec,
             dspMode == OptionConstants.Dynarec);
         DreamcastOptions.ThreadedRendering.Configure(GetOption(OptionConstants.DreamcastThreadedRendering) == EmulationSettingConstants.Enabled);
         DreamcastOptions.VblankPacing.Configure(true);

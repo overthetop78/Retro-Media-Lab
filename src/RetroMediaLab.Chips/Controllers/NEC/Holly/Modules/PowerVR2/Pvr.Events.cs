@@ -47,7 +47,3 @@ internal sealed class PvrEventManager
     }
 }
 
-internal static partial class PvrRuntime
-{
-    internal static PvrEventManager Events { get; } = new();
-}

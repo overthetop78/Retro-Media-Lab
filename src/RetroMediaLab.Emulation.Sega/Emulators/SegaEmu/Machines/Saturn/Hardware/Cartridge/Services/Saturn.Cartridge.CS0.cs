@@ -4,20 +4,20 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Mo
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
 
-internal sealed partial class SaturnCartridge<TSh2>
+internal sealed partial class SaturnCartridge
 {
-    private static byte DummyCs0ReadByte(TSh2 sh, uint address) => 0xFF;
-    private static ushort DummyCs0ReadWord(TSh2 sh, uint address) => 0xFFFF;
-    private static uint DummyCs0ReadLong(TSh2 sh, uint address) => 0xFFFFFFFF;
-    private static void DummyCs0WriteByte(TSh2 sh, uint address, byte value) { }
-    private static void DummyCs0WriteWord(TSh2 sh, uint address, ushort value) { }
-    private static void DummyCs0WriteLong(TSh2 sh, uint address, uint value) { }
+    private static byte DummyCs0ReadByte(uint address) => 0xFF;
+    private static ushort DummyCs0ReadWord(uint address) => 0xFFFF;
+    private static uint DummyCs0ReadLong(uint address) => 0xFFFFFFFF;
+    private static void DummyCs0WriteByte(uint address, byte value) { }
+    private static void DummyCs0WriteWord(uint address, ushort value) { }
+    private static void DummyCs0WriteLong(uint address, uint value) { }
 
-    public byte ReadCs0Byte(TSh2 sh, uint address) => _cs0ReadByte(sh, address);
-    public void WriteCs0Byte(TSh2 sh, uint address, byte value) => _cs0WriteByte(sh, address, value);
-    public ushort ReadCs0Word(TSh2 sh, uint address) => _cs0ReadWord(sh, address);
-    public void WriteCs0Word(TSh2 sh, uint address, ushort value) => _cs0WriteWord(sh, address, value);
-    public uint ReadCs0Long(TSh2 sh, uint address) => _cs0ReadLong(sh, address);
-    public void WriteCs0Long(TSh2 sh, uint address, uint value) => _cs0WriteLong(sh, address, value);
+    public byte ReadCs0Byte(uint address) => _cs0ReadByte(address);
+    public void WriteCs0Byte(uint address, byte value) => _cs0WriteByte(address, value);
+    public ushort ReadCs0Word(uint address) => _cs0ReadWord(address);
+    public void WriteCs0Word(uint address, ushort value) => _cs0WriteWord(address, value);
+    public uint ReadCs0Long(uint address) => _cs0ReadLong(address);
+    public void WriteCs0Long(uint address, uint value) => _cs0WriteLong(address, value);
 
 }

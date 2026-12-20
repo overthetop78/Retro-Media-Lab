@@ -6,6 +6,8 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Vulkan;
 
 internal abstract unsafe partial class PvrVulkanOitDrawer : PvrVulkanBaseDrawer
 {
+    protected PvrVulkanOitDrawer(PvrVulkanContext context) : base(context) { }
+
     internal abstract CommandBuffer NewFrame();
     internal abstract void EndFrame();
 
@@ -13,9 +15,9 @@ internal abstract unsafe partial class PvrVulkanOitDrawer : PvrVulkanBaseDrawer
     {
         _pipelineManager = pipelineManager;
         _samplerManager = samplerManager;
-        _quadBuffer ??= new PvrVulkanQuadBuffer();
+        _quadBuffer ??= new PvrVulkanQuadBuffer(GetContext());
         _oitBuffers = oitBuffers;
-        _descriptorSets.Init(samplerManager, pipelineManager.GetPipelineLayout(), pipelineManager.GetPerFrameDSLayout(),
+        _descriptorSets.Init(GetContext(), samplerManager, pipelineManager.GetPipelineLayout(), pipelineManager.GetPerFrameDSLayout(),
             pipelineManager.GetPerPolyDSLayout(), pipelineManager.GetColorInputDSLayout());
     }
 
@@ -94,13 +96,15 @@ internal abstract unsafe partial class PvrVulkanOitDrawer : PvrVulkanBaseDrawer
 
 internal unsafe sealed partial class PvrVulkanOitScreenDrawer : PvrVulkanOitDrawer
 {
+    internal PvrVulkanOitScreenDrawer(PvrVulkanContext context) : base(context) { }
+
     internal void Init(PvrVulkanSamplerManager samplerManager, PvrVulkanOitShaders shaderManager,
         PvrVulkanOitBuffers oitBuffers, in Extent2D viewport)
     {
-        _emulateFramebuffer = HollyChip.GraphicsEmulateFramebuffer;
+        _emulateFramebuffer = GetContext().Module.EmulateFramebuffer;
         if (_screenPipelineManager == null)
         {
-            _screenPipelineManager = new PvrVulkanOitPipelineManager();
+            _screenPipelineManager = new PvrVulkanOitPipelineManager(GetContext());
             _screenPipelineManager.Init(shaderManager, oitBuffers);
         }
 
@@ -135,7 +139,7 @@ internal unsafe sealed partial class PvrVulkanOitScreenDrawer : PvrVulkanOitDraw
         {
             PvrVk.End(CurrentCommandBuffer);
             CommandPool!.EndFrame();
-            _aspectRatio = PvrTransformMatrix.GetOutputFramebufferAspectRatio();
+            _aspectRatio = PvrTransformMatrix.GetOutputFramebufferAspectRatio(GetContext().Module, GetContext().DisplaySettings);
         }
         CurrentCommandBuffer = default;
         _frameRendered = true;
@@ -167,10 +171,12 @@ internal unsafe sealed partial class PvrVulkanOitScreenDrawer : PvrVulkanOitDraw
 
 internal unsafe sealed partial class PvrVulkanOitTextureDrawer : PvrVulkanOitDrawer
 {
+    internal PvrVulkanOitTextureDrawer(PvrVulkanContext context) : base(context) { }
+
     internal void Init(PvrVulkanSamplerManager samplerManager, PvrVulkanOitShaders shaderManager,
         PvrVulkanTextureCache textureCache, PvrVulkanOitBuffers oitBuffers)
     {
-        _rttPipelineManager ??= new PvrVulkanOitRttPipelineManager();
+        _rttPipelineManager ??= new PvrVulkanOitRttPipelineManager(GetContext());
         _rttPipelineManager.Init(shaderManager, oitBuffers);
         base.Init(samplerManager, _rttPipelineManager, oitBuffers);
         _textureCache = textureCache;

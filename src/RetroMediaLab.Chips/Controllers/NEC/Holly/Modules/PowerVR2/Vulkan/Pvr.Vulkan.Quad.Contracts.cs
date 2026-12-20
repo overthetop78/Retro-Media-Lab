@@ -9,9 +9,11 @@ internal record struct PvrVulkanQuadVertex(float X, float Y, float Z, float U, f
 
 internal sealed unsafe partial class PvrVulkanQuadBuffer : IDisposable
 {
-    internal PvrVulkanQuadBuffer()
+    internal PvrVulkanQuadBuffer(PvrVulkanContext context)
     {
-        _buffer = new PvrVulkanBuffer((ulong)(sizeof(PvrVulkanQuadVertex) * 4), BufferUsageFlags.VertexBufferBit);
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        _buffer = new PvrVulkanBuffer(_context, (ulong)(sizeof(PvrVulkanQuadVertex) * 4), BufferUsageFlags.VertexBufferBit);
     }
 
     internal void Bind(CommandBuffer commandBuffer)
@@ -21,7 +23,7 @@ internal sealed unsafe partial class PvrVulkanQuadBuffer : IDisposable
 
     internal void Draw(CommandBuffer commandBuffer)
     {
-        PvrVulkanContext.Instance.Api.CmdDraw(commandBuffer, 4, 1, 0, 0);
+        _context.Api.CmdDraw(commandBuffer, 4, 1, 0, 0);
     }
 
     internal void Update(PvrVulkanQuadVertex* vertices = null)
@@ -42,12 +44,23 @@ internal sealed unsafe partial class PvrVulkanQuadBuffer : IDisposable
 
     public void Dispose() => _buffer.Dispose();
 
+    private readonly PvrVulkanContext _context;
     private readonly PvrVulkanBuffer _buffer;
     private nuint _lastUploadHash;
 }
 
-internal sealed unsafe partial class PvrVulkanQuadPipeline(bool ignoreTexAlpha, bool rotate = false) : IDisposable
+internal sealed unsafe partial class PvrVulkanQuadPipeline : IDisposable
 {
+    private readonly PvrVulkanContext _context;
+
+    internal PvrVulkanQuadPipeline(PvrVulkanContext context, bool ignoreTexAlpha, bool rotate = false)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        _ignoreTexAlpha = ignoreTexAlpha;
+        _rotate = rotate;
+    }
+
     internal void Init(PvrVulkanQuadPipeline other) => Init(other._shaderManager!, other._renderPass, other._subpass);
 
     internal void Term()
@@ -73,7 +86,7 @@ internal sealed unsafe partial class PvrVulkanQuadPipeline(bool ignoreTexAlpha, 
     public void Dispose() => Term();
 
     internal void BindPipeline(CommandBuffer commandBuffer) =>
-        PvrVulkanContext.Instance.Api.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, GetPipeline());
+        _context.Api.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, GetPipeline());
 
     internal DescriptorSetLayout GetDescSetLayout() => _descSetLayout!.Handle;
     internal PipelineLayout GetPipelineLayout() => _pipelineLayout!.Handle;
@@ -95,12 +108,20 @@ internal sealed unsafe partial class PvrVulkanQuadPipeline(bool ignoreTexAlpha, 
     private PvrVulkanOwned<PipelineLayout>? _pipelineLayout;
     private PvrVulkanOwned<DescriptorSetLayout>? _descSetLayout;
     private PvrVulkanShaders? _shaderManager;
-    private readonly bool _rotate = rotate;
-    private readonly bool _ignoreTexAlpha = ignoreTexAlpha;
+    private readonly bool _rotate;
+    private readonly bool _ignoreTexAlpha;
 }
 
 internal sealed unsafe partial class PvrVulkanQuadDrawer : IDisposable
 {
+    private readonly PvrVulkanContext _context;
+
+    internal PvrVulkanQuadDrawer(PvrVulkanContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
+
     public void Dispose()
     {
         try

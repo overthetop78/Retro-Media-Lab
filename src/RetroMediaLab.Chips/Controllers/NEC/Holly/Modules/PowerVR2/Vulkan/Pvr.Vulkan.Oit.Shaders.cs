@@ -746,7 +746,7 @@ void main()
                 .AddSource(OITN2VertexShaderSource);
         else
             source.AddSource(OITVertexShaderSource);
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.VertexBit, source.Generate());
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.VertexBit, source.Generate());
     }
 
     private PvrVulkanOwned<ShaderModule> CompileShader(in FragmentShaderParams parameters)
@@ -773,7 +773,7 @@ void main()
             .AddSource(OITFragmentShaderTop)
             .AddSource(PvrVulkanShaders.FragmentShaderCommon)
             .AddSource(OITFragmentShaderMain);
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.FragmentBit, source.Generate());
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.FragmentBit, source.Generate());
     }
 
     private PvrVulkanOwned<ShaderModule> CompileShader(in FinalShaderParams parameters)
@@ -784,18 +784,18 @@ void main()
             .AddConstant("USE_BDA", parameters.UseBda ? 1 : 0)
             .AddSource(OITShaderHeader)
             .AddSource(OITFinalShaderSource);
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.FragmentBit, source.Generate());
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.FragmentBit, source.Generate());
     }
 
     private PvrVulkanOwned<ShaderModule> CompileFinalVertexShader() =>
-        PvrVulkanShaderCompiler.Compile(ShaderStageFlags.VertexBit,
+        PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.VertexBit,
             new PvrVulkanSource().AddSource(OITFinalVertexShaderSource).Generate());
 
     private PvrVulkanOwned<ShaderModule> CompileClearShader()
     {
         var source = new PvrVulkanSource();
         source.AddSource(OITShaderHeader).AddSource(OITClearShaderSource);
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.FragmentBit, source.Generate());
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.FragmentBit, source.Generate());
     }
 
     private PvrVulkanOwned<ShaderModule> CompileShader(in ModVolShaderParams parameters)
@@ -806,7 +806,7 @@ void main()
         else
             source.AddConstant("DIV_POS_Z", parameters.DivPosZ ? 1 : 0)
                 .AddSource(PvrVulkanShaders.ModVolVertexShaderSource);
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.VertexBit, source.Generate());
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.VertexBit, source.Generate());
     }
 
     private PvrVulkanOwned<ShaderModule> CompileModVolFragmentShader(bool divPosZ)
@@ -815,7 +815,7 @@ void main()
         source.AddConstant("DIV_POS_Z", divPosZ ? 1 : 0)
             .AddSource(OITShaderHeader)
             .AddSource(OITModifierVolumeShader);
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.FragmentBit, source.Generate());
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.FragmentBit, source.Generate());
     }
 
     private PvrVulkanOwned<ShaderModule> CompileShader(in TrModVolShaderParams parameters)
@@ -827,12 +827,12 @@ void main()
             .AddConstant("USE_BDA", parameters.UseBda ? 1 : 0)
             .AddSource(OITShaderHeader)
             .AddSource(OITTranslucentModvolShaderSource);
-        return PvrVulkanShaderCompiler.Compile(ShaderStageFlags.FragmentBit, source.Generate());
+        return PvrVulkanShaderCompiler.Compile(_context.Module, _context.GetDevice(), ShaderStageFlags.FragmentBit, source.Generate());
     }
 
     private void CheckMaxLayers()
     {
-        int layers = Math.Clamp(HollyChip.GraphicsPerPixelLayers, 1, 256);
+        int layers = Math.Clamp(_context.Module.PerPixelLayers, 1, 256);
         if (_maxLayers != layers)
         {
             _maxLayers = layers;

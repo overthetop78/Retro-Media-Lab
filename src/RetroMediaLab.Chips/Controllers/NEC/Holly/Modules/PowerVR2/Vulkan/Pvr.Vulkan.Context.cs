@@ -40,12 +40,13 @@ internal sealed unsafe partial class PvrVulkanContext
     {
         try
         {
-            if (!PvrVk.LoadInstanceProcAddress())
+            if (!_loaderAcquired && !PvrVk.LoadInstanceProcAddress())
             {
                 PvrRuntime.Log.Error("Vulkan entry point vkGetInstanceProcAddr not found");
                 return false;
             }
 
+            _loaderAcquired = true;
             bool vulkan11 = PvrVk.HasEnumerateInstanceVersion && PvrVk.EnumerateInstanceVersion() >= Vk.Version11;
             _sharedFrameApiAvailable = vulkan11;
             var instanceExtensions = new List<string>(extensions.ToArray());
@@ -57,7 +58,7 @@ internal sealed unsafe partial class PvrVulkanContext
 #endif
             _instance = PvrVk.CreateInstanceUnique("SegaEmu", 1, "SegaEmu", 1,
                 vulkan11 ? Vk.Version11 : Vk.Version10, layers, instanceExtensions);
-            PvrVk.InitInstance(_instance.Handle);
+            _surfaceApi = PvrVk.InitInstance(_instance.Handle);
 #if VK_DEBUG
             _debugUtilsMessenger = PvrVk.CreateDebugUtilsMessengerUnique(_instance.Handle,
                 DebugUtilsMessageSeverityFlagsEXT.InfoBitExt | DebugUtilsMessageSeverityFlagsEXT.WarningBitExt
@@ -116,7 +117,7 @@ internal sealed unsafe partial class PvrVulkanContext
             _optimalTilingSupported4444 = SupportsOptimal(_physicalDevice, Format.R4G4B4A4UnormPack16);
             if (!_optimalTilingSupported4444)
                 PvrRuntime.Log.Notice("eR4G4B4A4UnormPack16 not supported for optimal tiling");
-            PvrVulkanShaderCompiler.Init();
+            PvrVulkanShaderCompiler.Init(Module);
             return true;
         }
         catch (PvrVulkanException error)
@@ -143,14 +144,14 @@ internal sealed unsafe partial class PvrVulkanContext
         if (ImGuiDriver is not PvrVulkanDriver vkDriver)
         {
             ImGuiDriver?.Dispose();
-            ImGuiDriver = new PvrVulkanDriver();
+            ImGuiDriver = new PvrVulkanDriver(this, Module.Overlay.Vulkan);
         }
         else
         {
             vkDriver.Reset();
         }
 
-        if (PvrHostOverlay.Vulkan is { } overlay)
+        if (Module.Overlay.Vulkan is { } overlay)
         {
             Action<Result>? checkResult = null;
 #if VK_DEBUG
@@ -181,12 +182,12 @@ internal sealed unsafe partial class PvrVulkanContext
             uint count = (uint)queues.Length;
             int firstGraphics = Array.FindIndex(queues, queue => (queue.QueueFlags & QueueFlags.GraphicsBit) != 0);
             _graphicsQueueIndex = firstGraphics < 0 ? count : (uint)firstGraphics;
-            _presentQueueIndex = PvrVk.GetSurfaceSupport(_physicalDevice, _graphicsQueueIndex, GetSurface()) ? _graphicsQueueIndex : count;
+            _presentQueueIndex = PvrVk.GetSurfaceSupport(_surfaceApi!, _physicalDevice, _graphicsQueueIndex, GetSurface()) ? _graphicsQueueIndex : count;
             if (_presentQueueIndex == count)
             {
                 for (uint i = 0; i < count; i++)
                 {
-                    if ((queues[i].QueueFlags & QueueFlags.GraphicsBit) != 0 && PvrVk.GetSurfaceSupport(_physicalDevice, i, GetSurface()))
+                    if ((queues[i].QueueFlags & QueueFlags.GraphicsBit) != 0 && PvrVk.GetSurfaceSupport(_surfaceApi!, _physicalDevice, i, GetSurface()))
                     {
                         _graphicsQueueIndex = _presentQueueIndex = i;
                         break;
@@ -197,7 +198,7 @@ internal sealed unsafe partial class PvrVulkanContext
                     PvrRuntime.Log.Debug("Using separate Graphics and Present queue families");
                     for (uint i = 0; i < count; i++)
                     {
-                        if (PvrVk.GetSurfaceSupport(_physicalDevice, i, GetSurface()))
+                        if (PvrVk.GetSurfaceSupport(_surfaceApi!, _physicalDevice, i, GetSurface()))
                         {
                             _presentQueueIndex = i;
                             break;
@@ -298,7 +299,7 @@ internal sealed unsafe partial class PvrVulkanContext
             };
             _device = PvrVk.CreateDeviceUnique(_physicalDevice, queueInfo, enabledExtensions,
                 properties2 ? &features : null, properties2 ? null : &features.Features);
-            PvrVk.InitDevice(_device);
+            _device.InitSwapchain(_instance!.Handle);
             _graphicsQueue = _device.GetQueue(_graphicsQueueIndex, 0);
             _presentQueue = _device.GetQueue(_presentQueueIndex, 0);
             PvrSwappyVk.SetQueueFamilyIndex(googleTiming, _device, _presentQueue, _presentQueueIndex);
@@ -313,7 +314,7 @@ internal sealed unsafe partial class PvrVulkanContext
                 new(DescriptorType.InputAttachment, 100)
             };
             _descriptorPool = _device.CreateDescriptorPoolUnique(DescriptorPoolCreateFlags.FreeDescriptorSetBit, 40000, pools);
-            string path = PvrRuntime.GetShaderCachePath("vulkan_pipeline.cache");
+            string path = Module.Assets.GetShaderCachePath("vulkan_pipeline.cache");
             string validationPath = path + ".loading";
             if (File.Exists(validationPath))
             {
@@ -346,14 +347,14 @@ internal sealed unsafe partial class PvrVulkanContext
                     File.Delete(validationPath);
                 }
             }
-            _allocator.Init(_physicalDevice, _device, _instance.Handle);
+            _allocator.Init(this, _physicalDevice, _device, _instance.Handle);
 
-            _shaderManager = new PvrVulkanShaders();
-            _quadPipeline = new PvrVulkanQuadPipeline(true, false);
-            _quadPipelineWithAlpha = new PvrVulkanQuadPipeline(false, false);
-            _quadDrawer = new PvrVulkanQuadDrawer();
-            _quadRotatePipeline = new PvrVulkanQuadPipeline(true, true);
-            _quadRotateDrawer = new PvrVulkanQuadDrawer();
+            _shaderManager = new PvrVulkanShaders(this);
+            _quadPipeline = new PvrVulkanQuadPipeline(this, true, false);
+            _quadPipelineWithAlpha = new PvrVulkanQuadPipeline(this, false, false);
+            _quadDrawer = new PvrVulkanQuadDrawer(this);
+            _quadRotatePipeline = new PvrVulkanQuadPipeline(this, true, true);
+            _quadRotateDrawer = new PvrVulkanQuadDrawer(this);
 
             Api.GetPhysicalDeviceProperties(_physicalDevice, out props);
             _driverName = Marshal.PtrToStringUTF8((nint)props.DeviceName) ?? "";
@@ -399,7 +400,7 @@ internal sealed unsafe partial class PvrVulkanContext
             _rendering = false;
             _renderDone = false;
 
-            SurfaceFormatKHR target = PvrVk.GetSurfaceFormats(_physicalDevice, GetSurface())
+            SurfaceFormatKHR target = PvrVk.GetSurfaceFormats(_surfaceApi!, _physicalDevice, GetSurface())
                 .OrderByDescending(format => !PvrVk.IsSrgbFormat(format.Format))
                 .OrderByDescending(format => format.ColorSpace == ColorSpaceKHR.SpaceSrgbNonlinearKhr).First();
             _presentFormat = target.Format;
@@ -408,14 +409,14 @@ internal sealed unsafe partial class PvrVulkanContext
             int tries = 0;
             do
             {
-                SurfaceCapabilitiesKHR capabilities = PvrVk.GetSurfaceCapabilities(_physicalDevice, GetSurface());
+                SurfaceCapabilitiesKHR capabilities = PvrVk.GetSurfaceCapabilities(_surfaceApi!, _physicalDevice, GetSurface());
                 PvrRuntime.Log.Debug("Surface capabilities: {0} x {1}, {2}, image count: {3} - {4}",
                     capabilities.CurrentExtent.Width, capabilities.CurrentExtent.Height, capabilities.CurrentTransform,
                     capabilities.MinImageCount, capabilities.MaxImageCount);
                 Extent2D extent = capabilities.CurrentExtent.Width == uint.MaxValue
                     ? new Extent2D(
-                        Math.Min(Math.Max((uint)PvrRuntime.DisplayWidth, capabilities.MinImageExtent.Width), capabilities.MaxImageExtent.Width),
-                        Math.Min(Math.Max((uint)PvrRuntime.DisplayHeight, capabilities.MinImageExtent.Height), capabilities.MaxImageExtent.Height))
+                        Math.Min(Math.Max((uint)DisplaySettings.Width, capabilities.MinImageExtent.Width), capabilities.MaxImageExtent.Width),
+                        Math.Min(Math.Max((uint)DisplaySettings.Height, capabilities.MinImageExtent.Height), capabilities.MaxImageExtent.Height))
                     : capabilities.CurrentExtent;
                 SetWindowSize(extent.Width, extent.Height);
                 _resized = false;
@@ -424,7 +425,7 @@ internal sealed unsafe partial class PvrVulkanContext
 
                 PresentModeKHR presentMode = PresentModeKHR.FifoKhr;
                 bool mailboxSupported = false;
-                foreach (PresentModeKHR mode in PvrVk.GetSurfacePresentModes(_physicalDevice, GetSurface()))
+                foreach (PresentModeKHR mode in PvrVk.GetSurfacePresentModes(_surfaceApi!, _physicalDevice, GetSurface()))
                 {
                     if (mode == PresentModeKHR.MailboxKhr)
                         mailboxSupported = true;
@@ -447,8 +448,8 @@ internal sealed unsafe partial class PvrVulkanContext
                     presentMode = PresentModeKHR.MailboxKhr;
                 }
 #if !SWAPPY
-                if (_swapOnVSync && HollyChip.GraphicsDupeFrames && PvrRuntime.DisplayRefreshRate > 60f)
-                    _swapInterval = (int)(PvrRuntime.DisplayRefreshRate / 60f);
+                if (_swapOnVSync && Module.DupeFrames && DisplaySettings.RefreshRate > 60f)
+                    _swapInterval = (int)(DisplaySettings.RefreshRate / 60f);
                 else
 #endif
                     _swapInterval = 1;
@@ -545,7 +546,8 @@ internal sealed unsafe partial class PvrVulkanContext
             InitImgui();
 
             _currentImage = GetSwapChainSize() - 1;
-            PvrVulkanRenderer.ReInitOsdForActiveRenderer();
+            if (Renderer is PvrVulkanRenderer renderer)
+                renderer.ReInitOsd();
             PvrRuntime.Log.Info("Vulkan swap chain created: {0} x {1}, swap chain size {2}", _width, _height, _imageViews.Count);
         }
         catch (PvrVulkanException error)
@@ -600,12 +602,12 @@ internal sealed unsafe partial class PvrVulkanContext
             TerminateResources();
             return false;
         }
-        _surface = new PvrVulkanOwned<SurfaceKHR>(surface, value => PvrVk.DestroySurface(_instance.Handle, value));
+        _surface = new PvrVulkanOwned<SurfaceKHR>(surface, value => PvrVk.DestroySurface(_surfaceApi!, _instance.Handle, value));
         PvrSdl.UpdateDisplayMetrics(Window, PvrSdl.WindowVulkan);
 #else
-        _surface = PvrVk.CreateWin32SurfaceUnique(_instance!.Handle, PvrWin32.GetModuleHandle(null), Window);
+        _surface = PvrVk.CreateWin32SurfaceUnique(_surfaceApi!, _instance!.Handle, PvrWin32.GetModuleHandle(null), Window);
 #endif
-        _overlay = new PvrVulkanOverlay();
+        _overlay = new PvrVulkanOverlay(this);
         if (!InitDevice())
         {
             TerminateResources();
@@ -657,7 +659,7 @@ internal sealed unsafe partial class PvrVulkanContext
         if (!IsValid())
             return;
         ClearValue* clear = stackalloc ClearValue[2];
-        clear[0].Color = PvrVulkanUtilities.GetBorderColor();
+        clear[0].Color = PvrVulkanUtilities.GetBorderColor(Module);
         clear[1].DepthStencil = new ClearDepthStencilValue(0f, 0);
         var info = new RenderPassBeginInfo
         {
@@ -709,7 +711,7 @@ internal sealed unsafe partial class PvrVulkanContext
                 DoSwapAutomation();
                 PresentCurrentImage(useSwappy: true);
 #if !SWAPPY
-                if (_lastFrameView.Handle != 0 && IsValid() && PvrHostOverlay.Frontend is not { IsOpen: true } && _swapOnVSync && HollyChip.GraphicsDupeFrames)
+                if (_lastFrameView.Handle != 0 && IsValid() && Module.Overlay.Frontend is not { IsOpen: true } && _swapOnVSync && Module.DupeFrames)
                 {
                     int interval = _swapInterval * _gameSwapInterval;
                     for (int i = 1; i < interval && !_resized; i++)
@@ -728,9 +730,9 @@ internal sealed unsafe partial class PvrVulkanContext
             }
             _renderDone = false;
         }
-        if (_swapOnVSync == (PvrRuntime.FastForwardMode || !HollyChip.GraphicsVSync))
+        if (_swapOnVSync == (Module.HostInputs.FastForward() || !Module.VSync))
         {
-            _swapOnVSync = !PvrRuntime.FastForwardMode && HollyChip.GraphicsVSync;
+            _swapOnVSync = !Module.HostInputs.FastForward() && Module.VSync;
             _resized = true;
         }
         if (_resized)
@@ -756,7 +758,7 @@ internal sealed unsafe partial class PvrVulkanContext
             SType = StructureType.PresentInfoKhr, WaitSemaphoreCount = 1, PWaitSemaphores = &complete,
             SwapchainCount = 1, PSwapchains = &swapChain, PImageIndices = &index
         };
-        Result result = useSwappy ? PvrSwappyVk.Present(_presentQueue, in info) : SwapchainApi.QueuePresent(_presentQueue, in info);
+        Result result = useSwappy ? PvrSwappyVk.Present(this, _presentQueue, in info) : SwapchainApi.QueuePresent(_presentQueue, in info);
         if (result != Result.SuboptimalKhr)
             PvrVk.ResultCheck(result, "QueuePresent");
     }
@@ -768,28 +770,28 @@ internal sealed unsafe partial class PvrVulkanContext
             new(-1, -1, 0, 0, 0), new(1, -1, 0, 1, 0),
             new(-1, 1, 0, 0, 1), new(1, 1, 0, 1, 1)
         };
-        PvrTransformMatrix.GetVideoShift(out float shiftX, out float shiftY);
+        PvrTransformMatrix.GetVideoShift(Module, out float shiftX, out float shiftY);
         vertices[0].X = vertices[2].X = -1f + shiftX * 2f / extent.Width;
         vertices[1].X = vertices[3].X = vertices[0].X + 2;
         vertices[0].Y = vertices[1].Y = -1f + shiftY * 2f / extent.Height;
         vertices[2].Y = vertices[3].Y = vertices[0].Y + 2;
         CommandBuffer buffer = GetCurrentCommandBuffer();
-        using var debug = new PvrVulkanCommandBufferDebugScope(buffer, "DrawFrame", [1f, 1f, 1f, 1f]);
-        if (HollyChip.GraphicsRotate90)
+        using var debug = new PvrVulkanCommandBufferDebugScope(this, buffer, "DrawFrame", [1f, 1f, 1f, 1f]);
+        if (Module.Rotate90)
             _quadRotatePipeline!.BindPipeline(buffer);
         else
             _quadPipeline!.BindPipeline(buffer);
 
         int dx = 0, dy = 0;
-        PvrTransformMatrix.GetWindowboxDimensions((int)_width, (int)_height, aspectRatio, ref dx, ref dy, HollyChip.GraphicsRotate90);
+        PvrTransformMatrix.GetWindowboxDimensions(Module, (int)_width, (int)_height, aspectRatio, ref dx, ref dy, Module.Rotate90);
         var viewport = new Viewport(dx, dy, _width - dx * 2, _height - dy * 2, 0f, 1f);
         var scissor = new Rect2D(new Offset2D(dx, dy), new Extent2D((uint)(_width - dx * 2), (uint)(_height - dy * 2)));
         Api.CmdSetViewport(buffer, 0, 1, &viewport);
         Api.CmdSetScissor(buffer, 0, 1, &scissor);
-        if (HollyChip.GraphicsRotate90)
-            _quadRotateDrawer!.Draw(buffer, imageView, vertices, !HollyChip.GraphicsLinearInterpolation);
+        if (Module.Rotate90)
+            _quadRotateDrawer!.Draw(buffer, imageView, vertices, !Module.LinearInterpolation);
         else
-            _quadDrawer!.Draw(buffer, imageView, vertices, !HollyChip.GraphicsLinearInterpolation);
+            _quadDrawer!.Draw(buffer, imageView, vertices, !Module.LinearInterpolation);
     }
 
     internal void WaitIdle()
@@ -820,7 +822,7 @@ internal sealed unsafe partial class PvrVulkanContext
         _lastFrameExtent = extent;
         _lastFrameAspectRatio = aspectRatio;
         _lastFrameOffscreen = System.Threading.Volatile.Read(ref _sharedPresentationRequested)
-            && _sharedFrameApiAvailable && PvrHostOverlay.Frontend is null && IsValid();
+            && _sharedFrameApiAvailable && Module.Overlay.Frontend is null && IsValid();
         if (_lastFrameOffscreen)
             return;
         if (imageView.Handle != 0 && IsValid())
@@ -829,7 +831,7 @@ internal sealed unsafe partial class PvrVulkanContext
             {
                 NewFrame();
                 CommandBuffer overlay = PrepareOverlay(true);
-                IPvrOverlay? frontend = PvrHostOverlay.Frontend;
+                IPvrOverlay? frontend = Module.Overlay.Frontend;
                 frontend?.DrawOsd();
                 if (_vendorId == VendorNvidia && image.Handle != 0)
                 {
@@ -843,11 +845,11 @@ internal sealed unsafe partial class PvrVulkanContext
                 BeginRenderPass();
                 if (_lastFrameView.Handle != 0)
                     DrawFrame(imageView, extent, aspectRatio);
-                DrawOverlay(PvrRuntime.DisplayUiScale, true);
+                DrawOverlay(DisplaySettings.UiScale, true);
                 if (frontend is not null)
                     ImGuiDriver!.RenderDrawData(frontend.DrawData, false);
                 EndFrame(overlay);
-                ((PvrVulkanRenderer)PvrRenderer.Backend!).RenderVideoRouting();
+                ((PvrVulkanRenderer)Module.Renderer.Backend!).RenderVideoRouting();
             }
             catch (PvrInvalidVulkanContextException)
             {
@@ -893,7 +895,7 @@ internal sealed unsafe partial class PvrVulkanContext
                 byte[] data = _device.GetPipelineCacheData(_pipelineCache.Handle);
                 if (data.Length != 0)
                 {
-                    string path = PvrRuntime.GetShaderCachePath("vulkan_pipeline.cache");
+                    string path = Module.Assets.GetShaderCachePath("vulkan_pipeline.cache");
                     try
                     {
                         File.WriteAllBytes(path, data);
@@ -946,11 +948,22 @@ internal sealed unsafe partial class PvrVulkanContext
 #if VK_DEBUG
                     Reset(ref _debugUtilsMessenger);
 #endif
-                    Reset(ref _instance);
+                    try
+                    {
+                        Reset(ref _surfaceApi);
+                    }
+                    finally
+                    {
+                        Reset(ref _instance);
+                    }
                 }
                 finally
                 {
-                    PvrVk.Release();
+                    if (_loaderAcquired)
+                    {
+                        _loaderAcquired = false;
+                        PvrVk.Release();
+                    }
                 }
             }
         }
@@ -980,7 +993,7 @@ internal sealed unsafe partial class PvrVulkanContext
                 using var image = _device.CreateImageUnique(imageInfo);
                 MemoryRequirements requirements = _device.GetImageMemoryRequirements(image.Handle);
                 Api.GetPhysicalDeviceMemoryProperties(_physicalDevice, out PhysicalDeviceMemoryProperties memoryProperties);
-                uint type = PvrVulkanUtilities.FindMemoryType(memoryProperties, requirements.MemoryTypeBits,
+                uint type = PvrVulkanUtilities.FindMemoryType(Module, memoryProperties, requirements.MemoryTypeBits,
                     MemoryPropertyFlags.HostCoherentBit | MemoryPropertyFlags.HostVisibleBit);
                 using var memory = _device.AllocateMemoryUnique(requirements.Size, type);
                 _device.BindImageMemory(image.Handle, memory.Handle, 0);
@@ -1021,7 +1034,7 @@ internal sealed unsafe partial class PvrVulkanContext
                 byte* pixels = (byte*)_device.MapMemory(memory.Handle, 0, ulong.MaxValue) + layout.Offset;
                 try
                 {
-                    byte* end = pixels + PvrRuntime.DisplayWidth * PvrRuntime.DisplayHeight * 4;
+                    byte* end = pixels + DisplaySettings.Width * DisplaySettings.Height * 4;
                     if (!supportsBlit && _presentFormat == Format.B8G8R8A8Unorm)
                     {
                         for (byte* p = pixels; p < end; p += 4)
@@ -1037,7 +1050,7 @@ internal sealed unsafe partial class PvrVulkanContext
                         for (byte* p = pixels; p < end; p += 4)
                             p[3] = 0xff;
                     }
-                    PvrRuntime.DumpScreenshot(pixels, PvrRuntime.DisplayWidth, PvrRuntime.DisplayHeight, true, layout.RowPitch, false);
+                    PvrRuntime.DumpScreenshot(pixels, DisplaySettings.Width, DisplaySettings.Height, true, layout.RowPitch, false);
                 }
                 finally
                 {
@@ -1053,7 +1066,7 @@ internal sealed unsafe partial class PvrVulkanContext
 
     private bool HasSurfaceDimensionChanged()
     {
-        SurfaceCapabilitiesKHR capabilities = PvrVk.GetSurfaceCapabilities(_physicalDevice, GetSurface());
+        SurfaceCapabilitiesKHR capabilities = PvrVk.GetSurfaceCapabilities(_surfaceApi!, _physicalDevice, GetSurface());
         Extent2D extent = capabilities.CurrentExtent.Width == uint.MaxValue
             ? new Extent2D(
                 Math.Min(Math.Max(_width, capabilities.MinImageExtent.Width), capabilities.MaxImageExtent.Width),
@@ -1069,16 +1082,16 @@ internal sealed unsafe partial class PvrVulkanContext
             _width = width;
             _height = height;
             if (width != 0)
-                PvrRuntime.DisplayWidth = (int)width;
+                DisplaySettings.Width = (int)width;
             if (height != 0)
-                PvrRuntime.DisplayHeight = (int)height;
+                DisplaySettings.Height = (int)height;
             Resize();
         }
     }
 
-    internal static void Create(nint window, nint display) => _ = new PvrVulkanContext(window, display);
+    internal static PvrVulkanContext Create(PvrGraphicsModule module, PvrDisplaySettings displaySettings, nint window, nint display) => new PvrVulkanContext(module, displaySettings, window, display);
 
-    private PvrVulkanContext(nint window, nint display) : base(window, display)
+    private PvrVulkanContext(PvrGraphicsModule module, PvrDisplaySettings displaySettings, nint window, nint display) : base(module, displaySettings, window, display)
     {
         bool ready = false;
         try
@@ -1158,9 +1171,9 @@ internal sealed unsafe partial class PvrVulkanContext
                 Fence = device.CreateFenceUnique(default);
                 RenderPass = context.CreatePresentationRenderPass(PvrVulkanSharedFrame.PixelFormat, ImageLayout.General);
                 Framebuffer = device.CreateFramebufferUnique(RenderPass.Handle, [View.Handle], extent.Width, extent.Height, 1);
-                Pipeline = new PvrVulkanQuadPipeline(true, rotate);
+                Pipeline = new PvrVulkanQuadPipeline(context, true, rotate);
                 Pipeline.Init(context._shaderManager!, RenderPass.Handle, 0);
-                Drawer = new PvrVulkanQuadDrawer();
+                Drawer = new PvrVulkanQuadDrawer(context);
                 Drawer.Init(Pipeline);
                 initialized = true;
             }
@@ -1206,7 +1219,7 @@ internal sealed unsafe partial class PvrVulkanContext
         if (width <= 0 || height <= 0)
             return false;
         var extent = new Extent2D((uint)width, (uint)height);
-        bool rotate = HollyChip.GraphicsRotate90;
+        bool rotate = Module.Rotate90;
         int slot = _nextSharedFrame;
         if (_sharedFrames[slot] is not { } shared || shared.Frame.Extent.Width != extent.Width
             || shared.Frame.Extent.Height != extent.Height || shared.Rotate != rotate)
@@ -1283,7 +1296,7 @@ internal sealed unsafe partial class PvrVulkanContext
     {
         width = (int)_lastFrameExtent.Width;
         height = (int)_lastFrameExtent.Height;
-        if (HollyChip.GraphicsRotate90)
+        if (Module.Rotate90)
             (width, height) = (height, width);
         int correctedWidth = (int)(_lastFrameAspectRatio * height);
         if (width > correctedWidth)
@@ -1327,7 +1340,7 @@ internal sealed unsafe partial class PvrVulkanContext
             try
             {
                 RenderPass = context.CreatePresentationRenderPass(Format, ImageLayout.TransferSrcOptimal);
-                Pipeline = new PvrVulkanQuadPipeline(true, rotate);
+                Pipeline = new PvrVulkanQuadPipeline(context, true, rotate);
                 Pipeline.Init(context._shaderManager!, RenderPass.Handle, 0);
                 initialized = true;
             }
@@ -1371,13 +1384,13 @@ internal sealed unsafe partial class PvrVulkanContext
             bool initialized = false;
             try
             {
-                Attachment = new PvrVulkanFramebufferAttachment(context._physicalDevice, device);
+                Attachment = new PvrVulkanFramebufferAttachment(context);
                 Attachment.Init((uint)width, (uint)height, _programs.Format, usage, "screenshot");
                 Pool = device.CreateCommandPoolUnique(CommandPoolCreateFlags.TransientBit, context._graphicsQueueIndex);
                 Buffer = device.AllocateCommandBufferUnique(Pool.Handle, CommandBufferLevel.Primary);
                 Fence = device.CreateFenceUnique(default);
                 Framebuffer = device.CreateFramebufferUnique(RenderPass.Handle, [Attachment.GetImageView()], (uint)width, (uint)height, 1);
-                Drawer = new PvrVulkanQuadDrawer();
+                Drawer = new PvrVulkanQuadDrawer(context);
                 Drawer.Init(Pipeline);
                 initialized = true;
             }
@@ -1422,7 +1435,7 @@ internal sealed unsafe partial class PvrVulkanContext
         GetCaptureSize(out int captureWidth, out int captureHeight);
         int index = (_captureHead + _captureCount) % _queuedCaptures.Length;
         var capture = _queuedCaptures[index];
-        bool rotate = HollyChip.GraphicsRotate90;
+        bool rotate = Module.Rotate90;
         if (capture is null || capture.Width != captureWidth || capture.Height != captureHeight || capture.Rotate != rotate)
         {
             Reset(ref _queuedCaptures[index]);
@@ -1540,7 +1553,7 @@ internal sealed unsafe partial class PvrVulkanContext
         {
             width = (int)_lastFrameExtent.Width;
             height = (int)_lastFrameExtent.Height;
-            if (HollyChip.GraphicsRotate90)
+            if (Module.Rotate90)
                 (width, height) = (height, width);
             int correctedWidth = (int)(_lastFrameAspectRatio * height);
             if (width > correctedWidth)
@@ -1549,7 +1562,7 @@ internal sealed unsafe partial class PvrVulkanContext
                 width = correctedWidth;
         }
 
-        bool rotate = HollyChip.GraphicsRotate90;
+        bool rotate = Module.Rotate90;
         if (_captureResources is not { } capture || capture.Width != width || capture.Height != height || capture.Rotate != rotate)
         {
             Reset(ref _captureResources);

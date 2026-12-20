@@ -36,3 +36,30 @@ Six passages termines sans erreur : recapture, medias et empreintes initiales CP
 Pistes : les deux frontends M68000 traduisent un corps par entree ; helpers de bus, synchronisations et retours au moteur commun a profiler avant toute optimisation. En Release, 25 082 748 entrees secondaires et 16 416 218 principales pour 1 364 trames. Ce ne sont pas des nombres de callbacks. Le Z80 est egalement actif. Aucune correction de transfert CD ni de MCE justifiee par ces mesures.
 
 Limites : charge hote non maitrisee, chauffe et mesure en secondes reelles ; progres invites differents et scene susceptible de changer. L ecart DebugOptimized/Release interpreteur reste un constat non explique, pas une preuve de cout causal ni de regression materielle. Pas de validation exhaustive de la trajectoire native a partir des seules empreintes initiales. Builds et contexte conserves.
+
+
+## Correction faite : pourquoi SubCycles se référence-t-il lui-même ?
+
+Les deux déclarations ci-dessous sont présentes dans les sources de HEAD avant cette correction. Elles appartiennent à la même classe partielle Scd : l'une se référence elle-même et l'autre est le port réel du CPU secondaire. La correction conserve une seule propriété publique, reliée à ce CPU. Aucune compilation ou exécution effectuée pour cette correction source.
+
+Fichier : `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/MegaCd/Hardware/Scd.cs`.
+
+Code supprimé :
+
+```csharp
+public int SubCycles { get => SubCycles; set => SubCycles = value; }
+```
+
+Fichier : `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/MegaCd/Hardware/Scd.Cpu.Ports.cs`.
+
+Avant :
+
+```csharp
+private int SubCycles { get => _cpu.Cycles; set => _cpu.Cycles = value; }
+```
+
+Après :
+
+```csharp
+public int SubCycles { get => _cpu.Cycles; set => _cpu.Cycles = value; }
+```

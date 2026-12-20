@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-internal static unsafe partial class AicaDsp
+internal sealed unsafe partial class AicaDsp
 {
     [StructLayout(LayoutKind.Sequential)]
     internal struct Instruction

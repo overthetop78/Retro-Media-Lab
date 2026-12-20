@@ -2,7 +2,7 @@ using RetroMediaLab.Chips.Common.Diagnostics;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.Holly;
 
-public sealed unsafe partial class HollyG1Port
+internal sealed unsafe partial class HollyG1Port
 {
     private readonly Holly _holly;
 

@@ -4,6 +4,8 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2.Direct3D11;
 
 internal sealed partial class PvrDx11OitShaders : PvrDx11CachedShaders
 {
+    internal PvrDx11OitShaders(PvrGraphicsModule module) : base(module) { }
+
     internal enum Pass { Depth, Color, Oit }
 
     internal void Term()

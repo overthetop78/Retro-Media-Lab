@@ -4,7 +4,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
-    public readonly partial struct CpuBus
+    internal readonly partial struct CpuBus
     {
         public Sh2NativeReadMap GetNativeReadMap()
         {

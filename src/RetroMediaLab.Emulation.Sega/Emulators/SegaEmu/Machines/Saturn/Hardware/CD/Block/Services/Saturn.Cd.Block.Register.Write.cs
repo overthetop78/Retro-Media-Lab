@@ -15,9 +15,9 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardwar
 internal sealed partial class SaturnCdBlock
 {
 
-    public void WriteByte<TSh2>(SaturnCartridge<TSh2> cartridge, TSh2 sh, uint address, byte value)
+    public void WriteByte(SaturnCartridge cartridge, uint address, byte value)
     {
-        cartridge.WriteCs2Byte(sh, address, value);
+        cartridge.WriteCs2Byte(address, value);
     }
 
     public void WriteWord(uint address, ushort value)

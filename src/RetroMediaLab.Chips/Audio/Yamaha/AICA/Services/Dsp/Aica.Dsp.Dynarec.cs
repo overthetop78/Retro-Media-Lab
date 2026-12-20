@@ -1,36 +1,42 @@
-using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-internal static unsafe partial class AicaDsp
+internal sealed unsafe partial class AicaDsp
 {
-    private static PortableFrontend? _portable;
-    private static bool _useDynarec = true;
-    private static volatile bool _executing;
-    private static volatile bool _termRequested;
-    private static int _executionThread;
+    private PortableFrontend? _portable;
+    private bool _useDynarec = true;
+    private volatile bool _executing;
+    private volatile bool _termRequested;
+    private int _executionThread;
 
-    internal static bool UseDynarec
+    internal bool UseDynarec
     {
         get => _useDynarec;
         set
         {
             if (_executing) throw new InvalidOperationException(PortableStateError);
-            if (value && !Native.Platform.IsSupported)
-                throw new PlatformNotSupportedException(PortableStateError);
+            if (value) _ = Dynarec.HostTarget.Current;
             if (value && !_useDynarec) State.Dirty = true;
             _useDynarec = value;
             if (!value) ClosePortableFrontend();
         }
     }
 
-    private static void ClosePortableFrontend()
+    private void ClosePortableFrontend()
     {
         PortableFrontend? frontend = Interlocked.Exchange(ref _portable, null);
         frontend?.Dispose();
     }
-    private static void RecInit() => _termRequested = false;
-    private static void RecTerm()
+
+    internal void ReleaseExecutionResources()
+    {
+        if (_executing) throw new InvalidOperationException(PortableStateError);
+        _portable?.Dispose();
+        _portable = null;
+    }
+    private void RecInit() => _termRequested = false;
+    private void RecTerm()
     {
         _termRequested = true;
         try { _portable?.RequestStop(); }
@@ -43,10 +49,10 @@ internal static unsafe partial class AicaDsp
         }
         ClosePortableFrontend();
     }
-    private static void InvalidateProgram() => _portable?.Invalidate();
-    private static void RunDynarecStep()
+    private void InvalidateProgram() => _portable?.Invalidate();
+    private void RunDynarecStep()
     {
-        _portable ??= new PortableFrontend();
+        _portable ??= new PortableFrontend(this);
         _portable.Execute();
     }
 }

@@ -30,5 +30,7 @@ public sealed partial class Arm250 : IDisposable, ICpuArm26, IArm250Memory, IArm
         _video.CursorFrameStarted = _memory.BeginCursorFrame;
     }
 
+    public void ReleaseExecutionResources() => _cpu.ReleaseExecutionResources();
+
     public void Dispose() => _cpu.Dispose();
 }

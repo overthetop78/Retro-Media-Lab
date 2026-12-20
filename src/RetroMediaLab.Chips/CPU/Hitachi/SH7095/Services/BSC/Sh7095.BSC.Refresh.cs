@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
@@ -16,14 +16,14 @@ public sealed partial class Sh7095
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int RefreshStepsUntilMatch()
     {
-        int distance = (_io[C.RefreshConstantRegister] - _io[C.RefreshCounterRegister]) & 255;
+        int distance = (_io[Sh7095Constants.RefreshConstantRegister] - _io[Sh7095Constants.RefreshCounterRegister]) & 255;
         return distance == 0 ? 256 : distance;
     }
 
     private void AdvanceRefreshTimer(int cycles)
     {
-        byte control = _io[C.RefreshControlRegister];
-        if ((control & C.RefreshClockMask) == 0) return;
+        byte control = _io[Sh7095Constants.RefreshControlRegister];
+        if ((control & Sh7095Constants.RefreshClockMask) == 0) return;
         int shift = GetRefreshShift(control);
         int divisor = 1 << shift;
         long elapsed = (long)_refreshRemainder + cycles;
@@ -33,23 +33,23 @@ public sealed partial class Sh7095
         int distance = RefreshStepsUntilMatch();
         if (steps < distance)
         {
-            _io[C.RefreshCounterRegister] = unchecked((byte)(_io[C.RefreshCounterRegister] + steps));
+            _io[Sh7095Constants.RefreshCounterRegister] = unchecked((byte)(_io[Sh7095Constants.RefreshCounterRegister] + steps));
             return;
         }
         steps -= distance;
-        int period = _io[C.RefreshConstantRegister];
+        int period = _io[Sh7095Constants.RefreshConstantRegister];
         if (period == 0) period = 256;
-        _io[C.RefreshCounterRegister] = steps < period ? (byte)steps : (byte)(steps % period);
-        _io[C.RefreshControlRegister] |= C.RefreshCompareFlag;
+        _io[Sh7095Constants.RefreshCounterRegister] = steps < period ? (byte)steps : (byte)(steps % period);
+        _io[Sh7095Constants.RefreshControlRegister] |= Sh7095Constants.RefreshCompareFlag;
         RequestMemoryRefresh();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private ulong NextRefreshEvent(ulong next)
     {
-        byte control = _io[C.RefreshControlRegister];
-        if ((control & C.RefreshClockMask) == 0) return next;
-        bool compareLatched = (control & C.RefreshCompareFlag) != 0;
+        byte control = _io[Sh7095Constants.RefreshControlRegister];
+        if ((control & Sh7095Constants.RefreshClockMask) == 0) return next;
+        bool compareLatched = (control & Sh7095Constants.RefreshCompareFlag) != 0;
         bool noPhysicalEffect = _physicalBus is null
             ? _refreshPending || !AutomaticRefreshEnabled : !_refreshPending && !AutomaticRefreshEnabled;
         if (compareLatched && noPhysicalEffect)
@@ -64,9 +64,9 @@ public sealed partial class Sh7095
     }
     private static bool CanLoadRefreshState(ReadOnlySpan<byte> data)
     {
-        int remainder = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(data[C.RefreshRemainderOffset..]);
-        byte control = data[140 + C.RefreshControlRegister];
-        return (control & C.RefreshClockMask) == 0 ? remainder == 0 : remainder < (1 << GetRefreshShift(control));
+        int remainder = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(data[Sh7095Constants.RefreshRemainderOffset..]);
+        byte control = data[140 + Sh7095Constants.RefreshControlRegister];
+        return (control & Sh7095Constants.RefreshClockMask) == 0 ? remainder == 0 : remainder < (1 << GetRefreshShift(control));
     }
 
 }

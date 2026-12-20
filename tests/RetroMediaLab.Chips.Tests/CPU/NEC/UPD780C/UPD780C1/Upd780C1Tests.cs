@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.CPU.Zilog.Z80.Z80.Enums;
+using RetroMediaLab.Chips.CPU.Zilog.Z80.Bus.Enums;
 using RetroMediaLab.Chips.Tests.CPU.Common.Z80;
 using Xunit;
 

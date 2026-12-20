@@ -226,8 +226,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
         if (disc is not null && !IsSaturnDisc(disc))
             throw new InvalidDataException(ErrorMessages.ContentRefused());
 
-        var cartridge = new SaturnCartridge<Sh2Core>(static bytes => SaturnMemory.FormatBackupRam(bytes));
-        const SaturnCartridge<Sh2Core>.CartridgeType cartridgeType = SaturnCartridge<Sh2Core>.CartridgeType.None;
+        var cartridge = new SaturnCartridge(static bytes => SaturnMemory.FormatBackupRam(bytes));
+        const SaturnCartridge.CartridgeType cartridgeType = SaturnCartridge.CartridgeType.None;
         cartridge.Initialize(cartridgeType, null);
         InitializeSaturnControllers();
 
@@ -307,7 +307,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
                 useDspDynarec: GetOption("scsp_dsp") == OptionConstants.Dynarec,
                 useScuDspDynarec: GetOption(OptionConstants.ScuDsp) == OptionConstants.Dynarec,
                 useSoundCpuDynarec: GetOption(OptionConstants.SaturnSoundCpu) == OptionConstants.Dynarec,
-                useCpuDynarec: GetOption(OptionConstants.SaturnCpu) == OptionConstants.Dynarec);
+                useCpuDynarec: GetOption(OptionConstants.SaturnCpu) == OptionConstants.Dynarec,
+                useCpuThreads: GetOption(OptionConstants.SaturnCpuThreads) == "enabled");
         }
         finally
         {

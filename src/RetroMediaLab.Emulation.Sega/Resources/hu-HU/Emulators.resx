@@ -3830,4 +3830,6 @@
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.mame (ym2612)"><value>MAME (YM2612)</value></data>
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.nuked (ym2612)"><value>Tészta (YM2612)</value></data>
   <data name="Emulation.Option.genesisplusgxcs.genesis_plus_gx_ym2612.Value.nuked (ym3438)"><value>Tészta (YM3438)</value></data>
+  <data name="Emulation.Option.segaemu.CpuMultithreading"><value>A processzorok párhuzamos futtatása</value></data>
+  <data name="Emulation.Option.segaemu.MegaCdSubCpuThread"><value>A másodlagos processzor futtatása külön szálon</value></data>
 </root>

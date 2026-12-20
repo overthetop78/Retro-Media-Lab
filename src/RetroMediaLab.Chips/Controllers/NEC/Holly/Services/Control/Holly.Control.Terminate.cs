@@ -28,12 +28,12 @@ public sealed partial class Holly
         }
         finally
         {
+            Cleanup(ref failure, _graphicsModule.Dispose);
             _geometryMapPort = null;
             try { Host.BindSoundInterrupt(null); }
             finally
             {
-                try { Host.BindExternalInterrupts(null, null, null); }
-                finally { Graphics.UnbindTextureAccessModes(Registers.Registers); }
+                Host.BindExternalInterrupts(null);
             }
         }
         if (failure is not null)
