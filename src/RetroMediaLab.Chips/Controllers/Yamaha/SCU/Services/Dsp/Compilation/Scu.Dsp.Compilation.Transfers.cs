@@ -1,4 +1,4 @@
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 
 namespace RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 
@@ -6,17 +6,33 @@ public sealed partial class Scu
 {
     private sealed partial class DspPortableEmitter
     {
-        private static readonly J.Access DataWordAccess = new(DspPortableDataSpace, sizeof(uint), sizeof(uint), J.ByteOrder.Little, false);
+        private static readonly Dynarec.MemoryAccess DataWordAccess = new(DspPortableDataSpace, sizeof(uint), sizeof(uint), false, false, (int)DspPortableHelper.ReadData, (int)DspPortableHelper.WriteData);
 
-        private J.Value Read(uint source)
+        private Dynarec.Value ReadData(Dynarec.Value address)
+        {
+            int before = Snapshot(false), after = Snapshot(true);
+            return _b.Emit(Dynarec.IrOp.LoadMemory, Dynarec.DataType.I32, address,
+                immediate: (ulong)before, high: (ulong)after,
+                auxiliary: _b.AddMemoryAccess(DataWordAccess));
+        }
+
+        private void WriteData(Dynarec.Value address, Dynarec.Value value)
+        {
+            int before = Snapshot(false), after = Snapshot(true);
+            _b.Effect(Dynarec.IrOp.StoreMemory, address, value, Dynarec.Value.None,
+                immediate: (ulong)before, high: (ulong)after,
+                auxiliary: _b.AddMemoryAccess(DataWordAccess));
+        }
+
+        private Dynarec.Value Read(uint source)
         {
             if (source <= 7)
             {
                 int bank = (int)(source & 3);
                 if ((source & 4) != 0) _increments |= 1 << bank;
-                J.Value index = Add(K(bank * DspDataBankWords), And(Get(DspSlot.CT0 + bank), 63));
-                J.Value word = _b.Read(Shl(index, 2), J.IrType.I32, DataWordAccess);
-                return _b.Unary(J.IrOp.ZeroExtend, word, J.IrType.I64);
+                Dynarec.Value index = Add(K(bank * DspDataBankWords), And(Get(DspSlot.CT0 + bank), 63));
+                Dynarec.Value word = ReadData(Shl(index, 2));
+                return Unary(Dynarec.IrOp.ZeroExtend, word, Dynarec.DataType.I64);
             }
             return source switch
             {
@@ -36,13 +52,13 @@ public sealed partial class Scu
             _increments = 0;
         }
 
-        private void Write(uint destination, J.Value value, bool immediate)
+        private void Write(uint destination, Dynarec.Value value, bool immediate)
         {
             if (destination <= 3)
             {
                 int bank = (int)destination;
-                J.Value index = Add(K(bank * DspDataBankWords), And(Get(DspSlot.CT0 + bank), 63));
-                _b.Write(Shl(index, 2), Low32(value), DataWordAccess);
+                Dynarec.Value index = Add(K(bank * DspDataBankWords), And(Get(DspSlot.CT0 + bank), 63));
+                WriteData(Shl(index, 2), Low32(value));
                 Increment(bank);
                 return;
             }
@@ -65,7 +81,7 @@ public sealed partial class Scu
             }
         }
 
-        private J.Value Condition(uint condition)
+        private Dynarec.Value Condition(uint condition)
         {
             long mask = (condition & 31) switch
             {
@@ -76,9 +92,9 @@ public sealed partial class Scu
                 8 => 1L << DspPortableT0Shift,
                 _ => 0
             };
-            if (mask == 0) return _b.Constant(0u);
-            J.Value zero = Predicate(Equal(And(Get(DspSlot.Control), mask), 0));
-            return (condition & 32) == 0 ? zero : _b.Binary(J.IrOp.Equal, zero, _b.Constant(0u), J.IrType.I32);
+            if (mask == 0) return C(0u);
+            Dynarec.Value zero = Predicate(Equal(And(Get(DspSlot.Control), mask), 0));
+            return (condition & 32) == 0 ? zero : Binary(Dynarec.IrOp.Equal, zero, C(0u), Dynarec.DataType.I32);
         }
 
         private void Transfer(uint word)
@@ -101,7 +117,7 @@ public sealed partial class Scu
                         Write((word >> 8) & 15, K(unchecked((uint)(sbyte)word)), false);
                     if (((word >> 12) & 3) == 3)
                     {
-                        J.Value value = Read(word & 15);
+                        Dynarec.Value value = Read(word & 15);
                         Write((word >> 8) & 15, value, false);
                         CommitIncrements();
                     }
@@ -109,12 +125,12 @@ public sealed partial class Scu
                 case 2:
                 {
                     bool conditional = (word & (1u << 25)) != 0;
-                    if (conditional) _b.BeginIf(Condition((word >> 19) & 63));
+                    if (conditional) BeginIf(Condition((word >> 19) & 63));
                     uint immediate = conditional
                         ? unchecked((uint)((int)(word << 13) >> 13))
                         : unchecked((uint)((int)(word << 7) >> 7));
                     Write((word >> 26) & 15, K(immediate), true);
-                    if (conditional) _b.EndIf();
+                    if (conditional) EndIf();
                     break;
                 }
                 case 3:
@@ -123,23 +139,23 @@ public sealed partial class Scu
                         case 13:
                         {
                             uint condition = (word >> 19) & 127;
-                            J.Value taken = condition == 0 ? _b.Constant(1u) :
-                                (condition & 64) != 0 ? Condition(condition & 63) : _b.Constant(0u);
-                            _b.BeginIf(taken);
+                            Dynarec.Value taken = condition == 0 ? C(1u) :
+                                (condition & 64) != 0 ? Condition(condition & 63) : C(0u);
+                            BeginIf(taken);
                             Set(DspSlot.Jump, K(word & byte.MaxValue));
                             Set(DspSlot.Delayed, K(0));
-                            _b.EndIf();
+                            EndIf();
                             break;
                         }
                         case 14:
                         {
-                            J.Value active = _b.Binary(J.IrOp.Equal,
-                                Predicate(Equal(Get(DspSlot.LOP), 0)), _b.Constant(0u), J.IrType.I32);
-                            _b.BeginIf(active);
+                            Dynarec.Value active = Binary(Dynarec.IrOp.Equal,
+                                Predicate(Equal(Get(DspSlot.LOP), 0)), C(0u), Dynarec.DataType.I32);
+                            BeginIf(active);
                             Set(DspSlot.Jump, Get((word & DspPortableLoopTargetMask) != 0 ? DspSlot.PC : DspSlot.TOP));
                             Set(DspSlot.Delayed, K(0));
                             Set(DspSlot.LOP, Sub(Get(DspSlot.LOP), K(1)));
-                            _b.EndIf();
+                            EndIf();
                             break;
                         }
                     }

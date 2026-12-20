@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
+using RetroMediaLab.Chips.Common.Multithreading;
 
 namespace RetroMediaLab.Chips.Common.Dynarec;
 
 internal static unsafe partial class Dynarec
 {
-    internal sealed class NativeRuntime : ICodeInvalidationTarget, IDisposable
+    internal sealed class NativeRuntime : ICodeInvalidationTarget, IExecutionParticipant, IDisposable
     {
         private readonly int _thread = Environment.CurrentManagedThreadId;
         private readonly ExecutionStorage _execution;
@@ -26,13 +27,15 @@ internal static unsafe partial class Dynarec
         private SharedCodeCache.CodeLease? _missing;
         private ServiceSet.ServiceLease? _serviceLease;
         private GuestMemory.ExecutionLease? _memoryLease;
+        private readonly InvalidationInbox _invalidationInbox;
+        private ExecutionGroup.Registration? _groupRegistration;
         private bool _running;
         private bool _disposed;
 
         internal NativeRuntime(ExecutionStorage execution, GuestMemory memory,
             ServiceSet services, IRegionFrontend frontend, INativeBackend backend,
             DispatchGeometry dispatch, int arenaBytes,
-            bool guestFloatingEnvironment, bool usesVectorRegisters)
+            bool guestFloatingEnvironment, bool usesVectorRegisters, ExecutionGroup? group = null)
         {
             ArgumentNullException.ThrowIfNull(execution);
             ArgumentNullException.ThrowIfNull(memory);
@@ -45,6 +48,7 @@ internal static unsafe partial class Dynarec
             _execution = execution; _memory = memory; _services = services;
             _frontend = frontend; _identity = frontend.Identity; _stateBytes = frontend.StateBytes;
             _backend = backend; _dispatch = dispatch;
+            _invalidationInbox = new(this, execution);
             _ = _domains.Values;
             var abi = new HostAbi(backend.Target);
             _layout = new HostLayout(backend.Target, guestFloatingEnvironment,
@@ -52,6 +56,7 @@ internal static unsafe partial class Dynarec
             _entryFrame = backend.CreateEntry(_layout);
             try
             {
+                _groupRegistration = group?.Register(this);
                 _serviceLease = services.Retain();
                 _memoryLease = memory.RegisterExecution(execution);
                 CodeArena.ArenaOwner arena = _arena = CodeArena.Acquire(arenaBytes);
@@ -72,7 +77,8 @@ internal static unsafe partial class Dynarec
         // Their storage remains pinned/alive for the entire call, including cold compilation.
         internal NativeExecutionResult Run(SafeHandle state, int stateBytes,
             SafeHandle? serviceOwner, TranslationLocation location,
-            ulong budget, ulong cyclesUntilEvent, FloatingEnvironment floating)
+            ulong budget, ulong cyclesUntilEvent, FloatingEnvironment floating,
+            CancellationToken cancellationToken = default)
         {
             EnsureOwner();
             ArgumentNullException.ThrowIfNull(state);
@@ -80,6 +86,11 @@ internal static unsafe partial class Dynarec
                 budget > long.MaxValue || _frontend.Identity != _identity || _frontend.StateBytes != _stateBytes)
                 throw Errors.Create(ErrorCode.Session);
             if (_layout.GuestFloatingEnvironment) floating.Validate(_layout.Target);
+            OwnerCommandScope.RejectExecution();
+            if (!TryEnterGroup(cancellationToken, out ExecutionGroup.Session entered))
+                return new(location, ExitReason.Pending, 0, 0,
+                    Math.Min(budget, cyclesUntilEvent), 0, Pending.None, floating);
+            using ExecutionGroup.Session groupSession = entered;
             bool stateReference = false, serviceReference = false;
             _running = true;
             try
@@ -99,6 +110,7 @@ internal static unsafe partial class Dynarec
                 uint exitMap = 0;
                 while (true)
                 {
+                    _invalidationInbox.Drain();
                     Pending pending = _execution.TakePending();
                     if (pending != Pending.None || remaining == 0)
                         return new(location, pending == Pending.None ? ExitReason.Budget : Reason(pending),
@@ -229,7 +241,32 @@ internal static unsafe partial class Dynarec
             if (first is not null) throw Errors.Wrap(first);
         }
 
+        internal void PostInvalidation(ulong space, ulong address, ulong bytes)
+            => _invalidationInbox.Post(space, address, bytes);
+
+        void IExecutionParticipant.RequestExit() => _execution.Signal(Pending.Invalidated);
+
         internal void Signal(Pending pending) => _execution.Signal(pending);
+
+        private bool TryEnterGroup(CancellationToken cancellationToken,
+            out ExecutionGroup.Session session)
+        {
+            session = default;
+            if (cancellationToken.IsCancellationRequested) return false;
+            try
+            {
+                if (_groupRegistration is { } registration)
+                    session = registration.Enter(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+            if (!cancellationToken.IsCancellationRequested) return true;
+            session.Dispose();
+            session = default;
+            return false;
+        }
 
         private static ExitReason Reason(Pending pending)
             => (pending & Pending.Stop) != 0 ? ExitReason.Stop
@@ -251,6 +288,8 @@ internal static unsafe partial class Dynarec
             Exception? first = null;
             try
             {
+                _invalidationInbox.Close();
+                Release(_groupRegistration); _groupRegistration = null;
                 foreach (BindingDomain domain in _domains.Values) Release(domain);
                 _domains.Clear();
             }

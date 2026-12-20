@@ -241,8 +241,8 @@ internal static unsafe partial class Dynarec
         }
 
         internal void Effect(IrOp op, Value a, Value b, Value c,
-            ulong immediate = 0, int auxiliary = 0)
-            => Current().Instructions.Add(new(op, Value.None, a, b, c, immediate, 0, auxiliary));
+            ulong immediate = 0, int auxiliary = 0, ulong high = 0)
+            => Current().Instructions.Add(new(op, Value.None, a, b, c, immediate, high, auxiliary));
 
         internal Value Constant(DataType type, ulong low, ulong high = 0)
             => Emit(IrOp.Constant, type, Value.None, Value.None, Value.None, low, high);

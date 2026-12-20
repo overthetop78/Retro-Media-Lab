@@ -1,4 +1,4 @@
-using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 
 namespace RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 
@@ -24,13 +24,13 @@ public sealed partial class Scu
                     throw new ArgumentOutOfRangeException(nameof(value));
                 if (value != ScuDspExecutionMode.Interpreter)
                 {
-                    Native.Architecture required = value switch
+                    Dynarec.HostArchitecture required = value switch
                     {
-                        ScuDspExecutionMode.X64 => Native.Architecture.X64,
-                        ScuDspExecutionMode.X86 => Native.Architecture.X86,
-                        _ => Native.Architecture.Arm64
+                        ScuDspExecutionMode.X64 => Dynarec.HostArchitecture.X64,
+                        ScuDspExecutionMode.X86 => Dynarec.HostArchitecture.X86,
+                        _ => Dynarec.HostArchitecture.Arm64
                     };
-                    if (!Native.Platform.IsSupported || Native.Platform.Current.Architecture != required)
+                    if (Dynarec.HostTarget.Current.Architecture != required)
                         throw new PlatformNotSupportedException(DspPortableStateError);
                 }
                 _dspExecutionMode = value;

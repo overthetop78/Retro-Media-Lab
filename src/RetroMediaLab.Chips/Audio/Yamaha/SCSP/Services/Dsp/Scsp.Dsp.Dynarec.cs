@@ -1,4 +1,4 @@
-using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
@@ -18,8 +18,7 @@ public sealed partial class Scsp
             set
             {
                 EnsureNativeIdle();
-                if (value && !Native.Platform.IsSupported)
-                    throw new PlatformNotSupportedException(PortableStateError);
+                if (value) _ = Dynarec.HostTarget.Current;
                 _useDynarec = value;
                 if (!value) CloseNative();
             }
@@ -102,8 +101,8 @@ public sealed partial class Scsp
                 RamWords = (uint)(_soundRam.Length / sizeof(ushort))
             };
             _portable ??= new PortableFrontend(this, (nint)(&context));
-            bool cold = _portable.Execute((nint)(&context));
-            if (cold || _disposeRequested) return;
+            _portable.Execute((nint)(&context));
+            if (_disposeRequested) return;
             state.Inputs = context.Inputs;
             state.Shifted = context.Shifted;
             state.YReg = context.YReg;

@@ -5,9 +5,8 @@ public sealed partial class Scsp
     internal sealed partial class Dsp
     {
         private const int PortableAddressBits = 20;
-        private const uint PortableHotThreshold = 2;
-        private const uint PortableRetryDispatches = 64;
-        private const int PortableMaximumBindings = 1;
+        private const int PortableArenaBytes = 16 * 1024 * 1024;
+        private const int PortableServiceStride = 2;
 
         private enum PortableSpace : ulong { Temp = 1, Mems, Mixs, Exts, Coef, Madrs, Effects, Ram, Program }
         private const int PortableProgramSteps = 128;

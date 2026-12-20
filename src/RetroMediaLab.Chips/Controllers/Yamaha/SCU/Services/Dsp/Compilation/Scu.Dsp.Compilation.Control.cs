@@ -1,4 +1,4 @@
-using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 
 namespace RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 
@@ -10,26 +10,26 @@ public sealed partial class Scu
         {
             if (_multiplyDirty)
             {
-                Set(DspSlot.Multiply, And(B(J.IrOp.Multiply, Get(DspSlot.RX), Get(DspSlot.RY)), DspValueMask));
+                Set(DspSlot.Multiply, And(B(Dynarec.IrOp.Multiply, Get(DspSlot.RX), Get(DspSlot.RY)), DspValueMask));
                 _multiplyDirty = false;
             }
             Set(DspSlot.PC, And(Add(Get(DspSlot.PC), K(1)), byte.MaxValue));
             if (_setsJump) _possiblePending = DspPendingBranchInstructions;
             if (_possiblePending == 0) return;
             _possiblePending--;
-            J.Value pending = _b.Binary(J.IrOp.Equal,
-                Predicate(Equal(Get(DspSlot.Jump), uint.MaxValue)), _b.Constant(0u), J.IrType.I32);
-            J.Value delayed = _b.Binary(J.IrOp.Equal,
-                Predicate(Equal(Get(DspSlot.Delayed), 0)), _b.Constant(0u), J.IrType.I32);
-            _b.BeginIf(pending);
-            _b.BeginIf(delayed);
+            Dynarec.Value pending = Binary(Dynarec.IrOp.Equal,
+                Predicate(Equal(Get(DspSlot.Jump), uint.MaxValue)), C(0u), Dynarec.DataType.I32);
+            Dynarec.Value delayed = Binary(Dynarec.IrOp.Equal,
+                Predicate(Equal(Get(DspSlot.Delayed), 0)), C(0u), Dynarec.DataType.I32);
+            BeginIf(pending);
+            BeginIf(delayed);
             Set(DspSlot.PC, And(Get(DspSlot.Jump), byte.MaxValue));
             Set(DspSlot.Jump, K(uint.MaxValue));
-            _b.EndIf();
-            _b.BeginIf(_b.Binary(J.IrOp.Equal, delayed, _b.Constant(0u), J.IrType.I32));
+            EndIf();
+            BeginIf(Binary(Dynarec.IrOp.Equal, delayed, C(0u), Dynarec.DataType.I32));
             Set(DspSlot.Delayed, K(1));
-            _b.EndIf();
-            _b.EndIf();
+            EndIf();
+            EndIf();
         }
 
         private static int DmaKind(uint word)
