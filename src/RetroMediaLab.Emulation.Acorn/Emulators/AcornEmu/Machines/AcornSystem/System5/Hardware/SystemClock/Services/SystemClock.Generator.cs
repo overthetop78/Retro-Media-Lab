@@ -86,12 +86,12 @@ public sealed partial class SystemClockGenerator : ISystemClockGenerator
         _inputClockCount = checked(_inputClockCount + 1);
         // All receivers start low: the source owns their shared CLK and every
         // preceding falling edge reached them. Capture before resolving outputs.
-        _ic2.CaptureRisingClock();
-        _ic3.CaptureRisingClock();
-        _ic4.CaptureRisingClock();
-        _ic2.ResolveClock();
-        _ic3.ResolveClock();
-        _ic4.ResolveClock();
+        _ic2.CaptureRisingEdge();
+        _ic3.CaptureRisingEdge();
+        _ic4.CaptureRisingEdge();
+        _ic2.PublishClockEdge();
+        _ic3.PublishClockEdge();
+        _ic4.PublishClockEdge();
         if (aligning && _ic2Pins == SystemClockConstants.DivideByThreeSeed)
         {
             _stableDomainsAligned = true;
@@ -105,9 +105,9 @@ public sealed partial class SystemClockGenerator : ISystemClockGenerator
     private void FallingClock()
     {
         _oscillatorHigh = false;
-        _ic2.ReceiveFallingClock();
-        _ic3.ReceiveFallingClock();
-        _ic4.ReceiveFallingClock();
+        _ic2.ReceiveFallingEdge();
+        _ic3.ReceiveFallingEdge();
+        _ic4.ReceiveFallingEdge();
     }
 
     /// <summary>One complete source period, starting and ending low.</summary>

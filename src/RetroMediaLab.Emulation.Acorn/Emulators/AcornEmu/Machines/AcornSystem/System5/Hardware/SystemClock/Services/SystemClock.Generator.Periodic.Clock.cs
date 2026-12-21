@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74S163.Services;
+using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74S163.Contracts;
 using SystemClockConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.System5.Hardware.SystemClock.Constants.SystemClockConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.System5.Hardware.SystemClock.Services;
@@ -40,9 +40,9 @@ public sealed partial class SystemClockGenerator
 
     private void ResolveRepresentedClockNetwork(long clocks, long end)
     {
-        var ic2 = _ic2.ResolveRepresentedClockRange(clocks, Ic2PeriodicInputs, _stableClockOrigin);
-        var ic3 = _ic3.ResolveRepresentedClockRange(clocks, Ic3PeriodicInputs, _stableClockOrigin);
-        var ic4 = _ic4.ResolveRepresentedClockRange(clocks, Ic4PeriodicInputs, _stableClockOrigin);
+        var ic2 = _ic2.AdvanceRepresentedClockRange(clocks, Ic2PeriodicInputs, _stableClockOrigin);
+        var ic3 = _ic3.AdvanceRepresentedClockRange(clocks, Ic3PeriodicInputs, _stableClockOrigin);
+        var ic4 = _ic4.AdvanceRepresentedClockRange(clocks, Ic4PeriodicInputs, _stableClockOrigin);
         _inputClockCount = end;
         _ic2Pins = (byte)(ic2 & 15); _ic4ClearHigh = (ic3 & 16) == 0;
         _levels = (byte)(((ic2 & 1) << 1) | ((ic3 & 1) << 3) | ((ic3 & 6) << 4)
@@ -54,19 +54,19 @@ public sealed partial class SystemClockGenerator
 
     // Actual post-edge input waveforms from figure 9, anchored at IC4 clear
     // with IC2=2. Immutable wiring data; every counter retains its own time/state.
-    private static readonly Sn74S163PeriodicInputs Ic2PeriodicInputs = new(
+    private static readonly Sn74S163PeriodicInputPattern Ic2PeriodicInputs = new(
         [14, 15, 15], SystemClockConstants.Clock2HalfPeriodSourceClocks);
-    private static readonly Sn74S163PeriodicInputs Ic3PeriodicInputs = new(
+    private static readonly Sn74S163PeriodicInputPattern Ic3PeriodicInputs = new(
         [3, 3, 15], SystemClockConstants.Clock2HalfPeriodSourceClocks);
-    private static readonly Sn74S163PeriodicInputs Ic4PeriodicInputs = CreateIc4Inputs();
+    private static readonly Sn74S163PeriodicInputPattern Ic4PeriodicInputs = CreateIc4Inputs();
     private long _stableClockOrigin;
 
-    private static Sn74S163PeriodicInputs CreateIc4Inputs()
+    private static Sn74S163PeriodicInputPattern CreateIc4Inputs()
     {
         byte[] pins = new byte[48]; // /3 followed by the sixteen-count RCO cycle.
         Array.Fill(pins, (byte)15);
         pins[^1] = 14;
-        return new Sn74S163PeriodicInputs(pins, SystemClockConstants.Clock2HalfPeriodSourceClocks);
+        return new Sn74S163PeriodicInputPattern(pins, SystemClockConstants.Clock2HalfPeriodSourceClocks);
     }
 
     private void AdvanceStableClockNetwork(int periods, byte representedClocks = 0, byte extraClocks = 0)
@@ -79,9 +79,9 @@ public sealed partial class SystemClockGenerator
         // network. Resolve each component's canonical state directly; replaying
         // its pin callbacks would repeat that same internal work. External pins
         // are published only once all three states have reached the shared edge.
-        var ic2 = _ic2.ResolveRepresentedClockPeriods(periods, Ic2PeriodicInputs, _stableClockOrigin);
-        var ic3 = _ic3.ResolveRepresentedClockPeriods(periods, Ic3PeriodicInputs, _stableClockOrigin);
-        var ic4 = _ic4.ResolveRepresentedClockPeriods(periods, Ic4PeriodicInputs, _stableClockOrigin);
+        var ic2 = _ic2.AdvanceRepresentedClockPeriods(periods, Ic2PeriodicInputs, _stableClockOrigin);
+        var ic3 = _ic3.AdvanceRepresentedClockPeriods(periods, Ic3PeriodicInputs, _stableClockOrigin);
+        var ic4 = _ic4.AdvanceRepresentedClockPeriods(periods, Ic4PeriodicInputs, _stableClockOrigin);
         _ic2Pins = (byte)(ic2 & 15);
         _ic4ClearHigh = (ic3 & 16) == 0;
         _levels = (byte)(((ic2 & 1) << 1) | ((ic3 & 1) << 3) | ((ic3 & 6) << 4)

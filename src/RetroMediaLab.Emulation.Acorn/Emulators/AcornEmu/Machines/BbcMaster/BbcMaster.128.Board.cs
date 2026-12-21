@@ -1,3 +1,4 @@
+using BbcAudio = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services.Audio;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip65C12.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Common.Services;
 using MasterConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Common.Constants.MasterConstants;
@@ -45,7 +46,7 @@ internal sealed partial class BbcMaster128Board : ICpuBus, IAcornMachine
     private long _adcWakeTick = long.MaxValue;
     private byte _fireInputs = Io.OpenInputs;
     private readonly Keyboard _keyboard = new();
-    private readonly Audio _audio = new();
+    private readonly BbcAudio _audio = new();
     private readonly Acia6850 _acia = new(TapeConstants.CpuClock, TapeConstants.ExternalAciaClock);
     private readonly Serial _serial;
     private readonly Tape _tape;

@@ -1,3 +1,4 @@
+using BbcAudio = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services.Audio;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.ModelBPlus.Services;
 using ModelBPlusConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.ModelBPlus.Constants.ModelBPlusConstants;
 using BbcHardwareConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants;
@@ -42,7 +43,7 @@ internal sealed partial class BbcMicroModelBPlusBoard : ICpuBus, IAcornMachine
     private long _adcWakeTick = long.MaxValue;
     private byte _fireInputs = Io.OpenInputs;
     private readonly Keyboard _keyboard = new();
-    private readonly Audio _audio = new();
+    private readonly BbcAudio _audio = new();
     private readonly Acia6850 _acia = new(TapeConstants.CpuClock, TapeConstants.ExternalAciaClock);
     private readonly Serial _serial;
     private readonly Tape _tape;

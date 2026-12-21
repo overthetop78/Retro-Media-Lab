@@ -35,7 +35,7 @@ Scénario : **Elite (Acornsoft, 1984)**, BBC Micro Model A avec extension RAM 32
 |---|---|---:|---:|---:|---:|---:|---:|
 | Référence | 36107b1f9 + worktree | 53.299 | 16.206 | 318.795 | 73.374 | 304.410 | 59.704 |
 | MAJ 2 | 973acc91b | 54.324 | 21.653 | 313.658 | 138.495 | 324.398 | 132.031 |
-| MultiThread | 5f630b46ca | — | — | — | — | — | — |
+| MultiThread | d8967cf2e2 | — | — | — | — | — | — |
 
 ### BbcMicroModelB
 
