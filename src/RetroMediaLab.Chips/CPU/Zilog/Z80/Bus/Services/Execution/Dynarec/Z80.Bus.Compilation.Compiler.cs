@@ -19,7 +19,27 @@ public sealed partial class CpuZ80
                 case Z80BusCompilationConstants.Point.InternalCompleted: EmitInternalCompleted(); break;
                 default: throw new InvalidOperationException(Z80BusCompilationConstants.StateError);
             }
-            Call(Z80BusCompilationConstants.Helper.Finish);
+            Store(Z80BusCompilationConstants.Word.Point, (uint)Z80BusCompilationConstants.Point.Complete);
+            Dynarec.Value mode = _b.Constant(Dynarec.DataType.I64, (uint)Z80BusCompilationConstants.Point.Complete);
+            AddMode(Load(Z80BusCompilationConstants.Word.Flow), Z80BusCompilationConstants.FlowShift);
+            AddMode(Load(Z80BusCompilationConstants.Word.Opcode), Z80BusCompilationConstants.OpcodeShift);
+            AddMode(Load(Z80BusCompilationConstants.Word.Index), Z80BusCompilationConstants.IndexShift);
+            AddMode(Load(Z80BusCompilationConstants.Word.Operation), Z80BusCompilationConstants.OperationShift);
+            AddMode(Load(Z80BusCompilationConstants.Word.RegisterCode), Z80BusCompilationConstants.RegisterShift);
+            AddMode(Load(Z80BusCompilationConstants.Word.PairCode), Z80BusCompilationConstants.PairShift);
+            Dynarec.Value interruptKey = Or(Load(Z80BusCompilationConstants.Word.InterruptMode),
+                Choose(NonZero(Load(Z80BusCompilationConstants.Word.InterruptSequence)),
+                    C(Z80BusCompilationConstants.InterruptSequenceFlag), C(0)));
+            AddMode(interruptKey, Z80BusCompilationConstants.InterruptShift);
+            _b.Effect(Dynarec.IrOp.StoreState, mode, Dynarec.Value.None, Dynarec.Value.None,
+                auxiliary: Field(Z80BusCompilationConstants.ModeOffset));
+
+            void AddMode(Dynarec.Value value, int shift)
+            {
+                Dynarec.Value wide = Unary(Dynarec.IrOp.ZeroExtend, value, Dynarec.DataType.I64);
+                wide = _b.Emit(Dynarec.IrOp.ShiftLeft, Dynarec.DataType.I64, wide, C(checked((uint)shift)));
+                mode = _b.Emit(Dynarec.IrOp.Or, Dynarec.DataType.I64, mode, wide);
+            }
             _b.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None,
                 immediate: Z80BusCompilationConstants.ContinuationBudget);
             _b.Exit(Dynarec.ExitReason.Stop, _b.AddExit(new(0, 0, 0, 0), [], true,

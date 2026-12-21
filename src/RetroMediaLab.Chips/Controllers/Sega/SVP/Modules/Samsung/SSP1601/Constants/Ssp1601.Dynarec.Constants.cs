@@ -15,6 +15,7 @@ internal static class Ssp1601DynarecConstants
     internal const int GeneralBase = 0x400;
     internal const int PointerBase = 0x440;
     internal const int StackBase = 0x448;
+    internal const int StackWords = 6;
     internal const int RegisterBytes = sizeof(uint);
     internal const int HighShift = 16;
     internal const uint WordMask = 0xFFFF;
@@ -30,7 +31,7 @@ internal static class Ssp1601DynarecConstants
     internal const int ProgramAddressBits = 17;
     internal const int PageShift = 10;
     internal const string FrontendId = "d4947a2c-fde7-43cb-8501-c9eb78891107";
-    internal const int Revision = 2;
+    internal const int Revision = 3;
     internal const string StateError = "Invalid SSP1601 dynarec state.";
 
     internal enum Helper

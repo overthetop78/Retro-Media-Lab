@@ -11,7 +11,6 @@ internal sealed partial class GameGearMachine
         ConfigureZ80Ports();
     }
 
-    private bool _flatZ80Memory;
     private void UseGameGearPorts()
     {
         z80_writeport = z80_gg_port_w;

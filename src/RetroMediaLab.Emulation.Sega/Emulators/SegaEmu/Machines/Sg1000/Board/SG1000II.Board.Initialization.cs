@@ -17,7 +17,6 @@ internal sealed partial class Sg1000IIMachine
         z80_readport = z80_sg_port_r;
     }
 
-    private bool _flatZ80Memory;
     private void gen_reset(int hard_reset)
     {
         unchecked

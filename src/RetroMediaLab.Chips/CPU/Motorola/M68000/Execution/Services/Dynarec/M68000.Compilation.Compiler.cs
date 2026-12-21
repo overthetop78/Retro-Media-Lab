@@ -29,7 +29,10 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
             if (!emitted) throw new InvalidOperationException(M68000NativeConstants.StateError);
 
             // Refresh the continuation key only after the actual instruction effects.
-            Call(M68000NativeConstants.Helper.Finish);
+            Scratch(M68000NativeConstants.Temporary.Point, Const((uint)M68000NativeConstants.Point.Complete));
+            ulong completeMode = (_key.Mode & ~(ulong)byte.MaxValue) |
+                (uint)M68000NativeConstants.Point.Complete;
+            Store(M68000NativeConstants.ModeOffset, _b.Constant(Dynarec.DataType.I64, completeMode));
             _b.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None, Dynarec.Value.None,
                 Dynarec.Value.None, immediate: M68000NativeConstants.BodyBudget);
             _b.Exit(Dynarec.ExitReason.Stop, CurrentDestination());

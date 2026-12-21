@@ -64,7 +64,7 @@ internal sealed partial class Ssp1601InstructionEmitter
                 _b.Branch(condition, taken, notTaken);
                 _b.SelectBlock(taken);
                 Dynarec.Value target = FetchOperand();
-                if (group == 0x24) Call(SspConstants.Helper.StackWrite, Pc);
+                if (group == 0x24) PushStackValue(Pc);
                 PcWrite(target);
                 FinishInstruction(2, true);
                 _b.SelectBlock(notTaken);

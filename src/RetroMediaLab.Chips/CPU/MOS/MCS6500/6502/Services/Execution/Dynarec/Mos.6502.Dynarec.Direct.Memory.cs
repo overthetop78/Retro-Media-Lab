@@ -9,10 +9,13 @@ public partial class Cpu6502
 {
     private bool _portableAtomicInstructions;
 
-    private bool CanDeferReadCycles => !cmos && bus.SupportsDeferredReadCycles
+    private bool CanDeferReadCycles => CanDeferReadCyclesFor(_nmosOpcodeHeld, _nmosResetHeld, _nmosHeldSync);
+
+    private bool CanDeferReadCyclesFor(bool opcodeHeld, bool resetHeld, bool heldSync)
+        => !cmos && bus.SupportsDeferredReadCycles
         && _cyclePins is null && !HasClockReceiver && !_externalClockDriven
         && !_samplesReady && !_samplesReset && !_samplesOverflow && !_samplesDataEnable && !_publishesSync
-        && !_nmosOpcodeHeld && !_nmosResetHeld && !_nmosHeldSync
+        && !opcodeHeld && !resetHeld && !heldSync
         && !_irqPending && !_nmiAccepted;
 
     private sealed unsafe partial class PortableFrontend

@@ -11,6 +11,16 @@ internal static partial class Dynarec
 
     internal static class IntelEncoding
     {
+        internal const byte Vex3 = 0xC4;
+        internal const byte VexMap0F38 = 2;
+        internal const byte VexNoIndex = 0x40;
+        internal const byte VexScalar66 = 1;
+        internal const byte VexWide = 0x80;
+        internal const byte FusedMultiplyAdd213 = 0xA9;
+        internal const int VexRegisterMask = 15;
+        internal const int VexSourceShift = 3;
+        internal const int VexDestinationShift = 7;
+        internal const int VexBaseShift = 5;
         internal const int LowRegisterMask = 7;
         internal const int ExtendedRegister = 8;
         internal const int RegisterLimit32 = 8;

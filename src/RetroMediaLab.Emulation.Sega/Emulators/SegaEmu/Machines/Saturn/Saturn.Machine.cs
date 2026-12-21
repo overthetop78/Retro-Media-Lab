@@ -60,6 +60,16 @@ internal sealed partial class SaturnMachine : IDisposable
         Action FlushBackups,
         Action FlushTsunami);
 
+    private byte ReadScuBusByte(uint address) => _masterMemory.Read8(address);
+    private ushort ReadScuBusWord(uint address) => _masterMemory.Read16(address);
+    private uint ReadScuBusLong(uint address) => _masterMemory.Read32(address);
+    private void WriteScuBusByte(uint address, byte value) => _masterMemory.Write8(address, value);
+    private void WriteScuBusWord(uint address, ushort value) => _masterMemory.Write16(address, value);
+    private void WriteScuBusLong(uint address, uint value) => _masterMemory.Write32(address, value);
+    private bool ShouldWaitForScuBusRead(uint address, int size) => _masterMemory.ShouldWaitForRead(address, 1 << size);
+    private bool HandleMasterCpuBios(uint address) => HandleCpuBios(_master, false);
+    private bool HandleSlaveCpuBios(uint address) => HandleCpuBios(_slave, true);
+
     private const int TimingBits = 20;
     private const uint TimingMask = (1u << TimingBits) - 1;
     private const int ScspFractionalBits = 20;
@@ -138,10 +148,10 @@ internal sealed partial class SaturnMachine : IDisposable
 
         Scu = new Scu(
             new SaturnScuBus(new Sh2MemoryHandlers(
-                address => _masterMemory.Read8(address), (address, value) => _masterMemory.Write8(address, value),
-                address => _masterMemory.Read16(address), (address, value) => _masterMemory.Write16(address, value),
-                address => _masterMemory.Read32(address), (address, value) => _masterMemory.Write32(address, value)),
-                (address, size) => _masterMemory.ShouldWaitForRead(address, 1 << size),
+                ReadScuBusByte, WriteScuBusByte,
+                ReadScuBusWord, WriteScuBusWord,
+                ReadScuBusLong, WriteScuBusLong),
+                ShouldWaitForScuBusRead,
                 connections.NotifySh2Write, SendMasterInterrupt),
             useCdBlockLle || useScuDmaTiming);
 
@@ -250,12 +260,12 @@ internal sealed partial class SaturnMachine : IDisposable
                 CaptureMasterCpu, CaptureSlaveCpu, static (_, _) => 0, static _ => { },
                 static () => ulong.MaxValue, static () => int.MaxValue,
                 static _ => -1, static (_, _) => { },
-                _ => HandleCpuBios(_master, false), AcknowledgeMasterInterrupt, _cpuBusGate);
+                HandleMasterCpuBios, AcknowledgeMasterInterrupt, _cpuBusGate);
             _slaveMemory = _memory.CreateExternalCpuBus(cartridgeHandlers, peripherals,
                 CaptureMasterCpu, CaptureSlaveCpu, static (_, _) => 0, static _ => { },
                 static () => ulong.MaxValue, static () => int.MaxValue,
                 static _ => -1, static (_, _) => { },
-                _ => HandleCpuBios(_slave, true), AcknowledgeSlaveInterrupt, _cpuBusGate);
+                HandleSlaveCpuBios, AcknowledgeSlaveInterrupt, _cpuBusGate);
             if (bios is not null && !_memory.LoadBios(bios))
                 throw new InvalidDataException("Failed to load the Saturn BIOS.");
             _master = new Sh7095(_masterMemory, false)

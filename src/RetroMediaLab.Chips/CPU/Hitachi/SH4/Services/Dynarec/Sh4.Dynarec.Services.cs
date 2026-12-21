@@ -26,6 +26,12 @@ internal sealed unsafe partial class Sh4PortableFrontend
         var effects = new Dynarec.ServiceEffects(Dynarec.FieldSet.Every, Dynarec.FieldSet.Every,
             Dynarec.MemoryEffects.Read | Dynarec.MemoryEffects.Write | Dynarec.MemoryEffects.Observable,
             Dynarec.TimingEffects.None, false, true);
+        // Both publication helpers may execute the protected instruction path.
+        // Its exception entry can change the entire CPU state, not only FPSCR.
+        var protectedFloatingEffects = new Dynarec.ServiceEffects(
+            Dynarec.FieldSet.Every, Dynarec.FieldSet.Every,
+            Dynarec.MemoryEffects.Read | Dynarec.MemoryEffects.Write | Dynarec.MemoryEffects.Observable,
+            Dynarec.TimingEffects.None, true, true);
         return new([
             new((int)Sh4CompilationConstants.Helper.Read8,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&Read8Service,
@@ -71,16 +77,16 @@ internal sealed unsafe partial class Sh4PortableFrontend
                 null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
             new((int)Sh4CompilationConstants.Helper.FloatProtected,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FloatProtectedService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
+                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], protectedFloatingEffects, true),
             new((int)Sh4CompilationConstants.Helper.FloatConvert,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FloatConvertService,
                 Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
             new((int)Sh4CompilationConstants.Helper.FloatInnerProduct,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FloatInnerProductService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
+                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], protectedFloatingEffects, true),
             new((int)Sh4CompilationConstants.Helper.FloatTransform,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, void>)&FloatTransformService,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
+                null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], protectedFloatingEffects, true),
             new((int)Sh4CompilationConstants.Helper.FloatSineCosine,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, ulong>)&FloatSineCosineService,
                 Dynarec.DataType.I64, [Dynarec.DataType.I32], effects, true),
@@ -110,7 +116,13 @@ internal sealed unsafe partial class Sh4PortableFrontend
                 Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
             new((int)Sh4CompilationConstants.Helper.CodeRead64,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, ulong>)&CodeRead64Service,
-                Dynarec.DataType.I64, [Dynarec.DataType.I64], effects, true)
+                Dynarec.DataType.I64, [Dynarec.DataType.I64], effects, true),
+            new((int)Sh4CompilationConstants.Helper.FloatCommit32,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, float, uint>)&FloatCommit32Service,
+                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.F32], protectedFloatingEffects, true),
+            new((int)Sh4CompilationConstants.Helper.FloatCommit64,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, double, uint>)&FloatCommit64Service,
+                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.F64], protectedFloatingEffects, true)
         ]);
     }
 

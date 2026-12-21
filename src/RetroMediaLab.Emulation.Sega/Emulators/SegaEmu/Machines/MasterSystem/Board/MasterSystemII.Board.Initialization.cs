@@ -11,7 +11,6 @@ internal sealed partial class MasterSystemIIMachine
         ConfigureZ80Ports();
     }
 
-    private bool _flatZ80Memory;
     private void UseMasterSystemPorts()
     {
         z80_writeport = z80_ms_port_w;

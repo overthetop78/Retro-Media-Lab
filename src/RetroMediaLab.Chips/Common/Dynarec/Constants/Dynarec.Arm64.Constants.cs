@@ -4,6 +4,9 @@ internal static partial class Dynarec
 {
     internal static class ArmEncoding
     {
+        internal const uint FloatMultiplyAdd32 = 0x1F000000;
+        internal const int AddendRegisterShift = 10;
+        internal const int FmaBorrowedVector = 2;
         internal const int RegisterMask = 31;
         internal const int RegisterShift = 5;
         internal const int SecondRegisterShift = 16;

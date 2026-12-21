@@ -76,7 +76,8 @@ internal sealed partial class Sh4PortableEmitter
         if (helper is Sh4CompilationConstants.Helper.SyncSr or Sh4CompilationConstants.Helper.SyncFpscr or
             Sh4CompilationConstants.Helper.Prefetch or Sh4CompilationConstants.Helper.Illegal or
             Sh4CompilationConstants.Helper.RaiseException or Sh4CompilationConstants.Helper.Fallback or
-            Sh4CompilationConstants.Helper.FloatProtected or Sh4CompilationConstants.Helper.UpdateInterrupts)
+            Sh4CompilationConstants.Helper.FloatProtected or Sh4CompilationConstants.Helper.UpdateInterrupts or
+            Sh4CompilationConstants.Helper.FloatCommit32 or Sh4CompilationConstants.Helper.FloatCommit64)
             _controlCheckRequired = true;
         int before = _b.AddExit(_key, [], false);
         Dynarec.Value result = _b.Call((int)helper, arguments, type, before, out int site);
@@ -119,6 +120,8 @@ internal sealed partial class Sh4PortableEmitter
             fields.Add(new(fields.Count, offset, wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32));
             if (wide) offset += sizeof(uint);
         }
+        fields.Add(new(fields.Count, Sh4CompilationConstants.ResumeWordOffset, Dynarec.DataType.F32));
+        fields.Add(new(fields.Count, Sh4CompilationConstants.ResumeWideOffset, Dynarec.DataType.F64));
         return fields.ToArray();
     }
     private static int Field(int offset, Dynarec.DataType type)

@@ -33,7 +33,6 @@ private uint PreparePhase()
                     try { _cpu.Clock(); }
                     finally { _cpu._portableInterpreting = interpreting; }
                 }
-                _cpu.ExportPortable6502();
                 return Cpu6502CompilationConstants.PhaseConsumed;
             }
             if (_cpu.cmos)
@@ -61,7 +60,6 @@ private uint PreparePhase()
             Phase after = _cpu.cmos ? _cpu._cmosPhase : _cpu._nmosPhase;
             if (before != after || resetWasHeld)
             {
-                _cpu.ExportPortable6502();
                 return before == after ? Cpu6502CompilationConstants.PhaseReady : Cpu6502CompilationConstants.PhaseChanged;
             }
             if (before == Phase.Opcode)
@@ -146,6 +144,24 @@ private bool AcceptHeldOpcode()
                 Dynarec.TimingEffects.None, false, false);
             var unmodified = new Dynarec.ServiceEffects(Dynarec.FieldSet.Empty, Dynarec.FieldSet.Empty,
                 Dynarec.MemoryEffects.Observable, Dynarec.TimingEffects.None, false, false);
+            Dynarec.ServiceEffects ControlEffects(bool mayExit, params Cpu6502CompilationConstants.Word[] written)
+            {
+                var fields = new int[written.Length + 4];
+                fields[0] = (int)Cpu6502CompilationConstants.Word.ModeLow;
+                fields[1] = (int)Cpu6502CompilationConstants.Word.ModeHigh;
+                fields[2] = (int)Cpu6502CompilationConstants.Word.VariantLow;
+                fields[3] = (int)Cpu6502CompilationConstants.Word.VariantHigh;
+                for (int index = 0; index < written.Length; index++) fields[index + 4] = (int)written[index];
+                return new(Dynarec.FieldSet.Every, new Dynarec.FieldSet(false, fields),
+                    Dynarec.MemoryEffects.Observable, Dynarec.TimingEffects.None, mayExit, false);
+            }
+            var locationEffects = ControlEffects(true);
+            var vectorEffects = ControlEffects(false, Cpu6502CompilationConstants.Word.Vector);
+            var resetEffects = ControlEffects(false, Cpu6502CompilationConstants.Word.Phase);
+            var decodeEffects = ControlEffects(false,
+                Cpu6502CompilationConstants.Word.Operation, Cpu6502CompilationConstants.Word.AddressMode,
+                Cpu6502CompilationConstants.Word.RepeatedCycles, Cpu6502CompilationConstants.Word.NopRemaining,
+                Cpu6502CompilationConstants.Word.Phase);
             return new([
                 new(Cpu6502CompilationConstants.BeforePhaseHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint>)&BeforePhaseService,
@@ -161,7 +177,7 @@ private bool AcceptHeldOpcode()
                     Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
                 new(Cpu6502CompilationConstants.ResolveVectorHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&ResolveVectorService,
-                    null, [], effects, true),
+                    null, [], vectorEffects, true),
                 new(Cpu6502CompilationConstants.ReadOpcodeHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint>)&ReadOpcodeService,
                     Dynarec.DataType.I32, [], effects, true),
@@ -170,7 +186,7 @@ private bool AcceptHeldOpcode()
                     Dynarec.DataType.I32, [Dynarec.DataType.I32], effects, true),
                 new(Cpu6502CompilationConstants.ResetCompleteHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&ResetCompleteService,
-                    null, [], effects, true),
+                    null, [], resetEffects, true),
                 new(Cpu6502CompilationConstants.MemoryLockHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&MemoryLockService,
                     null, [Dynarec.DataType.I32], effects, true),
@@ -179,10 +195,10 @@ private bool AcceptHeldOpcode()
                     Dynarec.DataType.I32, [Dynarec.DataType.I32], effects, true),
                 new(Cpu6502CompilationConstants.InvalidateCodeHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&InvalidateCodeService,
-                    null, [], effects, true),
+                    null, [], locationEffects, true),
                 new(Cpu6502CompilationConstants.DecodeActualOpcodeHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&DecodeActualOpcodeService,
-                    null, [Dynarec.DataType.I32], effects, true),
+                    null, [Dynarec.DataType.I32], decodeEffects, true),
                 new(Cpu6502CompilationConstants.CommitReadCyclesHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&CommitReadCyclesService,
                     Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], unmodified, true),
@@ -191,7 +207,7 @@ private bool AcceptHeldOpcode()
                     Dynarec.DataType.I32, [Dynarec.DataType.I64], unmodified, true),
                 new(Cpu6502CompilationConstants.ReadDirectHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&ReadDirectService,
-                    Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
+                    Dynarec.DataType.I32, [Dynarec.DataType.I64], locationEffects, true),
                 new(Cpu6502CompilationConstants.CommitStoreHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, uint>)&CommitStoreService,
                     Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
@@ -272,12 +288,26 @@ private bool AcceptHeldOpcode()
             try
             {
                 PortableFrontend owner = Owner(context);
-                owner._cpu.ImportPortable6502();
-                try
+                uint[] words = owner._cpu.PortableWords;
+                ushort vector = unchecked((ushort)words[(int)Cpu6502CompilationConstants.Word.Vector]);
+                bool hardware = words[(int)Cpu6502CompilationConstants.Word.HardwareInterrupt] != 0;
+                if (owner._cpu.cmos)
                 {
-                    owner.ResolveVector();
+                    owner._cpu._cmosVector = vector;
+                    owner._cpu._cmosHardwareInterrupt = hardware;
                 }
-                finally { context->Location = owner._cpu.ExportPortable6502(); }
+                else
+                {
+                    owner._cpu._nmosVector = vector;
+                    owner._cpu._nmosHardwareInterrupt = hardware;
+                }
+                try { owner.ResolveVector(); }
+                finally
+                {
+                    words[(int)Cpu6502CompilationConstants.Word.Vector] = owner._cpu.cmos
+                        ? owner._cpu._cmosVector : owner._cpu._nmosVector;
+                    context->Location = owner._cpu.PublishPortable6502Location();
+                }
             }
             catch (Exception error) { Dynarec.ReportFault(context, error); }
         }
@@ -317,15 +347,10 @@ private bool AcceptHeldOpcode()
             try
             {
                 PortableFrontend owner = Owner(context);
-                owner._cpu.ImportPortable6502();
-                try
-                {
-                    owner._cpu._irqPending = false;
-                    owner._cpu._nmiAccepted = owner._cpu._nmiPrevious;
-                    if (owner._cpu.cmos) owner._cpu._cmosPhase = Phase.Opcode;
-                    else owner._cpu._nmosPhase = Phase.Opcode;
-                }
-                finally { context->Location = owner._cpu.ExportPortable6502(); }
+                owner._cpu._irqPending = false;
+                owner._cpu._nmiAccepted = owner._cpu._nmiPrevious;
+                owner._cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.Phase] = (uint)Phase.Opcode;
+                context->Location = owner._cpu.PublishPortable6502Location();
             }
             catch (Exception error) { Dynarec.ReportFault(context, error); }
         }
@@ -365,12 +390,11 @@ private bool AcceptHeldOpcode()
             try
             {
                 PortableFrontend owner = Owner(context);
-                owner._cpu.ImportPortable6502();
                 try
                 {
                     owner.InvalidateCurrentCode();
                 }
-                finally { context->Location = owner._cpu.ExportPortable6502(); }
+                finally { context->Location = owner._cpu.PublishPortable6502Location(); }
             }
             catch (Exception error) { Dynarec.ReportFault(context, error); }
         }
@@ -380,12 +404,11 @@ private bool AcceptHeldOpcode()
             try
             {
                 PortableFrontend owner = Owner(context);
-                owner._cpu.ImportPortable6502();
                 try
                 {
                     owner.DecodeActualOpcode(opcode);
                 }
-                finally { context->Location = owner._cpu.ExportPortable6502(); }
+                finally { context->Location = owner._cpu.PublishPortable6502Location(); }
             }
             catch (Exception error) { Dynarec.ReportFault(context, error); }
         }
@@ -427,16 +450,15 @@ private bool AcceptHeldOpcode()
             try
             {
                 PortableFrontend owner = Owner(context);
-                owner._cpu.ImportPortable6502();
                 try
                 {
                     owner._directReadUnavailable = true;
-                    owner._preciseReadAddresses.Add(owner._cpu._pc);
-                    owner._runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, owner._cpu._pc, 1);
+                    owner._preciseReadAddresses.Add(unchecked((ushort)owner._cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.Pc]));
+                    owner._runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, unchecked((ushort)owner._cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.Pc]), 1);
                     context->Reason = Dynarec.ExitReason.Service;
                     return 0;
                 }
-                finally { context->Location = owner._cpu.ExportPortable6502(); }
+                finally { context->Location = owner._cpu.PublishPortable6502Location(); }
             }
             catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
         }
@@ -526,7 +548,7 @@ private bool AcceptHeldOpcode()
 #endif
             _instructionBlockStarts.Clear();
             _directInstructionCoverage.Clear();
-            _runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, _cpu._instructionAddress, 1);
+            _runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, unchecked((ushort)_cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.InstructionAddress]), 1);
         }
     }
 }

@@ -55,7 +55,7 @@ internal static class Z80BusCompilationConstants
     internal const int ArenaBytes = 16 * 1024 * 1024;
     internal const ulong ContinuationBudget = 1;
     internal const string FrontendId = "9389ec8a-7ac1-47ae-8dd5-4db4fc788330";
-    internal const ulong FrontendRevision = 2;
+    internal const ulong FrontendRevision = 3;
     internal const ulong StateRevision = 1;
     internal const ulong HelperRevision = 3;
     internal const string StateError = "Invalid Z80 pin-sequencer native continuation.";

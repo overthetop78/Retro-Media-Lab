@@ -85,18 +85,38 @@ public partial class Cpu6502
             words[(int)Cpu6502CompilationConstants.Word.AddressMode] = (uint)_nmosInstruction.Mode;
             words[(int)Cpu6502CompilationConstants.Word.RepeatedCycles] = 0;
         }
-        ulong modeKey = Portable6502Mode;
+        return PublishPortable6502Location();
+    }
+
+    private Dynarec.TranslationLocation PublishPortable6502Location()
+    {
+        uint[] words = PortableWords;
+        uint phase = words[(int)Cpu6502CompilationConstants.Word.Phase];
+        bool opcode = phase == (uint)Phase.Opcode;
+        ulong modeKey = (uint)Variant
+            | ((words[(int)Cpu6502CompilationConstants.Word.P] & Decimal) != 0
+                ? 1UL << Cpu6502CompilationConstants.DecimalKeyShift : 0UL)
+            | (_samplesReset ? 1UL << Cpu6502CompilationConstants.ResetSamplingKeyShift : 0UL)
+            | ((ulong)phase << Cpu6502CompilationConstants.PhaseKeyShift);
+        if (!opcode)
+            modeKey |= (ulong)words[(int)Cpu6502CompilationConstants.Word.Operation] << Cpu6502CompilationConstants.OperationKeyShift
+                | (ulong)words[(int)Cpu6502CompilationConstants.Word.AddressMode] << Cpu6502CompilationConstants.AddressModeKeyShift
+                | (ulong)words[(int)Cpu6502CompilationConstants.Word.RepeatedCycles] << Cpu6502CompilationConstants.RepeatedKeyShift;
+        bool direct = !_portableAtomicInstructions || !opcode || CanDeferReadCyclesFor(
+            words[(int)Cpu6502CompilationConstants.Word.OpcodeHeld] != 0,
+            words[(int)Cpu6502CompilationConstants.Word.ResetHeld] != 0,
+            words[(int)Cpu6502CompilationConstants.Word.HeldSync] != 0);
         ulong variant = (_clockPresentOnly ? Cpu6502CompilationConstants.PresentOnlyVariant : 0UL)
             | (_portableSinglePhase ? Cpu6502CompilationConstants.SinglePhaseVariant : 0UL)
             | (_portableAtomicInstructions ? Cpu6502CompilationConstants.AtomicReadVariant : 0UL)
-            | (_portableAtomicInstructions && (cmos ? _cmosPhase : _nmosPhase) == Phase.Opcode
-                && !CanDeferReadCycles ? Cpu6502CompilationConstants.PreciseReadVariant : 0UL);
+            | (_portableAtomicInstructions && opcode && !direct
+                ? Cpu6502CompilationConstants.PreciseReadVariant : 0UL);
         words[(int)Cpu6502CompilationConstants.Word.ModeLow] = (uint)modeKey;
         words[(int)Cpu6502CompilationConstants.Word.ModeHigh] = (uint)(modeKey >> Cpu6502CompilationConstants.StateWordBits);
         words[(int)Cpu6502CompilationConstants.Word.VariantLow] = (uint)variant;
         words[(int)Cpu6502CompilationConstants.Word.VariantHigh] = (uint)(variant >> Cpu6502CompilationConstants.StateWordBits);
-        return new((cmos ? _cmosPhase : _nmosPhase) == Phase.Opcode
-            ? _pc : Cpu6502CompilationConstants.PhaseRecipeKeyPc, modeKey, variant, 0);
+        return new(opcode ? unchecked((ushort)words[(int)Cpu6502CompilationConstants.Word.Pc])
+            : Cpu6502CompilationConstants.PhaseRecipeKeyPc, modeKey, variant, 0);
     }
 
     private void ImportPortable6502()

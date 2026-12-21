@@ -84,7 +84,7 @@ internal static class Cpu80186CompilationConstants
     internal const string FrontendId = "e967a40b-0653-5474-89ba-7622a252cf58";
     internal const ulong FrontendRevision = 3;
     internal const ulong StateRevision = 1;
-    internal const ulong HelperRevision = 2;
+    internal const ulong HelperRevision = 3;
     internal const string StateError = "80186 native continuation state is inconsistent.";
     internal const string ClockError = "80186 execution clocks were advanced outside instruction finalization.";
 

@@ -57,6 +57,8 @@ internal sealed partial class Sh4PortableEmitter
         switch ((Sh4CompilationConstants.Helper)kind)
         {
             case Sh4CompilationConstants.Helper.FloatProtected:
+            case Sh4CompilationConstants.Helper.FloatCommit32:
+            case Sh4CompilationConstants.Helper.FloatCommit64:
             case Sh4CompilationConstants.Helper.Fallback:
                 Guard(NonZero(LoadState(Sh4CompilationConstants.ResumeWordOffset, Dynarec.DataType.I32)),
                     Destination(ContextWord(Sh4ContextLayout.Pc)), Dynarec.ExitReason.Stop, _instructionCycles);

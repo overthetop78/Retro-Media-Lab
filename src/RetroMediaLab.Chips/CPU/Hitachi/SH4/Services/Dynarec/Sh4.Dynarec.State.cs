@@ -11,6 +11,8 @@ internal sealed unsafe partial class Sh4PortableFrontend
     {
         ulong mode = _context.Fpscr.Full & Sh4CompilationConstants.FpscrCodeMask;
         if (_driver.Mmu.Enabled) mode |= Sh4CompilationConstants.MmuMode;
+        if (_driver.AddressSpace.Configuration.RollbackEnabled)
+            mode |= Sh4CompilationConstants.RollbackMode;
         ulong variant = _context.StatusRegister.Status & Sh4CompilationConstants.StatusCodeMask;
         if (_driver.Mmu.Enabled) variant |= (ulong)_driver.PortablePhysicalPC << 32;
         *(ulong*)(_context.NativeAddress + Sh4CompilationConstants.KeyModeOffset) = mode;

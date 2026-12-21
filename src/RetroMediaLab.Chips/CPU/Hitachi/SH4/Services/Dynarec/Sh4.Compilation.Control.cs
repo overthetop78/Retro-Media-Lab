@@ -18,7 +18,7 @@ internal sealed partial class Sh4PortableEmitter
         Dynarec.Value mode = EmitBinary(Dynarec.IrOp.Or,
             Extend(And(ContextWord(Sh4ContextLayout.Fpscr), Sh4CompilationConstants.FpscrCodeMask), false),
             EmitBinary(Dynarec.IrOp.And, LoadState(Sh4CompilationConstants.KeyModeOffset, Dynarec.DataType.I64),
-                Constant(Sh4CompilationConstants.MmuMode), Dynarec.DataType.I64), Dynarec.DataType.I64);
+                Constant(Sh4CompilationConstants.ConfigurationModeMask), Dynarec.DataType.I64), Dynarec.DataType.I64);
         Dynarec.Value variant = EmitBinary(Dynarec.IrOp.Or,
             Extend(And(ContextWord(Sh4ContextLayout.SrStatus), Sh4CompilationConstants.StatusCodeMask), false),
             EmitBinary(Dynarec.IrOp.And, LoadState(Sh4CompilationConstants.KeyVariantOffset, Dynarec.DataType.I64),

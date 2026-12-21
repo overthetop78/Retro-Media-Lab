@@ -68,6 +68,39 @@ internal static partial class Dynarec
             else Code.AbsoluteLabel(label, sizeof(uint));
         }
 
+        private void FmaPrefix(DataType type, int destination, int multiplier, int operand)
+        {
+            if (!System.Runtime.Intrinsics.X86.Fma.IsSupported)
+                throw Errors.Create(ErrorCode.Target);
+            if (type is not (DataType.F32 or DataType.F64))
+                throw Errors.Create(ErrorCode.Code);
+            Register(destination); Register(multiplier); Register(operand);
+            Code.Byte(IntelEncoding.Vex3);
+            Code.Byte((byte)(((destination < IntelEncoding.ExtendedRegister ? 1 : 0)
+                    << IntelEncoding.VexDestinationShift) |
+                IntelEncoding.VexNoIndex |
+                ((operand < IntelEncoding.ExtendedRegister ? 1 : 0)
+                    << IntelEncoding.VexBaseShift) | IntelEncoding.VexMap0F38));
+            Code.Byte((byte)((type == DataType.F64 ? IntelEncoding.VexWide : 0) |
+                ((~multiplier & IntelEncoding.VexRegisterMask) << IntelEncoding.VexSourceShift) |
+                IntelEncoding.VexScalar66));
+            Code.Byte(IntelEncoding.FusedMultiplyAdd213);
+        }
+
+        internal void FusedMultiplyAdd(DataType type, int destination, int multiplier, int addend)
+        {
+            FmaPrefix(type, destination, multiplier, addend);
+            Code.Byte((byte)(IntelEncoding.ModRegister |
+                (Low(destination) << IntelEncoding.RegFieldShift) | Low(addend)));
+        }
+
+        internal void FusedMultiplyAddMemory(DataType type, int destination,
+            int multiplier, int address, int displacement)
+        {
+            FmaPrefix(type, destination, multiplier, address);
+            MemoryOperand(destination, address, displacement);
+        }
+
         internal void SseArithmetic(IrOp operation, DataType type, int destination, int source)
         {
             byte opcode = operation switch

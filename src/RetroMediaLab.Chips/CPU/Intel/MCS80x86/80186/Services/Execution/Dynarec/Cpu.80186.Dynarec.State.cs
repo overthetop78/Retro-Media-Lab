@@ -62,14 +62,20 @@ public sealed partial class Cpu80186
         words[(int)Cpu80186CompilationConstants.Word.InterruptStatus] = unchecked((uint)_interruptStatus);
         words[(int)Cpu80186CompilationConstants.Word.PeripheralRelocation] = unchecked((uint)_peripheralRelocation);
         words[(int)Cpu80186CompilationConstants.Word.CoprocessorBusy] = CoprocessorBusy ? 1u : 0u;
+        return PublishPortable80186Location();
+    }
+
+    private Dynarec.TranslationLocation PublishPortable80186Location()
+    {
+        uint[] words = Portable80186Words;
         ulong mode = Portable80186Mode;
         int modeWord = Cpu80186CompilationConstants.ModeOffset / sizeof(uint);
         words[modeWord] = (uint)mode;
         words[modeWord + 1] = (uint)(mode >> Cpu80186CompilationConstants.StateBits);
         int variantWord = Cpu80186CompilationConstants.VariantOffset / sizeof(uint);
-        words[variantWord] = _segments[Constants.Cpu80186Constants.Cs];
+        words[variantWord] = unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Cs]);
         words[variantWord + 1] = 0;
-        return new(IP, mode, _segments[Constants.Cpu80186Constants.Cs], 0);
+        return new(unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Ip]), mode, unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Cs]), 0);
     }
 
     private void ImportPortable80186()

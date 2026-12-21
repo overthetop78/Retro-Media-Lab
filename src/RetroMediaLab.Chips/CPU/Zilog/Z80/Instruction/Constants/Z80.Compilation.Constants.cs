@@ -69,9 +69,9 @@ internal static class Z80InstructionCompilationConstants
     internal const uint BoundaryConsumed = 1;
     internal const int MaximumBindings = 16384;
     internal const string FrontendId = "1a7d423e-b1c8-57bb-b03e-e39bb6b78a54";
-    internal const ulong FrontendRevision = 2;
+    internal const ulong FrontendRevision = 3;
     internal const ulong StateRevision = 2;
-    internal const ulong HelperRevision = 3;
+    internal const ulong HelperRevision = 4;
     internal const string StateError = "Z80 instruction native continuation state is inconsistent.";
     internal const string PlatformError = "Native Z80 compilation is not supported on this host.";
     internal const string ClockError = "Z80 instruction clocks were advanced outside USE_CYCLES.";

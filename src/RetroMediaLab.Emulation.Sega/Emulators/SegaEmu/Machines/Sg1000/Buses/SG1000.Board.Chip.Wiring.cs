@@ -101,22 +101,14 @@ internal sealed partial class Sg1000Machine : ICpuZ80NativeMemoryBus
     void ICpuZ80Bus.WritePort(int port, byte value) => z80_writeport((uint)port, value);
     bool ICpuZ80NativeMemoryBus.TryGetNativeMemoryVersion(out long version)
     {
-        bool ram = false;
         bool eightBit = _smsComponent is not null;
-        int policy = ram || _flatZ80Memory ? 15 : eightBit ? _smsComponent!.NativeMemoryPolicy : 0;
+        int policy = eightBit ? _smsComponent!.NativeMemoryPolicy : 0;
         version = unchecked((_nativeZ80MappingVersion << 12) | ((long)system_hw << 4) | (uint)policy);
-        return ram || _flatZ80Memory || eightBit;
+        return eightBit;
     }
 
     void ICpuZ80NativeMemoryBus.GetNativeMemory(int page, out ReadOnlyMemory<byte> read, out Memory<byte> write)
     {
-        if (_flatZ80Memory)
-        {
-            read = _readMap[page];
-            write = _writeMap[page];
-            return;
-        }
-
         ArgumentOutOfRangeException.ThrowIfNegative(page);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(page, 63);
         if (_smsComponent is not null)

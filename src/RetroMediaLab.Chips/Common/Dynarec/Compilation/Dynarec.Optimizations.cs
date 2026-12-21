@@ -14,7 +14,7 @@ internal static partial class Dynarec
         private readonly record struct Expression(IrOp Op, DataType Type,
             Value A, Value B, Value C, ulong Immediate, ulong High, int Auxiliary);
 
-        private static IrRegion ForwardLocals(IrRegion source)
+        private static IrRegion ForwardLocals(IrRegion source, ServiceSet? services)
         {
             var aliases = new Value[source.Types.Length];
             for (int i = 0; i < aliases.Length; i++) aliases[i] = new(i, source.Types[i]);
@@ -54,7 +54,29 @@ internal static partial class Dynarec
                     }
                     else if (instruction.Op is IrOp.Service or IrOp.LoadMemory or IrOp.StoreMemory)
                     {
-                        Array.Fill(state, Value.None); Array.Fill(stores, Limits.NoIndex);
+                        // Faults and conditional exits can expose physical state.
+                        // Keep preceding stores even when the helper preserves registers.
+                        Array.Fill(stores, Limits.NoIndex);
+                        ServiceEffects? effects = null;
+                        if (services is not null)
+                        {
+                            int service;
+                            if (instruction.Op == IrOp.Service)
+                                service = source.Calls[instruction.Auxiliary].Service;
+                            else
+                            {
+                                MemoryAccess access = source.Accesses[instruction.Auxiliary];
+                                service = instruction.Op == IrOp.LoadMemory
+                                    ? access.ReadService : access.WriteService;
+                            }
+                            if (service >= 0) effects = services.Get(service).Effects;
+                            else continue;
+                        }
+                        if (effects is null || effects.Writes.All)
+                            Array.Fill(state, Value.None);
+                        else
+                            foreach (int field in effects.Writes.Fields)
+                                Invalidate(field);
                     }
                     else if (instruction.Op is IrOp.Guard or IrOp.BudgetGuard)
                     {
@@ -163,11 +185,11 @@ internal static partial class Dynarec
                 or IrOp.ZeroExtend or IrOp.SignExtend or IrOp.Truncate
                 or IrOp.VectorAnd or IrOp.VectorOr or IrOp.VectorXor;
 
-        internal static IrRegion Optimize(IrRegion source)
+        internal static IrRegion Optimize(IrRegion source, ServiceSet? services = null)
         {
             var flow = new ControlFlow(source);
             flow.VerifyValues(source);
-            source = ForwardLocals(source);
+            source = ForwardLocals(source, services);
             var facts = new Fact[source.Types.Length];
             bool changed;
             do

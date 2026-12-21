@@ -46,7 +46,9 @@ internal static partial class Dynarec
         LoadState, StoreState, LoadMemory, StoreMemory,
         FloatAdd, FloatSubtract, FloatMultiply, FloatDivide, FloatSqrt,
         VectorAnd, VectorOr, VectorXor,
-        Service, BudgetGuard, ChargeCycles, Guard
+        Service, BudgetGuard, ChargeCycles, Guard,
+        // A * B + C with one rounding in the active floating environment.
+        FloatMultiplyAdd
     }
 
     internal enum TerminalKind : byte { Jump, Branch, Exit }

@@ -42,7 +42,7 @@ internal static class Cpu6809CompilationConstants
     internal const int ArenaBytes = 16 * 1024 * 1024;
     internal const ulong ContinuationBudget = 1;
     internal const string FrontendId = "1b883ee5-aa44-58cf-9632-4aa190b9edaf";
-    internal const ulong FrontendRevision = 2;
+    internal const ulong FrontendRevision = 3;
     internal const ulong StateRevision = 1;
     internal const ulong HelperRevision = 1;
     internal const string StateError = "6809 native continuation state is inconsistent.";

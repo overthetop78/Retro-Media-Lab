@@ -98,6 +98,7 @@ internal sealed partial class Sf7000Machine : ISegaComputer, ICpuZ80Bus, IVdpBus
             HasExtensionPort = config.HasExtensionPort
         };
         _vdp = new(hardware, this, config.Video, framebuffer, width, height, pitch);
+        _ports = new(null, ReadBoardPins, WriteBoardPins);
     }
 
     private void InitializeSystem()

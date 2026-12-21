@@ -259,6 +259,19 @@ internal static partial class Dynarec
             Code.UInt32(opcode | (Register(source) << ArmEncoding.RegisterShift) | Register(destination));
         }
 
+        internal void FusedMultiplyAdd(DataType type, int destination, int first, int second, int addend)
+        {
+            if (type is not (DataType.F32 or DataType.F64))
+                throw Errors.Create(ErrorCode.Code);
+            uint opcode = ArmEncoding.FloatMultiplyAdd32;
+            if (type == DataType.F64) opcode |= ArmEncoding.ScalarDoubleBit;
+            Code.UInt32(opcode |
+                ((uint)Register(second) << ArmEncoding.SecondRegisterShift) |
+                ((uint)Register(addend) << ArmEncoding.AddendRegisterShift) |
+                ((uint)Register(first) << ArmEncoding.RegisterShift) |
+                (uint)Register(destination));
+        }
+
         internal void FloatingArithmetic(IrOp operation, DataType type, int destination, int left, int right)
         {
             bool vector = type == DataType.V128;
@@ -834,14 +847,28 @@ internal static partial class Dynarec
             if (pc.IsNone) StoreLocation(LocationOffsets.Pc, targetPc, sizeof(ulong));
             else if (_values.IsConstant(pc, out targetPc, out _)) StoreLocation(LocationOffsets.Pc, targetPc, sizeof(ulong));
             else StoreDynamic(LocationField.Pc, pc);
+            uint dynamicFields = 0;
             bool changed = Field(LocationField.Mode, map.Location.Mode, _region.Location.Mode) |
                 Field(LocationField.Variant, map.Location.Variant, _region.Location.Variant) |
                 Field(LocationField.MemoryView, map.Location.MemoryView, _region.Location.MemoryView) |
                 Field(LocationField.Continuation, map.Location.Continuation, _region.Location.Continuation);
             if (reason == ExitReason.None && !changed && !preserveReason)
             {
+                int differentDomain = dynamicFields == 0 ? -1 : _assembler.Code.Label();
+                if (differentDomain >= 0)
+                {
+                    CompareDynamic(LocationField.Mode, _region.Location.Mode, differentDomain);
+                    CompareDynamic(LocationField.Variant, _region.Location.Variant, differentDomain);
+                    CompareDynamic(LocationField.MemoryView, _region.Location.MemoryView, differentDomain);
+                    CompareDynamic(LocationField.Continuation, _region.Location.Continuation, differentDomain);
+                }
                 if (constantPc) DispatchConstant(targetPc);
                 else DispatchDynamic(mapIndex);
+                if (differentDomain >= 0)
+                {
+                    _assembler.Code.Bind(differentDomain);
+                    ReturnToHost(ExitReason.CodeMissing, mapIndex);
+                }
             }
             else ReturnToHost(reason == ExitReason.None ? ExitReason.CodeMissing : reason, mapIndex, preserveReason);
 
@@ -849,11 +876,23 @@ internal static partial class Dynarec
             {
                 Value dynamic = map.Dynamic(field);
                 if (!dynamic.IsNone && !_values.IsConstant(dynamic, out fixedValue, out _))
-                { StoreDynamic(field, dynamic); return true; }
+                { StoreDynamic(field, dynamic); dynamicFields |= 1u << (int)field; return false; }
                 if (fixedValue == oldValue) return false;
                 StoreLocation(LocationOffset(field), fixedValue,
                     field == LocationField.Continuation ? sizeof(uint) : sizeof(ulong));
                 return true;
+            }
+
+            void CompareDynamic(LocationField field, ulong expected, int different)
+            {
+                if ((dynamicFields & (1u << (int)field)) == 0) return;
+                bool wide = field != LocationField.Continuation;
+                _assembler.Load(ArmEncoding.Scratch, _layout.Context,
+                    checked(ContextOffsets.Location + LocationOffset(field)),
+                    wide ? sizeof(ulong) : sizeof(uint), false, true);
+                _assembler.MoveImmediate(ArmEncoding.SecondScratch, expected, wide);
+                _assembler.Compare(ArmEncoding.Scratch, ArmEncoding.SecondScratch, wide);
+                _assembler.Jump(different, ArmEncoding.NotEqualCondition);
             }
         }
 
@@ -949,10 +988,13 @@ internal static partial class Dynarec
         private readonly ArmAssembler _assembler;
         private readonly Dictionary<(DataType Type, ulong Low, ulong High), int> _literals = [];
 
-        internal ArmFloatingEmitter(IrRegion region, HostLayout layout, ArmValueEmitter values)
+        private readonly int _copyScratchOffset;
+
+        internal ArmFloatingEmitter(IrRegion region, HostLayout layout, ArmValueEmitter values, int copyScratchOffset)
         {
             if ((values.Allocation.UsedVector & Limits.VectorScratchMask) != 0) throw Errors.Create(ErrorCode.Layout);
             _region = region; _layout = layout; _values = values; _assembler = values.Assembler;
+            _copyScratchOffset = copyScratchOffset;
         }
         internal int Read(Value value, int scratch)
         {
@@ -1008,6 +1050,24 @@ internal static partial class Dynarec
                     _assembler.VectorMove(result.Type, target, yes); _assembler.Jump(done);
                     _assembler.Code.Bind(otherwise); _assembler.VectorMove(result.Type, target, no);
                     _assembler.Code.Bind(done); Write(result, target); return true;
+                case IrOp.FloatMultiplyAdd:
+                {
+                    if (location.IsSpilled)
+                        _assembler.VectorMemory(DataType.V128, false, ArmEncoding.FmaBorrowedVector,
+                            _layout.Spills, _copyScratchOffset);
+                    int first = Read(instruction.A, 0);
+                    if (first != 0) _assembler.VectorMove(result.Type, 0, first);
+                    int second = Read(instruction.B, 1);
+                    if (second != 1) _assembler.VectorMove(result.Type, 1, second);
+                    int addend = Read(instruction.C,
+                        location.IsSpilled ? ArmEncoding.FmaBorrowedVector : target);
+                    _assembler.FusedMultiplyAdd(result.Type, target, 0, 1, addend);
+                    if (location.IsSpilled)
+                        _assembler.VectorMemory(DataType.V128, true, ArmEncoding.FmaBorrowedVector,
+                            _layout.Spills, _copyScratchOffset);
+                    Write(result, target);
+                    return true;
+                }
                 case IrOp.FloatAdd: case IrOp.FloatSubtract: case IrOp.FloatMultiply: case IrOp.FloatDivide:
                 case IrOp.FloatSqrt: case IrOp.VectorAnd: case IrOp.VectorOr: case IrOp.VectorXor:
                     int left = Read(instruction.A, 0);
@@ -1518,7 +1578,7 @@ internal static partial class Dynarec
         if (layout.Target.Architecture != HostArchitecture.Arm64 ||
             HostTarget.Current.Architecture != HostArchitecture.Arm64 || entryFrame.Layout != layout.Key)
             throw Errors.Create(ErrorCode.Layout);
-        IrRegion region = RegionOptimizer.Optimize(source);
+        IrRegion region = RegionOptimizer.Optimize(source, services);
         services.Verify(region, layout.Abi);
         var flow = new ControlFlow(region);
         flow.VerifyValues(region);
@@ -1531,7 +1591,7 @@ internal static partial class Dynarec
         var preservation = new CallPreservation(region, allocation, layout.Abi);
         var assembler = new ArmAssembler();
         var values = new ArmValueEmitter(region, layout, allocation, assembler);
-        var floating = new ArmFloatingEmitter(region, layout, values);
+        var floating = new ArmFloatingEmitter(region, layout, values, preservation.CopyScratchOffset);
         var control = new ArmControlEmitter(region, layout, values, dispatch, Materialize, Phi);
         var calls = new ArmCallEmitter(region, layout, services, values, floating,
             control, preservation, budget, Materialize);

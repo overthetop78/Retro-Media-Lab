@@ -41,14 +41,38 @@ public sealed partial class Cpu6809
                 _b.SelectBlock(next);
             }
 
-            private void Synchronize() => Call(Cpu6809NativeConstants.SynchronizeHelper, []);
+            private void Synchronize()
+            {
+                Dynarec.Value stage = Load(Cpu6809NativeConstants.Word.Continuation);
+                Dynarec.Value plain = Or(Equal(stage, Const((uint)Cpu6809NativeConstants.Stage.Boundary)),
+                    Equal(stage, Const((uint)Cpu6809NativeConstants.Stage.FetchOpcode)));
+                Dynarec.Value instruction = Or(
+                    ShiftLeft(Load(Cpu6809NativeConstants.Word.Opcode), Cpu6809NativeConstants.OpcodeKeyShift),
+                    ShiftLeft(Load(Cpu6809NativeConstants.Word.Page), Cpu6809NativeConstants.PageKeyShift));
+                Dynarec.Value postStage = Or(
+                    Or(Equal(stage, Const((uint)Cpu6809NativeConstants.Stage.Indexed)),
+                        Equal(stage, Const((uint)Cpu6809NativeConstants.Stage.Stack))),
+                    Or(Equal(stage, Const((uint)Cpu6809NativeConstants.Stage.Transfer)),
+                        Equal(stage, Const((uint)Cpu6809NativeConstants.Stage.InterruptReturn))));
+                Dynarec.Value low = Or(stage, Or(Choose(plain, Const(0), instruction),
+                    Choose(postStage, ShiftLeft(Load(Cpu6809NativeConstants.Word.Post),
+                        Cpu6809NativeConstants.PostKeyShift), Const(0))));
+                Dynarec.Value wide = Unary(Dynarec.IrOp.ZeroExtend, low, Dynarec.DataType.I64);
+                Dynarec.Value freeRun = Unary(Dynarec.IrOp.ZeroExtend,
+                    Binary(Dynarec.IrOp.LessUnsigned, Const(0), Load(Cpu6809NativeConstants.Word.FreeRun)), Dynarec.DataType.I64);
+                freeRun = _b.Emit(Dynarec.IrOp.ShiftLeft, Dynarec.DataType.I64, freeRun,
+                    Const(Cpu6809NativeConstants.FreeRunKeyShift));
+                Store(Cpu6809NativeConstants.Word.ModeLow,
+                    _b.Emit(Dynarec.IrOp.Or, Dynarec.DataType.I64, wide, freeRun));
+                Store(Cpu6809NativeConstants.Word.VariantLow, _b.Constant(Dynarec.DataType.I64, 0));
+            }
             private void Next(Cpu6809NativeConstants.Stage stage) => Store(Cpu6809NativeConstants.Word.Continuation, Const((uint)stage));
 
             private void FinishInstruction(Dynarec.Value cycles, byte opcode, int page)
             {
                 RememberStoreFlags(opcode, page);
                 Call(Cpu6809NativeConstants.PadHelper, [cycles]);
-                Call(Cpu6809NativeConstants.FinishHelper, []);
+                Next(Cpu6809NativeConstants.Stage.Boundary);
                 _exit = Dynarec.ExitReason.Stop;
             }
 
@@ -199,7 +223,7 @@ public sealed partial class Cpu6809
                         if ((_key.Mode & (1UL << Cpu6809NativeConstants.FreeRunKeyShift)) != 0)
                         {
                             Fetch();
-                            Call(Cpu6809NativeConstants.FinishHelper, []);
+                            Next(Cpu6809NativeConstants.Stage.Boundary);
                             _exit = Dynarec.ExitReason.Stop;
                         }
                         else FetchOpcode();

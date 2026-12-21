@@ -86,7 +86,7 @@ internal sealed partial class PicoMachine : ISegaMachine, ICpuZ80Bus, IVdpBus, I
     private bool _cdAudioAttached, _cartridgeAudioAttached, _disposed;
     private string _mediaPath = "";
     private uint zbank, mcycles_vdp;
-    private byte zstate, pause_b, system_hw, system_bios, region_code;
+    private byte zstate, system_hw, system_bios, region_code;
     private uint system_clock = SystemHardware.NtscClock;
     private short SVP_cycles = 800;
     private int _sampleRate;

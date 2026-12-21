@@ -328,7 +328,6 @@ public sealed partial class CpuArm26
         {
             if (_canContinue?.Invoke() != true || _invalidated)
             {
-                _cpu.ExportPortableControl();
                 return Arm26CompilationConstants.BeginBudget;
             }
             if (!_cpu._pipelineReady || _cpu._deferredOperandMode.HasValue)
@@ -341,7 +340,6 @@ public sealed partial class CpuArm26
             if (_cpu.PortableInterruptPending)
                 return Arm26CompilationConstants.BeginInterrupt;
             bool ready = _cpu.TryBeginInstruction(out uint instruction);
-            _cpu.ExportPortableControl();
             if (!ready) return Arm26CompilationConstants.BeginInterpret;
             if (instruction != expectedInstruction)
                 throw new InvalidOperationException(Arm26CompilationConstants.StateInvariant);
@@ -352,7 +350,6 @@ public sealed partial class CpuArm26
         private void MergeCycle()
         {
             _cpu.MergeInternalCycle();
-            _cpu.ExportPortableControl();
         }
     }
 }

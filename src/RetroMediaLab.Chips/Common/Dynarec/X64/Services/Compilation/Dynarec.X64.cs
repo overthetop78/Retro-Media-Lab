@@ -848,12 +848,15 @@ internal static partial class Dynarec
         private readonly IntelAssembler _assembler;
         private readonly Dictionary<(DataType Type, ulong Low, ulong High), int> _literals = [];
 
-        internal X64FloatingEmitter(IrRegion region, HostLayout layout, X64ValueEmitter values)
+        private readonly int _copyScratchOffset;
+
+        internal X64FloatingEmitter(IrRegion region, HostLayout layout, X64ValueEmitter values, int copyScratchOffset)
         {
             if ((values.Allocation.UsedVector & ((1UL << IntelEncoding.VectorScratch) |
                 (1UL << IntelEncoding.SecondVectorScratch))) != 0)
                 throw Errors.Create(ErrorCode.Layout);
             _region = region; _layout = layout; _values = values; _assembler = values.Assembler;
+            _copyScratchOffset = copyScratchOffset;
         }
 
         internal int Read(Value value, int scratch)
@@ -937,6 +940,31 @@ internal static partial class Dynarec
                     Write(result, Read(instruction.C, IntelEncoding.VectorScratch));
                     _assembler.Code.Bind(done);
                     return true;
+                case IrOp.FloatMultiplyAdd:
+                {
+                    bool memoryAddend = _values.IsConstant(instruction.C, out _, out _) ||
+                        _values.Allocation[instruction.C].IsSpilled;
+                    int addend = memoryAddend ? IntelEncoding.SecondVectorScratch
+                        : _values.Allocation[instruction.C].Register;
+                    if (memoryAddend)
+                    {
+                        Read(instruction.C, addend);
+                        _assembler.SseMemory(result.Type, false, addend,
+                            _layout.Spills, _copyScratchOffset);
+                    }
+                    int first = Read(instruction.A, IntelEncoding.VectorScratch);
+                    if (first != IntelEncoding.VectorScratch)
+                        _assembler.SseMove(result.Type, IntelEncoding.VectorScratch, first);
+                    int multiplier = Read(instruction.B, IntelEncoding.SecondVectorScratch);
+                    if (memoryAddend)
+                        _assembler.FusedMultiplyAddMemory(result.Type, IntelEncoding.VectorScratch,
+                            multiplier, _layout.Spills, _copyScratchOffset);
+                    else
+                        _assembler.FusedMultiplyAdd(result.Type, IntelEncoding.VectorScratch,
+                            multiplier, addend);
+                    Write(result, IntelEncoding.VectorScratch);
+                    return true;
+                }
                 case IrOp.FloatSqrt:
                     int source = Read(instruction.A, IntelEncoding.VectorScratch);
                     _assembler.SseArithmetic(instruction.Op, result.Type, destination, source);
@@ -1317,7 +1345,7 @@ internal static partial class Dynarec
         if (layout.Target.Architecture != HostArchitecture.X64 ||
             HostTarget.Current.Architecture != HostArchitecture.X64 || entryFrame.Layout != layout.Key)
             throw Errors.Create(ErrorCode.Layout);
-        IrRegion region = RegionOptimizer.Optimize(source);
+        IrRegion region = RegionOptimizer.Optimize(source, services);
         services.Verify(region, layout.Abi);
         var flow = new ControlFlow(region);
         flow.VerifyValues(region);
@@ -1330,7 +1358,7 @@ internal static partial class Dynarec
         var preservation = new CallPreservation(region, allocation, layout.Abi);
         var assembler = new IntelAssembler(true);
         var values = new X64ValueEmitter(region, layout, allocation, assembler);
-        var floating = new X64FloatingEmitter(region, layout, values);
+        var floating = new X64FloatingEmitter(region, layout, values, preservation.CopyScratchOffset);
         var control = new X64ControlEmitter(region, layout, values, dispatch, Materialize, Phi);
         var calls = new X64CallEmitter(region, layout, services, values, floating,
             control, preservation, budget, Materialize);

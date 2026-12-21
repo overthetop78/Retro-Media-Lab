@@ -178,7 +178,22 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             private void Extra(int opcode, Dynarec.Value? enabled = null) => Charge(Z80InstructionCompilationConstants.ExtraTable, opcode, enabled);
             private void Finish()
             {
-                Call(Z80InstructionCompilationConstants.FinishHelper, []);
+                Store(
+                    Z80InstructionCompilationConstants.Word.Continuation,
+                    Const((uint)
+                        Z80InstructionCompilationConstants.Stage.Boundary));
+
+                _b.Effect(
+                    Dynarec.IrOp.StoreState,
+                    _b.Constant(
+                        Dynarec.DataType.I64,
+                        (ulong)
+                            Z80InstructionCompilationConstants.Stage.Boundary),
+                    Dynarec.Value.None,
+                    Dynarec.Value.None,
+                    auxiliary: Field(
+                        Z80InstructionCompilationConstants.ModeOffset));
+
                 _exit = Dynarec.ExitReason.None;
             }
             private void Acquire(Z80InstructionCompilationConstants.Page page, bool refresh, bool opcodeFetch = true)

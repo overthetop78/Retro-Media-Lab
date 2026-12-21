@@ -190,27 +190,66 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 finally { _cpu.EndPortableBus(started); }
             }
         }
-        void IZ80InstructionNativeServices.Charge(Dynarec.NativeContext* context, uint table, uint opcode, uint enabled)
+        void IZ80InstructionNativeServices.Charge(
+            Dynarec.NativeContext* context,
+            uint table,
+            uint opcode,
+            uint enabled)
         {
-            _cpu.ImportPortable();
-            
+            uint[] words = _cpu.PortableWords;
+
             try
             {
                 if (enabled != 0)
                 {
                     int[] clocks = checked((int)table) switch
                     {
-                        0 => _cpu.cc_op, 1 => _cpu.cc_cb, 2 => _cpu.cc_ed, 3 => _cpu.cc_xy,
-                        4 => _cpu.cc_xycb, Z80InstructionCompilationConstants.ExtraTable => _cpu.cc_ex,
-                        _ => throw new InvalidOperationException(Z80InstructionCompilationConstants.StateError)
+                        0 => _cpu.cc_op,
+                        1 => _cpu.cc_cb,
+                        2 => _cpu.cc_ed,
+                        3 => _cpu.cc_xy,
+                        4 => _cpu.cc_xycb,
+                        Z80InstructionCompilationConstants.ExtraTable
+                            => _cpu.cc_ex,
+                        _ => throw new InvalidOperationException(
+                            Z80InstructionCompilationConstants.StateError)
                     };
-                    _cpu.USE_CYCLES(clocks[checked((int)opcode)]);
+
+                    uint cost = unchecked((uint)(
+                        (uint)clocks[checked((int)opcode)] *
+                        _cpu._cycleRatio >>
+                        _cpu._cycleShift));
+
+                    int slot =
+                        (int)Z80InstructionCompilationConstants.Word.Cycles;
+
+                    words[slot] = unchecked(words[slot] + cost);
                 }
             }
             finally
             {
-                try { AfterService(context, false); }
-                finally {  }
+                ulong mode = _cpu.PortableMode;
+
+                int offset =
+                    Z80InstructionCompilationConstants.ModeOffset /
+                    sizeof(uint);
+
+                words[offset] = (uint)mode;
+                words[offset + 1] = (uint)(
+                    mode >> Z80InstructionCompilationConstants.StateBits);
+
+                offset =
+                    Z80InstructionCompilationConstants.VariantOffset /
+                    sizeof(uint);
+
+                words[offset] = 0;
+                words[offset + 1] = 0;
+
+                context->Location = new(
+                    words[(int)Z80InstructionCompilationConstants.Word.Pc],
+                    mode,
+                    0,
+                    0);
             }
         }
         void IZ80InstructionNativeServices.Finish(Dynarec.NativeContext* context)

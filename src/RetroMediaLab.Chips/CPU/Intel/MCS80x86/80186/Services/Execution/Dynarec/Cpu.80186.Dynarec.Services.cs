@@ -247,12 +247,11 @@ public sealed partial class Cpu80186
         }
         private void Flush(Dynarec.NativeContext* context)
         {
-            _cpu.ImportPortable80186();
-            try
-            {
-                _cpu.FlushPrefetch();
-            }
-            finally { context->Location = _cpu.ExportPortable80186(); }
+            uint[] words = _cpu.Portable80186Words;
+            _cpu.IP = unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Ip]);
+            _cpu._segments[Cpu80186Constants.Cs] = unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Cs]);
+            try { _cpu.FlushPrefetch(); }
+            finally { context->Location = _cpu.PublishPortable80186Location(); }
         }
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
         private static void InterruptService(Dynarec.NativeContext* context, uint vector, uint fault, uint enabled, uint cycles)
@@ -317,12 +316,12 @@ public sealed partial class Cpu80186
         }
         private void FinishPrefixes(Dynarec.NativeContext* context)
         {
-            _cpu.ImportPortable80186();
-            try
+            try { _cpu.FinishPortable80186Prefixes(); }
+            finally
             {
-                _cpu.FinishPortable80186Prefixes();
+                _cpu.Portable80186Words[(int)Cpu80186CompilationConstants.Word.PrefixPending] = _cpu._prefixPending ? 1u : 0u;
+                context->Location = _cpu.PublishPortable80186Location();
             }
-            finally { context->Location = _cpu.ExportPortable80186(); }
         }
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
         private static void SynchronizeService(Dynarec.NativeContext* context)

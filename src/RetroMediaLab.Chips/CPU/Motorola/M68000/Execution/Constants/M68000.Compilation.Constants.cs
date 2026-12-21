@@ -60,7 +60,7 @@ internal static class M68000NativeConstants
     internal const int RegisterAddressBits = 6;
     internal const int RegisterPageShift = RegisterAddressBits;
     internal const string FrontendId = "69cc934b-0e61-4721-9c4a-78e791b162fd";
-    internal const ulong FrontendRevision = 3;
+    internal const ulong FrontendRevision = 4;
     internal const ulong StateRevision = 2;
     internal const ulong HelperRevision = 2;
     internal const int MaximumBindings = 4096;

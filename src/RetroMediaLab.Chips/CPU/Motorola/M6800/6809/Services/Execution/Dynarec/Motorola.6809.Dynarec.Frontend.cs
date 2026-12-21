@@ -60,6 +60,7 @@ public sealed partial class Cpu6809
         public Dynarec.IrRegion Translate(Dynarec.TranslationLocation location, Dynarec.GuestMemory memory)
         {
             EnsureOwner();
+            _cpu.ImportPortable6809();
             if (location != _cpu.ExportPortable6809())
                 throw new InvalidOperationException(Cpu6809NativeConstants.StateError);
             Dynarec.IrRegion region = CompileContinuation(location);

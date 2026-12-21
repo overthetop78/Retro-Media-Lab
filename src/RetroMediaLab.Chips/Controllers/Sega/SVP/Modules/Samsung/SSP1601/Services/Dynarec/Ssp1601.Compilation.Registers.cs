@@ -27,6 +27,8 @@ internal sealed partial class Ssp1601InstructionEmitter
         for (int word = 0; word < 2; word++)
             fields.Add(new(fields.Count, SspConstants.PointerBase + word * sizeof(uint),
                 Dynarec.DataType.I32));
+        for (int word = 0; word < SspConstants.StackWords; word++)
+            fields.Add(new(fields.Count, SspConstants.StackBase + word * sizeof(ushort), Dynarec.DataType.I16));
         fields.Add(new(fields.Count, SspConstants.RawPcOffset, Dynarec.DataType.I32));
         return fields.ToArray();
     }
@@ -144,12 +146,52 @@ internal sealed partial class Ssp1601InstructionEmitter
     private void Call(SspConstants.Helper helper, params Dynarec.Value[] values)
         => Service(helper, null, values);
 
+    private Dynarec.Value PopStackValue()
+    {
+        Dynarec.Value pointer = Word(B(Dynarec.IrOp.Subtract, High(5), U(1)));
+        pointer = Select(B(Dynarec.IrOp.LessSigned,
+            B(Dynarec.IrOp.ShiftLeft, pointer, U(SspConstants.HighShift)), U(0)),
+            U(SspConstants.StackWords - 1), pointer);
+        int direct = _b.CreateBlock(), invalid = _b.CreateBlock(), done = _b.CreateBlock();
+        _b.Branch(B(Dynarec.IrOp.LessUnsigned, pointer, U(SspConstants.StackWords)), direct, invalid);
+        _b.SelectBlock(direct);
+        High(5, pointer);
+        Dynarec.Value result = U(0);
+        for (int index = 0; index < SspConstants.StackWords; index++)
+        {
+            Dynarec.Value word = Unary(Dynarec.IrOp.ZeroExtend,
+                LoadState(SspConstants.StackBase + index * sizeof(ushort), Dynarec.DataType.I16), Dynarec.DataType.I32);
+            result = Select(Eq(pointer, U(checked((uint)index))), word, result);
+        }
+        _b.Jump(done);
+        _b.SelectBlock(invalid);
+        // Preserve the original pointer update and exception for an invalid context.
+        Dynarec.Value failed = CallValue(SspConstants.Helper.StackRead);
+        _b.Jump(done);
+        _b.SelectBlock(done);
+        return _b.Phi(Dynarec.DataType.I32, [new(direct, result), new(invalid, failed)]);
+    }
+
+    private void PushStackValue(Dynarec.Value value)
+    {
+        Dynarec.Value pointer = High(5);
+        pointer = Select(B(Dynarec.IrOp.LessUnsigned, pointer, U(SspConstants.StackWords)), pointer, U(0));
+        High(5, B(Dynarec.IrOp.Add, pointer, U(1)));
+        Dynarec.Value word = Unary(Dynarec.IrOp.Truncate, Word(value), Dynarec.DataType.I16);
+        for (int index = 0; index < SspConstants.StackWords; index++)
+        {
+            BeginIf(Eq(pointer, U(checked((uint)index))));
+            StoreState(SspConstants.StackBase + index * sizeof(ushort), word);
+            EndIf();
+        }
+    }
+
     private Dynarec.Value ReadRegister(int register)
     {
         if (register <= 4) return High(register);
         switch (register)
         {
-            case 5: return CallValue(SspConstants.Helper.StackRead);
+            case 5: return PopStackValue();
             case 6: return Pc;
             case 7: return Shr(Product(), SspConstants.HighShift);
             case 15:
@@ -171,7 +213,7 @@ internal sealed partial class Ssp1601InstructionEmitter
                 High(register, value);
                 break;
             case 5:
-                Call(SspConstants.Helper.StackWrite, value);
+                PushStackValue(value);
                 break;
             case 6:
                 PcWrite(value);

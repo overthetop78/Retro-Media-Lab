@@ -105,7 +105,7 @@ internal static class Cpu6502CompilationConstants
     internal const string FrontendId = "7a0328ea-2dbb-5ca6-9856-399324426693";
     internal const ulong FrontendRevision = 21;
     internal const ulong StateRevision = 1;
-    internal const ulong HelperRevision = 13;
+    internal const ulong HelperRevision = 14;
     internal const string StateError = "6502 native phase state is inconsistent.";
     internal const string ClockError = "6502 native transfer has an unfinished clock phase.";
     internal const string MemoryError = "6502 native metadata access is outside the decode table.";

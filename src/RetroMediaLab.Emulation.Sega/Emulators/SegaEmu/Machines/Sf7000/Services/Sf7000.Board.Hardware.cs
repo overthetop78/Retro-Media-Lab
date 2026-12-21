@@ -17,7 +17,6 @@ internal sealed partial class Sf7000Machine
     private bool _iplVisible;
     internal Sf7000Machine(MachineResources resources) : this(SystemHardware.Sg1000, resources)
     {
-        _ports = new Sf7000PeripheralPorts(null, ReadBoardPins, WriteBoardPins);
     }
 
     internal void LoadIpl(Func<int, Memory<byte>, int> read)

@@ -11,7 +11,6 @@ internal sealed partial class MarkIIIMachine
         ConfigureZ80Ports();
     }
 
-    private bool _flatZ80Memory;
     private void UseMarkIIIPorts()
     {
         z80_writeport = z80_m3_port_w;

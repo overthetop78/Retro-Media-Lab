@@ -242,6 +242,11 @@ internal static partial class Dynarec
                         case IrOp.FloatDivide:
                             Require(Binary(r, a, b, c) && Floating(r.Type));
                             break;
+                        case IrOp.FloatMultiplyAdd:
+                            Require(!r.IsNone && !a.IsNone && !b.IsNone && !c.IsNone &&
+                                Floating(r.Type) && r.Type == a.Type &&
+                                r.Type == b.Type && r.Type == c.Type);
+                            break;
                         case IrOp.FloatSqrt:
                             Require(!r.IsNone && !a.IsNone && r.Type == a.Type &&
                                 Floating(r.Type) && b.IsNone && c.IsNone);
