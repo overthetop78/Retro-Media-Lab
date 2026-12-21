@@ -21,7 +21,7 @@ public sealed partial class Vdu80CharacterGenerator
         // Prevalidate the other package before the serializer updates its own
         // counts. The established latch value cannot publish a new output.
         _ = checked(_latch.InputClockCount + periods);
-        if (!_serializer.TryAdvanceConstantLoadedPeriods(periods * Vdu80CharacterConstants.DotPeriodsPerCharacter, periods)) return false;
+        if (!_serializer.TryAdvanceLoadedPeriods(periods * Vdu80CharacterConstants.DotPeriodsPerCharacter, periods)) return false;
         _latch.AdvanceClocks(periods);
         _timeNanoseconds = target;
         // A character contains12 rational half-dots, exactly500 ns. Fraction,

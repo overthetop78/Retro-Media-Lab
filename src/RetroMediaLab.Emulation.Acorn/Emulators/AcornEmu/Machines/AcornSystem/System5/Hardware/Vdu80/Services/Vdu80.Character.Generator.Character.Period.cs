@@ -58,7 +58,7 @@ public sealed partial class Vdu80CharacterGenerator
 
     private void RepresentDotHalf(out byte values, out byte known)
     {
-        _serializer.RepresentSampledPeriods((int)(Vdu80CharacterConstants.DotPeriodsPerCharacter / 2), out var serial, out var serialKnown);
+        _serializer.AdvanceSampledPeriods((int)(Vdu80CharacterConstants.DotPeriodsPerCharacter / 2), out var serial, out var serialKnown);
         known = _displayKnown ? _displayHigh ? serialKnown : byte.MaxValue
             : (byte)(serialKnown & ~serial);
         values = _displayKnown && _displayHigh ? (byte)(serial & known) : (byte)0;

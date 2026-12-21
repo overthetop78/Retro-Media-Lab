@@ -20,7 +20,7 @@ public sealed partial class Vdu80CharacterGenerator
     public int AdvanceStableDotClockPeriods(int maximumClocks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maximumClocks);
-        maximumClocks = (int)Math.Min(maximumClocks, _serializer.StableClockPeriodsAtCurrentPhase);
+        maximumClocks = (int)Math.Min(maximumClocks, _serializer.StablePeriodsAtCurrentPhase);
         if (maximumClocks == 0) return 0;
         var count = maximumClocks;
         var numerator = checked(count * 2L * Vdu80CharacterConstants.NanosecondsPerSecond + _fraction);
@@ -35,7 +35,7 @@ public sealed partial class Vdu80CharacterGenerator
             target = checked(_timeNanoseconds + numerator / Vdu80CharacterConstants.HalfDotFrequency);
         }
 
-        var accepted = (int)_serializer.AdvanceStableClockPeriods(count);
+        var accepted = (int)_serializer.AdvanceStablePeriods(count);
         if (accepted == 0) return 0;
         if (accepted != count)
         {

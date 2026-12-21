@@ -226,7 +226,7 @@ internal sealed partial class Wd1770Drive
         Chip.Tick();
 
         _tickBaseHalfClock +=
-            Chip.HalfClocksPerClock;
+            checked((ulong)Chip.HalfClocksPerClock);
 
         var elapsed = _nanosecondsPerClock;
 

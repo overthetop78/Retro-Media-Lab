@@ -176,7 +176,7 @@ internal partial class A3000Board : IArmBus, IAcornMachine, IDisposable
 
     private void RefreshControlInputs()
     {
-        var pins = IocChip.PinDescription.ControlInputMask;
+        var pins = Vl86C410.PinDescription.ControlInputMask;
         if (!_cmos.Sda) pins &= unchecked((byte)~A3000BoardConstants.CmosDataPin);
         if (!_floppy.Selected || _disks[_floppy.Drive] is null) pins &= unchecked((byte)~A3000BoardConstants.FloppyReadyPin);
         _ioc.SetControlInputs(pins);

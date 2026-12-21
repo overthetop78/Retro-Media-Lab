@@ -1,3 +1,4 @@
+using Aic250MfmFormat = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Contracts.Aic250MfmFormat;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
 using Acb4000FieldConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
@@ -169,7 +170,7 @@ public sealed class Acb4000ReadChannel
         fieldCells++;
         // After synchronization the first cell is CLOCK, the second DATA.
         // Keep the visible syndrome current even between assembled bytes.
-        if (fieldCells != Aic250MfmConstants.CellsPerByte) return Acb4000FieldKind.None;
+        if (fieldCells != Aic250MfmFormat.CellsPerByte) return Acb4000FieldKind.None;
         fieldCells = 0;
         var value = Acb4000MfmEncoding.Decode(shift, ref previousData, out var valid);
         clocksValid &= valid;

@@ -21,3 +21,34 @@ Les captures du banc A3000 confirment la meme demande de verification du command
 Six resultats verifies : durees d'au moins 30 s, champs VIDC positifs, empreintes des DLL conservees concordantes. CPU initial commun `63AB6A5052D76C05E9B34F117E746C648013998C5A7BBE6E6B1DAA7EE677FAF8` ; video initiale commune `8EE6B9E5EF4E16FFCEF58C4FFF4E8C2FBE56C1384839C943B81C4D44A111D597`. Zero instruction native dans les trois interpreteurs ; 12 446 980 / 126 294 216 / 127 094 691 dans les dynarecs Debug / DebugOptimized / Release. Chargement, mesure et liberation termines sans erreur signalee.
 
 Le dynarec reste plus lent dans les trois configurations sur ce releve ; charge hote non maitrisee, aucune attribution a un commit particulier. Piste concrete commune ARM26 : `Arm26.Jit.Callbacks.cs` appelle `TryBeginInstruction` puis exporte le controle portable au debut de chaque instruction compilee ; les deux compteurs NativeInstructions et CompiledInstructions sont incrementes ensemble. Ils n'indiquent ni le nombre d'entrees de blocs, ni la part de temps natif. Cout des callbacks et synchronisations, acces bus et avancement materiel a profiler dans un chantier ulterieur ; aucune optimisation speculative ici. Aucune correction de production necessaire au lancement. Les empreintes initiales identiques ne prouvent pas une identite image/PCM exhaustive des trajectoires apres chauffe.
+
+
+## Pourquoi RefreshControlInputs ne retrouve-t-il plus IocChip ?
+
+Build Debug du commit `fe7e2ea355` : deux CS0103, ligne 179 des boards ARM2 et ARM3. La puce externe est Vl86C410 ; PinDescription est son API publique existante. Remplacer le nom obsolète, sans importer ses constantes internes.
+
+**Corrections appliquées ; compilation non relancée.**
+
+### `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/A3000/A3000.Board.cs`
+
+Code remplacé :
+```csharp
+        var pins = IocChip.PinDescription.ControlInputMask;
+```
+
+Nouveau code appliqué :
+```csharp
+        var pins = Vl86C410.PinDescription.ControlInputMask;
+```
+
+### `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/A3000/A3000.Arm3.Board.cs`
+
+Code remplacé :
+```csharp
+        var pins = IocChip.PinDescription.ControlInputMask;
+```
+
+Nouveau code appliqué :
+```csharp
+        var pins = Vl86C410.PinDescription.ControlInputMask;
+```

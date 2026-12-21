@@ -1681,3 +1681,24 @@ Les six passages ont rechargé le fichier d'Elite dont l'empreinte est `4A8C1830
 La sauvegarde du Master de base est raccordée dans le code ; le même jeu est désormais réutilisé sans refaire son démarrage. Le contexte garde les mémoires Master, la sélection des banques, le calendrier/CMOS et ses phases de bus, le pointeur éventuel et les états de la carte commune. Les assemblages Tube, Compact ou Winchester restent exclus tant que leurs états propres ne sont pas raccordés.
 
 Problème de performance restant : Release dynarec 42,474 FPS contre 318,022 FPS interpréteur. Pistes : coût du frontend 65C12 par phases, callbacks et synchronisations, traduction prenant en compte la cartographie Master ; 37 041 retraits de bindings sont relevés, sans mesure de coût permettant d'en faire la cause principale. Charge hôte non maîtrisée. Aucun audit ni changement WD1770/MediaEngine lié à cet incident.
+
+
+## Pourquoi l’avancement du lecteur WD1770 ne compile-t-il pas ?
+
+Build Debug du commit `fe7e2ea355` : CS0034, ligne 228. _tickBaseHalfClock est ulong et la propriété publique HalfClocksPerClock est int (valeur actuelle 2). Convertir explicitement l’incrément positif ; conserver l’addition existante. Le défaut appartient au service de lecteur AcornEmu partagé avec les autres machines qui l’utilisent, pas à la puce WD1770 ni au Dynarec.
+
+**Correction appliquée ; compilation non relancée.**
+
+Fichier : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Services/Wd1770.Drive.Clock.cs`.
+
+### Code remplacé
+```csharp
+        _tickBaseHalfClock +=
+            Chip.HalfClocksPerClock;
+```
+
+### Nouveau code appliqué
+```csharp
+        _tickBaseHalfClock +=
+            checked((ulong)Chip.HalfClocksPerClock);
+```

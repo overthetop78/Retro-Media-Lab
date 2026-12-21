@@ -85,3 +85,92 @@ Piste : le 6502 de la carte rapide est cadencé par ses phases d'horloge externe
 Six passages terminés. Les empreintes initiales CPU et vidéo concordent, ainsi que le disque et les ROM. Zéro entrée native en interpréteur ; dynarec : 11341824 entrées Debug, 90494976 DebugOptimized, 94568448 Release. Le ratio 79872 entrées par champ se retrouve dans les trois configurations. Les DLL correspondent aux empreintes publiées ; builds et captures conservés, code et relevés CPU/RAM temporaires supprimés après consolidation.
 
 La lenteur du dynarec reste nette. Les pistes de granularité d'horloge, synchronisations et callbacks sont consignées ci-dessus ; leur coût n'est pas isolé ici. Aucune optimisation de production appliquée. La scène mesure le plateau de ZOMBY attendant le déplacement ; elle ne constitue pas une validation exhaustive du jeu, du second lecteur ou du PCM.
+
+
+## Pourquoi la VDU80 appelle-t-elle quatre membres internes du SN74LS165 ?
+
+Build Debug du commit `fe7e2ea355` : quatre CS1061 dans la VDU80. Les membres existaient dans la puce, mais étaient internal. Le raccordement utilise désormais des points d’entrée publics conservant les phases et les traitements par lots existants.
+
+**Correction appliquée ; compilation non relancée.**
+
+### Nouveau fichier créé
+
+`src/RetroMediaLab.Chips/Logic/TexasInstruments/SN74xx/SN74LS165/Services/Sn74Ls165.Clock.Api.cs`
+
+Code complet :
+```csharp
+namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS165.Services;
+
+public sealed partial class Sn74Ls165
+{
+    /// <summary>Stable periods available while retaining the current CLK phase.</summary>
+    public long StablePeriodsAtCurrentPhase => StableClockPeriodsAtCurrentPhase;
+
+    /// <summary>Advance stable periods without changing the initial CLK phase.</summary>
+    public long AdvanceStablePeriods(long maximumClocks)
+        => AdvanceStableClockPeriods(maximumClocks);
+
+    /// <summary>Advance up to eight represented periods and return pre-edge QH
+    /// samples, first in bit 7, with their known-bit mask. Inputs must remain
+    /// stable; the consumer represents observations instead of replaying callbacks.
+    /// CLK ends in its original phase.</summary>
+    public void AdvanceSampledPeriods(int periods, out byte values, out byte known)
+        => RepresentSampledPeriods(periods, out values, out known);
+
+    /// <summary>Try to represent constant loaded periods and SH/LD pulses.
+    /// The caller bounds the interval before any unrepresented input or output
+    /// change. A rejected request leaves the state unchanged.</summary>
+    public bool TryAdvanceLoadedPeriods(long clocks, long loadPulses)
+        => TryAdvanceConstantLoadedPeriods(clocks, loadPulses);
+}
+```
+
+### `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/System5/Hardware/Vdu80/Services/Vdu80.Character.Generator.Character.Period.cs`
+
+Code remplacé :
+```csharp
+        _serializer.RepresentSampledPeriods((int)(Vdu80CharacterConstants.DotPeriodsPerCharacter / 2), out var serial, out var serialKnown);
+```
+
+Nouveau code appliqué :
+```csharp
+        _serializer.AdvanceSampledPeriods((int)(Vdu80CharacterConstants.DotPeriodsPerCharacter / 2), out var serial, out var serialKnown);
+```
+
+### `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/System5/Hardware/Vdu80/Services/Vdu80.Character.Generator.Settled.Characters.cs`
+
+Code remplacé :
+```csharp
+        if (!_serializer.TryAdvanceConstantLoadedPeriods(periods * Vdu80CharacterConstants.DotPeriodsPerCharacter, periods)) return false;
+```
+
+Nouveau code appliqué :
+```csharp
+        if (!_serializer.TryAdvanceLoadedPeriods(periods * Vdu80CharacterConstants.DotPeriodsPerCharacter, periods)) return false;
+```
+
+### `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/System5/Hardware/Vdu80/Services/Vdu80.Character.Generator.Stable.Clock.cs`
+
+Code remplacé :
+```csharp
+        maximumClocks = (int)Math.Min(maximumClocks, _serializer.StableClockPeriodsAtCurrentPhase);
+```
+
+Nouveau code appliqué :
+```csharp
+        maximumClocks = (int)Math.Min(maximumClocks, _serializer.StablePeriodsAtCurrentPhase);
+```
+
+### `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/System5/Hardware/Vdu80/Services/Vdu80.Character.Generator.Stable.Clock.cs`
+
+Code remplacé :
+```csharp
+        var accepted = (int)_serializer.AdvanceStableClockPeriods(count);
+```
+
+Nouveau code appliqué :
+```csharp
+        var accepted = (int)_serializer.AdvanceStablePeriods(count);
+```
+
+Les algorithmes internes, états, compteurs, masques de bits connus et tables restent inchangés. Aucun fichier supprimé.
