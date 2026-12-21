@@ -31,8 +31,7 @@ public partial class Cpu6502
                     _directRegisters[i] = LoadState(Cpu6502CompilationConstants.Offset((Cpu6502CompilationConstants.Word)i), Dynarec.DataType.I32);
                 foreach (var instruction in _instructions!)
                 {
-                    Checkpoint(instruction.Address, _completedCycles);
-                    _checkpointCycleBase = _completedCycles;
+                    EnterCapturedInstruction(instruction, reusable: EmittedInstructions != 0);
                     Dynarec.Value opcode = DirectByte(Const(instruction.Address));
                     Dynarec.Value mismatch = NotBool(Equal(opcode, Const(instruction.Opcode)));
                     BeginIf(mismatch);

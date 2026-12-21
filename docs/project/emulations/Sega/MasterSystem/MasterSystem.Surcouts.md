@@ -520,3 +520,8 @@ Les 60 couples d'empreintes CPU/machine sont identiques à l'ancien relevé, jus
 Les tableaux ne constituent pas une nouvelle campagne FPS. Le relevé antérieur ajoutait une collecte des tailles IR pendant les compilations ; les durées globales ne constituent donc pas une comparaison FPS strictement identique. Le mécanisme confirmé ici est la disparition des recompilations dues au manque de capacité sur la progression contrôlée.
 
 Code ancien/nouveau : docs/chips/Common/Dynarec/Dynarec.Blocs.Instructions.md, rubrique Réutilisation des entrées natives. Le mécanisme est dans Common ; seul le raccordement des frontières d'instructions et les règles de capture sont dans le Z80.
+## Blocs 32 avec cache Z80 de 32 Mio
+
+Debug dynarec, même état Space Harrier, chauffe 10 s puis mesure 30 s. Cache 16 Mio : 409,131 FPS ; cache 32 Mio : 576,649 FPS. Écart sur ces passages : +40,94 %. Même empreinte initiale CPU/vidéo, ROM, BIOS et état. Modification de production limitée à ArenaBytes du Z80 ; aucun agrandissement imposé aux autres puces. Build : 4d2393fa5 + worktree. Résultat chiffré consigné ; aucun comptage de capacité ou profilage supplémentaire sur ce passage FPS.
+
+Blocs 16, cache Z80 32 Mio, Debug dynarec : 577,627 FPS (415,493 [11,497]). Même protocole 10 s de chauffe et 30 s de mesure, build et empreintes d'entrée identiques au passage blocs 32 à 32 Mio. Blocs 32 : 576,649 FPS ; écart de 0,17 % sur ces deux passages, sans avantage établi entre ces plafonds.

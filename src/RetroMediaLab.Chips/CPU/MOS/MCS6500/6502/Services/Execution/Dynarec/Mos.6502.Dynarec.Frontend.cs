@@ -139,21 +139,6 @@ public partial class Cpu6502
         }
         private Dynarec.ExitReason Execute()
         {
-            if (_cpu._portableAtomicInstructions)
-            {
-                int rejoined = 0;
-                while (rejoined < Cpu6502CompilationConstants.MaximumBlockInstructions
-                    && _cpu.AtInstructionBoundary && _cpu.CanDeferReadCycles
-                    && !_instructionBlockStarts.Contains(_cpu._pc)
-                    && _directInstructionCoverage.Contains(_cpu._pc))
-                {
-                    if (_canContinue?.Invoke() != true) return Dynarec.ExitReason.Stop;
-                    InterpretInstruction();
-                    rejoined++;
-                }
-                if (rejoined != 0 && _canContinue?.Invoke() != true)
-                    return Dynarec.ExitReason.Stop;
-            }
             Dynarec.NativeExecutionResult result;
             try
             {
@@ -229,8 +214,6 @@ public partial class Cpu6502
         internal void Invalidate()
         {
             AssertCanDispose();
-            _instructionBlockStarts.Clear();
-            _directInstructionCoverage.Clear();
             _preciseReadAddresses.Clear();
             foreach (ulong address in _cached.Keys.ToArray())
                 _runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, address, 1);

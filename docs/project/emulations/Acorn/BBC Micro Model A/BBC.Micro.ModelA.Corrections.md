@@ -1,6 +1,6 @@
 # BBC Micro Model A — corrections et statut des essais
 
-> **État courant : version conservée à 53,44 FPS. Les propositions ci-dessous sont retirées ; leurs codes restent uniquement pour traçabilité avant le commit. Aucun de ces blocs expérimentaux ne doit être réappliqué.**
+> **Lot courant : blocs 6502 de 16 instructions, cache conservé à 32 Mio et réutilisation des entrées Common. Code et raccordement appliqués ; build ciblé réussi. Les anciennes propositions expérimentales marquées retirées restent des archives ; elles ne font pas partie du nouveau lot. Les 53,44 FPS sont une mesure antérieure, pas le résultat de ce lot.**
 
 ## Pourquoi recalculer tous les signaux CRTC à chaque caractère sans transition ?
 
@@ -3162,3 +3162,439 @@ internal sealed partial class BbcMicroModelABoard : ICpuBus, IAcornMachine
 Les 64 captures ont les memes registres, cycles, interruptions, video et PCM. Une capture native differe uniquement par Cpu.BranchIrqSample et Cpu.BranchNmiSample : false dans l'ancien dernier passage par phase, null apres le branchement natif direct. Le sequenceur remet ces champs a null au decodage de l'opcode suivant ou a l'entree d'interruption ; la difference n'a donc pas modifie les captures suivantes. Le controle strict d'etat complet conserve cependant cet ecart dans `Optimisation.Frame.Oracle.Comparison.json` ; il n'est pas presente comme 64 etats integralement identiques.
 
 La variante supprime 23 entrees RunOnePhase sur les 16 frames RealTime du controle natif, contre 0 pour le candidat. Ce changement n'est pas conserve sans gain mesure. Le code de la board est restaure avant le controle suivant de comptabilite des cycles. Les compteurs temporaires de phase sont reutilises pour ce controle puis seront retires.
+
+## Lot actuel : blocs 6502 de 16 instructions, cache 32 Mio
+
+La carte Model A fournit deja TryReadCode hors E/S, TryGetDirectReadPage pour RAM et MOS, SupportsDeferredReadCycles et RunInstructionsWhile avec echeance de trame. Conserver ces raccordements et les controles d interruption. Le CPU avait un plafond fixe de huit instructions, des frontieres historiques locales et un repli interprete pour rejoindre un bloc couvrant le PC. Raccorder les entrees Common, conserver les registres SSA par des phi aux entrees internes et une garde de budget autonome. Cache existant : 32 Mio, conserve. Aucune modification du moteur Common dans ce lot.
+
+### Plafond 6502 par défaut à seize instructions
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Constants/Mos.6502.Compilation.Constants.cs`
+
+Code remplacé :
+~~~csharp
+    internal const int MaximumBlockInstructions = 8;
+~~~
+
+Nouveau code :
+~~~csharp
+    internal const int DefaultBlockInstructions = 16;
+~~~
+
+### Budget de bloc adapté au plafond par défaut
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Constants/Mos.6502.Compilation.Constants.cs`
+
+Code remplacé :
+~~~csharp
+    internal const uint MaximumBlockCycles = 64;
+~~~
+
+Nouveau code :
+~~~csharp
+    internal const uint MaximumBlockCycles = DefaultBlockInstructions * MaximumPhaseCycles;
+~~~
+
+### Plafond configurable par instance sans changer son état invité
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Control.cs`
+
+Code remplacé :
+~~~csharp
+    private Func<bool>? _portableClockPending;
+~~~
+
+Nouveau code :
+~~~csharp
+    private Func<bool>? _portableClockPending;
+    private int _nativeBlockInstructionLimit = Constants.Cpu6502CompilationConstants.DefaultBlockInstructions;
+
+    /// <summary>Maximum instructions per native region; zero uses the single-instruction path.</summary>
+    public int NativeBlockInstructionLimit
+    {
+        get => _nativeBlockInstructionLimit;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            ObjectDisposedException.ThrowIf(_portableDisposed, this);
+            if (value == _nativeBlockInstructionLimit) return;
+            ReleaseExecutionResources();
+            _nativeBlockInstructionLimit = value;
+        }
+    }
+~~~
+
+### Retirer les inventaires historiques de jonction
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Capture.cs`
+
+Code remplacé :
+~~~csharp
+        private readonly HashSet<ushort> _instructionBlockStarts = [];
+        private readonly HashSet<ushort> _directInstructionCoverage = [];
+
+~~~
+
+Nouveau code :
+~~~csharp
+
+~~~
+
+### Capturer selon le plafond de cette instance
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Capture.cs`
+
+Code remplacé :
+~~~csharp
+            var instructions = new List<CapturedInstruction>(Cpu6502CompilationConstants.MaximumBlockInstructions);
+~~~
+
+Nouveau code :
+~~~csharp
+            int limit = Math.Max(1, _cpu._nativeBlockInstructionLimit);
+            var instructions = new List<CapturedInstruction>(limit);
+~~~
+
+### Respecter le plafond sélectionné
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Capture.cs`
+
+Code remplacé :
+~~~csharp
+instructions.Count < Cpu6502CompilationConstants.MaximumBlockInstructions
+~~~
+
+Nouveau code :
+~~~csharp
+instructions.Count < limit
+~~~
+
+### Couper devant une entrée Common encore disponible
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Capture.cs`
+
+Code remplacé :
+~~~csharp
+                if (instructions.Count != 0 && _instructionBlockStarts.Contains(address))
+                    break;
+~~~
+
+Nouveau code :
+~~~csharp
+                if (instructions.Count != 0 && _runtime!.HasEntry(new(address,
+                        key.Mode, key.Variant, key.MemoryView, key.Continuation)))
+                    break;
+~~~
+
+### Ne plus conserver de frontière après éviction
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Capture.cs`
+
+Code remplacé :
+~~~csharp
+            _instructionBlockStarts.Add(checked((ushort)key.Pc));
+
+~~~
+
+Nouveau code :
+~~~csharp
+
+~~~
+
+### La disponibilité du code reste dans Common
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Capture.cs`
+
+Code remplacé :
+~~~csharp
+            if (directReads)
+                for (int i = 0; i < emitter.EmittedInstructions; i++)
+                    _directInstructionCoverage.Add(instructions[i].Address);
+
+~~~
+
+Nouveau code :
+~~~csharp
+
+~~~
+
+### Supprimer la jonction par instructions interprétées
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Frontend.cs`
+
+Code remplacé :
+~~~csharp
+            if (_cpu._portableAtomicInstructions)
+            {
+                int rejoined = 0;
+                while (rejoined < Cpu6502CompilationConstants.MaximumBlockInstructions
+                    && _cpu.AtInstructionBoundary && _cpu.CanDeferReadCycles
+                    && !_instructionBlockStarts.Contains(_cpu._pc)
+                    && _directInstructionCoverage.Contains(_cpu._pc))
+                {
+                    if (_canContinue?.Invoke() != true) return Dynarec.ExitReason.Stop;
+                    InterpretInstruction();
+                    rejoined++;
+                }
+                if (rejoined != 0 && _canContinue?.Invoke() != true)
+                    return Dynarec.ExitReason.Stop;
+            }
+
+~~~
+
+Nouveau code :
+~~~csharp
+
+~~~
+
+### Ne plus réinitialiser les inventaires supprimés
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Frontend.cs`
+
+Code remplacé :
+~~~csharp
+            _instructionBlockStarts.Clear();
+            _directInstructionCoverage.Clear();
+
+~~~
+
+Nouveau code :
+~~~csharp
+
+~~~
+
+### Mettre à jour l invalidation des services
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`
+
+Code remplacé :
+~~~csharp
+            _instructionBlockStarts.Clear();
+            _directInstructionCoverage.Clear();
+
+~~~
+
+Nouveau code :
+~~~csharp
+
+~~~
+
+### Budget propre à la région réellement capturée
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Phases.cs`
+
+Code remplacé :
+~~~csharp
+            private readonly uint _cycles;
+~~~
+
+Nouveau code :
+~~~csharp
+            private readonly uint _cycles;
+            private readonly uint _blockCycles;
+~~~
+
+### Réserver suffisamment de cycles pour seize instructions
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Phases.cs`
+
+Code remplacé :
+~~~csharp
+                _instructions = instructions;
+~~~
+
+Nouveau code :
+~~~csharp
+                _instructions = instructions;
+                _blockCycles = instructions is null ? Cpu6502CompilationConstants.MaximumPhaseCycles
+                    : checked((uint)instructions.Length * Cpu6502CompilationConstants.MaximumPhaseCycles);
+~~~
+
+### Garde de budget du bloc courant
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Phases.cs`
+
+Code remplacé :
+~~~csharp
+immediate: Cpu6502CompilationConstants.MaximumBlockCycles,
+~~~
+
+Nouveau code :
+~~~csharp
+immediate: _blockCycles,
+~~~
+
+### Entrée secondaire sur le chemin par phases
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Phases.cs`
+
+Code remplacé :
+~~~csharp
+                            Checkpoint(instruction.Address, _completedCycles);
+                            _checkpointCycleBase = _completedCycles;
+~~~
+
+Nouveau code :
+~~~csharp
+                            EnterCapturedInstruction(instruction, reusable: true);
+~~~
+
+### Limiter les phases au budget de leur région
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Phases.cs`
+
+Code remplacé :
+~~~csharp
+totalCycles >= (_instructions is null ? Cpu6502CompilationConstants.MaximumPhaseCycles : Cpu6502CompilationConstants.MaximumBlockCycles)
+~~~
+
+Nouveau code :
+~~~csharp
+totalCycles >= _blockCycles
+~~~
+
+### Entrées directes avec conservation des registres du parcours principal
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Direct.Reads.cs`
+
+Code remplacé :
+~~~csharp
+                    Checkpoint(instruction.Address, _completedCycles);
+                    _checkpointCycleBase = _completedCycles;
+~~~
+
+Nouveau code :
+~~~csharp
+                    EnterCapturedInstruction(instruction, reusable: EmittedInstructions != 0);
+~~~
+
+### Identifier explicitement les constantes du frontend
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Control.cs`
+
+Code remplacé :
+~~~csharp
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
+~~~
+
+Nouveau code :
+~~~csharp
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
+using Cpu6502CompilationConstants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502CompilationConstants;
+~~~
+
+### Utiliser le nom explicite des constantes
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Control.cs`
+
+Code remplacé :
+~~~csharp
+Constants.Cpu6502CompilationConstants.DefaultBlockInstructions
+~~~
+
+Nouveau code :
+~~~csharp
+Cpu6502CompilationConstants.DefaultBlockInstructions
+~~~
+
+### Nouveau fichier : entrees internes du 6502
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Compilation.Entries.cs`
+
+~~~csharp
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
+using Cpu6502CompilationConstants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502CompilationConstants;
+
+namespace RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
+
+public partial class Cpu6502
+{
+    private sealed unsafe partial class PortableFrontend
+    {
+        private sealed partial class PhaseEmitter
+        {
+            private void EnterCapturedInstruction(CapturedInstruction instruction, bool reusable)
+            {
+                Checkpoint(instruction.Address, _completedCycles);
+                _checkpointCycleBase = _completedCycles;
+                if (!reusable) return;
+
+                var location = new Dynarec.TranslationLocation(instruction.Address,
+                    _key.Mode, _key.Variant, _key.MemoryView, _key.Continuation);
+                int incoming = _b.CreateBlock();
+                int body = _b.CreateBlock();
+                _b.Jump(incoming);
+                _b.SelectBlock(incoming);
+                _b.Jump(body);
+
+                int entry = _b.CreateBlock();
+                _b.AddEntry(location, entry);
+                _b.SelectBlock(entry);
+                _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None,
+                    Dynarec.Value.None, immediate: _blockCycles,
+                    auxiliary: _b.AddExit(location, [], false));
+
+                Dynarec.Value[]? restored = null;
+                if (_directRegisters is not null)
+                {
+                    restored = new Dynarec.Value[_directRegisters.Length];
+                    for (int i = 0; i < restored.Length; i++)
+                        restored[i] = LoadState(Cpu6502CompilationConstants.Offset(
+                            (Cpu6502CompilationConstants.Word)i), Dynarec.DataType.I32);
+                }
+                _b.Jump(body);
+                _b.SelectBlock(body);
+                if (restored is not null)
+                    for (int i = 0; i < restored.Length; i++)
+                        _directRegisters![i] = _b.Phi(Dynarec.DataType.I32,
+                            [new(incoming, _directRegisters[i]), new(entry, restored[i])]);
+            }
+        }
+    }
+}
+~~~
+
+### La carte Model A choisit explicitement le plafond seize
+
+Fichier : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/BbcMicro.ModelA.Board.cs`
+
+Code remplacé :
+~~~csharp
+        Cpu = new Cpu6502(this);
+~~~
+
+Nouveau code :
+~~~csharp
+        Cpu = new Cpu6502(this) { NativeBlockInstructionLimit = 16 };
+~~~
+
+### État du raccordement
+
+Appliqué : plafond par instance de 16 par défaut et sélection explicite de la carte Model A ; cache existant de 32 Mio conservé ; capture arrêtée sur une entrée Common compatible encore disponible ; racines internes indépendantes avec garde de budget et phi pour les registres du chemin direct ; jonction interprétée historique retirée. Les accès RAM/ROM directs, les refus d'accès E/S, les interruptions et l'échéance _framePending de la carte sont conservés. Le format de sauvegarde invité n'est pas modifié.
+
+Compilation du banc BBC Model A en Debug : zéro erreur, zéro avertissement. Aucune nouvelle mesure FPS ni exécution fonctionnelle du nouveau lot à ce stade. Le banc et les états existants sont conservés pour les essais demandés ensuite.
+
+### Invocation du banc FPS avec ses compteurs existants
+
+Le banc refuse le passage dynarec si `_diagnosticNativeInstructions` n'est pas compilé. Le premier lancement s'est arrêté avant la mesure dynarec ; le premier interpréteur avait donné 52,985 FPS. L'émulation n'a pas levé cette erreur : c'est une exigence du banc. Refaire les six mesures avec les mêmes builds portant le symbole de diagnostic prévu par Native.Counters.props.
+
+Ancienne invocation sans compteur :
+~~~powershell
+dotnet build "artifacts/Tests_Machines/Acorn/BBC Micro Model A/Benchmarks/Bbc.Micro.ModelA.Fps.Reference.csproj" --configuration Debug --no-restore
+~~~
+Invocation corrigée, à appliquer aussi à DebugOptimized et Release :
+~~~powershell
+dotnet build "artifacts/Tests_Machines/Acorn/BBC Micro Model A/Benchmarks/Bbc.Micro.ModelA.Fps.Reference.csproj" --configuration Debug --no-restore "-p:CustomBeforeMicrosoftCommonTargets=F:\GW GUI\artifacts\Tests_Machines\Acorn\BBC Micro Model A\Benchmarks\Native.Counters.props" --output "F:\GW GUI\artifacts\Tests_Machines\Acorn\BBC Micro Model A\Current\Debug"
+~~~
+Aucun changement de code d'émulation pour satisfaire cette vérification ; le fichier de compteurs existant est conservé.
+### Campagne FPS Blocs 16 terminée
+
+Builds Current Debug, DebugOptimized et Release avec Native.Counters.props ; chauffe 10 s puis mesure 30 s. Même sauvegarde Elite, même image initiale et mêmes empreintes ROM/média sur les six passages. Les trois dynarecs ont terminé des instructions 6502 natives selon le compteur existant.
+
+| Configuration | Interpréteur FPS | Dynarec FPS |
+|---|---:|---:|
+| Debug | 53.268 | 53.964 |
+| DebugOptimized | 317.660 | 277.672 |
+| Release | 320.705 | 278.451 |
+
+Ces mesures remplacent le statut précédent « aucune mesure à ce stade » pour ce lot. La ligne Blocs 16 du référentiel FPS est remplie. Le dynarec reste sous l'interpréteur en DebugOptimized et Release ; aucune correction supplémentaire appliquée pendant la campagne. Banc, compteurs, builds et états conservés.

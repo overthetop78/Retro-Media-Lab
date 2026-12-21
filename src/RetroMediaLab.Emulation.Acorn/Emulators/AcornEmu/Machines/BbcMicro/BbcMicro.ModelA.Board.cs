@@ -151,7 +151,7 @@ internal sealed partial class BbcMicroModelABoard : ICpuBus, IAcornMachine
             _soundDataBus = value;
             _audio.SetBus(value, (_latch & Io.SoundWriteEnableMask) == 0);
         };
-        Cpu = new Cpu6502(this);
+        Cpu = new Cpu6502(this) { NativeBlockInstructionLimit = 16 };
         ConnectInterrupts();
         Reset(true);
     }

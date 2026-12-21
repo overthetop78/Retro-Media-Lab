@@ -546,8 +546,6 @@ private bool AcceptHeldOpcode()
 #if RML_DYNAREC_DIAGNOSTICS
             _diagnosticOpcodeMismatches++;
 #endif
-            _instructionBlockStarts.Clear();
-            _directInstructionCoverage.Clear();
             _runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, unchecked((ushort)_cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.InstructionAddress]), 1);
         }
     }

@@ -35,6 +35,7 @@ public partial class Cpu6502
             private readonly bool _single;
             private readonly bool _present;
             private readonly uint _cycles;
+            private readonly uint _blockCycles;
             private readonly Dynarec.ExitReason _return;
             private Dynarec.Value _exitCondition = Dynarec.Value.None;
 
@@ -52,6 +53,8 @@ public partial class Cpu6502
             {
                 _key = key;
                 _instructions = instructions;
+                _blockCycles = instructions is null ? Cpu6502CompilationConstants.MaximumPhaseCycles
+                    : checked((uint)instructions.Length * Cpu6502CompilationConstants.MaximumPhaseCycles);
                 _prepareEveryPhase = prepareEveryPhase;
                 var variant = (Cpu6502Variant)(key.Mode & Cpu6502CompilationConstants.ModelMask);
                 _phase = (Phase)((key.Mode >> Cpu6502CompilationConstants.PhaseKeyShift) & Cpu6502CompilationConstants.ByteMask);
@@ -85,7 +88,7 @@ public partial class Cpu6502
                 _entry = _b.CreateBlock();
                 _b.SelectBlock(_entry);
                 _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None,
-                    Dynarec.Value.None, immediate: Cpu6502CompilationConstants.MaximumBlockCycles,
+                    Dynarec.Value.None, immediate: _blockCycles,
                     auxiliary: _b.AddExit(key, [], false));
             }
 
@@ -253,8 +256,7 @@ public partial class Cpu6502
                         }
                         if (_completedCycles != 0)
                         {
-                            Checkpoint(instruction.Address, _completedCycles);
-                            _checkpointCycleBase = _completedCycles;
+                            EnterCapturedInstruction(instruction, reusable: true);
                             Guard(NotBool(Equal(Load(Cpu6502CompilationConstants.Word.Pc), Const(instruction.Address))),
                                 Destination(), Dynarec.ExitReason.None, _completedCycles);
                         }
@@ -280,7 +282,7 @@ public partial class Cpu6502
                     if (!_exitCondition.IsNone)
                         break; // The terminal retains both native chaining slots.
                     if (_single || _present || _nextPhase is not Phase nextPhase ||
-                        totalCycles >= (_instructions is null ? Cpu6502CompilationConstants.MaximumPhaseCycles : Cpu6502CompilationConstants.MaximumBlockCycles))
+                        totalCycles >= _blockCycles)
                         break;
                     if (nextPhase == Phase.Opcode)
                     {

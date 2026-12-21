@@ -87,12 +87,12 @@ internal static class Cpu6502CompilationConstants
     internal const uint ZeroIndexedModifyCycles = 6;
     internal const uint AbsoluteModifyCycles = 6;
     internal const uint AbsoluteIndexedModifyCycles = 7;
-    internal const int MaximumBlockInstructions = 8;
+    internal const int DefaultBlockInstructions = 16;
     internal const int CapturedInstructionBytes = sizeof(ushort) + sizeof(byte);
     internal const int SingleByteInstructionLength = 1;
     internal const int TwoByteInstructionLength = 2;
     internal const int ThreeByteInstructionLength = 3;
-    internal const uint MaximumBlockCycles = 64;
+    internal const uint MaximumBlockCycles = DefaultBlockInstructions * MaximumPhaseCycles;
     internal const uint MaximumPhaseCycles = 8;
     internal const uint PhaseReady = 0;
     internal const uint PhaseChanged = 1;

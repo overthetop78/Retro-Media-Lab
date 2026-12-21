@@ -3028,3 +3028,17 @@ tail is { } tailLocation ? _b.AddExit(tailLocation, [], true) : Destination()
 ### Validation du lot de réutilisation
 
 Exécution x64 : suffixes partagés sans recompilation, clés de domaine complètes, invalidation et éviction du propriétaire avec révocation de ses entrées. Master System : états CPU et machine identiques aux 30 points du parcours de 24 images (cinq plafonds), puis aux 60 points du parcours de 240 images (plafond 16). Sur ce dernier : 3145 → 597 installations, 1823 → 0 recompilations de clés, aucune erreur Capacity, 9492688 octets d'arène libres. Les détails et limites figurent dans MasterSystem.Surcouts.md. Banc temporaire et sauvegardes retirés, banc normal reconstruit, manifeste actualisé. Build : zéro erreur ; avertissement NU1900 de consultation NuGet. Exécution ARM64/x86 non vérifiée sur l'hôte x64.
+
+## Cache natif Z80 à 32 Mio
+
+Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Constants/Z80.Compilation.Constants.cs`. Capacité portée à 32 Mio à la demande de l'utilisateur ; nouveau passage Debug dynarec blocs 32 à comparer aux 409,131 FPS obtenus avec 16 Mio.
+
+Code remplacé :
+~~~csharp
+    internal const int ArenaBytes = 16 * 1024 * 1024;
+~~~
+
+Nouveau code :
+~~~csharp
+    internal const int ArenaBytes = 32 * 1024 * 1024;
+~~~

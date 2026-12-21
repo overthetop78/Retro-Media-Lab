@@ -16,8 +16,6 @@ public partial class Cpu6502
         private long _diagnosticNativeInstructions, _diagnosticOpcodeMismatches;
         private bool _diagnosticInstructionInProgress;
 #endif
-        private readonly HashSet<ushort> _instructionBlockStarts = [];
-        private readonly HashSet<ushort> _directInstructionCoverage = [];
 
         private readonly record struct CapturedInstruction(
             ushort Address, byte Opcode, uint Descriptor, ushort Next, bool EndsBlock,
@@ -30,11 +28,13 @@ public partial class Cpu6502
                 return CompilePhase(key);
             CompilationOpcode[] compilation = ReferenceEquals(_metadata, PortableDecode.Cmos)
                 ? PortableDecode.CmosCompilation : PortableDecode.NmosCompilation;
-            var instructions = new List<CapturedInstruction>(Cpu6502CompilationConstants.MaximumBlockInstructions);
+            int limit = Math.Max(1, _cpu._nativeBlockInstructionLimit);
+            var instructions = new List<CapturedInstruction>(limit);
             ushort address = checked((ushort)key.Pc);
-            while (instructions.Count < Cpu6502CompilationConstants.MaximumBlockInstructions && _cpu.bus.TryReadCode(address, out byte opcode))
+            while (instructions.Count < limit && _cpu.bus.TryReadCode(address, out byte opcode))
             {
-                if (instructions.Count != 0 && _instructionBlockStarts.Contains(address))
+                if (instructions.Count != 0 && _runtime!.HasEntry(new(address,
+                        key.Mode, key.Variant, key.MemoryView, key.Continuation)))
                     break;
                 uint descriptor = _metadata[opcode];
                 CompilationOpcode definition = compilation[opcode];
@@ -47,7 +47,6 @@ public partial class Cpu6502
             }
             if (instructions.Count == 0)
                 return CompilePhase(key);
-            _instructionBlockStarts.Add(checked((ushort)key.Pc));
             byte[] snapshot = new byte[instructions.Count * Cpu6502CompilationConstants.CapturedInstructionBytes];
             int offset = 0;
             foreach (var instruction in instructions)
@@ -74,9 +73,6 @@ public partial class Cpu6502
             }
             var emitter = new PhaseEmitter(key, instructions.ToArray(), _cpu._samplesReset);
             Dynarec.IrRegion block = directReads ? emitter.CompileDirectReads(snapshot) : emitter.Compile(snapshot);
-            if (directReads)
-                for (int i = 0; i < emitter.EmittedInstructions; i++)
-                    _directInstructionCoverage.Add(instructions[i].Address);
 #if RML_DYNAREC_DIAGNOSTICS
             _diagnosticCapturedBlocks++;
             _diagnosticCapturedInstructions += emitter.EmittedInstructions;

@@ -1,4 +1,5 @@
 using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
+using Cpu6502CompilationConstants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502CompilationConstants;
 
 namespace RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 
@@ -9,6 +10,21 @@ public partial class Cpu6502 : IDisposable
     private bool _portableDisposed;
     private long _portableClockTarget;
     private Func<bool>? _portableClockPending;
+    private int _nativeBlockInstructionLimit = Cpu6502CompilationConstants.DefaultBlockInstructions;
+
+    /// <summary>Maximum instructions per native region; zero uses the single-instruction path.</summary>
+    public int NativeBlockInstructionLimit
+    {
+        get => _nativeBlockInstructionLimit;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            ObjectDisposedException.ThrowIf(_portableDisposed, this);
+            if (value == _nativeBlockInstructionLimit) return;
+            ReleaseExecutionResources();
+            _nativeBlockInstructionLimit = value;
+        }
+    }
 
     public bool UseDynarec
     {

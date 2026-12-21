@@ -63,7 +63,7 @@ internal static class Z80InstructionCompilationConstants
     internal const int WriteDataHelper = ReadDataHelper + 1;
     internal const int ReadCodeHelper = WriteDataHelper + 1;
     internal const ulong CodeSpace = CodeReadSpace + 1;
-    internal const int ArenaBytes = 16 * 1024 * 1024;
+    internal const int ArenaBytes = 32 * 1024 * 1024;
     internal const ulong ContinuationBudget = 1;
     internal const uint BoundaryReady = 0;
     internal const uint BoundaryConsumed = 1;
