@@ -204,6 +204,14 @@ internal static unsafe partial class Dynarec
             return result;
         }
 
+        internal bool HasEntry(TranslationLocation location)
+        {
+            EnsureOwner();
+            _invalidationInbox.Drain();
+            return _domains.TryGetValue(TranslationDomainKey.From(location), out BindingDomain? domain)
+                && domain.TryGet(location.Pc, out _);
+        }
+
         private BindingDomain Domain(TranslationLocation location)
         {
             TranslationDomainKey key = TranslationDomainKey.From(location);

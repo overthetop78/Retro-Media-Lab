@@ -81,6 +81,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                     case 0xcb:
                         IndexedAddress(index);
                         Store(Z80InstructionCompilationConstants.Word.Continuation, Const((uint)Z80InstructionCompilationConstants.Stage.IndexedBits));
+                        if (_instructionBlock) _captureIndexedBits = true;
                         return false;
                     case 0xdd: Acquire(Z80InstructionCompilationConstants.Page.Ix, false); return false;
                     case 0xe1: Pop(index); break;

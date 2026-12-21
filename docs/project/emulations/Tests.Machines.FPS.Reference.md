@@ -262,6 +262,11 @@ Scénario : **Space Harrier (Europe)**, Master System I Z80, VDP 8 bits, PAL et 
 | Référence | 36107b1f9 + worktree | 184.061 | 31.167 | 3599.404 | 231.565 | 3644.591 | 229.752 |
 | MAJ 2 | 973acc91b | 354.106 | 31.152 | 3865.884 | 213.988 | 4006.319 | 187.378 |
 | MultiThread | 8c0115b814 | 429.441 | 53.689 | 4349.786 | 264.490 | 4163.117 | 264.162 |
+| Blocs 16 | 86f629501d + worktree | 435.714 | 11.497 | — | — | — | — |
+| Sans blocs | 86f629501d + worktree | — | 310.397 | — | — | — | — |
+| Blocs 1 | 86f629501d + worktree | — | 289.463 | — | — | — | — |
+| Blocs 4 | 86f629501d + worktree | — | 101.698 | — | — | — | — |
+| Blocs 8 | 86f629501d + worktree | — | 21.352 | — | — | — | — |
 
 ### MasterSystemII
 

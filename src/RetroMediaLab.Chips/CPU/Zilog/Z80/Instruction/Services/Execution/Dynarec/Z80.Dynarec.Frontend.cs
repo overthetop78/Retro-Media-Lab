@@ -72,11 +72,14 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             _buildAddresses.Clear();
         }
         private Dynarec.TranslationLocation StateLocation()
-            => new(_cpu.PortableWords[(int)Z80InstructionCompilationConstants.Word.Pc], _cpu.PortableMode, 0, 0);
+            => new(_cpu.PortableWords[(int)Z80InstructionCompilationConstants.Word.Pc], _cpu.PortableMode, _cpu.PortableVariant, 0);
         public Dynarec.IrRegion Translate(Dynarec.TranslationLocation location, Dynarec.GuestMemory memory)
         {
             EnsureOwner();
-            if (location != StateLocation()) throw new InvalidOperationException(Z80InstructionCompilationConstants.StateError);
+            Dynarec.TranslationLocation actual = StateLocation();
+            if (location != actual)
+                throw new InvalidOperationException(
+                    $"{Z80InstructionCompilationConstants.StateError} Requested={location.Pc:X}/{location.Mode:X}/{location.Variant:X}/{location.MemoryView:X}/{location.Continuation:X}; State={actual.Pc:X}/{actual.Mode:X}/{actual.Variant:X}/{actual.MemoryView:X}/{actual.Continuation:X}");
             long started = _profiling ? Stopwatch.GetTimestamp() : 0;
             try
             {
@@ -172,6 +175,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             _cpu._portableDisposePending = true;
             // Finish the current instruction and stop at its next boundary.
             _cpu._portableTarget = _cpu.Cycles;
+            _cpu.PortableWords[(int)Z80InstructionCompilationConstants.Word.Target] = _cpu._portableTarget;
         }
         public void Dispose()
         {

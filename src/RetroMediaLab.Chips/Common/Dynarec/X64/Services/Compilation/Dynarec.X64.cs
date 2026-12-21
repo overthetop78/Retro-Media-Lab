@@ -1345,10 +1345,8 @@ internal static partial class Dynarec
         if (layout.Target.Architecture != HostArchitecture.X64 ||
             HostTarget.Current.Architecture != HostArchitecture.X64 || entryFrame.Layout != layout.Key)
             throw Errors.Create(ErrorCode.Layout);
-        IrRegion region = RegionOptimizer.Optimize(source, services);
+        IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
         services.Verify(region, layout.Abi);
-        var flow = new ControlFlow(region);
-        flow.VerifyValues(region);
         var budget = new RegionBudgetPlan(region);
         var allocation = new RegisterAllocation(region, flow,
             AbiRegisters.X64Values, AbiRegisters.X64Vectors,
@@ -1364,10 +1362,12 @@ internal static partial class Dynarec
             control, preservation, budget, Materialize);
         var memory = new X64MemoryEmitter(region, layout, values, floating, guestMemory, calls.EmitMemory);
         // Emit the declared entry first without adding a dispatch jump.
+        var entryOffsets = new int[region.Blocks.Length];
         for (int ordinal = 0; ordinal < region.Blocks.Length; ordinal++)
         {
             int id = ordinal == 0 ? region.Entry : ordinal <= region.Entry ? ordinal - 1 : ordinal;
             IrBlock block = region.Blocks[id];
+            entryOffsets[id] = assembler.Code.Position;
             control.BeginBlock(id);
             for (int i = 0; i < block.Instructions.Length; i++)
             {
@@ -1385,7 +1385,9 @@ internal static partial class Dynarec
         FrameAction[] frame = entryFrame.Frame.ToArray();
         for (int i = 0; i < frame.Length; i++) frame[i] = frame[i] with { CodeOffset = 0 };
         var image = new NativeImage(layout, assembler.Code.Position, 0, Limits.NoIndex,
-            entryFrame.StackBytes, frame, address => assembler.Code.Finish(address));
+            entryFrame.StackBytes, frame, address => assembler.Code.Finish(address),
+            entries: region.Entries.ToArray().Select(entry =>
+                new NativeEntry(entry.Location, entryOffsets[entry.Block])).ToArray());
         return new(region, image, calls.SpillBytes);
 
         void Materialize(StateBinding binding)

@@ -163,7 +163,7 @@ internal static partial class Dynarec
                 calls[i] = new(site.Service, arguments, site.FaultExitMap, site.SuccessExitMap);
             }
             return new(source.Identity, source.Location, source.StateBytes, source.Entry,
-                blocks, source.Types, source.Fields, source.Accesses, exits, source.Dependencies, calls);
+                blocks, source.Types, source.Fields, source.Accesses, exits, source.Dependencies, calls, source.Entries);
 
             Value Resolve(Value value)
             {
@@ -185,9 +185,9 @@ internal static partial class Dynarec
                 or IrOp.ZeroExtend or IrOp.SignExtend or IrOp.Truncate
                 or IrOp.VectorAnd or IrOp.VectorOr or IrOp.VectorXor;
 
-        internal static IrRegion Optimize(IrRegion source, ServiceSet? services = null)
+        internal static IrRegion Optimize(IrRegion source, ServiceSet? services, out ControlFlow flow)
         {
-            var flow = new ControlFlow(source);
+            flow = new ControlFlow(source);
             flow.VerifyValues(source);
             source = ForwardLocals(source, services);
             var facts = new Fact[source.Types.Length];
@@ -219,6 +219,7 @@ internal static partial class Dynarec
                 }
             } while (changed);
 
+            bool controlChanged = false;
             var blocks = new IrBlock[source.Blocks.Length];
             for (int b = 0; b < blocks.Length; b++)
             {
@@ -234,12 +235,79 @@ internal static partial class Dynarec
                 foreach (IrInstruction instruction in block.Instructions)
                     instructions.Add(!instruction.Result.IsNone && facts[instruction.Result.Id].Known
                         ? Constant(instruction.Result, facts[instruction.Result.Id]) : instruction);
-                blocks[b] = new(block.Id, phis.ToArray(), instructions.ToArray(), block.Terminal);
+                Terminal terminal = block.Terminal;
+                if (terminal.Kind == TerminalKind.Branch && facts[terminal.Condition.Id].Known)
+                {
+                    int target = facts[terminal.Condition.Id].Low != 0 ? terminal.Taken : terminal.NotTaken;
+                    terminal = new(TerminalKind.Jump, target, Limits.NoIndex, Value.None,
+                        ExitReason.None, Limits.NoIndex);
+                    controlChanged = true;
+                }
+                blocks[b] = new(block.Id, phis.ToArray(), instructions.ToArray(), terminal);
             }
-            var folded = Rebuild(source, blocks);
+            IrRegion folded = Rebuild(source, blocks);
+            if (controlChanged) folded = RemoveUnreachableBlocks(folded);
             IrRegion resultRegion = RemoveDeadValues(folded);
-            new ControlFlow(resultRegion).VerifyValues(resultRegion);
+            if (controlChanged) flow = new ControlFlow(resultRegion);
+            flow.VerifyValues(resultRegion);
             return resultRegion;
+        }
+
+        private static IrRegion RemoveUnreachableBlocks(IrRegion region)
+        {
+            int count = region.Blocks.Length;
+            var reachable = new bool[count];
+            var pending = new Stack<int>();
+            pending.Push(region.Entry);
+            foreach (RegionEntry entry in region.Entries) pending.Push(entry.Block);
+            while (pending.TryPop(out int id))
+            {
+                if (reachable[id]) continue;
+                reachable[id] = true;
+                Terminal end = region.Blocks[id].Terminal;
+                if (end.Kind != TerminalKind.Exit) pending.Push(end.Taken);
+                if (end.Kind == TerminalKind.Branch) pending.Push(end.NotTaken);
+            }
+
+            var ids = new int[count];
+            Array.Fill(ids, Limits.NoIndex);
+            int remaining = 0;
+            for (int id = 0; id < count; id++)
+                if (reachable[id]) ids[id] = remaining++;
+
+            var blocks = new IrBlock[remaining];
+            for (int id = 0; id < count; id++)
+            {
+                if (!reachable[id]) continue;
+                IrBlock source = region.Blocks[id];
+                var phis = new List<Phi>();
+                foreach (Phi phi in source.Phis)
+                {
+                    var inputs = new List<PhiInput>();
+                    foreach (PhiInput input in phi.Inputs)
+                    {
+                        if (!reachable[input.Predecessor]) continue;
+                        Terminal predecessor = region.Blocks[input.Predecessor].Terminal;
+                        bool connects = predecessor.Kind != TerminalKind.Exit &&
+                            predecessor.Taken == id ||
+                            predecessor.Kind == TerminalKind.Branch && predecessor.NotTaken == id;
+                        if (connects) inputs.Add(new(ids[input.Predecessor], input.Value));
+                    }
+                    if (inputs.Count == 0) throw Errors.Create(ErrorCode.Graph);
+                    phis.Add(new(phi.Result, inputs.ToArray()));
+                }
+                Terminal end = source.Terminal;
+                if (end.Kind == TerminalKind.Jump)
+                    end = end with { Taken = ids[end.Taken] };
+                else if (end.Kind == TerminalKind.Branch)
+                    end = end with { Taken = ids[end.Taken], NotTaken = ids[end.NotTaken] };
+                int destination = ids[id];
+                blocks[destination] = new(destination, phis.ToArray(), source.Instructions, end);
+            }
+            return new(region.Identity, region.Location, region.StateBytes, ids[region.Entry],
+                blocks, region.Types, region.Fields, region.Accesses, region.Exits,
+                region.Dependencies, region.Calls,
+                region.Entries.ToArray().Select(entry => entry with { Block = ids[entry.Block] }).ToArray());
         }
 
         private static IrInstruction Constant(Value result, Fact fact)
@@ -430,6 +498,6 @@ internal static partial class Dynarec
         private static IrRegion Rebuild(IrRegion source, IrBlock[] blocks)
             => new(source.Identity, source.Location, source.StateBytes, source.Entry,
                 blocks, source.Types, source.Fields, source.Accesses, source.Exits,
-                source.Dependencies, source.Calls);
+                source.Dependencies, source.Calls, source.Entries);
     }
 }

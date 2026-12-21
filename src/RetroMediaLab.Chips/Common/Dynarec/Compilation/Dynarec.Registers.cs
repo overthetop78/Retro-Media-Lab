@@ -31,6 +31,12 @@ internal static partial class Dynarec
             var incoming = Sets(count);
             var outgoing = Sets(count);
             var interference = Sets(values);
+            var constants = new bool[values];
+            foreach (IrBlock block in region.Blocks)
+                foreach (IrInstruction instruction in block.Instructions)
+                    if (instruction.Op == IrOp.Constant)
+                        constants[instruction.Result.Id] = true;
+            // SSA conflicts are added at instruction and phi definitions below.
 
             // Phi operands are read on their incoming edge, not in the successor.
             bool changed;
@@ -78,7 +84,7 @@ internal static partial class Dynarec
             {
                 var live = new HashSet<int>(outgoing[b]);
                 TerminalUses(region, region.Blocks[b].Terminal, live);
-                Clique(live);
+                // Each definition conflicts with the values live after it.
                 ReadOnlySpan<IrInstruction> instructions = region.Blocks[b].Instructions;
                 for (int i = instructions.Length - 1; i >= 0; i--)
                 {
@@ -88,7 +94,8 @@ internal static partial class Dynarec
                     {
                         var preserved = new List<Value>();
                         foreach (int value in live)
-                            if (instruction.Result.IsNone || value != instruction.Result.Id)
+                            if (!constants[value] &&
+                                (instruction.Result.IsNone || value != instruction.Result.Id))
                                 preserved.Add(new(value, region.Types[value]));
                         _callLive.Add((b, i), preserved.ToArray());
                     }
@@ -102,7 +109,7 @@ internal static partial class Dynarec
                     Add(instruction.B, live);
                     Add(instruction.C, live);
                     InstructionExitUses(region, instruction, live);
-                    Clique(live);
+                    // Each definition conflicts with the values live after it.
                 }
                 foreach (Phi phi in region.Blocks[b].Phis)
                     foreach (int other in live) Conflict(phi.Result.Id, other);
@@ -164,15 +171,11 @@ internal static partial class Dynarec
             UsedGeneral = usedGeneral;
             UsedVector = usedVector;
 
-            void Clique(HashSet<int> live)
-            {
-                foreach (int a in live)
-                    foreach (int b in live)
-                        if (a < b) Conflict(a, b);
-            }
+            // Liveness includes all exit-map uses; phi results are defined together at block entry.
             void Conflict(int a, int b)
             {
-                if (a == b || IsVector(region.Types[a]) != IsVector(region.Types[b])) return;
+                if (a == b || constants[a] || constants[b] ||
+                    IsVector(region.Types[a]) != IsVector(region.Types[b])) return;
                 interference[a].Add(b);
                 interference[b].Add(a);
             }

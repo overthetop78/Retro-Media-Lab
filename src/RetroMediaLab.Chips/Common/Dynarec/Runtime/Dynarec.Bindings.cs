@@ -19,6 +19,7 @@ internal static partial class Dynarec
             CodeDependency[] dependencies, SourcePage[] pages, ulong pc, long sequence)
         {
             internal readonly SharedCodeCache.CodeLease Code = code;
+            internal readonly List<ulong> Entries = [];
             internal readonly CodeDependency[] Dependencies = dependencies;
             internal readonly SourcePage[] Pages = pages;
             internal readonly long Sequence = sequence;
@@ -30,6 +31,7 @@ internal static partial class Dynarec
         private readonly Func<CodeDependency, bool> _validate;
         private readonly NativeAddressTable _table;
         private readonly Dictionary<ulong, Binding> _bindings = [];
+        private readonly Dictionary<ulong, (Binding Owner, nint Address)> _entries = [];
         private readonly LinkedList<ulong> _retirementOrder = new();
         private static long _nextInstallSequence;
         internal long OldestSequence
@@ -63,9 +65,9 @@ internal static partial class Dynarec
         internal bool TryGet(ulong pc, out nint entry)
         {
             EnsureOwner();
-            if (_bindings.TryGetValue(pc, out Binding? binding))
+            if (_entries.TryGetValue(pc, out var binding))
             {
-                entry = binding.Code.Code.Address;
+                entry = binding.Address;
                 return true;
             }
             entry = 0;
@@ -98,9 +100,16 @@ internal static partial class Dynarec
             var binding = new Binding(code, dependencies.ToArray(), keys, location.Pc,
                 System.Threading.Interlocked.Increment(ref _nextInstallSequence));
             _ = _table.SlotAddress(location.Pc);
+            foreach (NativeEntry entry in code.Code.Entries)
+            {
+                if (TranslationDomainKey.From(entry.Location) != Key || entry.Location.Pc == location.Pc)
+                    throw Errors.Create(ErrorCode.Code);
+                _ = _table.SlotAddress(entry.Location.Pc);
+            }
             _bindings.EnsureCapacity(checked(_bindings.Count + 1));
+            _entries.EnsureCapacity(checked(_entries.Count + code.Code.Entries.Length + 1));
             _sources.EnsureCapacity(checked(_sources.Count + keys.Length));
-            Remove(location.Pc);
+            if (_entries.TryGetValue(location.Pc, out var previous)) Remove(previous.Owner.Retirement.Value);
             try
             {
                 foreach (SourcePage page in keys)
@@ -114,15 +123,32 @@ internal static partial class Dynarec
                 }
                 _bindings.Add(location.Pc, binding);
                 _retirementOrder.AddLast(binding.Retirement);
-                _table.Publish(location.Pc, code.Code.Address);
+                PublishEntry(location.Pc, code.Code.Address);
+                foreach (NativeEntry entry in code.Code.Entries)
+                    if (!_entries.ContainsKey(entry.Location.Pc))
+                        PublishEntry(entry.Location.Pc, checked(code.Code.Address + entry.Offset));
                 SpillBytes = Math.Max(SpillBytes, code.Code.SpillBytes);
+
+                void PublishEntry(ulong pc, nint address)
+                {
+                    binding.Entries.Add(pc);
+                    _entries.Add(pc, (binding, address));
+                    _table.Publish(pc, address);
+                }
             }
             catch
             {
                 _bindings.Remove(location.Pc);
                 if (binding.Retirement.List is not null) _retirementOrder.Remove(binding.Retirement);
                 RemoveIndex(location.Pc, keys);
-                _table.Revoke(location.Pc);
+                foreach (ulong pc in binding.Entries)
+                {
+                    if (_entries.TryGetValue(pc, out var entry) && ReferenceEquals(entry.Owner, binding))
+                    {
+                        _entries.Remove(pc);
+                        _table.Revoke(pc);
+                    }
+                }
                 throw;
             }
         }
@@ -179,12 +205,16 @@ internal static partial class Dynarec
         {
             if (!_bindings.Remove(pc, out Binding? binding)) return;
             _retirementOrder.Remove(binding.Retirement);
-            try { _table.Revoke(pc); }
-            finally
+            Exception? first = null;
+            foreach (ulong address in binding.Entries)
             {
-                RemoveIndex(pc, binding.Pages);
-                binding.Code.Dispose();
+                _entries.Remove(address);
+                try { _table.Revoke(address); }
+                catch (Exception error) { first ??= error; }
             }
+            try { RemoveIndex(pc, binding.Pages); }
+            finally { binding.Code.Dispose(); }
+            if (first is not null) throw Errors.Wrap(first);
         }
         private void RemoveIndex(ulong pc, ReadOnlySpan<SourcePage> pages)
         {

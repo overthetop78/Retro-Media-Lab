@@ -1,3586 +1,3030 @@
-# Dynarec — exécution par blocs d’instructions
+# Z80 - execution par blocs d instructions
 
-## Origine et portée
+## Portee
 
-Comparaison fournie par ChatGPT entre `ae54dc7f9c766a0b281bd242e5dd5e68a479b81e` et `90ca63a4e5b2810a94221602e6aea8b5eee8d376`. Les constats et les remplacements ci-dessous proviennent de cet audit ; leur transcription ne constitue pas une nouvelle vérification indépendante ni une mesure de leur coût respectif. Les deux révisions délimitent la comparaison, sans présumer que le worktree actuel leur est identique.
+Lot commence apres le commit 86f629501d. Seul le frontend Z80 Instruction utilise par la Master System est concerne. Common/Dynarec et les boards ne changent pas. Les corrections precedentes sont conservees dans ce commit Git.
 
-Les propositions de code Z80 sont conservées intégralement pour examen. Elles réduisent certains transferts d’état ; elles ne rétablissent pas, à elles seules, l’ensemble de l’exécution par blocs décrite ensuite.
+Le modele de reference est Z80X64Block.Compile au commit ae54dc7f9c : jusqu a 16 instructions, verification du PC, des opcodes, des interruptions et de la cible de cycles entre les instructions, puis chainage natif.
 
-## Différences signalées par ChatGPT
+## Plan
 
-| Partie | Ancien code | Code actuel |
-|---|---|---|
-| **Z80** | Jusqu’à 16 instructions par bloc, cycles calculés en natif, chaînage natif | Acquisition et exécution séparées, helpers de cycles et de fin avec recopie d’état |
-| **M68000** | Jusqu’à 64 instructions par bloc, liens entre blocs | Un corps d’instruction par `Runtime.Run`, terminé par `Stop` |
-| **SH‑4 flottant** | Chemin natif avec gardes et repli pour les cas exceptionnels | Repli protégé systématique pour les opérations `HasFpscrEffects`, sauf les comparaisons |
-| **Optimiseur Common** | Les anciens émetteurs conservaient leurs registres selon leurs besoins | `ForwardLocals` oublie toutes les valeurs d’état après chaque service ou accès mémoire, sans exploiter les effets précis |
+- [x] Configurer les blocs du Z80.
+  - [x] Modifier Constants/Z80.Compilation.Constants.cs, Services/Execution/Dynarec/Z80.Dynarec.Control.cs et Z80.Dynarec.State.cs : plafond initial 16, reglage public du plafond, cible native et ratio inclus dans la cle.
+- [x] Compiler et executer plusieurs instructions dans une region.
+  - [x] Modifier Z80.Compilation.Builder.cs, Compiler.cs, Base.cs, Indexed.cs et Z80.Dynarec.Frontend.cs ; creer Z80.Compilation.Instructions.cs : acquisition et corps regroupes, cycles natifs, conditions dans la region, verifications des opcodes et frontieres.
+- [x] Completer le bilan.
+  - [x] Ecrire ici les modifications effectives, les limites et les validations restantes.
 
-**1. Le Z80 paie son infrastructure même pour un `NOP`.**
+Les anciens et nouveaux codes sont ajoutes avant chaque modification des sources. Les mesures de taille de bloc et les tests seront lances sur instruction de l utilisateur.
 
-Dans [l’ancien `Z80X64Block`](https://github.com/overthetop78/Retro-Media-Lab/blob/ae54dc7f9c766a0b281bd242e5dd5e68a479b81e/src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Compilation/Z80X64Block.cs#L28), la boucle compile jusqu’à 16 instructions, ajoute directement les cycles et saute vers le bloc suivant.
+## Cible de cycles accessible au code natif
 
-Dans [le compilateur actuel](https://github.com/overthetop78/Retro-Media-Lab/blob/90ca63a4e5b2810a94221602e6aea8b5eee8d376/src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Compiler.cs#L40), un `NOP` ordinaire traverse :
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Constants/Z80.Compilation.Constants.cs
 
-- `Boundary` : callback `Before`, import et export ;
-- `Execute` : callback `Charge`, import et export ;
-- fin : callback `Finish`, import et export.
+### Code remplace
+~~~csharp
+WindowReady, MemoryValue, Count
+~~~
 
-**Trois callbacks et six copies d’état pour une instruction qui ne fait rien.** L’alternance `Boundary → Execute → Boundary` change réellement de domaine : la correction récente des faux changements de domaine ne supprime donc pas ces retours.
+### Nouveau code
+~~~csharp
+WindowReady, MemoryValue, Target, Count
+~~~
 
-Deux de ces synchronisations sont directement inutiles : `USE_CYCLES` ne fait qu’une addition, et `AbandonPortable` ne fait que remettre la continuation à `Boundary`.
+## Plafond initial et identite du ratio
 
-Dans `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.Services.cs`, remplacer entièrement l’implémentation de `Charge` :
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Constants/Z80.Compilation.Constants.cs
 
-```csharp
-        void IZ80InstructionNativeServices.Charge(
-            Dynarec.NativeContext* context,
-            uint table,
-            uint opcode,
-            uint enabled)
+### Code remplace
+~~~csharp
+    internal const int MaximumBindings = 16384;
+~~~
+
+### Nouveau code
+~~~csharp
+    internal const int MaximumBindings = 16384;
+    internal const int DefaultBlockInstructions = 16;
+    internal const int CycleRatioShift = 5;
+    internal const int CycleShiftMask = 31;
+~~~
+
+## Revision du compilateur par blocs
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Constants/Z80.Compilation.Constants.cs
+
+### Code remplace
+~~~csharp
+FrontendRevision = 3;
+~~~
+
+### Nouveau code
+~~~csharp
+FrontendRevision = 4;
+~~~
+
+## Revision de l etat natif
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Constants/Z80.Compilation.Constants.cs
+
+### Code remplace
+~~~csharp
+StateRevision = 2;
+~~~
+
+### Nouveau code
+~~~csharp
+StateRevision = 3;
+~~~
+
+## Reglage du plafond par l API du Z80
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.Control.cs
+
+### Code remplace
+~~~csharp
+    private bool _portableDisposePending;
+~~~
+
+### Nouveau code
+~~~csharp
+    private bool _portableDisposePending;
+    private int _nativeBlockInstructionLimit = Z80InstructionCompilationConstants.DefaultBlockInstructions;
+
+    /// <summary>Maximum guest instructions compiled into one native region.</summary>
+    public int NativeBlockInstructionLimit
+    {
+        get => _nativeBlockInstructionLimit;
+        set
         {
-            uint[] words = _cpu.PortableWords;
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            ObjectDisposedException.ThrowIf(_portableDisposed || _portableDisposePending, this);
+            if (value == _nativeBlockInstructionLimit) return;
+            ReleaseExecutionResources();
+            _nativeBlockInstructionLimit = value;
+        }
+    }
+~~~
 
-            try
+## Identite des couts compiles
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.State.cs
+
+### Code remplace
+~~~csharp
+    private ulong PortableMode
+~~~
+
+### Nouveau code
+~~~csharp
+    private ulong PortableVariant => (_cycleRatio << Z80InstructionCompilationConstants.CycleRatioShift)
+        | checked((uint)_cycleShift);
+
+    private ulong PortableMode
+~~~
+
+## Publication de la cible et de la configuration
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.State.cs
+
+### Code remplace
+~~~csharp
+        words[offset] = words[offset + 1] = 0;
+        return new(unchecked((uint)PCD), mode, 0, 0);
+~~~
+
+### Nouveau code
+~~~csharp
+        ulong variant = PortableVariant;
+        words[offset] = (uint)variant;
+        words[offset + 1] = (uint)(variant >> Z80InstructionCompilationConstants.StateBits);
+        words[(int)Z80InstructionCompilationConstants.Word.Target] = _portableTarget;
+        return new(unchecked((uint)PCD), mode, variant, 0);
+~~~
+
+## Selection des opcodes captures
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+            private byte Opcode => (byte)(_key.Mode >> Z80InstructionCompilationConstants.OpcodeKeyShift);
+            private Z80InstructionCompilationConstants.Page Page => (Z80InstructionCompilationConstants.Page)(byte)(_key.Mode >> Z80InstructionCompilationConstants.PageKeyShift);
+
+            internal InstructionEmitter(Dynarec.TranslationLocation key)
+~~~
+
+### Nouveau code
+~~~csharp
+            private byte Opcode => _instructionBlock ? _capturedOpcode
+                : (byte)(_key.Mode >> Z80InstructionCompilationConstants.OpcodeKeyShift);
+            private Z80InstructionCompilationConstants.Page Page => _instructionBlock ? _capturedPage
+                : (Z80InstructionCompilationConstants.Page)(byte)(_key.Mode >> Z80InstructionCompilationConstants.PageKeyShift);
+
+            internal InstructionEmitter(Dynarec.TranslationLocation key, CpuZ80<TBus> cpu)
+~~~
+
+## Contexte utilise uniquement pendant la traduction
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+                _key = key;
+~~~
+
+### Nouveau code
+~~~csharp
+                _key = key;
+                _translationCpu = cpu;
+~~~
+
+## Progression de la capture pour les arguments
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+                Dynarec.Value address = Load(Z80InstructionCompilationConstants.Word.Pc);
+~~~
+
+### Nouveau code
+~~~csharp
+                if (_instructionBlock) _captureAddress = (_captureAddress + 1) & Z80InstructionCompilationConstants.WordMask;
+                Dynarec.Value address = Load(Z80InstructionCompilationConstants.Word.Pc);
+~~~
+
+## Progression de deux octets pour les arguments mots
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+                PairWord(Z80InstructionCompilationConstants.Word.Pc, Add(PairWord(Z80InstructionCompilationConstants.Word.Pc), Const(sizeof(ushort))));
+~~~
+
+### Nouveau code
+~~~csharp
+                if (_instructionBlock) _captureAddress = (_captureAddress + sizeof(ushort)) & Z80InstructionCompilationConstants.WordMask;
+                PairWord(Z80InstructionCompilationConstants.Word.Pc, Add(PairWord(Z80InstructionCompilationConstants.Word.Pc), Const(sizeof(ushort))));
+~~~
+
+## Cycles connus a la compilation sans callback Charge
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+            private void Charge(int table, int opcode, Dynarec.Value? enabled = null)
+                => Call(Z80InstructionCompilationConstants.ChargeHelper, [Const(checked((uint)table)), Const(checked((uint)opcode)), enabled ?? Const(1)]);
+~~~
+
+### Nouveau code
+~~~csharp
+            private void Charge(int table, int opcode, Dynarec.Value? enabled = null)
             {
-                if (enabled != 0)
+                int[] clocks = table switch
                 {
-                    int[] clocks = checked((int)table) switch
-                    {
-                        0 => _cpu.cc_op,
-                        1 => _cpu.cc_cb,
-                        2 => _cpu.cc_ed,
-                        3 => _cpu.cc_xy,
-                        4 => _cpu.cc_xycb,
-                        Z80InstructionCompilationConstants.ExtraTable
-                            => _cpu.cc_ex,
-                        _ => throw new InvalidOperationException(
-                            Z80InstructionCompilationConstants.StateError)
-                    };
+                    0 => _translationCpu.cc_op,
+                    1 => _translationCpu.cc_cb,
+                    2 => _translationCpu.cc_ed,
+                    3 => _translationCpu.cc_xy,
+                    4 => _translationCpu.cc_xycb,
+                    Z80InstructionCompilationConstants.ExtraTable => _translationCpu.cc_ex,
+                    _ => throw new InvalidOperationException(Z80InstructionCompilationConstants.StateError)
+                };
+                ulong ratio = _key.Variant >> Z80InstructionCompilationConstants.CycleRatioShift;
+                int shift = (int)(_key.Variant & Z80InstructionCompilationConstants.CycleShiftMask);
+                uint cost = unchecked((uint)((uint)clocks[opcode] * ratio >> shift));
+                if (cost == 0) return;
+                Dynarec.Value increment = enabled is { } condition
+                    ? Choose(NonZero(condition), Const(cost), Const(0)) : Const(cost);
+                Store(Z80InstructionCompilationConstants.Word.Cycles,
+                    Add(Load(Z80InstructionCompilationConstants.Word.Cycles), increment));
+            }
+~~~
 
-                    uint cost = unchecked((uint)(
-                        (uint)clocks[checked((int)opcode)] *
-                        _cpu._cycleRatio >>
-                        _cpu._cycleShift));
+## Lecture de l opcode de reference sans effet de bus
 
-                    int slot =
-                        (int)Z80InstructionCompilationConstants.Word.Cycles;
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
 
-                    words[slot] = unchecked(words[slot] + cost);
+### Code remplace
+~~~csharp
+                if (refresh) Refresh();
+                Dynarec.Value opcode = opcodeFetch ? FetchOpcode() : Argument();
+~~~
+
+### Nouveau code
+~~~csharp
+                byte expected = 0;
+                bool captured = _instructionBlock && TryCaptureOpcode(out expected);
+                if (refresh) Refresh();
+                Dynarec.Value opcode = opcodeFetch ? FetchOpcode() : Argument();
+~~~
+
+## Verification des opcodes et reprise de l opcode reel
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+                Store(Z80InstructionCompilationConstants.Word.Continuation, Const((uint)Z80InstructionCompilationConstants.Stage.Execute));
+            }
+            private int Destination()
+~~~
+
+### Nouveau code
+~~~csharp
+                Store(Z80InstructionCompilationConstants.Word.Continuation, Const((uint)Z80InstructionCompilationConstants.Stage.Execute));
+                if (_instructionBlock)
+                {
+                    _capturedOpcode = expected;
+                    _capturedPage = page;
+                    _captureAvailable = captured;
+                    _captureIndexedBits = false;
+                    if (captured)
+                        Guard(NotBool(Equal(opcode, Const(expected))), Destination(), Dynarec.ExitReason.None);
                 }
             }
-            finally
-            {
-                ulong mode = _cpu.PortableMode;
+            private int Destination(bool committed = true)
+~~~
 
-                int offset =
-                    Z80InstructionCompilationConstants.ModeOffset /
-                    sizeof(uint);
+## Domaine de destination avec configuration des cycles
 
-                words[offset] = (uint)mode;
-                words[offset + 1] = (uint)(
-                    mode >> Z80InstructionCompilationConstants.StateBits);
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
 
-                offset =
-                    Z80InstructionCompilationConstants.VariantOffset /
-                    sizeof(uint);
-
-                words[offset] = 0;
-                words[offset + 1] = 0;
-
-                context->Location = new(
-                    words[(int)Z80InstructionCompilationConstants.Word.Pc],
-                    mode,
-                    0,
-                    0);
-            }
-        }
-```
-
-Cela conserve le calcul exact de `USE_CYCLES`, avec le ratio courant, sans recopier les registres pour modifier uniquement les cycles.
-
-Dans `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs`, remplacer entièrement `Finish` :
-
-```csharp
-            private void Finish()
-            {
-                Store(
-                    Z80InstructionCompilationConstants.Word.Continuation,
-                    Const((uint)
-                        Z80InstructionCompilationConstants.Stage.Boundary));
-
-                _b.Effect(
-                    Dynarec.IrOp.StoreState,
-                    _b.Constant(
-                        Dynarec.DataType.I64,
-                        (ulong)
-                            Z80InstructionCompilationConstants.Stage.Boundary),
-                    Dynarec.Value.None,
-                    Dynarec.Value.None,
-                    auxiliary: Field(
-                        Z80InstructionCompilationConstants.ModeOffset));
-
-                _exit = Dynarec.ExitReason.None;
-            }
-```
-
-La fin d’instruction devient deux écritures natives au lieu d’un callback avec import/export.
-
-Dans `Z80.Compilation.Constants.cs`, actualiser les révisions correspondantes :
-
-```csharp
-    internal const ulong FrontendRevision = 3;
-    internal const ulong HelperRevision = 4;
-```
-
-**2. Le M68000 a perdu l’exécution par blocs.**
-
-L’ancien [`M68000X64Block.TryCompile`](https://github.com/overthetop78/Retro-Media-Lab/blob/ae54dc7f9c766a0b281bd242e5dd5e68a479b81e/src/RetroMediaLab.Chips/CPU/Motorola/M68000/Execution/Compilation/M68000X64Block.cs#L45) utilisait par défaut **64 instructions** et pouvait chaîner les blocs.
-
-L’actuel [`PortableInstructionEmitter.Compile`](https://github.com/overthetop78/Retro-Media-Lab/blob/90ca63a4e5b2810a94221602e6aea8b5eee8d376/src/RetroMediaLab.Chips/CPU/Motorola/M68000/Execution/Services/Dynarec/M68000.Compilation.Compiler.cs#L32) termine chaque corps par :
-
-```csharp
-            Call(M68000NativeConstants.Helper.Finish);
-            _b.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None,
-                Dynarec.Value.None, Dynarec.Value.None,
-                immediate: M68000NativeConstants.BodyBudget);
-            _b.Exit(Dynarec.ExitReason.Stop, CurrentDestination());
-```
-
-`BodyBudget` vaut **1**, et `ExecuteBody` appelle le runtime pour ce seul corps. Le coût de session, dispatch et sortie est donc payé instruction par instruction. Changer simplement `Stop` en `None` serait incorrect : le frontend et sa gestion des frontières sont actuellement construits autour de ce quantum unique.
-
-**3. Le SH‑4 a perdu une partie de son calcul flottant natif.**
-
-L’ancien `Sh4.XbyakBaseCompiler.GenerateTypedFloating` émettait les opérations SSE, collectait leur statut et conservait un repli pour les cas exceptionnels.
-
-Dans [l’actuel `TryEmitTypedFloating`](https://github.com/overthetop78/Retro-Media-Lab/blob/90ca63a4e5b2810a94221602e6aea8b5eee8d376/src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Floating.Status.cs#L46), toute opération marquée `HasFpscrEffects`, hors comparaisons, appelle `EmitProtectedFloating`. Celui-ci finit dans :
-
-```csharp
-Sh4OpcodeTable.ExecuteProtectedFallback(
-    _driver, _context, first, second);
-```
-
-**Le chemin natif des cas ordinaires n’a pas été porté intégralement.** Le rétablir exige aussi de reprendre la gestion FPSCR de l’ancien émetteur ; retirer seulement ce garde ferait perdre la correction des flags et exceptions.
-
-**4. Le Common amplifie ces coûts.**
-
-Dans [`RegionOptimizer.ForwardLocals`](https://github.com/overthetop78/Retro-Media-Lab/blob/90ca63a4e5b2810a94221602e6aea8b5eee8d376/src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs#L55), tout service, lecture mémoire ou écriture mémoire efface le suivi de toutes les valeurs d’état. Même les accès dont le helper ne modifie aucun registre subissent cette perte d’information.
-
-Les écarts retrouvés ne se réduisent donc pas à un problème de capacité ou de verrou : **le Z80 et le M68000 exécutent des fragments beaucoup plus petits, tandis que le SH‑4 renvoie davantage de calcul flottant vers le traitement géré.** Ce sont des différences établies entre les deux codes.
-
-## Exécuter plusieurs instructions entre deux retours au runtime
-
-Le problème à traiter est la fragmentation de l’exécution native : sessions, dispatch, helpers et copies d’état payés à une fréquence proche de celle des instructions ou de leurs phases. Augmenter une constante de taille ne suffit pas si le code revient toujours au runtime après chaque instruction.
-
-L’orientation discutée est de traduire et d’exécuter plusieurs instructions dans un bloc, de conserver les registres et flags dans le code natif autant que leurs effets le permettent, puis de chaîner les blocs disponibles en natif. Les appels gérés restent aux points qui nécessitent réellement une intervention. Les cas normaux du SH-4 flottant doivent conserver leurs règles FPSCR ; le repli exceptionnel ne peut pas être supprimé sans les reprendre.
-
-Pour le M68000, remplacer seulement `Stop` par `None` ne constitue pas cette adaptation : il faut reprendre ensemble la capture, la traduction, les frontières d’exécution et la gestion du budget actuellement fondées sur un seul corps d’instruction.
-
-Pour Common, la piste signalée est d’exploiter les effets déclarés des services et des accès mémoire afin de ne perdre que les valeurs réellement invalidées. Préserver une valeur que le service peut modifier serait incorrect. Le besoin générique doit être distingué des choix propres aux traducteurs des puces.
-
-## Où définir la longueur des blocs ?
-
-| Niveau | Responsabilité discutée |
-|---|---|
-| Dynarec Common | Mécanismes génériques de compilation, d’exécution et de chaînage ; réception des paramètres fournis par les consommateurs. Aucune taille universelle imposée à toutes les puces. |
-| Puce programmable | Décodage, traduction, frontières liées au jeu d’instructions et plafond par défaut adapté à son frontend. Chaque type de puce peut avoir un plafond différent. |
-| Machine | Contraintes de son bus, budgets et échéances matérielles. Ajustement du plafond fourni à une puce lorsque les résultats et le montage le justifient. |
-| CPU hôte | Choix du backend, instructions natives et allocation des registres. Ses caractéristiques ne déterminent pas seules la longueur des blocs invités. |
-
-Le plafond d’instructions compilées est distinct du budget d’exécution disponible. Les interruptions et événements observables doivent être respectés sans imposer systématiquement un retour en C# à chaque instruction. Les anciennes limites de 16 instructions Z80 et de 64 instructions M68000 sont des références de comparaison, pas des valeurs universelles à recopier.
-
-## Comparaison des plafonds proposée avec l’utilisateur
-
-Comparer **8, 16, 32, 64 et 128 instructions maximum par bloc**, sur une seule puce d’une machine à la fois. La Master System et son Z80 ont été proposés comme premier cas ; le calendrier des essais reste décidé par l’utilisateur.
-
-Conserver le même état initial, le même logiciel, la même scène, les mêmes ROM, la même chauffe, la même durée et les mêmes paramètres hors plafond. Les autres puces gardent leurs réglages. Comparer les résultats au fonctionnement initial, puis confirmer les meilleurs plafonds pour distinguer le bénéfice de la dispersion de charge.
-
-| Observation | Ce qu’elle permet de distinguer |
-|---|---|
-| FPS de la machine | Bénéfice global ou régression du plafond essayé. |
-| Longueurs réellement exécutées : moyenne et répartition, notamment les blocs longs | Utilisation effective du plafond et passages profitant de plus de 100 instructions. |
-| Retours au runtime, entrées natives et callbacks | Diminution effective des transitions, au-delà d’un simple allongement de la capture. |
-| Compilation et recompilations | Coût de préparation et renouvellement des blocs. |
-| Taille du code produit et conservé, évictions | Pression sur le cache provoquée par les blocs plus longs. |
-| Résultats invités observables | Préservation du comportement malgré le regroupement. |
-
-Séparer autant que nécessaire le coût de compilation initial du coût d’exécution des blocs déjà compilés. Un changement de plafond ne doit pas obtenir ses FPS en supprimant des effets matériels ou en exécutant une scène différente.
-
-### Un plafond trop grand est-il moins coûteux qu’un plafond trop petit ?
-
-**128 est une limite autorisée, pas une longueur obligatoire.** Les frontières utiles peuvent produire des blocs plus courts. Une faible longueur moyenne ne suffit donc pas à rejeter 128 : certains passages peuvent bénéficier de plus de 100 instructions consécutives, même s’ils sont rares dans la moyenne.
-
-Un plafond trop petit peut multiplier les passages entre blocs et les recherches de destination. Un plafond trop grand peut augmenter le travail de compilation, la taille du code et la pression sur le cache ; une partie du code compilé peut ne pas être exécutée. Le chaînage entre blocs peut lui-même rester natif : une frontière supplémentaire n’implique pas obligatoirement un retour géré.
-
-Il faut comparer ces coûts dans leur ensemble. Aucun résultat actuel ne permet de déclarer que le plus grand plafond est toujours préférable, ni que les blocs courts suffisent partout.
-
-## Progression par puce, puis vérification de la combinaison
-
-Sur une machine à plusieurs puces programmables, modifier le plafond d’une seule puce, confirmer le meilleur résultat, puis conserver ce réglage avant d’examiner la puce suivante. Cette progression permet d’attribuer les gains et pertes au changement concerné.
-
-Après les comparaisons individuelles, vérifier leur combinaison : leurs effets sur les échanges et le cache ne s’additionnent pas nécessairement. Vérifier ensuite les réglages retenus sur d’autres machines utilisant la même puce avant d’en faire son défaut général. Ne spécialiser par machine que lorsque les contraintes et les résultats le justifient.
-
-## Correction Z80 appliquée : cycles sans copies complètes
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.Services.cs`.
-
-### Code remplacé
+### Code remplace
 ~~~csharp
-        void IZ80InstructionNativeServices.Charge(Dynarec.NativeContext* context, uint table, uint opcode, uint enabled)
-        {
-            _cpu.ImportPortable();
-            
-            try
+return _b.AddExit(new(0, 0, 0, 0), [], true,
+~~~
+
+### Nouveau code
+~~~csharp
+return _b.AddExit(new(0, 0, _key.Variant, 0), [], committed,
+~~~
+
+## Configuration effective dans les sorties
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+                    new(Dynarec.LocationField.Mode, Unary(Dynarec.IrOp.ZeroExtend, mode, Dynarec.DataType.I64))
+~~~
+
+### Nouveau code
+~~~csharp
+                    new(Dynarec.LocationField.Mode, Unary(Dynarec.IrOp.ZeroExtend, mode, Dynarec.DataType.I64)),
+                    new(Dynarec.LocationField.Variant,
+                        _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I64,
+                            auxiliary: Field(Z80InstructionCompilationConstants.VariantOffset)))
+~~~
+
+## Snapshots avant effet au point courant
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+_b.AddExit(_key, [], false)
+~~~
+
+### Nouveau code
+~~~csharp
+Destination(false)
+~~~
+
+## Snapshots apres effet au point courant
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+_b.AddExit(_key, [], true)
+~~~
+
+### Nouveau code
+~~~csharp
+Destination()
+~~~
+
+## Appels et retours conditionnels traites dans le bloc
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+            private void Taken(Dynarec.Value condition)
             {
-                if (enabled != 0)
+~~~
+
+### Nouveau code
+~~~csharp
+            private void Taken(Dynarec.Value condition)
+            {
+                if (_instructionBlock)
                 {
-                    int[] clocks = checked((int)table) switch
-                    {
-                        0 => _cpu.cc_op, 1 => _cpu.cc_cb, 2 => _cpu.cc_ed, 3 => _cpu.cc_xy,
-                        4 => _cpu.cc_xycb, Z80InstructionCompilationConstants.ExtraTable => _cpu.cc_ex,
-                        _ => throw new InvalidOperationException(Z80InstructionCompilationConstants.StateError)
-                    };
-                    _cpu.USE_CYCLES(clocks[checked((int)opcode)]);
+                    BeginIf(condition);
+                    EmitConditionalTaken();
+                    EndIf();
+                    return;
                 }
-            }
-            finally
-            {
-                try { AfterService(context, false); }
-                finally {  }
-            }
-        }
+~~~
+
+## Traduction avec les tables de la bonne instance Z80
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Compiler.cs
+
+### Code remplace
+~~~csharp
+        private static Dynarec.IrRegion CompileContinuation(Dynarec.TranslationLocation key) => new InstructionEmitter(key).Compile();
 ~~~
 
 ### Nouveau code
 ~~~csharp
-        void IZ80InstructionNativeServices.Charge(
-            Dynarec.NativeContext* context,
-            uint table,
-            uint opcode,
-            uint enabled)
-        {
-            uint[] words = _cpu.PortableWords;
+        private Dynarec.IrRegion CompileContinuation(Dynarec.TranslationLocation key) => new InstructionEmitter(key, _cpu).Compile();
+~~~
 
-            try
+## Resultat de la traduction d une page
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Compiler.cs
+
+### Code remplace
+~~~csharp
+            private void EmitPage()
+~~~
+
+### Nouveau code
+~~~csharp
+            private bool EmitPage()
+~~~
+
+## Indiquer la fin d une instruction
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Compiler.cs
+
+### Code remplace
+~~~csharp
+                if (complete) Finish();
+~~~
+
+### Nouveau code
+~~~csharp
+                if (complete) Finish();
+                return complete;
+~~~
+
+## Choix du bloc pour les entrees de debut d instruction
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Compiler.cs
+
+### Code remplace
+~~~csharp
+            internal Dynarec.IrRegion Compile()
             {
-                if (enabled != 0)
+~~~
+
+### Nouveau code
+~~~csharp
+            internal Dynarec.IrRegion Compile()
+            {
+                if ((Z80InstructionCompilationConstants.Stage)(byte)_key.Mode ==
+                    Z80InstructionCompilationConstants.Stage.Boundary)
                 {
-                    int[] clocks = checked((int)table) switch
-                    {
-                        0 => _cpu.cc_op,
-                        1 => _cpu.cc_cb,
-                        2 => _cpu.cc_ed,
-                        3 => _cpu.cc_xy,
-                        4 => _cpu.cc_xycb,
-                        Z80InstructionCompilationConstants.ExtraTable
-                            => _cpu.cc_ex,
-                        _ => throw new InvalidOperationException(
-                            Z80InstructionCompilationConstants.StateError)
-                    };
-
-                    uint cost = unchecked((uint)(
-                        (uint)clocks[checked((int)opcode)] *
-                        _cpu._cycleRatio >>
-                        _cpu._cycleShift));
-
-                    int slot =
-                        (int)Z80InstructionCompilationConstants.Word.Cycles;
-
-                    words[slot] = unchecked(words[slot] + cost);
+                    _captureAddress = (uint)_key.Pc;
+                    if (TryCaptureOpcode(out _)) return CompileInstructionBlock();
                 }
-            }
-            finally
+~~~
+
+## Cle courante du frontend
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.Frontend.cs
+
+### Code remplace
+~~~csharp
+=> new(_cpu.PortableWords[(int)Z80InstructionCompilationConstants.Word.Pc], _cpu.PortableMode, 0, 0);
+~~~
+
+### Nouveau code
+~~~csharp
+=> new(_cpu.PortableWords[(int)Z80InstructionCompilationConstants.Word.Pc], _cpu.PortableMode, _cpu.PortableVariant, 0);
+~~~
+
+## Arret cooperatif visible a la prochaine frontiere native
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.Frontend.cs
+
+### Code remplace
+~~~csharp
+            _cpu._portableTarget = _cpu.Cycles;
+~~~
+
+### Nouveau code
+~~~csharp
+            _cpu._portableTarget = _cpu.Cycles;
+            _cpu.PortableWords[(int)Z80InstructionCompilationConstants.Word.Target] = _cpu._portableTarget;
+~~~
+
+## Branchements relatifs conditionnels dans la region
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Base.cs
+
+### Code remplace
+~~~csharp
+            private void ConditionalRelative(Dynarec.Value condition)
             {
-                ulong mode = _cpu.PortableMode;
-
-                int offset =
-                    Z80InstructionCompilationConstants.ModeOffset /
-                    sizeof(uint);
-
-                words[offset] = (uint)mode;
-                words[offset + 1] = (uint)(
-                    mode >> Z80InstructionCompilationConstants.StateBits);
-
-                offset =
-                    Z80InstructionCompilationConstants.VariantOffset /
-                    sizeof(uint);
-
-                words[offset] = 0;
-                words[offset + 1] = 0;
-
-                context->Location = new(
-                    words[(int)Z80InstructionCompilationConstants.Word.Pc],
-                    mode,
-                    0,
-                    0);
-            }
-        }
+                Taken(condition);
 ~~~
 
-## Correction Z80 appliquée : fin en code natif
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs`.
-
-### Code remplacé
+### Nouveau code
 ~~~csharp
-            private void Finish()
+            private void ConditionalRelative(Dynarec.Value condition)
             {
-                Call(Z80InstructionCompilationConstants.FinishHelper, []);
-                _exit = Dynarec.ExitReason.None;
-            }
+                if (_instructionBlock)
+                {
+                    Dynarec.Value displacement = SignedByte(Argument());
+                    BeginIf(condition);
+                    PairWord(Z80InstructionCompilationConstants.Word.Pc,
+                        Add(PairWord(Z80InstructionCompilationConstants.Word.Pc), displacement));
+                    PairWord(Z80InstructionCompilationConstants.Word.Wz,
+                        PairWord(Z80InstructionCompilationConstants.Word.Pc));
+                    Extra(Opcode);
+                    EndIf();
+                    return;
+                }
+                Taken(condition);
+~~~
+
+## Continuation des instructions DD CB et FD CB dans le bloc
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Indexed.cs
+
+### Code remplace
+~~~csharp
+                        Store(Z80InstructionCompilationConstants.Word.Continuation, Const((uint)Z80InstructionCompilationConstants.Stage.IndexedBits));
 ~~~
 
 ### Nouveau code
 ~~~csharp
-            private void Finish()
+                        Store(Z80InstructionCompilationConstants.Word.Continuation, Const((uint)Z80InstructionCompilationConstants.Stage.IndexedBits));
+                        if (_instructionBlock) _captureIndexedBits = true;
+~~~
+
+## Capture des arguments mots - progression totale de deux octets
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+            private Dynarec.Value ArgumentWord()
             {
-                Store(
-                    Z80InstructionCompilationConstants.Word.Continuation,
-                    Const((uint)
-                        Z80InstructionCompilationConstants.Stage.Boundary));
-
-                _b.Effect(
-                    Dynarec.IrOp.StoreState,
-                    _b.Constant(
-                        Dynarec.DataType.I64,
-                        (ulong)
-                            Z80InstructionCompilationConstants.Stage.Boundary),
-                    Dynarec.Value.None,
-                    Dynarec.Value.None,
-                    auxiliary: Field(
-                        Z80InstructionCompilationConstants.ModeOffset));
-
-                _exit = Dynarec.ExitReason.None;
-            }
-~~~
-
-## Révision du frontend Z80
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Constants/Z80.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-    internal const ulong FrontendRevision = 2;
+                if (_instructionBlock) _captureAddress = (_captureAddress + 1) & Z80InstructionCompilationConstants.WordMask;
 ~~~
 
 ### Nouveau code
 ~~~csharp
-    internal const ulong FrontendRevision = 3;
+            private Dynarec.Value ArgumentWord()
+            {
 ~~~
 
-## Révision des services Z80
+## Compilation multi-instructions - nouveau fichier
 
-Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Constants/Z80.Compilation.Constants.cs`.
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Instructions.cs
 
-### Code remplacé
 ~~~csharp
-    internal const ulong HelperRevision = 3;
-~~~
-
-### Nouveau code
-~~~csharp
-    internal const ulong HelperRevision = 4;
-~~~
-
-## Optimiseur : recevoir les effets des services
-
-Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`.
-
-### Code remplacé
-~~~csharp
-private static IrRegion ForwardLocals(IrRegion source)
-~~~
-
-### Nouveau code
-~~~csharp
-private static IrRegion ForwardLocals(IrRegion source, ServiceSet? services)
-~~~
-
-## Optimiseur : invalider seulement les champs écrits
-
-Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`.
-
-### Code remplacé
-~~~csharp
-                    else if (instruction.Op is IrOp.Service or IrOp.LoadMemory or IrOp.StoreMemory)
-                    {
-                        Array.Fill(state, Value.None); Array.Fill(stores, Limits.NoIndex);
-                    }
-~~~
-
-### Nouveau code
-~~~csharp
-                    else if (instruction.Op is IrOp.Service or IrOp.LoadMemory or IrOp.StoreMemory)
-                    {
-                        // Faults and conditional exits can expose physical state.
-                        // Keep preceding stores even when the helper preserves registers.
-                        Array.Fill(stores, Limits.NoIndex);
-                        ServiceEffects? effects = null;
-                        if (services is not null)
-                        {
-                            int service;
-                            if (instruction.Op == IrOp.Service)
-                                service = source.Calls[instruction.Auxiliary].Service;
-                            else
-                            {
-                                MemoryAccess access = source.Accesses[instruction.Auxiliary];
-                                service = instruction.Op == IrOp.LoadMemory
-                                    ? access.ReadService : access.WriteService;
-                            }
-                            if (service >= 0) effects = services[service].Effects;
-                            else continue;
-                        }
-                        if (effects is null || effects.Writes.All)
-                            Array.Fill(state, Value.None);
-                        else
-                            foreach (int field in effects.Writes.Fields)
-                                Invalidate(field);
-                    }
-~~~
-
-## Optimiseur : contrat de compilation avec effets
-
-Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`.
-
-### Code remplacé
-~~~csharp
-internal static IrRegion Optimize(IrRegion source)
-~~~
-
-### Nouveau code
-~~~csharp
-internal static IrRegion Optimize(IrRegion source, ServiceSet? services = null)
-~~~
-
-## Optimiseur : transmettre les effets au suivi local
-
-Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`.
-
-### Code remplacé
-~~~csharp
-source = ForwardLocals(source);
-~~~
-
-### Nouveau code
-~~~csharp
-source = ForwardLocals(source, services);
-~~~
-
-## Backend X64 : fournir les effets déjà déclarés
-
-Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs`.
-
-### Code remplacé
-~~~csharp
-IrRegion region = RegionOptimizer.Optimize(source);
-~~~
-
-### Nouveau code
-~~~csharp
-IrRegion region = RegionOptimizer.Optimize(source, services);
-~~~
-
-## Backend X86 : fournir les effets déjà déclarés
-
-Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Dynarec.X86.cs`.
-
-### Code remplacé
-~~~csharp
-IrRegion region = RegionOptimizer.Optimize(source);
-~~~
-
-### Nouveau code
-~~~csharp
-IrRegion region = RegionOptimizer.Optimize(source, services);
-~~~
-
-## Backend Arm64 : fournir les effets déjà déclarés
-
-Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs`.
-
-### Code remplacé
-~~~csharp
-IrRegion region = RegionOptimizer.Optimize(source);
-~~~
-
-### Nouveau code
-~~~csharp
-IrRegion region = RegionOptimizer.Optimize(source, services);
-~~~
-
-## SH-4 : services de publication du résultat flottant natif
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Constants/Sh4.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-CodeRead8, CodeRead16, CodeRead32, CodeRead64
-~~~
-
-### Nouveau code
-~~~csharp
-CodeRead8, CodeRead16, CodeRead32, CodeRead64, FloatCommit32, FloatCommit64
-~~~
-
-## SH-4 : identifiants de reprise distincts des services
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Constants/Sh4.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-internal const int ResumeReadWord = (int)Helper.CodeRead64 + 1;
-~~~
-
-### Nouveau code
-~~~csharp
-internal const int ResumeReadWord = (int)Helper.FloatCommit64 + 1;
-~~~
-
-## SH-4 : révisions du chemin flottant
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Constants/Sh4.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-internal const ulong FrontendRevision = 3, StateRevision = 3, HelperRevision = 3;
-~~~
-
-### Nouveau code
-~~~csharp
-internal const ulong FrontendRevision = 4, StateRevision = 3, HelperRevision = 4;
-~~~
-
-## SH-4 : masques de statut des hôtes et de classification des résultats
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Constants/Sh4.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-    internal const uint HostMxcsrFlushOutput = 1u << 15;
-~~~
-
-### Nouveau code
-~~~csharp
-    internal const uint HostMxcsrFlushOutput = 1u << 15;
-    internal const uint HostMxcsrStatusMask = 0x3F, HostMxcsrInexact = 1u << 5;
-    internal const ulong HostFpsrStatusMask = 0x9F, HostFpsrInexact = 1UL << 4;
-    internal const ulong DoubleMagnitude = 0x7FFFFFFFFFFFFFFFUL;
-    internal const ulong DoubleInfinity = 0x7FF0000000000000UL;
-    internal const uint FloatExponent = 0x7F800000;
-~~~
-
-## SH-4 : vues flottantes des emplacements temporaires existants
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Builder.cs`.
-
-### Code remplacé
-~~~csharp
-        return fields.ToArray();
-~~~
-
-### Nouveau code
-~~~csharp
-        fields.Add(new(fields.Count, Sh4CompilationConstants.ResumeWordOffset, Dynarec.DataType.F32));
-        fields.Add(new(fields.Count, Sh4CompilationConstants.ResumeWideOffset, Dynarec.DataType.F64));
-        return fields.ToArray();
-~~~
-
-## SH-4 : contrôle après publication du résultat flottant
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Builder.cs`.
-
-### Code remplacé
-~~~csharp
-Sh4CompilationConstants.Helper.FloatProtected or Sh4CompilationConstants.Helper.UpdateInterrupts)
-~~~
-
-### Nouveau code
-~~~csharp
-Sh4CompilationConstants.Helper.FloatProtected or Sh4CompilationConstants.Helper.UpdateInterrupts or
-            Sh4CompilationConstants.Helper.FloatCommit32 or Sh4CompilationConstants.Helper.FloatCommit64)
-~~~
-
-## SH-4 : reprise après résultat flottant déjà publié
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Continuation.cs`.
-
-### Code remplacé
-~~~csharp
-            case Sh4CompilationConstants.Helper.FloatProtected:
-~~~
-
-### Nouveau code
-~~~csharp
-            case Sh4CompilationConstants.Helper.FloatProtected:
-            case Sh4CompilationConstants.Helper.FloatCommit32:
-            case Sh4CompilationConstants.Helper.FloatCommit64:
-~~~
-
-## SH-4 : raccorder les deux services flottants au contrat existant
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-                Dynarec.DataType.I64, [Dynarec.DataType.I64], effects, true)
-        ]);
-~~~
-
-### Nouveau code
-~~~csharp
-                Dynarec.DataType.I64, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatCommit32,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, float, uint>)&FloatCommit32Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.F32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatCommit64,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, double, uint>)&FloatCommit64Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.F64], effects, true)
-        ]);
-~~~
-
-## SH-4 : publier le statut et le résultat natif ; réserver le repli aux cas particuliers
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Dynarec.Floating.Native.cs`.
-
-### Code remplacé
-~~~csharp
-
-~~~
-
-### Nouveau code
-~~~csharp
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
+using Z80InstructionCompilationConstants = RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Z80InstructionCompilationConstants;
 
-namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
+namespace RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction;
 
-internal sealed unsafe partial class Sh4PortableFrontend
+public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
 {
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static uint FloatCommit32Service(Dynarec.NativeContext* context,
-        uint opcode, uint pc, uint destination, float value)
+    private sealed unsafe partial class PortableFrontend
     {
-        Sh4PortableFrontend? owner = null;
-        try
+        private sealed partial class InstructionEmitter
         {
-            owner = Owner(context);
-            return owner.CommitNativeFloating(context, opcode, pc, destination,
-                BitConverter.SingleToUInt32Bits(value), false);
-        }
-        catch (Exception error)
-        {
-            if (owner is not null) owner.HandleServiceException(context, error);
-            else Dynarec.ReportFault(context, error);
-            return 0;
-        }
-    }
+            private readonly CpuZ80<TBus> _translationCpu;
+            private bool _instructionBlock, _captureAvailable, _captureIndexedBits;
+            private uint _captureAddress;
+            private byte _capturedOpcode;
+            private Z80InstructionCompilationConstants.Page _capturedPage;
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static uint FloatCommit64Service(Dynarec.NativeContext* context,
-        uint opcode, uint pc, uint destination, double value)
-    {
-        Sh4PortableFrontend? owner = null;
-        try
-        {
-            owner = Owner(context);
-            return owner.CommitNativeFloating(context, opcode, pc, destination,
-                unchecked((ulong)BitConverter.DoubleToInt64Bits(value)), true);
-        }
-        catch (Exception error)
-        {
-            if (owner is not null) owner.HandleServiceException(context, error);
-            else Dynarec.ReportFault(context, error);
-            return 0;
-        }
-    }
-
-    private uint CommitNativeFloating(Dynarec.NativeContext* context,
-        uint opcode, uint pc, uint destination, ulong bits, bool wide)
-    {
-        PrepareService(wide ? Sh4CompilationConstants.Helper.FloatCommit64
-            : Sh4CompilationConstants.Helper.FloatCommit32);
-        try
-        {
-            uint bytes = wide ? sizeof(ulong) : sizeof(uint);
-            if ((destination & (sizeof(uint) - 1)) != 0 ||
-                destination > Sh4ContextLayout.Size || bytes > Sh4ContextLayout.Size - destination)
-                throw new InvalidOperationException(Sh4CompilationConstants.ParameterError);
-
-            bool arm = RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
-            ulong status = arm
-                ? context->GuestFpsr & Sh4CompilationConstants.HostFpsrStatusMask
-                : context->GuestMxcsr & Sh4CompilationConstants.HostMxcsrStatusMask;
-            ulong inexact = arm ? Sh4CompilationConstants.HostFpsrInexact
-                : Sh4CompilationConstants.HostMxcsrInexact;
-            context->GuestMxcsr &= ~Sh4CompilationConstants.HostMxcsrStatusMask;
-            context->GuestFpsr &= ~Sh4CompilationConstants.HostFpsrStatusMask;
-
-            ulong magnitude = bits & (wide ? Sh4CompilationConstants.DoubleMagnitude
-                : Sh4CompilationConstants.FloatMagnitude);
-            ulong exponent = magnitude & (wide ? Sh4CompilationConstants.DoubleInfinity
-                : Sh4CompilationConstants.FloatExponent);
-            bool ordinary = magnitude == 0 || exponent != 0 && exponent !=
-                (wide ? Sh4CompilationConstants.DoubleInfinity : Sh4CompilationConstants.FloatExponent);
-            bool precision = (status & inexact) != 0;
-            if (!ordinary || (status & ~inexact) != 0 ||
-                precision && _context.Fpscr.EnableInexact)
+            private bool TryCaptureOpcode(out byte opcode)
             {
-                uint failed = unchecked((uint)Sh4OpcodeTable.ExecuteProtectedFallback(
-                    _driver, _context, opcode, pc));
-                if (failed != 0) AbandonPrepayment();
-                return failed;
-            }
-
-            _context.Fpscr.PublishCauses(precision ? Sh4FpuCause.Inexact : Sh4FpuCause.None);
-            uint* result = (uint*)(_context.NativeAddress + destination);
-            if (wide)
-            {
-                result[0] = unchecked((uint)(bits >> Sh4CompilationConstants.RegisterBits));
-                result[1] = unchecked((uint)bits);
-            }
-            else result[0] = unchecked((uint)bits);
-            return 0;
-        }
-        finally
-        {
-            CompleteService(context);
-        }
-    }
-}
-~~~
-
-## SH-4 : émission des cinq opérations arithmétiques natives ordinaires
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Floating.Status.cs`.
-
-### Code remplacé
-~~~csharp
-    private bool TryEmitTypedFloating(Sh4ShilOpcode op)
-~~~
-
-### Nouveau code
-~~~csharp
-    private Dynarec.Value NativeFloatingOperand(Sh4ShilParameter parameter, bool wide)
-    {
-        int offset = wide ? Sh4CompilationConstants.ResumeWideOffset
-            : Sh4CompilationConstants.ResumeWordOffset;
-        StoreState(offset, FloatingBits(parameter, wide));
-        return LoadState(offset, wide ? Dynarec.DataType.F64 : Dynarec.DataType.F32);
-    }
-
-    private void EmitNativeFloating(Sh4ShilOpcode op)
-    {
-        bool wide = op.DoublePrecision;
-        Dynarec.DataType type = wide ? Dynarec.DataType.F64 : Dynarec.DataType.F32;
-        Dynarec.IrOp operation = op.Operation switch
-        {
-            shop_fadd => Dynarec.IrOp.FloatAdd,
-            shop_fsub => Dynarec.IrOp.FloatSubtract,
-            shop_fmul => Dynarec.IrOp.FloatMultiply,
-            shop_fdiv => Dynarec.IrOp.FloatDivide,
-            shop_fsqrt => Dynarec.IrOp.FloatSqrt,
-            _ => throw new InvalidOperationException(Sh4CompilationConstants.StateError)
-        };
-        Dynarec.Value first = NativeFloatingOperand(op.Source1, wide);
-        Dynarec.Value second = operation == Dynarec.IrOp.FloatSqrt ? Dynarec.Value.None
-            : NativeFloatingOperand(op.Source2, wide);
-        Dynarec.Value result = _b.Emit(operation, type, first, second);
-        uint pc = unchecked(_block.VirtualAddress + (uint)op.GuestOffset);
-        ContextWord(Sh4ContextLayout.Pc, U(unchecked(pc + sizeof(ushort))));
-        Dynarec.Value failed = CallValue(wide ? Sh4CompilationConstants.Helper.FloatCommit64
-                : Sh4CompilationConstants.Helper.FloatCommit32,
-            Dynarec.DataType.I32, U(op.GuestOpcode),
-            U(unchecked(pc - (op.DelaySlot ? 1u : 0u))), U(op.Destination.GetRegisterOffset()), result);
-        Guard(NonZero(failed), Destination(ContextWord(Sh4ContextLayout.Pc)),
-            Dynarec.ExitReason.Stop, _instructionCycles);
-    }
-
-    private bool TryEmitTypedFloating(Sh4ShilOpcode op)
-~~~
-
-## SH-4 : cas ordinaires natifs et cas particuliers protégés
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Floating.Status.cs`.
-
-### Code remplacé
-~~~csharp
-        if (!op.HasFpscrEffects) return false;
-        if (op.Operation is not (shop_fseteq or shop_fsetgt))
-~~~
-
-### Nouveau code
-~~~csharp
-        if (!op.HasFpscrEffects) return false;
-        if (op.Operation is shop_fadd or shop_fsub or shop_fmul or shop_fdiv or shop_fsqrt)
-        {
-            bool wideArithmetic = op.DoublePrecision;
-            Dynarec.Value ordinary = OrdinaryFloatingOperand(op.Source1, wideArithmetic, true);
-            if (op.Operation != shop_fsqrt)
-                ordinary = Binary(Dynarec.IrOp.And, ordinary,
-                    OrdinaryFloatingOperand(op.Source2, wideArithmetic, true));
-            BeginIf(ordinary);
-            EmitNativeFloating(op);
-            EndIf();
-            BeginIf(Zero(ordinary));
-            EmitProtectedFloating(op);
-            EndIf();
-            return true;
-        }
-        if (op.Operation is not (shop_fseteq or shop_fsetgt))
-~~~
-
-## SH-4 : type du décalage de publication double précision
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Dynarec.Floating.Native.cs`.
-
-### Code remplacé
-~~~csharp
-bits >> Sh4CompilationConstants.RegisterBits
-~~~
-
-### Nouveau code
-~~~csharp
-bits >> checked((int)Sh4CompilationConstants.RegisterBits)
-~~~
-
-## Chaînage x86 : comparer les domaines dynamiques avant de revenir au runtime
-
-Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Dynarec.X86.cs`.
-
-### Code remplacé
-~~~csharp
-        private void EmitExit(ExitReason reason, int mapIndex, bool preserveReason = false)
-        {
-            if ((uint)mapIndex >= (uint)_region.Exits.Length || !Enum.IsDefined(reason))
-                throw Errors.Create(ErrorCode.Graph);
-            ExitMap map = _region.Exits[mapIndex];
-            foreach (StateBinding binding in map.Bindings) _materialize(binding);
-            TranslationLocation target = map.Location;
-            Value pc = map.Dynamic(LocationField.Pc);
-            bool constantPc = pc.IsNone || _values.IsConstant(pc, out _, out _);
-            ulong targetPc = target.Pc;
-            if (pc.IsNone) StoreLocation(LocationOffsets.Pc, target.Pc, sizeof(ulong));
-            else if (_values.IsConstant(pc, out targetPc, out _))
-                StoreLocation(LocationOffsets.Pc, targetPc, sizeof(ulong));
-            else StoreDynamicLocation(LocationField.Pc, pc);
-            bool changed = Field(LocationField.Mode, target.Mode, _region.Location.Mode) |
-                Field(LocationField.Variant, target.Variant, _region.Location.Variant) |
-                Field(LocationField.MemoryView, target.MemoryView, _region.Location.MemoryView) |
-                Field(LocationField.Continuation, target.Continuation, _region.Location.Continuation);
-            if (reason == ExitReason.None && !changed && !preserveReason)
-            {
-                if (constantPc) DispatchConstant(targetPc);
-                else DispatchDynamic(mapIndex);
-                return;
-            }
-            if (preserveReason) ReturnWithExistingReason(mapIndex);
-            else ReturnToHost(reason == ExitReason.None ? ExitReason.CodeMissing : reason, mapIndex);
-
-            bool Field(LocationField field, ulong fixedValue, ulong oldValue)
-            {
-                Value dynamic = map.Dynamic(field);
-                if (!dynamic.IsNone)
+                int page = (int)(_captureAddress >> Z80InstructionCompilationConstants.WindowPageShift);
+                int offset = (int)(_captureAddress & (Z80InstructionCompilationConstants.WindowPageBytes - 1));
+                if ((uint)page < (uint)_translationCpu._readMap.Length)
                 {
-                    if (!_values.IsConstant(dynamic, out fixedValue, out _))
+                    ReadOnlySpan<byte> view = _translationCpu._readMap[page].Span;
+                    if ((uint)offset < (uint)view.Length)
                     {
-                        StoreDynamicLocation(field, dynamic);
+                        opcode = view[offset];
                         return true;
                     }
                 }
-                if (fixedValue == oldValue) return false;
-                StoreLocation(LocationOffset(field), fixedValue,
-                    field == LocationField.Continuation ? sizeof(uint) : sizeof(ulong));
-                return true;
+                opcode = 0;
+                return false;
             }
-        }
-~~~
 
-### Nouveau code
-~~~csharp
-        private void EmitExit(ExitReason reason, int mapIndex, bool preserveReason = false)
-        {
-            if ((uint)mapIndex >= (uint)_region.Exits.Length || !Enum.IsDefined(reason))
-                throw Errors.Create(ErrorCode.Graph);
-            ExitMap map = _region.Exits[mapIndex];
-            foreach (StateBinding binding in map.Bindings) _materialize(binding);
-            TranslationLocation target = map.Location;
-            Value pc = map.Dynamic(LocationField.Pc);
-            bool constantPc = pc.IsNone || _values.IsConstant(pc, out _, out _);
-            ulong targetPc = target.Pc;
-            if (pc.IsNone) StoreLocation(LocationOffsets.Pc, target.Pc, sizeof(ulong));
-            else if (_values.IsConstant(pc, out targetPc, out _))
-                StoreLocation(LocationOffsets.Pc, targetPc, sizeof(ulong));
-            else StoreDynamicLocation(LocationField.Pc, pc);
-            uint dynamicFields = 0;
-            bool changed = Field(LocationField.Mode, target.Mode, _region.Location.Mode) |
-                Field(LocationField.Variant, target.Variant, _region.Location.Variant) |
-                Field(LocationField.MemoryView, target.MemoryView, _region.Location.MemoryView) |
-                Field(LocationField.Continuation, target.Continuation, _region.Location.Continuation);
-            if (reason == ExitReason.None && !changed && !preserveReason)
+            private void InstructionBoundary(uint address)
             {
-                int differentDomain = dynamicFields == 0 ? -1 : _assembler.Code.Label();
-                if (differentDomain >= 0)
-                {
-                    CompareDynamic(LocationField.Mode, _region.Location.Mode, differentDomain);
-                    CompareDynamic(LocationField.Variant, _region.Location.Variant, differentDomain);
-                    CompareDynamic(LocationField.MemoryView, _region.Location.MemoryView, differentDomain);
-                    CompareDynamic(LocationField.Continuation, _region.Location.Continuation, differentDomain);
-                }
-                if (constantPc) DispatchConstant(targetPc);
-                else DispatchDynamic(mapIndex);
-                if (differentDomain >= 0)
-                {
-                    _assembler.Code.Bind(differentDomain);
-                    ReturnToHost(ExitReason.CodeMissing, mapIndex);
-                }
-                return;
+                Guard(NotBool(Bin(Dynarec.IrOp.LessUnsigned,
+                        Load(Z80InstructionCompilationConstants.Word.Cycles),
+                        Load(Z80InstructionCompilationConstants.Word.Target))),
+                    Destination(), Dynarec.ExitReason.Stop);
+
+                Dynarec.Value interrupt = Bin(Dynarec.IrOp.And,
+                    NonZero(Load(Z80InstructionCompilationConstants.Word.IrqState)),
+                    Bin(Dynarec.IrOp.And,
+                        NonZero(Load(Z80InstructionCompilationConstants.Word.Iff1)),
+                        NotBool(NonZero(Load(Z80InstructionCompilationConstants.Word.AfterEi)))));
+                BeginIf(interrupt);
+                Dynarec.Value status = CallValue(Z80InstructionCompilationConstants.BeforeHelper, []);
+                Guard(Equal(status, Const(Z80InstructionCompilationConstants.BoundaryConsumed)),
+                    Destination(), Dynarec.ExitReason.Stop);
+                EndIf();
+
+                Guard(NotBool(Equal(PairWord(Z80InstructionCompilationConstants.Word.Pc), Const(address))),
+                    Destination(), Dynarec.ExitReason.None);
+                Dynarec.Value variant = _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I64,
+                    auxiliary: Field(Z80InstructionCompilationConstants.VariantOffset));
+                Guard(NotBool(_b.Emit(Dynarec.IrOp.Equal, Dynarec.DataType.I32,
+                        variant, _b.Constant(Dynarec.DataType.I64, _key.Variant))),
+                    Destination(), Dynarec.ExitReason.None);
+                Store(Z80InstructionCompilationConstants.Word.AfterEi, Const(0));
             }
-            if (preserveReason) ReturnWithExistingReason(mapIndex);
-            else ReturnToHost(reason == ExitReason.None ? ExitReason.CodeMissing : reason, mapIndex);
 
-            bool Field(LocationField field, ulong fixedValue, ulong oldValue)
+            private Dynarec.IrRegion CompileInstructionBlock()
             {
-                Value dynamic = map.Dynamic(field);
-                if (!dynamic.IsNone)
+                _instructionBlock = true;
+                int limit = _translationCpu._nativeBlockInstructionLimit;
+                for (int instruction = 0; instruction < limit; instruction++)
                 {
-                    if (!_values.IsConstant(dynamic, out fixedValue, out _))
+                    uint address = _captureAddress;
+                    InstructionBoundary(address);
+                    Acquire(Z80InstructionCompilationConstants.Page.Base, true);
+
+                    bool complete = false;
+                    // Bound long prefix streams without discarding the acquired continuation.
+                    for (int part = 0; _captureAvailable && part < limit; part++)
                     {
-                        StoreDynamicLocation(field, dynamic);
-                        dynamicFields |= 1u << (int)field;
-                        return false;
+                        complete = EmitPage();
+                        if (complete) break;
+                        if (_captureIndexedBits)
+                            Acquire(Z80InstructionCompilationConstants.Page.IndexedCb, false, opcodeFetch: false);
                     }
+                    if (!complete || !TryCaptureOpcode(out _)) break;
                 }
-                if (fixedValue == oldValue) return false;
-                StoreLocation(LocationOffset(field), fixedValue,
-                    field == LocationField.Continuation ? sizeof(uint) : sizeof(ulong));
-                return true;
-            }
 
-            void CompareDynamic(LocationField field, ulong expected, int different)
-            {
-                if ((dynamicFields & (1u << (int)field)) == 0) return;
-                int offset = checked(ContextOffsets.Location + LocationOffset(field));
-                ComparePart(offset, unchecked((uint)expected));
-                if (field != LocationField.Continuation)
-                    ComparePart(offset + sizeof(uint), unchecked((uint)(expected >> 32)));
-
-                void ComparePart(int address, uint value)
-                {
-                    _assembler.Load(IntelRegisters.Accumulator, _layout.Context, address, sizeof(uint), false, false);
-                    _assembler.MoveImmediate(IntelRegisters.Data, value, false);
-                    _assembler.Compare(IntelRegisters.Accumulator, IntelRegisters.Data, false);
-                    _assembler.JumpCondition(IntelEncoding.NotEqualCondition, different);
-                }
+                ChargeContinuation();
+                _b.Exit(Dynarec.ExitReason.None, Destination());
+                // Captured opcodes are checked at each actual fetch. Operands remain live reads.
+                _b.AddDependency(new(Z80InstructionCompilationConstants.CodeSpace, _key.Pc, 1, _key.Mode));
+                return _b.Finish(_entry);
             }
         }
-~~~
-
-## Chaînage ARM64 : comparer les domaines dynamiques avant de revenir au runtime
-
-Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs`.
-
-### Code remplacé
-~~~csharp
-        private void EmitExit(ExitReason reason, int mapIndex, bool preserveReason = false)
-        {
-            if ((uint)mapIndex >= (uint)_region.Exits.Length || !Enum.IsDefined(reason))
-                throw Errors.Create(ErrorCode.Graph);
-            ExitMap map = _region.Exits[mapIndex];
-            foreach (StateBinding binding in map.Bindings) _materialize(binding);
-            Value pc = map.Dynamic(LocationField.Pc);
-            bool constantPc = pc.IsNone || _values.IsConstant(pc, out _, out _);
-            ulong targetPc = map.Location.Pc;
-            if (pc.IsNone) StoreLocation(LocationOffsets.Pc, targetPc, sizeof(ulong));
-            else if (_values.IsConstant(pc, out targetPc, out _)) StoreLocation(LocationOffsets.Pc, targetPc, sizeof(ulong));
-            else StoreDynamic(LocationField.Pc, pc);
-            bool changed = Field(LocationField.Mode, map.Location.Mode, _region.Location.Mode) |
-                Field(LocationField.Variant, map.Location.Variant, _region.Location.Variant) |
-                Field(LocationField.MemoryView, map.Location.MemoryView, _region.Location.MemoryView) |
-                Field(LocationField.Continuation, map.Location.Continuation, _region.Location.Continuation);
-            if (reason == ExitReason.None && !changed && !preserveReason)
-            {
-                if (constantPc) DispatchConstant(targetPc);
-                else DispatchDynamic(mapIndex);
-            }
-            else ReturnToHost(reason == ExitReason.None ? ExitReason.CodeMissing : reason, mapIndex, preserveReason);
-
-            bool Field(LocationField field, ulong fixedValue, ulong oldValue)
-            {
-                Value dynamic = map.Dynamic(field);
-                if (!dynamic.IsNone && !_values.IsConstant(dynamic, out fixedValue, out _))
-                { StoreDynamic(field, dynamic); return true; }
-                if (fixedValue == oldValue) return false;
-                StoreLocation(LocationOffset(field), fixedValue,
-                    field == LocationField.Continuation ? sizeof(uint) : sizeof(ulong));
-                return true;
-            }
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private void EmitExit(ExitReason reason, int mapIndex, bool preserveReason = false)
-        {
-            if ((uint)mapIndex >= (uint)_region.Exits.Length || !Enum.IsDefined(reason))
-                throw Errors.Create(ErrorCode.Graph);
-            ExitMap map = _region.Exits[mapIndex];
-            foreach (StateBinding binding in map.Bindings) _materialize(binding);
-            Value pc = map.Dynamic(LocationField.Pc);
-            bool constantPc = pc.IsNone || _values.IsConstant(pc, out _, out _);
-            ulong targetPc = map.Location.Pc;
-            if (pc.IsNone) StoreLocation(LocationOffsets.Pc, targetPc, sizeof(ulong));
-            else if (_values.IsConstant(pc, out targetPc, out _)) StoreLocation(LocationOffsets.Pc, targetPc, sizeof(ulong));
-            else StoreDynamic(LocationField.Pc, pc);
-            uint dynamicFields = 0;
-            bool changed = Field(LocationField.Mode, map.Location.Mode, _region.Location.Mode) |
-                Field(LocationField.Variant, map.Location.Variant, _region.Location.Variant) |
-                Field(LocationField.MemoryView, map.Location.MemoryView, _region.Location.MemoryView) |
-                Field(LocationField.Continuation, map.Location.Continuation, _region.Location.Continuation);
-            if (reason == ExitReason.None && !changed && !preserveReason)
-            {
-                int differentDomain = dynamicFields == 0 ? -1 : _assembler.Code.Label();
-                if (differentDomain >= 0)
-                {
-                    CompareDynamic(LocationField.Mode, _region.Location.Mode, differentDomain);
-                    CompareDynamic(LocationField.Variant, _region.Location.Variant, differentDomain);
-                    CompareDynamic(LocationField.MemoryView, _region.Location.MemoryView, differentDomain);
-                    CompareDynamic(LocationField.Continuation, _region.Location.Continuation, differentDomain);
-                }
-                if (constantPc) DispatchConstant(targetPc);
-                else DispatchDynamic(mapIndex);
-                if (differentDomain >= 0)
-                {
-                    _assembler.Code.Bind(differentDomain);
-                    ReturnToHost(ExitReason.CodeMissing, mapIndex);
-                }
-            }
-            else ReturnToHost(reason == ExitReason.None ? ExitReason.CodeMissing : reason, mapIndex, preserveReason);
-
-            bool Field(LocationField field, ulong fixedValue, ulong oldValue)
-            {
-                Value dynamic = map.Dynamic(field);
-                if (!dynamic.IsNone && !_values.IsConstant(dynamic, out fixedValue, out _))
-                { StoreDynamic(field, dynamic); dynamicFields |= 1u << (int)field; return false; }
-                if (fixedValue == oldValue) return false;
-                StoreLocation(LocationOffset(field), fixedValue,
-                    field == LocationField.Continuation ? sizeof(uint) : sizeof(ulong));
-                return true;
-            }
-
-            void CompareDynamic(LocationField field, ulong expected, int different)
-            {
-                if ((dynamicFields & (1u << (int)field)) == 0) return;
-                bool wide = field != LocationField.Continuation;
-                _assembler.Load(ArmEncoding.Scratch, _layout.Context,
-                    checked(ContextOffsets.Location + LocationOffset(field)),
-                    wide ? sizeof(ulong) : sizeof(uint), false, true);
-                _assembler.MoveImmediate(ArmEncoding.SecondScratch, expected, wide);
-                _assembler.Compare(ArmEncoding.Scratch, ArmEncoding.SecondScratch, wide);
-                _assembler.Jump(different, ArmEncoding.NotEqualCondition);
-            }
-        }
-~~~
-
-## M68000 : fin native sans rappel de contrôle
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Motorola/M68000/Execution/Services/Dynarec/M68000.Compilation.Compiler.cs`.
-
-### Code remplacé
-~~~csharp
-            Call(M68000NativeConstants.Helper.Finish);
-~~~
-
-### Nouveau code
-~~~csharp
-            Scratch(M68000NativeConstants.Temporary.Point, Const((uint)M68000NativeConstants.Point.Complete));
-            ulong completeMode = (_key.Mode & ~(ulong)byte.MaxValue) |
-                (uint)M68000NativeConstants.Point.Complete;
-            Store(M68000NativeConstants.ModeOffset, _b.Constant(Dynarec.DataType.I64, completeMode));
-~~~
-
-## M68000 : révision de la fin native
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Motorola/M68000/Execution/Constants/M68000.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-internal const ulong FrontendRevision = 3;
-~~~
-
-### Nouveau code
-~~~csharp
-internal const ulong FrontendRevision = 4;
-~~~
-
-## ARM26 : publication unique du contrôle après MergeCycle
-
-Fichier : `src/RetroMediaLab.Chips/CPU/ARM/Common/ARM26/Services/Execution/Dynarec/Arm26.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-        private void MergeCycle()
-        {
-            _cpu.MergeInternalCycle();
-            _cpu.ExportPortableControl();
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private void MergeCycle()
-        {
-            _cpu.MergeInternalCycle();
-        }
-~~~
-
-## Découpage retenu avec l’utilisateur pour ce lot
-
-Les anciens points 1 et 7 forment un seul sujet : exécution par blocs et choix du plafond, à régler machine par machine et puce par puce. Ce lot ne change aucun plafond 8/16/32/64/128 et ne transforme pas le quantum M68000 en bloc multi-instructions. Les points 2 à 6 portent sur les transferts inutiles, copies d’état, sorties, flottant et suivi des effets ; les remplacements appliqués sont consignés ci-dessus.
-
-## Vérification du flottant dans les frontends AcornEmu et SegaEmu
-
-| Unité ou famille examinée | Constat dans les sources du frontend |
-|---|---|
-| SH-4 | Les cinq opérations `fadd`, `fsub`, `fmul`, `fdiv` et `fsqrt` disposent maintenant d’un chemin de calcul IR flottant pour les opérandes ordinaires. Les comparaisons conservent leur chemin existant. |
-| SH-1 et SH-2, dont les variantes SH7034 et SH7095 | Les traducteurs examinés exécutent les opérations entières ; aucune voie IEEE F32/F64 analogue au SH-4 à rétablir dans ces frontends. Cela ne constitue pas un audit de toutes les architectures portant le nom SH. |
-| ARM26 et ARM7DI intégré à AICA | Aucun chemin d’arithmétique IEEE F32/F64 dans les traducteurs examinés. Le traitement SH-4 ne doit pas leur être ajouté artificiellement. |
-| Z80 et variantes, 6502 et variantes, 6809, M68000 et 80186 examinés | Aucun émetteur IEEE F32/F64 analogue au SH-4 dans ces implémentations. Cette conclusion ne couvre pas d’éventuels coprocesseurs flottants distincts ni des modèles futurs. |
-| DSP SCU et SSP1601 de SVP | Opérations entières/fixes dans le raccordement considéré ; aucun transfert systématique d’une FPU IEEE vers un repli protégé identifié par cette recherche. |
-| DSP AICA et SCSP | Les noms `Pack`/`Unpack` et `IntToFloat`/`FloatToInt` concernent le format compact des échantillons, avec manipulation entière du signe, de l’exposant et de la mantisse. Ce ne sont pas les opérations IEEE de la FPU SH-4. |
-
-Sources : `CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Floating*.cs`, traducteurs `CPU/Hitachi/SH2/Common`, `CPU/Hitachi/SH1/SH7034/Modules/SH1`, `CPU/ARM/Common/ARM26`, `Audio/Yamaha/AICA/Modules/ARM/ARM7DI`, et les frontends de compilation de chaque famille dans `src/RetroMediaLab.Chips`. Les formats DSP sont définis dans `Audio/Yamaha/AICA/Services/Dsp/Aica.Dsp.Sample.Format.cs` et `Audio/Yamaha/SCSP/Services/Dsp/Scsp.Dsp.SampleFormat.cs`.
-
-### Garanties conservées pour le nouveau chemin SH-4
-
-Les opérandes non ordinaires conservent le chemin protégé. Le calcul natif ne remplace pas immédiatement le registre invité : le service de publication examine le statut hôte sauvegardé par le pont existant. Résultat dénormalisé/non fini, statut autre que l’inexactitude ordinaire et exception d’inexactitude activée conduisent au traitement protégé sur les opérandes invités encore intacts. Le format double conserve l’ordre haut/bas des registres SH-4.
-
-Le service normal publie les causes FPSCR et les flags accumulés, puis le résultat. Les nouvelles continuations indiquent que ce résultat est déjà publié : une reprise ne doit pas recommencer l’opération. Les identifiants et révisions ont été actualisés.
-
-La publication du statut utilise encore un service : le contrat IR existant expose les calculs flottants, sans opération permettant au frontend de lire et d’effacer directement le statut hôte. Ce lot réutilise le contrat existant, sans ajouter d’opération à Common. Il ne prétend donc pas supprimer tous les callbacks flottants. Les opérations spéciales, notamment FMAC, les conversions et les produits vectoriels, conservent leurs traitements spécifiques ; elles ne sont pas déclarées toutes natives par ce lot.
-
-## Services matériels et chaînage
-
-Le backend x64 possédait déjà la comparaison des domaines dynamiques avant le retour au runtime. Le même défaut subsistait en x86 et ARM64 : ils reviennent désormais seulement si le domaine réellement calculé diffère. Un vrai changement de continuation reste un changement de domaine ; sa suppression exige le travail sur les blocs du point 1.
-
-Les services SH-2 de cycles appellent `step`, les services ARM26 de cycles avancent le matériel et le 80186 gère notamment la prélecture et ses frontières d’instruction. Leur nom ne suffit pas à les qualifier d’inutiles. Les copies et helpers encore liés à l’exécution gérée des phases ne sont pas déclarés supprimés ; leur regroupement reste à traiter avec la traduction par blocs. Les callbacks mémoire et I/O conservent leurs effets matériels.
-
-## État de vérification du lot
-
-Les remplacements ont été écrits dans ce document avant application. Lecture syntaxique Roslyn des 16 fichiers C# du lot : aucun diagnostic syntaxique d’erreur. Le contrôle de diff ne signale pas d’erreur d’espacement. Ces vérifications ne constituent ni une compilation, ni une validation fonctionnelle, ni une mesure de gain. Aucun FPS nouveau ne leur est attribué.
-
-## Effets complets de la publication flottante SH-4
-
-Les services FloatCommit32 et FloatCommit64 peuvent appeler ExecuteProtectedFallback. Cette fonction peut entrer dans une exception, changer PC, SR et les banques de registres, et ajuster CycleCounter. Les wrappers peuvent également signaler une sortie au runtime. Les lectures et écritures restent donc déclarées sur tous les champs, avec les effets mémoire Read/Write/Observable et le changement d’environnement flottant. MayExit est désormais explicitement vrai pour les deux publications et pour FloatProtected, qui exécute le même chemin protégé. Aucun contrat limité au résultat et à FPSCR n’est introduit.
-
-L’ajustement de CycleCounter est une écriture dans l’état invité couvert par Writes.Every ; ces services ne modifient pas les compteurs Budget/Executed du contexte Common. TimingEffects.None conserve ce contrat de temps natif.
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-    private static Dynarec.ServiceSet CreateServices()
-    {
-        var effects = new Dynarec.ServiceEffects(Dynarec.FieldSet.Every, Dynarec.FieldSet.Every,
-            Dynarec.MemoryEffects.Read | Dynarec.MemoryEffects.Write | Dynarec.MemoryEffects.Observable,
-            Dynarec.TimingEffects.None, false, true);
-        return new([
-            new((int)Sh4CompilationConstants.Helper.Read8,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&Read8Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Read16,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&Read16Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Read32,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&Read32Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Read64,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, ulong>)&Read64Service,
-                Dynarec.DataType.I64, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Write8,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&Write8Service,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Write16,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&Write16Service,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Write32,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&Write32Service,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Write64,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, ulong, void>)&Write64Service,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.SyncSr,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&SyncSrService,
-                null, [], effects, true),
-            new((int)Sh4CompilationConstants.Helper.SyncFpscr,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&SyncFpscrService,
-                null, [], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Prefetch,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&PrefetchService,
-                null, [Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Illegal,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, void>)&IllegalService,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Debug1,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&Debug1Service,
-                null, [Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Debug3,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, void>)&Debug3Service,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatProtected,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FloatProtectedService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatConvert,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FloatConvertService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatInnerProduct,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FloatInnerProductService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatTransform,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, void>)&FloatTransformService,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatSineCosine,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, ulong>)&FloatSineCosineService,
-                Dynarec.DataType.I64, [Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatFusedMultiplyAdd,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, uint>)&FloatFusedMultiplyAddService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.RaiseException,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, void>)&RaiseExceptionService,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.UpdateInterrupts,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong>)&UpdateInterruptsService,
-                Dynarec.DataType.I64, [], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Fallback,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FallbackService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.InvalidateCode,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&InvalidateCodeService,
-                null, [], effects, true),
-            new((int)Sh4CompilationConstants.Helper.CodeRead8,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&CodeRead8Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.CodeRead16,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&CodeRead16Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.CodeRead32,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&CodeRead32Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.CodeRead64,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, ulong>)&CodeRead64Service,
-                Dynarec.DataType.I64, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatCommit32,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, float, uint>)&FloatCommit32Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.F32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatCommit64,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, double, uint>)&FloatCommit64Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.F64], effects, true)
-        ]);
-    }
-~~~
-
-### Nouveau code
-~~~csharp
-    private static Dynarec.ServiceSet CreateServices()
-    {
-        var effects = new Dynarec.ServiceEffects(Dynarec.FieldSet.Every, Dynarec.FieldSet.Every,
-            Dynarec.MemoryEffects.Read | Dynarec.MemoryEffects.Write | Dynarec.MemoryEffects.Observable,
-            Dynarec.TimingEffects.None, false, true);
-        // Both publication helpers may execute the protected instruction path.
-        // Its exception entry can change the entire CPU state, not only FPSCR.
-        var protectedFloatingEffects = new Dynarec.ServiceEffects(
-            Dynarec.FieldSet.Every, Dynarec.FieldSet.Every,
-            Dynarec.MemoryEffects.Read | Dynarec.MemoryEffects.Write | Dynarec.MemoryEffects.Observable,
-            Dynarec.TimingEffects.None, true, true);
-        return new([
-            new((int)Sh4CompilationConstants.Helper.Read8,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&Read8Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Read16,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&Read16Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Read32,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&Read32Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Read64,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, ulong>)&Read64Service,
-                Dynarec.DataType.I64, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Write8,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&Write8Service,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Write16,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&Write16Service,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Write32,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&Write32Service,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Write64,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, ulong, void>)&Write64Service,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.SyncSr,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&SyncSrService,
-                null, [], effects, true),
-            new((int)Sh4CompilationConstants.Helper.SyncFpscr,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&SyncFpscrService,
-                null, [], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Prefetch,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&PrefetchService,
-                null, [Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Illegal,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, void>)&IllegalService,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Debug1,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&Debug1Service,
-                null, [Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Debug3,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, void>)&Debug3Service,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatProtected,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FloatProtectedService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], protectedFloatingEffects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatConvert,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FloatConvertService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatInnerProduct,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FloatInnerProductService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatTransform,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, void>)&FloatTransformService,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatSineCosine,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, ulong>)&FloatSineCosineService,
-                Dynarec.DataType.I64, [Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatFusedMultiplyAdd,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, uint>)&FloatFusedMultiplyAddService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.RaiseException,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, void>)&RaiseExceptionService,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.UpdateInterrupts,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong>)&UpdateInterruptsService,
-                Dynarec.DataType.I64, [], effects, true),
-            new((int)Sh4CompilationConstants.Helper.Fallback,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FallbackService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
-            new((int)Sh4CompilationConstants.Helper.InvalidateCode,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&InvalidateCodeService,
-                null, [], effects, true),
-            new((int)Sh4CompilationConstants.Helper.CodeRead8,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&CodeRead8Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.CodeRead16,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&CodeRead16Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.CodeRead32,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&CodeRead32Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.CodeRead64,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, ulong>)&CodeRead64Service,
-                Dynarec.DataType.I64, [Dynarec.DataType.I64], effects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatCommit32,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, float, uint>)&FloatCommit32Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.F32], protectedFloatingEffects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatCommit64,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, double, uint>)&FloatCommit64Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.F64], protectedFloatingEffects, true)
-        ]);
-    }
-~~~
-
-## 6809 : reconstruire la clé de continuation en natif sans copie de registres
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Motorola/M6800/6809/Services/Execution/Dynarec/Motorola.6809.Compilation.Compiler.cs`.
-
-### Code remplacé
-~~~csharp
-            private void Synchronize() => Call(Cpu6809NativeConstants.SynchronizeHelper, []);
-~~~
-
-### Nouveau code
-~~~csharp
-            private void Synchronize()
-            {
-                Dynarec.Value stage = Load(Cpu6809NativeConstants.Word.Continuation);
-                Dynarec.Value plain = Or(Equal(stage, Const((uint)Cpu6809NativeConstants.Stage.Boundary)),
-                    Equal(stage, Const((uint)Cpu6809NativeConstants.Stage.FetchOpcode)));
-                Dynarec.Value instruction = Or(
-                    ShiftLeft(Load(Cpu6809NativeConstants.Word.Opcode), Cpu6809NativeConstants.OpcodeKeyShift),
-                    ShiftLeft(Load(Cpu6809NativeConstants.Word.Page), Cpu6809NativeConstants.PageKeyShift));
-                Dynarec.Value postStage = Or(
-                    Or(Equal(stage, Const((uint)Cpu6809NativeConstants.Stage.Indexed)),
-                        Equal(stage, Const((uint)Cpu6809NativeConstants.Stage.Stack))),
-                    Or(Equal(stage, Const((uint)Cpu6809NativeConstants.Stage.Transfer)),
-                        Equal(stage, Const((uint)Cpu6809NativeConstants.Stage.InterruptReturn))));
-                Dynarec.Value low = Or(stage, Or(Choose(plain, Const(0), instruction),
-                    Choose(postStage, ShiftLeft(Load(Cpu6809NativeConstants.Word.Post),
-                        Cpu6809NativeConstants.PostKeyShift), Const(0))));
-                Dynarec.Value wide = Unary(Dynarec.IrOp.ZeroExtend, low, Dynarec.DataType.I64);
-                Dynarec.Value freeRun = Unary(Dynarec.IrOp.ZeroExtend,
-                    NonZero(Load(Cpu6809NativeConstants.Word.FreeRun)), Dynarec.DataType.I64);
-                freeRun = _b.Emit(Dynarec.IrOp.ShiftLeft, Dynarec.DataType.I64, freeRun,
-                    Const(Cpu6809NativeConstants.FreeRunKeyShift));
-                Store(Cpu6809NativeConstants.Word.ModeLow,
-                    _b.Emit(Dynarec.IrOp.Or, Dynarec.DataType.I64, wide, freeRun));
-                Store(Cpu6809NativeConstants.Word.VariantLow, _b.Constant(Dynarec.DataType.I64, 0));
-            }
-~~~
-
-## 6809 : fin native après les cycles matériels conservés
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Motorola/M6800/6809/Services/Execution/Dynarec/Motorola.6809.Compilation.Compiler.cs`.
-
-### Code remplacé
-~~~csharp
-                Call(Cpu6809NativeConstants.FinishHelper, []);
-~~~
-
-### Nouveau code
-~~~csharp
-                Next(Cpu6809NativeConstants.Stage.Boundary);
-~~~
-
-## 6809 : matérialiser le miroir seulement au besoin de traduction
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Motorola/M6800/6809/Services/Execution/Dynarec/Motorola.6809.Dynarec.Frontend.cs`.
-
-### Code remplacé
-~~~csharp
-            EnsureOwner();
-            if (location != _cpu.ExportPortable6809())
-~~~
-
-### Nouveau code
-~~~csharp
-            EnsureOwner();
-            _cpu.ImportPortable6809();
-            if (location != _cpu.ExportPortable6809())
-~~~
-
-## 6809 : révision de la continuation native
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Motorola/M6800/6809/Constants/Motorola.6809.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-internal const ulong FrontendRevision = 2;
-~~~
-
-### Nouveau code
-~~~csharp
-internal const ulong FrontendRevision = 3;
-~~~
-
-## 6809 : utiliser la primitive booléenne déjà disponible
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Motorola/M6800/6809/Services/Execution/Dynarec/Motorola.6809.Compilation.Compiler.cs`.
-
-### Code remplacé
-~~~csharp
-NonZero(Load(Cpu6809NativeConstants.Word.FreeRun))
-~~~
-
-### Nouveau code
-~~~csharp
-Binary(Dynarec.IrOp.LessUnsigned, Const(0), Load(Cpu6809NativeConstants.Word.FreeRun))
-~~~
-
-## Z80 bus : appliquer la fin native déjà utilisée pour les autres frontends
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Services/Execution/Dynarec/Z80.Bus.Compilation.Compiler.cs`.
-
-### Code remplacé
-~~~csharp
-            Call(Z80BusCompilationConstants.Helper.Finish);
-~~~
-
-### Nouveau code
-~~~csharp
-            Store(Z80BusCompilationConstants.Word.Point, (uint)Z80BusCompilationConstants.Point.Complete);
-            Dynarec.Value mode = _b.Constant(Dynarec.DataType.I64, (uint)Z80BusCompilationConstants.Point.Complete);
-            AddMode(Load(Z80BusCompilationConstants.Word.Flow), Z80BusCompilationConstants.FlowShift);
-            AddMode(Load(Z80BusCompilationConstants.Word.Opcode), Z80BusCompilationConstants.OpcodeShift);
-            AddMode(Load(Z80BusCompilationConstants.Word.Index), Z80BusCompilationConstants.IndexShift);
-            AddMode(Load(Z80BusCompilationConstants.Word.Operation), Z80BusCompilationConstants.OperationShift);
-            AddMode(Load(Z80BusCompilationConstants.Word.RegisterCode), Z80BusCompilationConstants.RegisterShift);
-            AddMode(Load(Z80BusCompilationConstants.Word.PairCode), Z80BusCompilationConstants.PairShift);
-            Dynarec.Value interruptKey = Or(Load(Z80BusCompilationConstants.Word.InterruptMode),
-                Choose(NonZero(Load(Z80BusCompilationConstants.Word.InterruptSequence)),
-                    C(Z80BusCompilationConstants.InterruptSequenceFlag), C(0)));
-            AddMode(interruptKey, Z80BusCompilationConstants.InterruptShift);
-            _b.Effect(Dynarec.IrOp.StoreState, mode, Dynarec.Value.None, Dynarec.Value.None,
-                auxiliary: Field(Z80BusCompilationConstants.ModeOffset));
-
-            void AddMode(Dynarec.Value value, int shift)
-            {
-                Dynarec.Value wide = Unary(Dynarec.IrOp.ZeroExtend, value, Dynarec.DataType.I64);
-                wide = _b.Emit(Dynarec.IrOp.ShiftLeft, Dynarec.DataType.I64, wide, C(checked((uint)shift)));
-                mode = _b.Emit(Dynarec.IrOp.Or, Dynarec.DataType.I64, mode, wide);
-            }
-~~~
-
-## Z80 bus : révision de la fin native
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Bus/Constants/Z80.Bus.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-internal const ulong FrontendRevision = 2;
-~~~
-
-### Nouveau code
-~~~csharp
-internal const ulong FrontendRevision = 3;
-~~~
-
-## 6502 : une seule exportation à la sortie du service de préparation
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-private uint PreparePhase()
-        {
-            Phase before = _cpu.cmos ? _cpu._cmosPhase : _cpu._nmosPhase;
-            bool resetWasHeld = _cpu.cmos ? _cpu._cmosResetHeld : _cpu._nmosResetHeld;
-            if (_cpu._samplesReset && _cpu.ResetInputActive)
-            {
-                if (_cpu._portableSinglePhase)
-                {
-                    if (_cpu.cmos) _cpu.HoldCmosReset();
-                    else _cpu.HoldNmosReset();
-                    _cpu._clockPhaseAdvanced = false;
-                    _cpu.Tick();
-                }
-                else
-                {
-                    // Le reset doit également publier les fronts de l'oscillateur.
-                    // Le chemin canonique ne décode aucune instruction quand RESET
-                    // était actif à la préparation de ce cycle.
-                    bool interpreting = _cpu._portableInterpreting;
-                    _cpu._portableInterpreting = true;
-                    try { _cpu.Clock(); }
-                    finally { _cpu._portableInterpreting = interpreting; }
-                }
-                _cpu.ExportPortable6502();
-                return Cpu6502CompilationConstants.PhaseConsumed;
-            }
-            if (_cpu.cmos)
-            {
-                if (_cpu._cmosResetHeld) _cpu.BeginCmosReset();
-                if (_cpu._cmosPhase == Phase.Opcode)
-                {
-                    _cpu._cmosFlagsBefore = _cpu._p;
-                    if (_cpu._nmiAccepted) _cpu.BeginCmosInterrupt(Cpu6502Constants.NmiVector);
-                    else if (_cpu._irqPending) _cpu.BeginCmosInterrupt(Cpu6502Constants.IrqVector);
-                    else _cpu._instructionAddress = _cpu._pc;
-                }
-            }
-            else
-            {
-                if (_cpu._nmosResetHeld) _cpu.BeginNmosReset();
-                if (_cpu._nmosPhase == Phase.Opcode)
-                {
-                    _cpu._nmosFlagsBefore = _cpu._p;
-                    if (_cpu._nmiAccepted) _cpu.BeginNmosInterrupt(Cpu6502Constants.NmiVector);
-                    else if (_cpu._irqPending) _cpu.BeginNmosInterrupt(Cpu6502Constants.IrqVector);
-                    else _cpu._instructionAddress = _cpu._pc;
-                }
-            }
-            Phase after = _cpu.cmos ? _cpu._cmosPhase : _cpu._nmosPhase;
-            if (before != after || resetWasHeld)
-            {
-                _cpu.ExportPortable6502();
-                return before == after ? Cpu6502CompilationConstants.PhaseReady : Cpu6502CompilationConstants.PhaseChanged;
-            }
-            if (before == Phase.Opcode)
-            {
-                _cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.FlagsBefore] = _cpu.cmos ? _cpu._cmosFlagsBefore : _cpu._nmosFlagsBefore;
-                _cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.InstructionAddress] = _cpu._instructionAddress;
-            }
-            return Cpu6502CompilationConstants.PhaseReady;
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-private uint PreparePhase()
-        {
-            Phase before = _cpu.cmos ? _cpu._cmosPhase : _cpu._nmosPhase;
-            bool resetWasHeld = _cpu.cmos ? _cpu._cmosResetHeld : _cpu._nmosResetHeld;
-            if (_cpu._samplesReset && _cpu.ResetInputActive)
-            {
-                if (_cpu._portableSinglePhase)
-                {
-                    if (_cpu.cmos) _cpu.HoldCmosReset();
-                    else _cpu.HoldNmosReset();
-                    _cpu._clockPhaseAdvanced = false;
-                    _cpu.Tick();
-                }
-                else
-                {
-                    // Le reset doit également publier les fronts de l'oscillateur.
-                    // Le chemin canonique ne décode aucune instruction quand RESET
-                    // était actif à la préparation de ce cycle.
-                    bool interpreting = _cpu._portableInterpreting;
-                    _cpu._portableInterpreting = true;
-                    try { _cpu.Clock(); }
-                    finally { _cpu._portableInterpreting = interpreting; }
-                }
-                return Cpu6502CompilationConstants.PhaseConsumed;
-            }
-            if (_cpu.cmos)
-            {
-                if (_cpu._cmosResetHeld) _cpu.BeginCmosReset();
-                if (_cpu._cmosPhase == Phase.Opcode)
-                {
-                    _cpu._cmosFlagsBefore = _cpu._p;
-                    if (_cpu._nmiAccepted) _cpu.BeginCmosInterrupt(Cpu6502Constants.NmiVector);
-                    else if (_cpu._irqPending) _cpu.BeginCmosInterrupt(Cpu6502Constants.IrqVector);
-                    else _cpu._instructionAddress = _cpu._pc;
-                }
-            }
-            else
-            {
-                if (_cpu._nmosResetHeld) _cpu.BeginNmosReset();
-                if (_cpu._nmosPhase == Phase.Opcode)
-                {
-                    _cpu._nmosFlagsBefore = _cpu._p;
-                    if (_cpu._nmiAccepted) _cpu.BeginNmosInterrupt(Cpu6502Constants.NmiVector);
-                    else if (_cpu._irqPending) _cpu.BeginNmosInterrupt(Cpu6502Constants.IrqVector);
-                    else _cpu._instructionAddress = _cpu._pc;
-                }
-            }
-            Phase after = _cpu.cmos ? _cpu._cmosPhase : _cpu._nmosPhase;
-            if (before != after || resetWasHeld)
-            {
-                return before == after ? Cpu6502CompilationConstants.PhaseReady : Cpu6502CompilationConstants.PhaseChanged;
-            }
-            if (before == Phase.Opcode)
-            {
-                _cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.FlagsBefore] = _cpu.cmos ? _cpu._cmosFlagsBefore : _cpu._nmosFlagsBefore;
-                _cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.InstructionAddress] = _cpu._instructionAddress;
-            }
-            return Cpu6502CompilationConstants.PhaseReady;
-        }
-~~~
-
-## 6502 : InvalidateCode sans copie du processeur
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-        private static void InvalidateCodeService(Dynarec.NativeContext* context)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                owner._cpu.ImportPortable6502();
-                try
-                {
-                    owner.InvalidateCurrentCode();
-                }
-                finally { context->Location = owner._cpu.ExportPortable6502(); }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private static void InvalidateCodeService(Dynarec.NativeContext* context)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                try
-                {
-                    owner.InvalidateCurrentCode();
-                }
-                finally { context->Location = owner.StateLocation(); }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
-        }
-~~~
-
-## 6502 : ReadDirect sans copie du processeur
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-        private static uint ReadDirectService(Dynarec.NativeContext* context, ulong address)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                owner._cpu.ImportPortable6502();
-                try
-                {
-                    owner._directReadUnavailable = true;
-                    owner._preciseReadAddresses.Add(owner._cpu._pc);
-                    owner._runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, owner._cpu._pc, 1);
-                    context->Reason = Dynarec.ExitReason.Service;
-                    return 0;
-                }
-                finally { context->Location = owner._cpu.ExportPortable6502(); }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private static uint ReadDirectService(Dynarec.NativeContext* context, ulong address)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                try
-                {
-                    owner._directReadUnavailable = true;
-                    owner._preciseReadAddresses.Add(unchecked((ushort)owner._cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.Pc]));
-                    owner._runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, unchecked((ushort)owner._cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.Pc]), 1);
-                    context->Reason = Dynarec.ExitReason.Service;
-                    return 0;
-                }
-                finally { context->Location = owner.StateLocation(); }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
-        }
-~~~
-
-## 6502 : adresse de code depuis son état natif déjà publié
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-_runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, _cpu._instructionAddress, 1);
-~~~
-
-### Nouveau code
-~~~csharp
-_runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, unchecked((ushort)_cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.InstructionAddress]), 1);
-~~~
-
-## 6502 : résolution du vecteur avec les seuls champs concernés
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-        private static void ResolveVectorService(Dynarec.NativeContext* context)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                owner._cpu.ImportPortable6502();
-                try
-                {
-                    owner.ResolveVector();
-                }
-                finally { context->Location = owner._cpu.ExportPortable6502(); }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private static void ResolveVectorService(Dynarec.NativeContext* context)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                uint[] words = owner._cpu.PortableWords;
-                ushort vector = unchecked((ushort)words[(int)Cpu6502CompilationConstants.Word.Vector]);
-                bool hardware = words[(int)Cpu6502CompilationConstants.Word.HardwareInterrupt] != 0;
-                if (owner._cpu.cmos)
-                {
-                    owner._cpu._cmosVector = vector;
-                    owner._cpu._cmosHardwareInterrupt = hardware;
-                }
-                else
-                {
-                    owner._cpu._nmosVector = vector;
-                    owner._cpu._nmosHardwareInterrupt = hardware;
-                }
-                try { owner.ResolveVector(); }
-                finally
-                {
-                    words[(int)Cpu6502CompilationConstants.Word.Vector] = owner._cpu.cmos
-                        ? owner._cpu._cmosVector : owner._cpu._nmosVector;
-                    context->Location = owner.StateLocation();
-                }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
-        }
-~~~
-
-## 80186 : publier la localisation sans recopier les registres
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Services/Execution/Dynarec/Cpu.80186.Dynarec.State.cs`.
-
-### Code remplacé
-~~~csharp
-        ulong mode = Portable80186Mode;
-        int modeWord = Cpu80186CompilationConstants.ModeOffset / sizeof(uint);
-        words[modeWord] = (uint)mode;
-        words[modeWord + 1] = (uint)(mode >> Cpu80186CompilationConstants.StateBits);
-        int variantWord = Cpu80186CompilationConstants.VariantOffset / sizeof(uint);
-        words[variantWord] = _segments[Constants.Cpu80186Constants.Cs];
-        words[variantWord + 1] = 0;
-        return new(IP, mode, _segments[Constants.Cpu80186Constants.Cs], 0);
-    }
-~~~
-
-### Nouveau code
-~~~csharp
-        return PublishPortable80186Location();
-    }
-
-    private Dynarec.TranslationLocation PublishPortable80186Location()
-    {
-        uint[] words = Portable80186Words;
-        ulong mode = Portable80186Mode;
-        int modeWord = Cpu80186CompilationConstants.ModeOffset / sizeof(uint);
-        words[modeWord] = (uint)mode;
-        words[modeWord + 1] = (uint)(mode >> Cpu80186CompilationConstants.StateBits);
-        int variantWord = Cpu80186CompilationConstants.VariantOffset / sizeof(uint);
-        words[variantWord] = unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Cs]);
-        words[variantWord + 1] = 0;
-        return new(unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Ip]), mode, unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Cs]), 0);
-    }
-~~~
-
-## 80186 : vidage de prélecture avec CS et IP seulement
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Services/Execution/Dynarec/Cpu.80186.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-        private void Flush(Dynarec.NativeContext* context)
-        {
-            _cpu.ImportPortable80186();
-            try
-            {
-                _cpu.FlushPrefetch();
-            }
-            finally { context->Location = _cpu.ExportPortable80186(); }
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private void Flush(Dynarec.NativeContext* context)
-        {
-            uint[] words = _cpu.Portable80186Words;
-            _cpu.IP = unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Ip]);
-            _cpu._segments[Cpu80186Constants.Cs] = unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Cs]);
-            try { _cpu.FlushPrefetch(); }
-            finally { context->Location = _cpu.PublishPortable80186Location(); }
-        }
-~~~
-
-## 80186 : fin de préfixes sans aller-retour des registres
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Services/Execution/Dynarec/Cpu.80186.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-        private void FinishPrefixes(Dynarec.NativeContext* context)
-        {
-            _cpu.ImportPortable80186();
-            try
-            {
-                _cpu.FinishPortable80186Prefixes();
-            }
-            finally { context->Location = _cpu.ExportPortable80186(); }
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private void FinishPrefixes(Dynarec.NativeContext* context)
-        {
-            try { _cpu.FinishPortable80186Prefixes(); }
-            finally
-            {
-                _cpu.Portable80186Words[(int)Cpu80186CompilationConstants.Word.PrefixPending] = _cpu._prefixPending ? 1u : 0u;
-                context->Location = _cpu.PublishPortable80186Location();
-            }
-        }
-~~~
-
-## 6502 : même qualification des cycles depuis les deux représentations de contrôle
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Direct.Memory.cs`.
-
-### Code remplacé
-~~~csharp
-    private bool CanDeferReadCycles => !cmos && bus.SupportsDeferredReadCycles
-        && _cyclePins is null && !HasClockReceiver && !_externalClockDriven
-        && !_samplesReady && !_samplesReset && !_samplesOverflow && !_samplesDataEnable && !_publishesSync
-        && !_nmosOpcodeHeld && !_nmosResetHeld && !_nmosHeldSync
-        && !_irqPending && !_nmiAccepted;
-~~~
-
-### Nouveau code
-~~~csharp
-    private bool CanDeferReadCycles => CanDeferReadCyclesFor(_nmosOpcodeHeld, _nmosResetHeld, _nmosHeldSync);
-
-    private bool CanDeferReadCyclesFor(bool opcodeHeld, bool resetHeld, bool heldSync)
-        => !cmos && bus.SupportsDeferredReadCycles
-        && _cyclePins is null && !HasClockReceiver && !_externalClockDriven
-        && !_samplesReady && !_samplesReset && !_samplesOverflow && !_samplesDataEnable && !_publishesSync
-        && !opcodeHeld && !resetHeld && !heldSync
-        && !_irqPending && !_nmiAccepted;
-~~~
-
-## 6502 : publier une clé exacte sans recopier les registres
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.State.cs`.
-
-### Code remplacé
-~~~csharp
-        ulong modeKey = Portable6502Mode;
-        ulong variant = (_clockPresentOnly ? Cpu6502CompilationConstants.PresentOnlyVariant : 0UL)
-            | (_portableSinglePhase ? Cpu6502CompilationConstants.SinglePhaseVariant : 0UL)
-            | (_portableAtomicInstructions ? Cpu6502CompilationConstants.AtomicReadVariant : 0UL)
-            | (_portableAtomicInstructions && (cmos ? _cmosPhase : _nmosPhase) == Phase.Opcode
-                && !CanDeferReadCycles ? Cpu6502CompilationConstants.PreciseReadVariant : 0UL);
-        words[(int)Cpu6502CompilationConstants.Word.ModeLow] = (uint)modeKey;
-        words[(int)Cpu6502CompilationConstants.Word.ModeHigh] = (uint)(modeKey >> Cpu6502CompilationConstants.StateWordBits);
-        words[(int)Cpu6502CompilationConstants.Word.VariantLow] = (uint)variant;
-        words[(int)Cpu6502CompilationConstants.Word.VariantHigh] = (uint)(variant >> Cpu6502CompilationConstants.StateWordBits);
-        return new((cmos ? _cmosPhase : _nmosPhase) == Phase.Opcode
-            ? _pc : Cpu6502CompilationConstants.PhaseRecipeKeyPc, modeKey, variant, 0);
-    }
-~~~
-
-### Nouveau code
-~~~csharp
-        return PublishPortable6502Location();
-    }
-
-    private Dynarec.TranslationLocation PublishPortable6502Location()
-    {
-        uint[] words = PortableWords;
-        uint phase = words[(int)Cpu6502CompilationConstants.Word.Phase];
-        bool opcode = phase == (uint)Phase.Opcode;
-        ulong modeKey = (uint)Variant
-            | ((words[(int)Cpu6502CompilationConstants.Word.P] & Decimal) != 0
-                ? 1UL << Cpu6502CompilationConstants.DecimalKeyShift : 0UL)
-            | (_samplesReset ? 1UL << Cpu6502CompilationConstants.ResetSamplingKeyShift : 0UL)
-            | ((ulong)phase << Cpu6502CompilationConstants.PhaseKeyShift);
-        if (!opcode)
-            modeKey |= (ulong)words[(int)Cpu6502CompilationConstants.Word.Operation] << Cpu6502CompilationConstants.OperationKeyShift
-                | (ulong)words[(int)Cpu6502CompilationConstants.Word.AddressMode] << Cpu6502CompilationConstants.AddressModeKeyShift
-                | (ulong)words[(int)Cpu6502CompilationConstants.Word.RepeatedCycles] << Cpu6502CompilationConstants.RepeatedKeyShift;
-        bool direct = CanDeferReadCyclesFor(
-            words[(int)Cpu6502CompilationConstants.Word.OpcodeHeld] != 0,
-            words[(int)Cpu6502CompilationConstants.Word.ResetHeld] != 0,
-            words[(int)Cpu6502CompilationConstants.Word.HeldSync] != 0);
-        ulong variant = (_clockPresentOnly ? Cpu6502CompilationConstants.PresentOnlyVariant : 0UL)
-            | (_portableSinglePhase ? Cpu6502CompilationConstants.SinglePhaseVariant : 0UL)
-            | (_portableAtomicInstructions ? Cpu6502CompilationConstants.AtomicReadVariant : 0UL)
-            | (_portableAtomicInstructions && opcode && !direct
-                ? Cpu6502CompilationConstants.PreciseReadVariant : 0UL);
-        words[(int)Cpu6502CompilationConstants.Word.ModeLow] = (uint)modeKey;
-        words[(int)Cpu6502CompilationConstants.Word.ModeHigh] = (uint)(modeKey >> Cpu6502CompilationConstants.StateWordBits);
-        words[(int)Cpu6502CompilationConstants.Word.VariantLow] = (uint)variant;
-        words[(int)Cpu6502CompilationConstants.Word.VariantHigh] = (uint)(variant >> Cpu6502CompilationConstants.StateWordBits);
-        return new(opcode ? unchecked((ushort)words[(int)Cpu6502CompilationConstants.Word.Pc])
-            : Cpu6502CompilationConstants.PhaseRecipeKeyPc, modeKey, variant, 0);
-    }
-~~~
-
-## 6502 : clé fraîche après ResolveVector sans retour au snapshot complet
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-        private static void ResolveVectorService(Dynarec.NativeContext* context)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                uint[] words = owner._cpu.PortableWords;
-                ushort vector = unchecked((ushort)words[(int)Cpu6502CompilationConstants.Word.Vector]);
-                bool hardware = words[(int)Cpu6502CompilationConstants.Word.HardwareInterrupt] != 0;
-                if (owner._cpu.cmos)
-                {
-                    owner._cpu._cmosVector = vector;
-                    owner._cpu._cmosHardwareInterrupt = hardware;
-                }
-                else
-                {
-                    owner._cpu._nmosVector = vector;
-                    owner._cpu._nmosHardwareInterrupt = hardware;
-                }
-                try { owner.ResolveVector(); }
-                finally
-                {
-                    words[(int)Cpu6502CompilationConstants.Word.Vector] = owner._cpu.cmos
-                        ? owner._cpu._cmosVector : owner._cpu._nmosVector;
-                    context->Location = owner.StateLocation();
-                }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private static void ResolveVectorService(Dynarec.NativeContext* context)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                uint[] words = owner._cpu.PortableWords;
-                ushort vector = unchecked((ushort)words[(int)Cpu6502CompilationConstants.Word.Vector]);
-                bool hardware = words[(int)Cpu6502CompilationConstants.Word.HardwareInterrupt] != 0;
-                if (owner._cpu.cmos)
-                {
-                    owner._cpu._cmosVector = vector;
-                    owner._cpu._cmosHardwareInterrupt = hardware;
-                }
-                else
-                {
-                    owner._cpu._nmosVector = vector;
-                    owner._cpu._nmosHardwareInterrupt = hardware;
-                }
-                try { owner.ResolveVector(); }
-                finally
-                {
-                    words[(int)Cpu6502CompilationConstants.Word.Vector] = owner._cpu.cmos
-                        ? owner._cpu._cmosVector : owner._cpu._nmosVector;
-                    context->Location = owner._cpu.PublishPortable6502Location();
-                }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
-        }
-~~~
-
-## 6502 : clé fraîche après InvalidateCode sans retour au snapshot complet
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-        private static void InvalidateCodeService(Dynarec.NativeContext* context)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                try
-                {
-                    owner.InvalidateCurrentCode();
-                }
-                finally { context->Location = owner.StateLocation(); }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private static void InvalidateCodeService(Dynarec.NativeContext* context)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                try
-                {
-                    owner.InvalidateCurrentCode();
-                }
-                finally { context->Location = owner._cpu.PublishPortable6502Location(); }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
-        }
-~~~
-
-## 6502 : clé fraîche après ReadDirect sans retour au snapshot complet
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-        private static uint ReadDirectService(Dynarec.NativeContext* context, ulong address)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                try
-                {
-                    owner._directReadUnavailable = true;
-                    owner._preciseReadAddresses.Add(unchecked((ushort)owner._cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.Pc]));
-                    owner._runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, unchecked((ushort)owner._cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.Pc]), 1);
-                    context->Reason = Dynarec.ExitReason.Service;
-                    return 0;
-                }
-                finally { context->Location = owner.StateLocation(); }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private static uint ReadDirectService(Dynarec.NativeContext* context, ulong address)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                try
-                {
-                    owner._directReadUnavailable = true;
-                    owner._preciseReadAddresses.Add(unchecked((ushort)owner._cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.Pc]));
-                    owner._runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, unchecked((ushort)owner._cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.Pc]), 1);
-                    context->Reason = Dynarec.ExitReason.Service;
-                    return 0;
-                }
-                finally { context->Location = owner._cpu.PublishPortable6502Location(); }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
-        }
-~~~
-
-## 6502 : fin de reset avec les seuls effets de contrôle
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-        private static void ResetCompleteService(Dynarec.NativeContext* context)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                owner._cpu.ImportPortable6502();
-                try
-                {
-                    owner._cpu._irqPending = false;
-                    owner._cpu._nmiAccepted = owner._cpu._nmiPrevious;
-                    if (owner._cpu.cmos) owner._cpu._cmosPhase = Phase.Opcode;
-                    else owner._cpu._nmosPhase = Phase.Opcode;
-                }
-                finally { context->Location = owner._cpu.ExportPortable6502(); }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private static void ResetCompleteService(Dynarec.NativeContext* context)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                owner._cpu._irqPending = false;
-                owner._cpu._nmiAccepted = owner._cpu._nmiPrevious;
-                owner._cpu.PortableWords[(int)Cpu6502CompilationConstants.Word.Phase] = (uint)Phase.Opcode;
-                context->Location = owner._cpu.PublishPortable6502Location();
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
-        }
-~~~
-
-## 6502 : conserver le court-circuit de la qualification de lecture
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.State.cs`.
-
-### Code remplacé
-~~~csharp
-        bool direct = CanDeferReadCyclesFor(
-~~~
-
-### Nouveau code
-~~~csharp
-        bool direct = !_portableAtomicInstructions || !opcode || CanDeferReadCyclesFor(
-~~~
-
-## 6502 : décodage sans importation doublée ni exportation des registres
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-        private static void DecodeActualOpcodeService(Dynarec.NativeContext* context, uint opcode)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                owner._cpu.ImportPortable6502();
-                try
-                {
-                    owner.DecodeActualOpcode(opcode);
-                }
-                finally { context->Location = owner._cpu.ExportPortable6502(); }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private static void DecodeActualOpcodeService(Dynarec.NativeContext* context, uint opcode)
-        {
-            try
-            {
-                PortableFrontend owner = Owner(context);
-                try
-                {
-                    owner.DecodeActualOpcode(opcode);
-                }
-                finally { context->Location = owner._cpu.PublishPortable6502Location(); }
-            }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
-        }
-~~~
-
-## SSP1601 : dimension de la pile interne native
-
-Fichier : `src/RetroMediaLab.Chips/Controllers/Sega/SVP/Modules/Samsung/SSP1601/Constants/Ssp1601.Dynarec.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-    internal const int StackBase = 0x448;
-~~~
-
-### Nouveau code
-~~~csharp
-    internal const int StackBase = 0x448;
-    internal const int StackWords = 6;
-~~~
-
-## SSP1601 : révision de la pile native
-
-Fichier : `src/RetroMediaLab.Chips/Controllers/Sega/SVP/Modules/Samsung/SSP1601/Constants/Ssp1601.Dynarec.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-internal const int Revision = 2;
-~~~
-
-### Nouveau code
-~~~csharp
-internal const int Revision = 3;
-~~~
-
-## SSP1601 : exposer les cellules de pile au traducteur interne
-
-Fichier : `src/RetroMediaLab.Chips/Controllers/Sega/SVP/Modules/Samsung/SSP1601/Services/Dynarec/Ssp1601.Compilation.Registers.cs`.
-
-### Code remplacé
-~~~csharp
-        fields.Add(new(fields.Count, SspConstants.RawPcOffset, Dynarec.DataType.I32));
-~~~
-
-### Nouveau code
-~~~csharp
-        for (int word = 0; word < SspConstants.StackWords; word++)
-            fields.Add(new(fields.Count, SspConstants.StackBase + word * sizeof(ushort), Dynarec.DataType.I16));
-        fields.Add(new(fields.Count, SspConstants.RawPcOffset, Dynarec.DataType.I32));
-~~~
-
-## SSP1601 : pousser la pile en natif selon le même rebouclage
-
-Fichier : `src/RetroMediaLab.Chips/Controllers/Sega/SVP/Modules/Samsung/SSP1601/Services/Dynarec/Ssp1601.Compilation.Registers.cs`.
-
-### Code remplacé
-~~~csharp
-    private Dynarec.Value ReadRegister(int register)
-~~~
-
-### Nouveau code
-~~~csharp
-    private void PushStackValue(Dynarec.Value value)
-    {
-        Dynarec.Value pointer = High(5);
-        pointer = Select(B(Dynarec.IrOp.LessUnsigned, pointer, U(SspConstants.StackWords)), pointer, U(0));
-        High(5, B(Dynarec.IrOp.Add, pointer, U(1)));
-        Dynarec.Value word = Unary(Dynarec.IrOp.Truncate, Word(value), Dynarec.DataType.I16);
-        for (int index = 0; index < SspConstants.StackWords; index++)
-        {
-            BeginIf(Eq(pointer, U(checked((uint)index))));
-            StoreState(SspConstants.StackBase + index * sizeof(ushort), word);
-            EndIf();
-        }
-    }
-
-    private Dynarec.Value ReadRegister(int register)
-~~~
-
-## SSP1601 : écriture du registre pile sans callback
-
-Fichier : `src/RetroMediaLab.Chips/Controllers/Sega/SVP/Modules/Samsung/SSP1601/Services/Dynarec/Ssp1601.Compilation.Registers.cs`.
-
-### Code remplacé
-~~~csharp
-                Call(SspConstants.Helper.StackWrite, value);
-~~~
-
-### Nouveau code
-~~~csharp
-                PushStackValue(value);
-~~~
-
-## SSP1601 : appel de sous-programme avec pile native
-
-Fichier : `src/RetroMediaLab.Chips/Controllers/Sega/SVP/Modules/Samsung/SSP1601/Services/Dynarec/Ssp1601.Compilation.Instructions.cs`.
-
-### Code remplacé
-~~~csharp
-if (group == 0x24) Call(SspConstants.Helper.StackWrite, Pc);
-~~~
-
-### Nouveau code
-~~~csharp
-if (group == 0x24) PushStackValue(Pc);
-~~~
-
-## ARM26 : publication unique au debut de chaque instruction
-
-Fichier : `src/RetroMediaLab.Chips/CPU/ARM/Common/ARM26/Services/Execution/Dynarec/Arm26.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-        private uint BeginInstruction(uint address, uint expectedInstruction)
-        {
-            if (_canContinue?.Invoke() != true || _invalidated)
-            {
-                _cpu.ExportPortableControl();
-                return Arm26CompilationConstants.BeginBudget;
-            }
-            if (!_cpu._pipelineReady || _cpu._deferredOperandMode.HasValue)
-                return Arm26CompilationConstants.BeginInterpret;
-            if (_cpu._address != address || _cpu._pipeline[0] != expectedInstruction)
-            {
-                Invalidate();
-                return Arm26CompilationConstants.BeginInterpret;
-            }
-            if (_cpu.PortableInterruptPending)
-                return Arm26CompilationConstants.BeginInterrupt;
-            bool ready = _cpu.TryBeginInstruction(out uint instruction);
-            _cpu.ExportPortableControl();
-            if (!ready) return Arm26CompilationConstants.BeginInterpret;
-            if (instruction != expectedInstruction)
-                throw new InvalidOperationException(Arm26CompilationConstants.StateInvariant);
-            _cpu.CompiledInstructions++;
-            _cpu.NativeInstructions++;
-            return Arm26CompilationConstants.BeginReady;
-        }
-~~~
-
-### Nouveau code
-~~~csharp
-        private uint BeginInstruction(uint address, uint expectedInstruction)
-        {
-            if (_canContinue?.Invoke() != true || _invalidated)
-            {
-                return Arm26CompilationConstants.BeginBudget;
-            }
-            if (!_cpu._pipelineReady || _cpu._deferredOperandMode.HasValue)
-                return Arm26CompilationConstants.BeginInterpret;
-            if (_cpu._address != address || _cpu._pipeline[0] != expectedInstruction)
-            {
-                Invalidate();
-                return Arm26CompilationConstants.BeginInterpret;
-            }
-            if (_cpu.PortableInterruptPending)
-                return Arm26CompilationConstants.BeginInterrupt;
-            bool ready = _cpu.TryBeginInstruction(out uint instruction);
-            if (!ready) return Arm26CompilationConstants.BeginInterpret;
-            if (instruction != expectedInstruction)
-                throw new InvalidOperationException(Arm26CompilationConstants.StateInvariant);
-            _cpu.CompiledInstructions++;
-            _cpu.NativeInstructions++;
-            return Arm26CompilationConstants.BeginReady;
-        }
-~~~
-
-## 6502 : effets des helpers prives limites aux champs ecrits
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-            return new([
-~~~
-
-### Nouveau code
-~~~csharp
-            Dynarec.ServiceEffects ControlEffects(bool mayExit, params Cpu6502CompilationConstants.Word[] written)
-            {
-                var fields = new int[written.Length + 4];
-                fields[0] = (int)Cpu6502CompilationConstants.Word.ModeLow;
-                fields[1] = (int)Cpu6502CompilationConstants.Word.ModeHigh;
-                fields[2] = (int)Cpu6502CompilationConstants.Word.VariantLow;
-                fields[3] = (int)Cpu6502CompilationConstants.Word.VariantHigh;
-                for (int index = 0; index < written.Length; index++) fields[index + 4] = (int)written[index];
-                return new(Dynarec.FieldSet.Every, new Dynarec.FieldSet(false, fields),
-                    Dynarec.MemoryEffects.Observable, Dynarec.TimingEffects.None, mayExit, false);
-            }
-            var locationEffects = ControlEffects(true);
-            var vectorEffects = ControlEffects(false, Cpu6502CompilationConstants.Word.Vector);
-            var resetEffects = ControlEffects(false, Cpu6502CompilationConstants.Word.Phase);
-            var decodeEffects = ControlEffects(false,
-                Cpu6502CompilationConstants.Word.Operation, Cpu6502CompilationConstants.Word.AddressMode,
-                Cpu6502CompilationConstants.Word.RepeatedCycles, Cpu6502CompilationConstants.Word.NopRemaining,
-                Cpu6502CompilationConstants.Word.Phase);
-            return new([
-~~~
-
-## 6502 : effets exacts de ResolveVectorHelper
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-                new(Cpu6502CompilationConstants.ResolveVectorHelper,
-                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&ResolveVectorService,
-                    null, [], effects, true)
-~~~
-
-### Nouveau code
-~~~csharp
-                new(Cpu6502CompilationConstants.ResolveVectorHelper,
-                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&ResolveVectorService,
-                    null, [], vectorEffects, true)
-~~~
-
-## 6502 : effets exacts de ResetCompleteHelper
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-                new(Cpu6502CompilationConstants.ResetCompleteHelper,
-                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&ResetCompleteService,
-                    null, [], effects, true)
-~~~
-
-### Nouveau code
-~~~csharp
-                new(Cpu6502CompilationConstants.ResetCompleteHelper,
-                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&ResetCompleteService,
-                    null, [], resetEffects, true)
-~~~
-
-## 6502 : effets exacts de InvalidateCodeHelper
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-                new(Cpu6502CompilationConstants.InvalidateCodeHelper,
-                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&InvalidateCodeService,
-                    null, [], effects, true)
-~~~
-
-### Nouveau code
-~~~csharp
-                new(Cpu6502CompilationConstants.InvalidateCodeHelper,
-                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&InvalidateCodeService,
-                    null, [], locationEffects, true)
-~~~
-
-## 6502 : effets exacts de ReadDirectHelper
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-                new(Cpu6502CompilationConstants.ReadDirectHelper,
-                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&ReadDirectService,
-                    Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true)
-~~~
-
-### Nouveau code
-~~~csharp
-                new(Cpu6502CompilationConstants.ReadDirectHelper,
-                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&ReadDirectService,
-                    Dynarec.DataType.I32, [Dynarec.DataType.I64], locationEffects, true)
-~~~
-
-## 6502 : effets exacts de DecodeActualOpcodeHelper
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-                new(Cpu6502CompilationConstants.DecodeActualOpcodeHelper,
-                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&DecodeActualOpcodeService,
-                    null, [Dynarec.DataType.I32], effects, true)
-~~~
-
-### Nouveau code
-~~~csharp
-                new(Cpu6502CompilationConstants.DecodeActualOpcodeHelper,
-                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&DecodeActualOpcodeService,
-                    null, [Dynarec.DataType.I32], decodeEffects, true)
-~~~
-
-## 6502 : version des effets et synchronisations cibles
-
-Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Constants/Mos.6502.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-internal const ulong HelperRevision = 13;
-~~~
-
-### Nouveau code
-~~~csharp
-internal const ulong HelperRevision = 14;
-~~~
-
-## 80186 : version des synchronisations de controle
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Constants/Cpu.80186.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-internal const ulong HelperRevision = 2;
-~~~
-
-### Nouveau code
-~~~csharp
-internal const ulong HelperRevision = 3;
-~~~
-
-## SH-4 : constantes des conversions natives et gardes vectorielles
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Constants/Sh4.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-    internal const uint FloatExponent = 0x7F800000;
-~~~
-
-### Nouveau code
-~~~csharp
-    internal const uint FloatExponent = 0x7F800000;
-    internal const uint FloatFraction = 0x007FFFFF, FloatHiddenBit = 0x00800000;
-    internal const int FloatFractionBits = 23, FloatExponentBias = 127;
-    internal const int DoubleFractionBits = 52, DoubleExponentBias = 1023;
-    internal const ulong DoubleFraction = 0x000FFFFFFFFFFFFFUL, DoubleHiddenBit = 0x0010000000000000UL;
-    internal const ulong FloatIntegerBoundary = 0x4F000000UL;
-    internal const ulong DoubleIntegerPositiveBoundary = 0x41E0000000000000UL;
-    internal const ulong DoubleIntegerNegativeBoundary = 0x41E0000000200000UL;
-    internal const uint VectorFloatingExceptionEnables = 0xB80;
-~~~
-
-## SH-4 : conversions natives par les operations entieres du moteur existant
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Floating.Conversions.cs`.
-
-### Code remplacé
-~~~csharp
-
-~~~
-
-### Nouveau code
-~~~csharp
-using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
-using static RetroMediaLab.Chips.CPU.Hitachi.SH4.Sh4ShilOperation;
-
-namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
-
-internal sealed partial class Sh4PortableEmitter
-{
-    private void PublishNativeFloatingCauses(Dynarec.Value causes)
-    {
-        Dynarec.Value previous = ContextWord(Sh4ContextLayout.Fpscr);
-        ContextWord(Sh4ContextLayout.Fpscr, Or(And(previous, ~(0x3Fu << 12)),
-            Or(Binary(Dynarec.IrOp.ShiftLeft, causes, U(12)),
-                Binary(Dynarec.IrOp.ShiftLeft, And(causes, 0x1F), U(2)))));
-    }
-
-    private Dynarec.Value IntegerTopBit(Dynarec.Value value)
-    {
-        Dynarec.Value top = U(0);
-        for (int shift = 16; shift != 0; shift >>= 1)
-        {
-            Dynarec.Value upper = Binary(Dynarec.IrOp.ShiftRight, value, U((uint)shift));
-            Dynarec.Value present = NonZero(upper);
-            top = Choose(present, Add(top, U((uint)shift)), top);
-            value = Choose(present, upper, value);
-        }
-        return top;
-    }
-
-    private bool TryEmitNativeConversion(Sh4ShilOpcode op)
-    {
-        if (op.Operation == shop_cvt_f2i_t)
-        {
-            EmitNativeFloatToInteger(op);
-            return true;
-        }
-        if (op.Operation is not (shop_cvt_i2f_n or shop_cvt_i2f_z)) return false;
-        Dynarec.Value value = Read(op.Source1);
-        Dynarec.Value sign = And(value, Sh4CompilationConstants.FloatSign);
-        Dynarec.Value magnitude = Choose(NonZero(sign), Sub(U(0), value), value);
-        Dynarec.Value top = IntegerTopBit(magnitude);
-        if (op.DoublePrecision)
-        {
-            Dynarec.Value fraction = EmitUnary(Dynarec.IrOp.ZeroExtend, magnitude, Dynarec.DataType.I64);
-            fraction = EmitBinary(Dynarec.IrOp.ShiftLeft, fraction,
-                Sub(U(Sh4CompilationConstants.DoubleFractionBits), top), Dynarec.DataType.I64);
-            fraction = EmitBinary(Dynarec.IrOp.And, fraction, Constant(Sh4CompilationConstants.DoubleFraction), Dynarec.DataType.I64);
-            Dynarec.Value exponent = EmitUnary(Dynarec.IrOp.ZeroExtend,
-                Add(top, U(Sh4CompilationConstants.DoubleExponentBias)), Dynarec.DataType.I64);
-            exponent = EmitBinary(Dynarec.IrOp.ShiftLeft, exponent,
-                U(Sh4CompilationConstants.DoubleFractionBits), Dynarec.DataType.I64);
-            Dynarec.Value wideSign = EmitUnary(Dynarec.IrOp.ZeroExtend, sign, Dynarec.DataType.I64);
-            wideSign = EmitBinary(Dynarec.IrOp.ShiftLeft, wideSign, U(Sh4CompilationConstants.RegisterBits), Dynarec.DataType.I64);
-            Dynarec.Value bits = EmitBinary(Dynarec.IrOp.Or, wideSign,
-                EmitBinary(Dynarec.IrOp.Or, exponent, fraction, Dynarec.DataType.I64), Dynarec.DataType.I64);
-            PublishNativeFloatingCauses(U(0));
-            WriteFloatingBits(op.Destination, Choose(NonZero(magnitude), bits, Constant(0UL)), true);
-            return true;
-        }
-        Dynarec.Value shiftCount = Choose(Binary(Dynarec.IrOp.LessUnsigned,
-            U(Sh4CompilationConstants.FloatFractionBits), top), Sub(top, U(Sh4CompilationConstants.FloatFractionBits)), U(0));
-        Dynarec.Value retained = Binary(Dynarec.IrOp.ShiftRight, magnitude, shiftCount);
-        Dynarec.Value lost = Sub(magnitude, Binary(Dynarec.IrOp.ShiftLeft, retained, shiftCount));
-        Dynarec.Value half = Binary(Dynarec.IrOp.ShiftLeft, U(1), Sub(shiftCount, U(1)));
-        Dynarec.Value roundUp = Binary(Dynarec.IrOp.And,
-            Binary(Dynarec.IrOp.Equal, And(ContextWord(Sh4ContextLayout.Fpscr), 3), U(0)),
-            Binary(Dynarec.IrOp.And, NonZero(shiftCount), Or(
-                Binary(Dynarec.IrOp.LessUnsigned, half, lost), Binary(Dynarec.IrOp.And,
-                    Binary(Dynarec.IrOp.Equal, lost, half), And(retained, 1)))));
-        retained = Add(retained, roundUp);
-        Dynarec.Value carry = NonZero(Binary(Dynarec.IrOp.ShiftRight, retained,
-            U(Sh4CompilationConstants.FloatFractionBits + 1)));
-        retained = Choose(carry, Binary(Dynarec.IrOp.ShiftRight, retained, U(1)), retained);
-        top = Add(top, carry);
-        Dynarec.Value result = Or(sign, Or(And(retained, Sh4CompilationConstants.FloatFraction),
-            Binary(Dynarec.IrOp.ShiftLeft, Add(top, U(Sh4CompilationConstants.FloatExponentBias)),
-                U(Sh4CompilationConstants.FloatFractionBits))));
-        result = Choose(NonZero(magnitude), result, U(0));
-        Dynarec.Value precise = NonZero(lost);
-        Dynarec.Value protectedPath = Binary(Dynarec.IrOp.And, precise,
-            NonZero(And(ContextWord(Sh4ContextLayout.Fpscr), 1u << 7)));
-        BeginIf(Zero(protectedPath));
-        PublishNativeFloatingCauses(Choose(precise, U((uint)Sh4FpuCause.Inexact), U(0)));
-        WriteFloatingBits(op.Destination, result, false);
-        EndIf();
-        BeginIf(protectedPath);
-        EmitProtectedFloating(op);
-        EndIf();
-        return true;
-    }
-
-    private void EmitNativeFloatToInteger(Sh4ShilOpcode op)
-    {
-        bool wide = op.DoublePrecision;
-        Dynarec.Value bits = FloatingBits(op.Source1, wide);
-        if (!wide) bits = EmitUnary(Dynarec.IrOp.ZeroExtend, bits, Dynarec.DataType.I64);
-        Dynarec.Value magnitude = EmitBinary(Dynarec.IrOp.And, bits,
-            Constant(wide ? Sh4CompilationConstants.DoubleMagnitude : Sh4CompilationConstants.FloatMagnitude), Dynarec.DataType.I64);
-        Dynarec.Value negative = Zero(EmitBinary(Dynarec.IrOp.Equal,
-            EmitBinary(Dynarec.IrOp.And, bits, Constant(wide ? 0x8000000000000000UL : Sh4CompilationConstants.FloatSign), Dynarec.DataType.I64),
-            Constant(0UL), Dynarec.DataType.I32));
-        Dynarec.Value limit = Constant(wide ? Sh4CompilationConstants.DoubleIntegerPositiveBoundary : Sh4CompilationConstants.FloatIntegerBoundary);
-        Dynarec.Value valid = EmitBinary(Dynarec.IrOp.LessUnsigned, magnitude, limit, Dynarec.DataType.I32);
-        Dynarec.Value negativeValid = wide
-            ? EmitBinary(Dynarec.IrOp.LessUnsigned, magnitude, Constant(Sh4CompilationConstants.DoubleIntegerNegativeBoundary), Dynarec.DataType.I32)
-            : Zero(EmitBinary(Dynarec.IrOp.LessUnsigned, limit, magnitude, Dynarec.DataType.I32));
-        valid = Choose(negative, negativeValid, valid);
-        uint fractionBits = (uint)(wide ? Sh4CompilationConstants.DoubleFractionBits : Sh4CompilationConstants.FloatFractionBits);
-        uint bias = (uint)(wide ? Sh4CompilationConstants.DoubleExponentBias : Sh4CompilationConstants.FloatExponentBias);
-        Dynarec.Value exponent = EmitUnary(Dynarec.IrOp.Truncate,
-            EmitBinary(Dynarec.IrOp.ShiftRight, magnitude, U(fractionBits), Dynarec.DataType.I64), Dynarec.DataType.I32);
-        exponent = Sub(exponent, U(bias));
-        Dynarec.Value mantissa = EmitBinary(Dynarec.IrOp.Or,
-            EmitBinary(Dynarec.IrOp.And, magnitude, Constant(wide ? Sh4CompilationConstants.DoubleFraction : Sh4CompilationConstants.FloatFraction), Dynarec.DataType.I64),
-            Constant(wide ? Sh4CompilationConstants.DoubleHiddenBit : Sh4CompilationConstants.FloatHiddenBit), Dynarec.DataType.I64);
-        Dynarec.Value integer = Choose(Binary(Dynarec.IrOp.LessSigned, exponent, U(fractionBits)),
-            EmitBinary(Dynarec.IrOp.ShiftRight, mantissa, Sub(U(fractionBits), exponent), Dynarec.DataType.I64),
-            EmitBinary(Dynarec.IrOp.ShiftLeft, mantissa, Sub(exponent, U(fractionBits)), Dynarec.DataType.I64));
-        integer = Choose(Binary(Dynarec.IrOp.LessSigned, exponent, U(0)), Constant(0UL), integer);
-        Dynarec.Value result = EmitUnary(Dynarec.IrOp.Truncate, integer, Dynarec.DataType.I32);
-        result = Choose(negative, Sub(U(0), result), result);
-        Dynarec.Value nan = EmitBinary(Dynarec.IrOp.LessUnsigned,
-            Constant(wide ? Sh4CompilationConstants.DoubleInfinity : Sh4CompilationConstants.FloatInfinity), magnitude, Dynarec.DataType.I32);
-        result = Choose(valid, result, Choose(Binary(Dynarec.IrOp.And, Zero(negative), Zero(nan)), U(0x7FFFFFFF), U(0x80000000)));
-        Dynarec.Value protectedPath = Binary(Dynarec.IrOp.And, Zero(valid),
-            NonZero(And(ContextWord(Sh4ContextLayout.Fpscr), 1u << 11)));
-        BeginIf(Zero(protectedPath));
-        PublishNativeFloatingCauses(Choose(valid, U(0), U((uint)Sh4FpuCause.Invalid)));
-        Write(op.Destination, result);
-        EndIf();
-        BeginIf(protectedPath);
-        EmitProtectedFloating(op);
-        EndIf();
     }
 }
 ~~~
 
-## SH-4 : raccorder les conversions natives et restaurer la garde historique FIPR FTRV
+## Snapshots des helpers sans valeurs calculees apres l appel
 
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Floating.Status.cs`.
-
-### Code remplacé
-~~~csharp
-        if (!op.HasFpscrEffects) return false;
-~~~
-
-### Nouveau code
-~~~csharp
-        if (!op.HasFpscrEffects) return false;
-        if (TryEmitNativeConversion(op)) return true;
-        if (op.Operation is shop_fipr or shop_ftrv)
-        {
-            Dynarec.Value ordinary = Zero(And(ContextWord(Sh4ContextLayout.Fpscr),
-                Sh4CompilationConstants.VectorFloatingExceptionEnables));
-            BeginIf(ordinary);
-            if (!TryEmitSpecialFloating(op)) throw new InvalidOperationException(Sh4CompilationConstants.StateError);
-            EndIf();
-            BeginIf(Zero(ordinary));
-            EmitProtectedFloating(op);
-            EndIf();
-            return true;
-        }
-~~~
-
-## SH-4 : classification de la racine reciproque approximative
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Constants/Sh4.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-    internal const uint VectorFloatingExceptionEnables = 0xB80;
-~~~
-
-### Nouveau code
-~~~csharp
-    internal const uint VectorFloatingExceptionEnables = 0xB80;
-    internal const uint ReciprocalSqrtOpcodeMask = 0xF0FF, ReciprocalSqrtOpcode = 0xF07D;
-~~~
-
-## SH-4 : revisions des conversions et chemins specialises
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Constants/Sh4.Compilation.Constants.cs`.
-
-### Code remplacé
-~~~csharp
-internal const ulong FrontendRevision = 4, StateRevision = 3, HelperRevision = 4;
-~~~
-
-### Nouveau code
-~~~csharp
-internal const ulong FrontendRevision = 5, StateRevision = 3, HelperRevision = 5;
-~~~
-
-## SH-4 : racine native pour FSRRA
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Floating.Status.cs`.
-
-### Code remplacé
-~~~csharp
-            shop_fsqrt => Dynarec.IrOp.FloatSqrt,
-~~~
-
-### Nouveau code
-~~~csharp
-            shop_fsqrt => Dynarec.IrOp.FloatSqrt,
-            shop_fsrra => Dynarec.IrOp.FloatSqrt,
-~~~
-
-## SH-4 : reciprocal natif apres la racine comme dans le calcul existant
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Floating.Status.cs`.
-
-### Code remplacé
-~~~csharp
-        Dynarec.Value result = _b.Emit(operation, type, first, second);
-~~~
-
-### Nouveau code
-~~~csharp
-        Dynarec.Value result = _b.Emit(operation, type, first, second);
-        if (op.Operation == shop_fsrra)
-            result = _b.Emit(Dynarec.IrOp.FloatDivide, type,
-                _b.Constant(Dynarec.DataType.F32, 0x3F800000), result);
-~~~
-
-## SH-4 : limiter le chemin FSRRA natif aux entrees positives normales
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Floating.Status.cs`.
-
-### Code remplacé
-~~~csharp
-        if (op.Operation is shop_fadd or shop_fsub or shop_fmul or shop_fdiv or shop_fsqrt)
-~~~
-
-### Nouveau code
-~~~csharp
-        if (op.Operation == shop_fsrra && !op.DoublePrecision)
-        {
-            Dynarec.Value bits = FloatingBits(op.Source1, false);
-            Dynarec.Value ordinary = Binary(Dynarec.IrOp.And,
-                OrdinaryFloatingOperand(op.Source1, false, false),
-                Zero(And(bits, Sh4CompilationConstants.FloatSign)));
-            BeginIf(ordinary);
-            EmitNativeFloating(op);
-            EndIf();
-            BeginIf(Zero(ordinary));
-            EmitProtectedFloating(op);
-            EndIf();
-            return true;
-        }
-        if (op.Operation is shop_fadd or shop_fsub or shop_fmul or shop_fdiv or shop_fsqrt)
-~~~
-
-## SH-4 : conserver le flag Inexact obligatoire de FSRRA
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Dynarec.Floating.Native.cs`.
-
-### Code remplacé
-~~~csharp
-            bool precision = (status & inexact) != 0;
-~~~
-
-### Nouveau code
-~~~csharp
-            bool precision = (status & inexact) != 0 ||
-                (opcode & Sh4CompilationConstants.ReciprocalSqrtOpcodeMask) == Sh4CompilationConstants.ReciprocalSqrtOpcode;
-~~~
-
-## SH-4 : effets et sorties du service FloatInnerProduct
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-            new((int)Sh4CompilationConstants.Helper.FloatInnerProduct,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FloatInnerProductService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true)
-~~~
-
-### Nouveau code
-~~~csharp
-            new((int)Sh4CompilationConstants.Helper.FloatInnerProduct,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FloatInnerProductService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], protectedFloatingEffects, true)
-~~~
-
-## SH-4 : effets et sorties du service FloatTransform
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Dynarec.Services.cs`.
-
-### Code remplacé
-~~~csharp
-            new((int)Sh4CompilationConstants.Helper.FloatTransform,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, void>)&FloatTransformService,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true)
-~~~
-
-### Nouveau code
-~~~csharp
-            new((int)Sh4CompilationConstants.Helper.FloatTransform,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, void>)&FloatTransformService,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], protectedFloatingEffects, true)
-~~~
-
-## SSP1601 : depilage natif sans callback sur les etats valides
-
-Fichier : `src/RetroMediaLab.Chips/Controllers/Sega/SVP/Modules/Samsung/SSP1601/Services/Dynarec/Ssp1601.Compilation.Registers.cs`.
-
-### Code remplacé
-~~~csharp
-    private void PushStackValue(Dynarec.Value value)
-~~~
-
-### Nouveau code
-~~~csharp
-    private Dynarec.Value PopStackValue()
-    {
-        Dynarec.Value pointer = Word(B(Dynarec.IrOp.Subtract, High(5), U(1)));
-        pointer = Select(B(Dynarec.IrOp.LessSigned,
-            B(Dynarec.IrOp.ShiftLeft, pointer, U(SspConstants.HighShift)), U(0)),
-            U(SspConstants.StackWords - 1), pointer);
-        int direct = _b.CreateBlock(), invalid = _b.CreateBlock(), done = _b.CreateBlock();
-        _b.Branch(B(Dynarec.IrOp.LessUnsigned, pointer, U(SspConstants.StackWords)), direct, invalid);
-        _b.SelectBlock(direct);
-        High(5, pointer);
-        Dynarec.Value result = U(0);
-        for (int index = 0; index < SspConstants.StackWords; index++)
-        {
-            Dynarec.Value word = Unary(Dynarec.IrOp.ZeroExtend,
-                LoadState(SspConstants.StackBase + index * sizeof(ushort), Dynarec.DataType.I16), Dynarec.DataType.I32);
-            result = Select(Eq(pointer, U(checked((uint)index))), word, result);
-        }
-        _b.Jump(done);
-        _b.SelectBlock(invalid);
-        // Preserve the original pointer update and exception for an invalid context.
-        Dynarec.Value failed = CallValue(SspConstants.Helper.StackRead);
-        _b.Jump(done);
-        _b.SelectBlock(done);
-        return _b.Phi(Dynarec.DataType.I32, [new(direct, result), new(invalid, failed)]);
-    }
-
-    private void PushStackValue(Dynarec.Value value)
-~~~
-
-## SSP1601 : raccorder la lecture native du registre pile
-
-Fichier : `src/RetroMediaLab.Chips/Controllers/Sega/SVP/Modules/Samsung/SSP1601/Services/Dynarec/Ssp1601.Compilation.Registers.cs`.
-
-### Code remplacé
-~~~csharp
-case 5: return CallValue(SspConstants.Helper.StackRead);
-~~~
-
-### Nouveau code
-~~~csharp
-case 5: return PopStackValue();
-~~~
-
-## Bilan du complement frontend par frontend
-
-La comparaison directe utilise ae54dc7f9c lorsqu’un ancien émetteur correspondant existe. À défaut, les corrections reproduisent les mécanismes déjà corrigés dans les autres frontends : fin native, publication ciblée du contrôle, conservation des effets matériels. L’absence de vieux fichier n’est pas assimilée à la preuve d’une régression.
-
-| Frontend | Parcours normal et correction ou conclusion |
-|---|---|
-| MOS 6502 NMOS/CMOS | Suppression des exportations doublées de PreparePhase. Résolution du vecteur limitée à ses champs. Invalidation et échec de lecture directe travaillent depuis les mots natifs. Décodage sans double importation. Fin de reset sans copie de tous les registres. Les clés sont recalculées depuis les mots natifs, avec la même qualification des lectures différées. Les effets déclarés couvrent précisément leurs écritures de contrôle. |
-| Motorola 6809 | Les deux sites de Synchronize reconstruisent la clé en natif. FinishHelper est remplacé par la continuation Boundary native, après le Pad matériel conservé. Le miroir C# est matérialisé pour Translate si une région manque, ainsi qu’aux frontières déjà présentes. |
-| Z80 à instructions | Fin native et mise à jour des cycles sans import/export complet déjà appliquées dans le premier lot. Les accès I/O et interruptions conservent leurs effets. |
-| Z80 à séquenceur de bus et variantes | Finish ne recopie plus les registres : Point et Mode sont construits en natif à partir des champs effectifs. Les cycles de broches, les prises d’interruption et les opérations du séquenceur restent dans leurs helpers matériels. |
-| Intel 80186 | Flush ne synchronise que CS et IP nécessaires à la prélecture. FinishPrefixes ne recopie plus les registres et publie le contrôle depuis les mots natifs. Finish de l’instruction conserve la prélecture, les pénalités de bus et la prise de single-step : ce n’est pas un simple marqueur supprimable. |
-| Motorola M68000 Execution | Fin native déjà appliquée. ALU, multiplication, division et décalages sont traduits par les émetteurs IR existants. La session par corps d’instruction reste le sujet du point 1 ; ce lot ne la présente pas comme un bloc multi-instructions. |
-| Motorola C68k | Les groupes arithmétiques/logiques, multiplications/divisions et décalages possèdent leurs émetteurs IR. Les accès de bus, fautes et timing ne sont pas assimilés à des calculs vides. Aucun ancien appel arithmétique supplémentaire n’a été supprimé par simple analogie. |
-| ARM26 | Publication doublée retirée de MergeCycle puis de BeginInstruction. Les registres sont déjà dans le stockage natif partagé. Les cycles internes, transferts, modes privilégiés et banques sont traités selon leurs effets matériels. |
-| ARM7DI intégré à AICA | Les cycles et la fin sont déjà écrits en natif. Les groupes de données et de multiplication sont traduits ; les helpers portent les accès mémoire et changements d’état privilégié. Pas de nouvelle paire import/export à supprimer sur cette fin. |
-| SH-1 | Les helpers du traducteur portent les accès mémoire, waits, BIOS et accès de registres ; les groupes entiers possèdent leur émission IR. Le contrôle de bus ne doit pas être retiré comme s’il s’agissait d’une addition vide. |
-| SH-2 | L’arithmétique entière est émise en IR. Charge appelle step et avance le matériel ; ce n’est pas la mise à jour pure USE_CYCLES du Z80. Les registres et le contrôle utilisent l’état partagé, sans copie intégrale semblable au 6502 dans ce service. |
-| SSP1601 de SVP | Pile interne native en écriture et lecture sur les états valides, avec le même rebouclage. L’ancien helper de lecture reste seulement pour préserver l’erreur d’un contexte invalide. ShouldYield conserve le budget de la puce, la notification de programme modifié, l’arrêt coopératif et la demande du bus. |
-| DSP SCU | Compilation de plusieurs instructions déjà présente. Calcul et données internes natifs ; services distincts DMA et interruption de fin. Les effets des accès de données distinguent déjà mémoire et état. |
-| DSP AICA et SCSP | Programme DSP traduit en IR ; accès directs mappés et services mémoire de secours avec effets lecture/écriture distincts. Pas d’import/export complet de registres CPU à chaque addition DSP. Leur format compact d’échantillons ne doit pas être confondu avec la FPU IEEE du SH-4. |
-| SH-4 | Calculs flottants ordinaires, conversions et garde des opérations vectorielles traités ci-dessous. Les exceptions et leurs effets complets restent préservés. |
-
-Ces conclusions portent sur les mécanismes de compilation et les services examinés, pas sur une certification de chaque opcode, de chaque périphérique ou des performances. Les regroupements de tranches et plafonds restent séparés au point 1.
-
-## SH-4 : FMAC, conversions, FIPR et FTRV compares a la reference
-
-| Chemin | ae54dc7f9c | Avant ce complement | Correction ou constat |
-|---|---|---|---|
-| Entier vers flottant, simple/double | GenerateTypedFloating émettait une conversion SSE et son statut. | HasFpscrEffects conduisait au traitement protégé ; le service canonique FloatConvert subsistait par ailleurs. | Conversion désormais émise avec les opérations entières de Common : signe, bit de tête, arrondi nearest-even ou vers zéro, empaquetage IEEE et publication FPSCR. La conversion double est exacte pour l’entier signé 32 bits. Les exceptions activées conservent le chemin protégé. |
-| Flottant vers entier, simple/double | Conversion native avec contrôles des limites. | Repli protégé pour les opcodes avec effets FPSCR. | Extraction native de l’exposant/mantisse, troncature et saturation selon les bornes du traitement actuel. La borne négative double conserve le cas -2147483648,5 qui devient -2147483648 après troncature. NaN et dépassements publient Invalid ; une exception activée utilise le traitement protégé. |
-| FIPR/FTRV | GenerateTypedFloatingOpcode testait 0xB80 puis appelait Sh4ShilCanonical.Compile. Les fonctions Compile_fipr et Compile_ftrv émettaient déjà un CanonicalCall vers Execute_fipr/Execute_ftrv : le calcul n’était donc pas entièrement produit dans le bloc natif. | La garde générale HasFpscrEffects forçait le traitement protégé avant de pouvoir utiliser les services spécialisés déjà présents. | La garde historique est rétablie ; le cas autorisé rejoint FloatInnerProduct/FloatTransform, et les exceptions activées restent protégées. Ordre des produits/sommes, calcul intermédiaire et publication des résultats restent ceux de CalculateInnerProduct/Transform. Les effets des deux services restent larges et MayExit est vrai. |
-| FSRRA | Le générateur typé possédait un chemin dédié. | Repli protégé. | Chemin sqrt puis reciprocal natif pour les entrées positives normales en simple précision ; le flag Inexact obligatoire est publié même lorsque le calcul hôte est exact. Zéros, signes négatifs, dénormalisés, non-finis et mode double restent protégés. |
-| FMAC | GenerateTypedFloating autorisait le calcul fusionné seulement si Fma.IsSupported et sans rollback ; sinon il utilisait le repli. | Repli protégé systématique. | Le manque est confirmé : IrOp ne contient aucune multiplication-addition fusionnée. FloatMultiply suivi de FloatAdd produit deux arrondis et ne remplace pas FMAC. Le helper FloatFusedMultiplyAdd existant ne constitue pas un remplacement complet avec FPSCR et les exceptions. FMAC reste donc ouvert. |
-
-Sources historiques : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.XbyakBaseCompiler.cs`, méthode GenerateTypedFloating ; `Sh4.X64.Recompiler.cs`, GenerateTypedFloatingOpcode ; `Sh4.ShilCanonical.cs`, Compile_fipr/Compile_ftrv et Execute_fipr/Execute_ftrv, au commit ae54dc7f9c. Sources courantes : `Sh4.Interpreter.Fpu.cs`, `Sh4.Compilation.Floating.Status.cs`, `Sh4.Compilation.Floating.Special.cs`, `Sh4.Compilation.Floating.Conversions.cs`, `Sh4.Dynarec.Floating.Native.cs` et `Common/Dynarec/Enums/Dynarec.Enums.cs`.
-
-### FMAC : evolution generique necessaire pour retrouver la voie FMA materielle
-
-Pour restaurer cette voie matérielle dans le moteur partagé, il faut une opération IR fusionnée à trois opérandes, sa validation et son émission dans les backends concernés, avec sélection selon les capacités de l’hôte. La puce garderait ses gardes FPSCR, ses contraintes de rollback et son traitement exceptionnel. Cela dépasse la seule correction des déclarations d’effets et n’a pas été ajouté silencieusement à Common.
-
-Une émulation entière du calcul fusionné pourrait aussi être traduite en IR ; elle ne rétablit pas l’instruction FMA matérielle de l’ancien chemin et ne doit pas être présentée comme une amélioration équivalente sans mesure. Les conversions ci-dessus, elles, utilisent directement les opérations déjà disponibles : aucune extension de Common n’a été nécessaire pour les rétablir.
-
-## Compilation : conversion explicite de la largeur flottante
-
-Fichier : `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Dynarec.Floating.Native.cs`.
-
-### Code remplacé
-~~~csharp
-uint bytes = wide ? sizeof(ulong) : sizeof(uint);
-~~~
-
-### Nouveau code
-~~~csharp
-uint bytes = checked((uint)(wide ? sizeof(ulong) : sizeof(uint)));
-~~~
-
-## Compilation : utiliser le contrat Get existant de ServiceSet
-
-Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`.
-
-### Code remplacé
-~~~csharp
-effects = services[service].Effects;
-~~~
-
-### Nouveau code
-~~~csharp
-effects = services.Get(service).Effects;
-~~~
-
-## FMA - operation IR ternaire
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Enums/Dynarec.Enums.cs
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
 
 ### Code remplace
 ~~~csharp
-Service, BudgetGuard, ChargeCycles, Guard
+                Dynarec.Value result = _b.Call(helper, arguments, type, Destination(false), out int site);
+                _b.SetCallSuccessExit(site, Destination());
 ~~~
 
 ### Nouveau code
 ~~~csharp
-Service, BudgetGuard, ChargeCycles, Guard,
-        // A * B + C with one rounding in the active floating environment.
-        FloatMultiplyAdd
+                Dynarec.Value result = _b.Call(helper, arguments, type, EffectExit(false), out int site);
+                _b.SetCallSuccessExit(site, EffectExit(true));
 ~~~
 
-## FMA - capacite materielle de l hote
+## Snapshot des lectures et ecritures sans calcul intermediaire
 
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Contracts/Dynarec.Execution.Contracts.cs
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
 
 ### Code remplace
 ~~~csharp
-    internal static INativeBackend CreateBackend()
+(ulong)Destination(false)
 ~~~
 
 ### Nouveau code
 ~~~csharp
-    internal static bool SupportsFusedMultiplyAdd => HostTarget.Current.Architecture switch
-    {
-        HostArchitecture.X86 or HostArchitecture.X64
-            => System.Runtime.Intrinsics.X86.Fma.IsSupported,
-        HostArchitecture.Arm64 => System.Runtime.Intrinsics.Arm.AdvSimd.Arm64.IsSupported,
-        _ => false
-    };
-
-    internal static INativeBackend CreateBackend()
+(ulong)EffectExit(false)
 ~~~
 
-## FMA - verification des trois operandes
+## Snapshot apres acces memoire sans calcul intermediaire
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+(ulong)Destination()
+~~~
+
+### Nouveau code
+~~~csharp
+(ulong)EffectExit(true)
+~~~
+
+## Initialisation du point des helpers
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+                _translationCpu = cpu;
+~~~
+
+### Nouveau code
+~~~csharp
+                _translationCpu = cpu;
+                _effectLocation = key;
+~~~
+
+## Point statique de la recette courante
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs
+
+### Code remplace
+~~~csharp
+                    _captureIndexedBits = false;
+                    if (captured)
+~~~
+
+### Nouveau code
+~~~csharp
+                    _captureIndexedBits = false;
+                    if (captured)
+                        _effectLocation = new(_captureAddress,
+                            (uint)Z80InstructionCompilationConstants.Stage.Execute |
+                            ((ulong)page << Z80InstructionCompilationConstants.PageKeyShift) |
+                            ((ulong)expected << Z80InstructionCompilationConstants.OpcodeKeyShift),
+                            _key.Variant, 0);
+                    if (captured)
+~~~
+
+## Snapshots statiques sans recopie de registres
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Instructions.cs
+
+### Code remplace
+~~~csharp
+            private uint _captureAddress;
+~~~
+
+### Nouveau code
+~~~csharp
+            private uint _captureAddress;
+            private Dynarec.TranslationLocation _effectLocation;
+
+            private int EffectExit(bool committed)
+                => _b.AddExit(_effectLocation, [], committed);
+~~~
+
+## Frontiere propre a chaque instruction
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Instructions.cs
+
+### Code remplace
+~~~csharp
+            private void InstructionBoundary(uint address)
+            {
+~~~
+
+### Nouveau code
+~~~csharp
+            private void InstructionBoundary(uint address)
+            {
+                _effectLocation = new(address,
+                    (ulong)Z80InstructionCompilationConstants.Stage.Boundary, _key.Variant, 0);
+~~~
+
+## Bilan du code applique
+
+- Le frontend Z80 Instruction compile une region contenant jusqu a NativeBlockInstructionLimit instructions completes ; valeur initiale 16 comme dans Z80X64Block historique. Le setter public change le plafond et libere les anciens blocs sur leur proprietaire. Les valeurs 8/16/32/64/128 pourront etre comparees ulterieurement.
+- Les acquisitions et corps des instructions des pages Base, CB, ED, IX, IY et IndexedCB sont regroupes. Une chaine de prefixes tres longue conserve une continuation valide au lieu de generer une region sans borne.
+- Les appels conditionnels, retours conditionnels et branchements relatifs conditionnels sont emis dans la region. Une modification effective du PC termine le parcours sequentiel au prochain controle ; la sortie utilise le dispatch natif existant.
+- Le helper Charge ne figure plus dans le code emis : les couts viennent des tables de la bonne instance et sont connus a la traduction, avec le meme calcul ratio/decalage. Le ratio fait partie de la cle pour ne pas reutiliser un bloc compile avec d autres couts.
+- Les frontieres verifient en natif la cible de cycles, le PC et les conditions IRQ/IFF1/AfterEi. Before n est appele que lorsqu une interruption peut effectivement etre acceptee. Les services de bus et d E/S existants restent utilises lorsque necessaires.
+- Chaque opcode acquis est compare a sa valeur capturee avant d executer sa traduction. Un opcode different reprend sa recette reelle avec le PC et les champs deja acquis. Les arguments sont lus pendant l execution ; ils ne sont pas figes a la compilation.
+- Les changements de banque gardent le controle WindowReady et les routes de lecture existantes. Les snapshots des acces memoire restent statiques pour ne pas ajouter de calculs de destination au chemin normal.
+- Le bloc garde des sorties verifiees aux frontieres. La demande de fermeture met egalement a jour la cible native.
+- Toutes les modifications de production de ce lot sont dans CPU/Zilog/Z80/Instruction. Aucune modification du moteur Common ni des machines.
+- Validation FPS Master System Blocs 16 autorisee : build Debug reussi, 0 erreur ; avertissement NU1900 concernant l acces au service de vulnerabilites NuGet. Les resultats sont inscrits ci-dessous au fur et a mesure.
+
+## Validation FPS Master System - Blocs 16
+
+Meme scene Space Harrier et etat de reference ; chauffe 10 s, mesure 30 s. Binaires reconstruits dans Current, code Z80 du worktree au-dessus de 86f629501d. Chaque passage renseigne aussi la ligne Blocs 16 du tableau general.
+
+| Configuration | Interpreteur FPS | Dynarec FPS |
+|---|---:|---:|
+| Debug | 435.714 | 0.381 |
+| DebugOptimized | — | — |
+| Release | — | — |
+
+## Diagnostic de la cle rejetee pendant la chauffe
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.Frontend.cs
+
+### Code remplace
+~~~csharp
+            if (location != StateLocation()) throw new InvalidOperationException(Z80InstructionCompilationConstants.StateError);
+~~~
+
+### Nouveau code
+~~~csharp
+            if (location != StateLocation())
+                throw new InvalidOperationException(
+                    $"{Z80InstructionCompilationConstants.StateError} Requested={location}; State={StateLocation()}");
+~~~
+
+## Detail des champs internes de la cle rejetee
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.Frontend.cs
+
+### Code remplace
+~~~csharp
+            if (location != StateLocation())
+                throw new InvalidOperationException(
+                    $"{Z80InstructionCompilationConstants.StateError} Requested={location}; State={StateLocation()}");
+~~~
+
+### Nouveau code
+~~~csharp
+            Dynarec.TranslationLocation actual = StateLocation();
+            if (location != actual)
+                throw new InvalidOperationException(
+                    $"{Z80InstructionCompilationConstants.StateError} Requested={location.Pc:X}/{location.Mode:X}/{location.Variant:X}/{location.MemoryView:X}/{location.Continuation:X}; State={actual.Pc:X}/{actual.Mode:X}/{actual.Variant:X}/{actual.MemoryView:X}/{actual.Continuation:X}");
+~~~
+
+## Domaine de dispatch stable entre les helpers d un bloc
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.Services.cs
+
+### Code remplace
+~~~csharp
+            try { context->Location = _cpu.ExportPortable(); }
+            finally { if (refresh) RefreshWindows(); }
+~~~
+
+### Nouveau code
+~~~csharp
+            try
+            {
+                Dynarec.TranslationLocation entry = context->Location;
+                Dynarec.TranslationLocation current = _cpu.ExportPortable();
+                // A helper inside a region must not replace its dispatch domain
+                // with the instruction's temporary acquisition/execution phase.
+                context->Location = new(current.Pc, entry.Mode, entry.Variant,
+                    entry.MemoryView, entry.Continuation);
+            }
+            finally { if (refresh) RefreshWindows(); }
+~~~
+
+Defaut observe pendant la chauffe : sortie demandee 17B/DB0001 alors que l etat etait deja 17B/0. AfterService publiait la phase temporaire Execute dans le contexte de dispatch d une region Boundary. La correction conserve le domaine de la region pendant les helpers ; les sorties de la region publient la destination effective. Common reste inchange.
+
+Debug dynarec : 12 images en 31,511 s, soit 0,381 FPS. Regression constatee ; cette implementation par blocs ne constitue pas une optimisation validee. Le scenario initial et les empreintes video/CPU correspondent au passage interpreteur. La cause du temps perdu n est pas etablie par ce relevé FPS.
+
+## Selection explicite du mode sans regroupement
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.Control.cs
+
+### Code remplace
+~~~csharp
+    /// <summary>Maximum guest instructions compiled into one native region.</summary>
+~~~
+
+### Nouveau code
+~~~csharp
+    /// <summary>Maximum guest instructions per native region; zero retains instruction continuations.</summary>
+~~~
+
+## Plafond zero pour le test sans regroupement
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.Control.cs
+
+### Code remplace
+~~~csharp
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+~~~
+
+### Nouveau code
+~~~csharp
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+~~~
+
+## Selection des continuations existantes lorsque le plafond est zero
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Compiler.cs
+
+### Code remplace
+~~~csharp
+                if ((Z80InstructionCompilationConstants.Stage)(byte)_key.Mode ==
+                    Z80InstructionCompilationConstants.Stage.Boundary)
+~~~
+
+### Nouveau code
+~~~csharp
+                if (_translationCpu._nativeBlockInstructionLimit != 0 &&
+                    (Z80InstructionCompilationConstants.Stage)(byte)_key.Mode ==
+                    Z80InstructionCompilationConstants.Stage.Boundary)
+~~~
+
+## Diagnostic de la regression puis comparaison demandee
+
+Huit trames sur l etat Space Harrier : 221578196 ticks dans le Z80, dont 203758381 ticks de traduction/compilation/publication, soit 91,96 %. Les publications passent de 74 a la premiere trame a 749 a la huitieme, pour 411 adresses distinctes et 411 cles suivies cote frontend. Aucune invalidation demandee par le frontend. Ces compteurs montrent une forte recompilation : la baisse ne peut pas etre presentee comme le simple cout d execution de 16 instructions natives.
+
+Le code de capture ajoute par ce lot continue aussi apres les sauts et retours, puis coupe le chemin execute par verification du PC. Il compile ainsi des queues qui ne seront pas parcourues apres un saut inconditionnel ; cela augmente inutilement la taille des regions. Cette cause visible dans le code doit etre corrigee apres la comparaison demandee sans regroupement / blocs de 1.
+
+L instrumentation provisoire de huit trames a ete retiree du banc apres collecte. La comparaison suivante garde le dynarec actif dans les deux cas : plafond zero = continuations existantes sans regroupement ; plafond un = acquisition et execution regroupees pour une instruction. Les cycles natifs et les corrections de domaine sont identiques dans les deux cas.
+
+| Debug dynarec | FPS |
+|---|---:|
+| Sans regroupement | 64.380 |
+| Blocs de 1 | 304.294 |
+
+Comparaison demandee terminee sur le meme build : 64,380 FPS sans regroupement ; 304,294 FPS avec un plafond de 1, soit x4,73. Les empreintes de l etat, de la scene initiale, du CPU et de la DLL Chips sont identiques entre ces deux passages. Cette comparaison montre que le regroupement acquisition/execution seul ne reproduit pas l effondrement observe avec 16 ; elle ne mesure pas encore le correctif des fins de bloc qui suit.
+
+## Fin des captures aux frontieres de controle du Z80 historique
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Instructions.cs
+
+### Code remplace
+~~~csharp
+            private Z80InstructionCompilationConstants.Page _capturedPage;
+~~~
+
+### Nouveau code
+~~~csharp
+            private Z80InstructionCompilationConstants.Page _capturedPage;
+            private static readonly bool[] BlockEndOpcodes = CreateBlockEndOpcodes();
+
+            private static bool[] CreateBlockEndOpcodes()
+            {
+                var table = new bool[byte.MaxValue + 1];
+                for (int opcode = 0; opcode < table.Length; opcode++)
+                {
+                    // Same control-flow boundaries as the original Z80NativeInstruction.EndsBlock.
+                    table[opcode] = opcode == 0x76 || (opcode & 0xE7) == 0x20 ||
+                        opcode is 0x10 or 0x18 ||
+                        opcode >= 0xC0 && ((opcode & 7) is 0 or 2 or 4 or 7 ||
+                            opcode is 0xC3 or 0xC9 or 0xCD or 0xE9);
+                }
+                return table;
+            }
+
+            private bool EndsInstructionBlock
+                => _capturedPage == Z80InstructionCompilationConstants.Page.Ed ||
+                    _capturedPage is not (Z80InstructionCompilationConstants.Page.Cb or
+                        Z80InstructionCompilationConstants.Page.IndexedCb) &&
+                    BlockEndOpcodes[_capturedOpcode];
+~~~
+
+## Ne pas traduire les queues apres saut retour ou HALT
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Instructions.cs
+
+### Code remplace
+~~~csharp
+                    if (!complete || !TryCaptureOpcode(out _)) break;
+~~~
+
+### Nouveau code
+~~~csharp
+                    if (!complete || EndsInstructionBlock || !TryCaptureOpcode(out _)) break;
+~~~
+
+## Correction des fins de bloc appliquee
+
+La capture se termine maintenant aux frontieres de controle du Z80 historique : sauts, appels, retours, HALT et pages ED. La classification est une table de donnees construite une seule fois ; aucun nouveau helper dans le chemin execute. Les branches conditionnelles restent calculees dans la region, puis leur destination est chainee par le moteur existant.
+
+Compilation Chips Debug apres correction : 0 erreur, 0 avertissement, 6,18 s. Cette correction est appliquee et compilee ; son effet avec 16 instructions n a pas encore ete mesure. Les valeurs 0,381 / 64,380 / 304,294 restent celles des codes effectivement testes avant cette correction et ne doivent pas lui etre attribuees.
+
+## Mesures apres correction des fins de bloc
+
+Debug dynarec, meme DLL Chips pour les trois plafonds, meme etat Space Harrier, chauffe 10 s et mesure 30 s. La valeur precedente Blocs 16 de 0,381 FPS correspond au code avant cette correction ; le tableau general recevra la nouvelle mesure.
+
+| Plafond | FPS apres correction |
+|---|---:|
+| 4 | 50.764 |
+| 8 | 16.777 |
+| 16 | 8.964 |
+
+Les trois passages apres correction sont termines : 4 = 50,764 FPS ; 8 = 16,777 FPS ; 16 = 8,964 FPS. Les trois resultats enregistrent la meme empreinte Chips CBB6A899D59B1A969CD27F8C6661A694C014F426E99041968065B74DC1E002C9 ainsi que les memes empreintes initiales CPU/video, media, firmware et etat.
+
+La correction des fins de bloc ne suffit pas : la regression augmente avec le plafond. La valeur de 8,964 remplace 0,381 dans la ligne Blocs 16 du tableau general ; la valeur anterieure reste conservee ici. Aucun autre changement de production pendant ces trois mesures.
+
+## Sans regroupement et bloc de 1 - meme chemin de compilation
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Compiler.cs
+
+### Code remplace
+~~~csharp
+                if (_translationCpu._nativeBlockInstructionLimit != 0 &&
+                    (Z80InstructionCompilationConstants.Stage)(byte)_key.Mode ==
+                    Z80InstructionCompilationConstants.Stage.Boundary)
+~~~
+
+### Nouveau code
+~~~csharp
+                if ((Z80InstructionCompilationConstants.Stage)(byte)_key.Mode ==
+                    Z80InstructionCompilationConstants.Stage.Boundary)
+~~~
+
+## Zero signifie une instruction sans regroupement
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Instructions.cs
+
+### Code remplace
+~~~csharp
+                int limit = _translationCpu._nativeBlockInstructionLimit;
+~~~
+
+### Nouveau code
+~~~csharp
+                int limit = Math.Max(1, _translationCpu._nativeBlockInstructionLimit);
+~~~
+
+## Contrat public du mode sans regroupement
+
+Fichier : src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Dynarec.Control.cs
+
+### Code remplace
+~~~csharp
+    /// <summary>Maximum guest instructions per native region; zero retains instruction continuations.</summary>
+~~~
+
+### Nouveau code
+~~~csharp
+    /// <summary>Maximum guest instructions per native region; zero uses the same single-instruction path as one.</summary>
+~~~
+
+## Bilan - chemin unique sans regroupement et plafond 1
+
+La valeur zero ne selectionne plus le chemin par phases. Zero et un passent tous deux par CompileInstructionBlock avec la meme limite effective de 1 : memes controles, memes acquisitions, memes calculs natifs, memes helpers et memes sorties. La normalisation intervient pendant la compilation, sans branche supplementaire dans le code natif execute.
+
+La mesure historique Sans blocs = 64,380 FPS concernait l ancien chemin separe Boundary/Execute ; elle ne mesure pas ce chemin unifie. Les valeurs 0 et 1 doivent maintenant produire le meme code de region a contexte identique. Leur egalite de debit reste a mesurer si demande ; aucun nouveau build ou test lance pour cette modification. Le chemin mesure a 304,294 FPS reste la base utilisee.
+
+## Pourquoi le cout augmente-t-il avec plusieurs instructions ?
+
+### Ou le moteur commun ajoute-t-il du travail qui grossit avec la region ?
+
+Le chemin x64 est : NativeRuntime.Install -> RegionOptimizer.Optimize -> ControlFlow et verification des valeurs -> RegisterAllocation -> emission x64 -> PublishWithCapacityRecovery. Une reutilisation de binding ne repasse pas par ce chemin. Son cout devient repetitif lorsqu un binding doit etre reconstruit.
+
+Constats statiques dans Common :
+1. RegionOptimizer.Optimize construit ControlFlow avant ses transformations puis le reconstruit a la fin ; X64Backend.Compile le reconstruit et reverifie encore immediatement apres. Les transformations actuelles gardent les memes terminaux et les memes aretes. Le calcul du meme graphe est donc repete trois fois.
+2. ControlFlow alloue une matrice bool[B][B] pour B blocs IR et parcourt les couples bloc/candidat jusqu a stabilisation. Quand B augmente, ce travail n est pas simplement proportionnel au nombre d instructions invitees.
+3. RegisterAllocation exclut explicitement IrOp.Constant de candidates, mais Clique et Conflict construisent quand meme des conflits impliquant ces constantes. Ces aretes ne peuvent pas servir a attribuer un registre : les constantes ne sont jamais candidates. C est du travail et du stockage inutiles dans le compilateur.
+4. Clique parcourt toutes les paires ordonnees de valeurs vivantes apres chaque instruction IR, puis ignore la moitie via a < b. Les ensembles de conflits recoivent les memes aretes repetitivement.
+5. Le pliage de constantes conserve block.Terminal sans enlever une branche devenue constante. RemoveDeadValues retire des valeurs mais garde tous les blocs. Les branches inutiles continuent donc a etre analysees et emises.
+6. La recuperation de capacite retire un binding lorsque la publication echoue avec Capacity. Le SharedCodeCache libere son image lorsque sa derniere reference disparait ; son prochain besoin peut relancer toute la compilation. L occupation du cache peut ainsi amplifier les couts precedents. La part exacte de chaque mecanisme n est pas fournie par les FPS.
+
+### Qu est-ce qui amplifie ces couts dans le frontend ?
+
+InstructionBoundary est emis a chaque instruction invitee. Guard cree deux blocs IR ; BeginIf en cree deux autres. Une seule lecture ReadSpace ajoute deux branches WindowReady. Regrouper davantage d instructions fait donc grossir un graphe fragmente, et pas seulement une suite compacte de calculs natifs.
+
+Le chemin 0/1 est conserve. L objectif de la correction est de reduire le travail du compilateur et la representation des controles, sans supprimer les controles materiels necessaires ni ajouter une politique Z80 dans Common.
+
+### Que prouvent les resultats disponibles ?
+
+Les FPS apres correction des fins de bloc sont 50,764 / 16,777 / 8,964 pour les plafonds 4/8/16. Le relevé de 91,96 % en compilation et 749 publications pour 411 adresses a ete fait avant la correction des fins de bloc : il ne constitue pas un nouveau profil du code qui produit 8,964 FPS. Il indique le chemin a examiner, mais ne permet pas de repartir les pourcentages entre les defauts statiques ci-dessus.
+
+Les propositions suivantes restent dans le document : aucun fichier Common n est modifie par cette analyse.
+
+### Reperer les constantes une seule fois pendant l allocation
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Registers.cs
+
+Code actuel :
+~~~csharp
+            var interference = Sets(values);
+~~~
+
+Remplacement propose, non applique :
+~~~csharp
+            var interference = Sets(values);
+            var constants = new bool[values];
+            foreach (IrBlock block in region.Blocks)
+                foreach (IrInstruction instruction in block.Instructions)
+                    if (instruction.Op == IrOp.Constant)
+                        constants[instruction.Result.Id] = true;
+            var cliqueValues = new int[values];
+~~~
+
+### Construire chaque paire de candidats sans inclure les constantes
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Registers.cs
+
+Code actuel :
+~~~csharp
+            void Clique(HashSet<int> live)
+            {
+                foreach (int a in live)
+                    foreach (int b in live)
+                        if (a < b) Conflict(a, b);
+            }
+~~~
+
+Remplacement propose, non applique :
+~~~csharp
+            void Clique(HashSet<int> live)
+            {
+                int liveCount = 0;
+                foreach (int value in live)
+                    if (!constants[value]) cliqueValues[liveCount++] = value;
+                for (int first = 0; first < liveCount; first++)
+                    for (int second = first + 1; second < liveCount; second++)
+                        Conflict(cliqueValues[first], cliqueValues[second]);
+            }
+~~~
+
+### Exclure les constantes de tous les ajouts de conflit
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Registers.cs
+
+Code actuel :
+~~~csharp
+                if (a == b || IsVector(region.Types[a]) != IsVector(region.Types[b])) return;
+~~~
+
+Remplacement propose, non applique :
+~~~csharp
+                if (a == b || constants[a] || constants[b] ||
+                    IsVector(region.Types[a]) != IsVector(region.Types[b])) return;
+~~~
+
+## Allocation - reperage des constantes rematerialisables
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Registers.cs
+
+### Code remplace
+~~~csharp
+            var interference = Sets(values);
+~~~
+
+### Nouveau code
+~~~csharp
+            var interference = Sets(values);
+            var constants = new bool[values];
+            foreach (IrBlock block in region.Blocks)
+                foreach (IrInstruction instruction in block.Instructions)
+                    if (instruction.Op == IrOp.Constant)
+                        constants[instruction.Result.Id] = true;
+            var cliqueValues = new int[values];
+~~~
+
+## Allocation - ne pas sauvegarder les constantes autour des helpers
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Registers.cs
+
+### Code remplace
+~~~csharp
+                        foreach (int value in live)
+                            if (instruction.Result.IsNone || value != instruction.Result.Id)
+                                preserved.Add(new(value, region.Types[value]));
+~~~
+
+### Nouveau code
+~~~csharp
+                        foreach (int value in live)
+                            if (!constants[value] &&
+                                (instruction.Result.IsNone || value != instruction.Result.Id))
+                                preserved.Add(new(value, region.Types[value]));
+~~~
+
+## Allocation - paires utiles sans enumeration double
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Registers.cs
+
+### Code remplace
+~~~csharp
+            void Clique(HashSet<int> live)
+            {
+                foreach (int a in live)
+                    foreach (int b in live)
+                        if (a < b) Conflict(a, b);
+            }
+~~~
+
+### Nouveau code
+~~~csharp
+            void Clique(HashSet<int> live)
+            {
+                int liveCount = 0;
+                foreach (int value in live)
+                    if (!constants[value]) cliqueValues[liveCount++] = value;
+                for (int first = 0; first < liveCount; first++)
+                    for (int second = first + 1; second < liveCount; second++)
+                        Conflict(cliqueValues[first], cliqueValues[second]);
+            }
+~~~
+
+## Allocation - exclusion des constantes de tous les conflits
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Registers.cs
+
+### Code remplace
+~~~csharp
+                if (a == b || IsVector(region.Types[a]) != IsVector(region.Types[b])) return;
+~~~
+
+### Nouveau code
+~~~csharp
+                if (a == b || constants[a] || constants[b] ||
+                    IsVector(region.Types[a]) != IsVector(region.Types[b])) return;
+~~~
+
+## Optimiseur - fournir le graphe analyse aux backends
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs
+
+### Code remplace
+~~~csharp
+        internal static IrRegion Optimize(IrRegion source, ServiceSet? services = null)
+        {
+            var flow = new ControlFlow(source);
+~~~
+
+### Nouveau code
+~~~csharp
+        internal static IrRegion Optimize(IrRegion source, ServiceSet? services, out ControlFlow flow)
+        {
+            flow = new ControlFlow(source);
+~~~
+
+## Optimiseur - distinguer changement des valeurs et changement des aretes
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs
+
+### Code remplace
+~~~csharp
+            } while (changed);
+
+            var blocks = new IrBlock[source.Blocks.Length];
+~~~
+
+### Nouveau code
+~~~csharp
+            } while (changed);
+
+            bool controlChanged = false;
+            var blocks = new IrBlock[source.Blocks.Length];
+~~~
+
+## Optimiseur - branches constantes et reutilisation de la dominance
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs
+
+### Code remplace
+~~~csharp
+                blocks[b] = new(block.Id, phis.ToArray(), instructions.ToArray(), block.Terminal);
+            }
+            var folded = Rebuild(source, blocks);
+            IrRegion resultRegion = RemoveDeadValues(folded);
+            new ControlFlow(resultRegion).VerifyValues(resultRegion);
+            return resultRegion;
+~~~
+
+### Nouveau code
+~~~csharp
+                Terminal terminal = block.Terminal;
+                if (terminal.Kind == TerminalKind.Branch && facts[terminal.Condition.Id].Known)
+                {
+                    int target = facts[terminal.Condition.Id].Low != 0 ? terminal.Taken : terminal.NotTaken;
+                    terminal = new(TerminalKind.Jump, target, Limits.NoIndex, Value.None,
+                        ExitReason.None, Limits.NoIndex);
+                    controlChanged = true;
+                }
+                blocks[b] = new(block.Id, phis.ToArray(), instructions.ToArray(), terminal);
+            }
+            IrRegion folded = Rebuild(source, blocks);
+            if (controlChanged) folded = RemoveUnreachableBlocks(folded);
+            IrRegion resultRegion = RemoveDeadValues(folded);
+            if (controlChanged) flow = new ControlFlow(resultRegion);
+            flow.VerifyValues(resultRegion);
+            return resultRegion;
+~~~
+
+## Optimiseur - retirer les blocs morts et adapter les phi
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs
+
+### Code remplace
+~~~csharp
+        private static IrInstruction Constant(Value result, Fact fact)
+~~~
+
+### Nouveau code
+~~~csharp
+        private static IrRegion RemoveUnreachableBlocks(IrRegion region)
+        {
+            int count = region.Blocks.Length;
+            var reachable = new bool[count];
+            var pending = new Stack<int>();
+            pending.Push(region.Entry);
+            while (pending.TryPop(out int id))
+            {
+                if (reachable[id]) continue;
+                reachable[id] = true;
+                Terminal end = region.Blocks[id].Terminal;
+                if (end.Kind != TerminalKind.Exit) pending.Push(end.Taken);
+                if (end.Kind == TerminalKind.Branch) pending.Push(end.NotTaken);
+            }
+
+            var ids = new int[count];
+            Array.Fill(ids, Limits.NoIndex);
+            int remaining = 0;
+            for (int id = 0; id < count; id++)
+                if (reachable[id]) ids[id] = remaining++;
+
+            var blocks = new IrBlock[remaining];
+            for (int id = 0; id < count; id++)
+            {
+                if (!reachable[id]) continue;
+                IrBlock source = region.Blocks[id];
+                var phis = new List<Phi>();
+                foreach (Phi phi in source.Phis)
+                {
+                    var inputs = new List<PhiInput>();
+                    foreach (PhiInput input in phi.Inputs)
+                    {
+                        if (!reachable[input.Predecessor]) continue;
+                        Terminal predecessor = region.Blocks[input.Predecessor].Terminal;
+                        bool connects = predecessor.Kind != TerminalKind.Exit &&
+                            predecessor.Taken == id ||
+                            predecessor.Kind == TerminalKind.Branch && predecessor.NotTaken == id;
+                        if (connects) inputs.Add(new(ids[input.Predecessor], input.Value));
+                    }
+                    if (inputs.Count == 0) throw Errors.Create(ErrorCode.Graph);
+                    phis.Add(new(phi.Result, inputs.ToArray()));
+                }
+                Terminal end = source.Terminal;
+                if (end.Kind == TerminalKind.Jump)
+                    end = end with { Taken = ids[end.Taken] };
+                else if (end.Kind == TerminalKind.Branch)
+                    end = end with { Taken = ids[end.Taken], NotTaken = ids[end.NotTaken] };
+                int destination = ids[id];
+                blocks[destination] = new(destination, phis.ToArray(), source.Instructions, end);
+            }
+            return new(region.Identity, region.Location, region.StateBytes, ids[region.Entry],
+                blocks, region.Types, region.Fields, region.Accesses, region.Exits,
+                region.Dependencies, region.Calls);
+        }
+
+        private static IrInstruction Constant(Value result, Fact fact)
+~~~
+
+## Backend X64 - reutiliser l analyse validee
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs
+
+### Code remplace
+~~~csharp
+        IrRegion region = RegionOptimizer.Optimize(source, services);
+        services.Verify(region, layout.Abi);
+        var flow = new ControlFlow(region);
+        flow.VerifyValues(region);
+~~~
+
+### Nouveau code
+~~~csharp
+        IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
+        services.Verify(region, layout.Abi);
+~~~
+
+## Backend X86 - reutiliser l analyse validee
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Dynarec.X86.cs
+
+### Code remplace
+~~~csharp
+        IrRegion region = RegionOptimizer.Optimize(source, services);
+        services.Verify(region, layout.Abi);
+        var flow = new ControlFlow(region);
+        flow.VerifyValues(region);
+~~~
+
+### Nouveau code
+~~~csharp
+        IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
+        services.Verify(region, layout.Abi);
+~~~
+
+## Backend Arm64 - reutiliser l analyse validee
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs
+
+### Code remplace
+~~~csharp
+        IrRegion region = RegionOptimizer.Optimize(source, services);
+        services.Verify(region, layout.Abi);
+        var flow = new ControlFlow(region);
+        flow.VerifyValues(region);
+~~~
+
+### Nouveau code
+~~~csharp
+        IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
+        services.Verify(region, layout.Abi);
+~~~
+
+## Bilan - corrections Common appliquees
+
+- Allocation : les constantes rematerialisees ne participent plus aux conflits et ne sont plus inscrites dans les valeurs a preserver autour des helpers. Les paires de valeurs vivantes utiles sont enumerees une seule fois.
+- Graphe : l analyse produite dans Optimize est reutilisee dans les backends x86, x64 et ARM64. Les validations des valeurs avant et apres optimisation restent presentes. Sans changement des aretes, une seule analyse de controle est construite dans ce parcours ; avec changement des aretes, elle est reconstruite pour le resultat.
+- Branches constantes : elles deviennent des sauts directs ; les blocs inatteignables sont retires et renumerotes. Chaque phi ne conserve que les predecesseurs encore relies au bloc, avec leurs nouveaux identifiants.
+- Le comportement des instructions Z80 et leur chemin commun 0/1 ne sont pas modifies par ce lot Common. Les derniers resultats FPS restent ceux des DLL anterieures ; ils ne mesurent pas ces corrections.
+- Compilation ciblee : dotnet build src/RetroMediaLab.Chips/RetroMediaLab.Chips.csproj --configuration Debug --no-restore --nologo -v:minimal ; 0 erreur, 0 avertissement, 19,22 s. DLL : src/RetroMediaLab.Chips/bin/Debug/net10.0/retromedialab.chips.dll.
+- Aucun test fonctionnel ni passage FPS lance pour ce lot. Le gain et la preservation fonctionnelle restent a verifier lors des essais demandes par l utilisateur. Les remplacements et propositions anterieurs restent conserves dans ce document jusqu au commit.
+
+## Conflits SSA - supprimer le tampon des cliques
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Registers.cs
+
+### Code remplace
+~~~csharp
+            var cliqueValues = new int[values];
+~~~
+
+### Nouveau code
+~~~csharp
+            // SSA conflicts are added at instruction and phi definitions below.
+~~~
+
+## Conflits SSA - ne plus reconstruire de clique
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Registers.cs
+
+### Code remplace
+~~~csharp
+                Clique(live);
+~~~
+
+### Nouveau code
+~~~csharp
+                // Each definition conflicts with the values live after it.
+~~~
+
+## Conflits SSA - supprimer la construction repetee de paires
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Registers.cs
+
+### Code remplace
+~~~csharp
+            void Clique(HashSet<int> live)
+            {
+                int liveCount = 0;
+                foreach (int value in live)
+                    if (!constants[value]) cliqueValues[liveCount++] = value;
+                for (int first = 0; first < liveCount; first++)
+                    for (int second = first + 1; second < liveCount; second++)
+                        Conflict(cliqueValues[first], cliqueValues[second]);
+            }
+~~~
+
+### Nouveau code
+~~~csharp
+            // Liveness includes all exit-map uses; phi results are defined together at block entry.
+~~~
+
+## Dominance - remplacer la matrice par les intervalles de l arbre
 
 Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Compiler.cs
 
 ### Code remplace
 ~~~csharp
-                        case IrOp.FloatSqrt:
+        private readonly bool[][] _dominators;
 ~~~
 
 ### Nouveau code
 ~~~csharp
-                        case IrOp.FloatMultiplyAdd:
-                            Require(!r.IsNone && !a.IsNone && !b.IsNone && !c.IsNone &&
-                                Floating(r.Type) && r.Type == a.Type &&
-                                r.Type == b.Type && r.Type == c.Type);
-                            break;
-                        case IrOp.FloatSqrt:
+        private readonly int[] _dominatorStart;
+        private readonly int[] _dominatorEnd;
 ~~~
 
-## FMA - constantes VEX
+## Dominance - calcul des dominateurs immediats et intervalles
 
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Constants/Dynarec.Intel.Constants.cs
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Compiler.cs
 
 ### Code remplace
 ~~~csharp
-        internal const int LowRegisterMask = 7;
-~~~
-
-### Nouveau code
-~~~csharp
-        internal const byte Vex3 = 0xC4;
-        internal const byte VexMap0F38 = 2;
-        internal const byte VexNoIndex = 0x40;
-        internal const byte VexScalar66 = 1;
-        internal const byte VexWide = 0x80;
-        internal const byte FusedMultiplyAdd213 = 0xA9;
-        internal const int VexRegisterMask = 15;
-        internal const int VexSourceShift = 3;
-        internal const int VexDestinationShift = 7;
-        internal const int VexBaseShift = 5;
-        internal const int LowRegisterMask = 7;
-~~~
-
-## FMA - emission VFMADD213SS et SD
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Intel.cs
-
-### Code remplace
-~~~csharp
-        internal void SseArithmetic(IrOp operation, DataType type, int destination, int source)
-~~~
-
-### Nouveau code
-~~~csharp
-        private void FmaPrefix(DataType type, int destination, int multiplier, int operand)
-        {
-            if (!System.Runtime.Intrinsics.X86.Fma.IsSupported)
-                throw Errors.Create(ErrorCode.Target);
-            if (type is not (DataType.F32 or DataType.F64))
-                throw Errors.Create(ErrorCode.Code);
-            Register(destination); Register(multiplier); Register(operand);
-            Code.Byte(IntelEncoding.Vex3);
-            Code.Byte((byte)(((destination < IntelEncoding.ExtendedRegister ? 1 : 0)
-                    << IntelEncoding.VexDestinationShift) |
-                IntelEncoding.VexNoIndex |
-                ((operand < IntelEncoding.ExtendedRegister ? 1 : 0)
-                    << IntelEncoding.VexBaseShift) | IntelEncoding.VexMap0F38));
-            Code.Byte((byte)((type == DataType.F64 ? IntelEncoding.VexWide : 0) |
-                ((~multiplier & IntelEncoding.VexRegisterMask) << IntelEncoding.VexSourceShift) |
-                IntelEncoding.VexScalar66));
-            Code.Byte(IntelEncoding.FusedMultiplyAdd213);
-        }
-
-        internal void FusedMultiplyAdd(DataType type, int destination, int multiplier, int addend)
-        {
-            FmaPrefix(type, destination, multiplier, addend);
-            Code.Byte((byte)(IntelEncoding.ModRegister |
-                (Low(destination) << IntelEncoding.RegFieldShift) | Low(addend)));
-        }
-
-        internal void FusedMultiplyAddMemory(DataType type, int destination,
-            int multiplier, int address, int displacement)
-        {
-            FmaPrefix(type, destination, multiplier, address);
-            MemoryOperand(destination, address, displacement);
-        }
-
-        internal void SseArithmetic(IrOp operation, DataType type, int destination, int source)
-~~~
-
-## FMA - espace temporaire X64
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs
-
-### Code remplace
-~~~csharp
-        internal X64FloatingEmitter(IrRegion region, HostLayout layout, X64ValueEmitter values)
-~~~
-
-### Nouveau code
-~~~csharp
-        private readonly int _copyScratchOffset;
-
-        internal X64FloatingEmitter(IrRegion region, HostLayout layout, X64ValueEmitter values, int copyScratchOffset)
-~~~
-
-## FMA - initialisation X64
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs
-
-### Code remplace
-~~~csharp
-                (1UL << IntelEncoding.SecondVectorScratch))) != 0)
-                throw Errors.Create(ErrorCode.Layout);
-            _region = region; _layout = layout; _values = values; _assembler = values.Assembler;
-~~~
-
-### Nouveau code
-~~~csharp
-                (1UL << IntelEncoding.SecondVectorScratch))) != 0)
-                throw Errors.Create(ErrorCode.Layout);
-            _region = region; _layout = layout; _values = values; _assembler = values.Assembler;
-            _copyScratchOffset = copyScratchOffset;
-~~~
-
-## FMA - raccordement X64
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs
-
-### Code remplace
-~~~csharp
-new X64FloatingEmitter(region, layout, values)
-~~~
-
-### Nouveau code
-~~~csharp
-new X64FloatingEmitter(region, layout, values, preservation.CopyScratchOffset)
-~~~
-
-## FMA - trois sources et spills X64
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs
-
-### Code remplace
-~~~csharp
-                case IrOp.FloatSqrt:
-~~~
-
-### Nouveau code
-~~~csharp
-                case IrOp.FloatMultiplyAdd:
-                {
-                    bool memoryAddend = _values.IsConstant(instruction.C, out _, out _) ||
-                        _values.Allocation[instruction.C].IsSpilled;
-                    int addend = memoryAddend ? IntelEncoding.SecondVectorScratch
-                        : _values.Allocation[instruction.C].Register;
-                    if (memoryAddend)
-                    {
-                        Read(instruction.C, addend);
-                        _assembler.SseMemory(result.Type, false, addend,
-                            _layout.Spills, _copyScratchOffset);
-                    }
-                    int first = Read(instruction.A, IntelEncoding.VectorScratch);
-                    if (first != IntelEncoding.VectorScratch)
-                        _assembler.SseMove(result.Type, IntelEncoding.VectorScratch, first);
-                    int multiplier = Read(instruction.B, IntelEncoding.SecondVectorScratch);
-                    if (memoryAddend)
-                        _assembler.FusedMultiplyAddMemory(result.Type, IntelEncoding.VectorScratch,
-                            multiplier, _layout.Spills, _copyScratchOffset);
-                    else
-                        _assembler.FusedMultiplyAdd(result.Type, IntelEncoding.VectorScratch,
-                            multiplier, addend);
-                    Write(result, IntelEncoding.VectorScratch);
-                    return true;
-                }
-                case IrOp.FloatSqrt:
-~~~
-
-## FMA - espace temporaire X86
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Dynarec.X86.cs
-
-### Code remplace
-~~~csharp
-        internal X86FloatingEmitter(IrRegion region, HostLayout layout, X86ValueEmitter values)
-~~~
-
-### Nouveau code
-~~~csharp
-        private readonly int _copyScratchOffset;
-
-        internal X86FloatingEmitter(IrRegion region, HostLayout layout, X86ValueEmitter values, int copyScratchOffset)
-~~~
-
-## FMA - initialisation X86
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Dynarec.X86.cs
-
-### Code remplace
-~~~csharp
-                (1UL << IntelEncoding.SecondVectorScratch))) != 0)
-                throw Errors.Create(ErrorCode.Layout);
-            _region = region; _layout = layout; _values = values; _assembler = values.Assembler;
-~~~
-
-### Nouveau code
-~~~csharp
-                (1UL << IntelEncoding.SecondVectorScratch))) != 0)
-                throw Errors.Create(ErrorCode.Layout);
-            _region = region; _layout = layout; _values = values; _assembler = values.Assembler;
-            _copyScratchOffset = copyScratchOffset;
-~~~
-
-## FMA - raccordement X86
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Dynarec.X86.cs
-
-### Code remplace
-~~~csharp
-new X86FloatingEmitter(region, layout, values)
-~~~
-
-### Nouveau code
-~~~csharp
-new X86FloatingEmitter(region, layout, values, preservation.CopyScratchOffset)
-~~~
-
-## FMA - trois sources et spills X86
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Dynarec.X86.cs
-
-### Code remplace
-~~~csharp
-                case IrOp.FloatSqrt:
-~~~
-
-### Nouveau code
-~~~csharp
-                case IrOp.FloatMultiplyAdd:
-                {
-                    bool memoryAddend = _values.IsConstant(instruction.C, out _, out _) ||
-                        _values.Allocation[instruction.C].IsSpilled;
-                    int addend = memoryAddend ? IntelEncoding.SecondVectorScratch
-                        : _values.Allocation[instruction.C].Register;
-                    if (memoryAddend)
-                    {
-                        Read(instruction.C, addend);
-                        _assembler.SseMemory(result.Type, false, addend,
-                            _layout.Spills, _copyScratchOffset);
-                    }
-                    int first = Read(instruction.A, IntelEncoding.VectorScratch);
-                    if (first != IntelEncoding.VectorScratch)
-                        _assembler.SseMove(result.Type, IntelEncoding.VectorScratch, first);
-                    int multiplier = Read(instruction.B, IntelEncoding.SecondVectorScratch);
-                    if (memoryAddend)
-                        _assembler.FusedMultiplyAddMemory(result.Type, IntelEncoding.VectorScratch,
-                            multiplier, _layout.Spills, _copyScratchOffset);
-                    else
-                        _assembler.FusedMultiplyAdd(result.Type, IntelEncoding.VectorScratch,
-                            multiplier, addend);
-                    Write(result, IntelEncoding.VectorScratch);
-                    return true;
-                }
-                case IrOp.FloatSqrt:
-~~~
-
-## FMA - constantes ARM64
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Constants/Dynarec.Arm64.Constants.cs
-
-### Code remplace
-~~~csharp
-        internal const int RegisterMask = 31;
-~~~
-
-### Nouveau code
-~~~csharp
-        internal const uint FloatMultiplyAdd32 = 0x1F000000;
-        internal const int AddendRegisterShift = 10;
-        internal const int FmaBorrowedVector = 2;
-        internal const int RegisterMask = 31;
-~~~
-
-## FMA - instruction FMADD ARM64
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs
-
-### Code remplace
-~~~csharp
-        internal void FloatingArithmetic(IrOp operation, DataType type, int destination, int left, int right)
-~~~
-
-### Nouveau code
-~~~csharp
-        internal void FusedMultiplyAdd(DataType type, int destination, int first, int second, int addend)
-        {
-            if (type is not (DataType.F32 or DataType.F64))
-                throw Errors.Create(ErrorCode.Code);
-            uint opcode = ArmEncoding.FloatMultiplyAdd32;
-            if (type == DataType.F64) opcode |= ArmEncoding.ScalarDoubleBit;
-            Code.UInt32(opcode |
-                ((uint)Register(second) << ArmEncoding.SecondRegisterShift) |
-                ((uint)Register(addend) << ArmEncoding.AddendRegisterShift) |
-                ((uint)Register(first) << ArmEncoding.RegisterShift) |
-                (uint)Register(destination));
-        }
-
-        internal void FloatingArithmetic(IrOp operation, DataType type, int destination, int left, int right)
-~~~
-
-## FMA - espace temporaire ARM64
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs
-
-### Code remplace
-~~~csharp
-        internal ArmFloatingEmitter(IrRegion region, HostLayout layout, ArmValueEmitter values)
-~~~
-
-### Nouveau code
-~~~csharp
-        private readonly int _copyScratchOffset;
-
-        internal ArmFloatingEmitter(IrRegion region, HostLayout layout, ArmValueEmitter values, int copyScratchOffset)
-~~~
-
-## FMA - initialisation ARM64
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs
-
-### Code remplace
-~~~csharp
-            if ((values.Allocation.UsedVector & Limits.VectorScratchMask) != 0) throw Errors.Create(ErrorCode.Layout);
-            _region = region; _layout = layout; _values = values; _assembler = values.Assembler;
-~~~
-
-### Nouveau code
-~~~csharp
-            if ((values.Allocation.UsedVector & Limits.VectorScratchMask) != 0) throw Errors.Create(ErrorCode.Layout);
-            _region = region; _layout = layout; _values = values; _assembler = values.Assembler;
-            _copyScratchOffset = copyScratchOffset;
-~~~
-
-## FMA - raccordement ARM64
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs
-
-### Code remplace
-~~~csharp
-new ArmFloatingEmitter(region, layout, values)
-~~~
-
-### Nouveau code
-~~~csharp
-new ArmFloatingEmitter(region, layout, values, preservation.CopyScratchOffset)
-~~~
-
-## FMA - trois sources et spills ARM64
-
-Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs
-
-### Code remplace
-~~~csharp
-                case IrOp.FloatAdd: case IrOp.FloatSubtract: case IrOp.FloatMultiply: case IrOp.FloatDivide:
-~~~
-
-### Nouveau code
-~~~csharp
-                case IrOp.FloatMultiplyAdd:
-                {
-                    if (location.IsSpilled)
-                        _assembler.VectorMemory(DataType.V128, false, ArmEncoding.FmaBorrowedVector,
-                            _layout.Spills, _copyScratchOffset);
-                    int first = Read(instruction.A, 0);
-                    if (first != 0) _assembler.VectorMove(result.Type, 0, first);
-                    int second = Read(instruction.B, 1);
-                    if (second != 1) _assembler.VectorMove(result.Type, 1, second);
-                    int addend = Read(instruction.C,
-                        location.IsSpilled ? ArmEncoding.FmaBorrowedVector : target);
-                    _assembler.FusedMultiplyAdd(result.Type, target, 0, 1, addend);
-                    if (location.IsSpilled)
-                        _assembler.VectorMemory(DataType.V128, true, ArmEncoding.FmaBorrowedVector,
-                            _layout.Spills, _copyScratchOffset);
-                    Write(result, target);
-                    return true;
-                }
-                case IrOp.FloatAdd: case IrOp.FloatSubtract: case IrOp.FloatMultiply: case IrOp.FloatDivide:
-~~~
-
-## FMAC - identite du mode rollback
-
-Fichier : src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Constants/Sh4.Compilation.Constants.cs
-
-### Code remplace
-~~~csharp
-    internal const ulong MmuMode = 1UL << 32;
-~~~
-
-### Nouveau code
-~~~csharp
-    internal const ulong MmuMode = 1UL << 32;
-    internal const ulong RollbackMode = 1UL << 33;
-    internal const ulong ConfigurationModeMask = MmuMode | RollbackMode;
-~~~
-
-## FMAC - revision du frontend
-
-Fichier : src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Constants/Sh4.Compilation.Constants.cs
-
-### Code remplace
-~~~csharp
-FrontendRevision = 5, StateRevision = 3, HelperRevision = 5
-~~~
-
-### Nouveau code
-~~~csharp
-FrontendRevision = 6, StateRevision = 3, HelperRevision = 5
-~~~
-
-## FMAC - cle distincte avec rollback
-
-Fichier : src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Dynarec.State.cs
-
-### Code remplace
-~~~csharp
-        if (_driver.Mmu.Enabled) mode |= Sh4CompilationConstants.MmuMode;
-~~~
-
-### Nouveau code
-~~~csharp
-        if (_driver.Mmu.Enabled) mode |= Sh4CompilationConstants.MmuMode;
-        if (_driver.AddressSpace.Configuration.RollbackEnabled)
-            mode |= Sh4CompilationConstants.RollbackMode;
-~~~
-
-## FMAC - conservation du mode aux sorties
-
-Fichier : src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Control.cs
-
-### Code remplace
-~~~csharp
-Constant(Sh4CompilationConstants.MmuMode)
-~~~
-
-### Nouveau code
-~~~csharp
-Constant(Sh4CompilationConstants.ConfigurationModeMask)
-~~~
-
-## FMAC - selection IR fusionnee
-
-Fichier : src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Floating.Status.cs
-
-### Code remplace
-~~~csharp
-            shop_fmul => Dynarec.IrOp.FloatMultiply,
-~~~
-
-### Nouveau code
-~~~csharp
-            shop_fmul => Dynarec.IrOp.FloatMultiply,
-            shop_fmac => Dynarec.IrOp.FloatMultiplyAdd,
-~~~
-
-## FMAC - ordre des trois operandes
-
-Fichier : src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Floating.Status.cs
-
-### Code remplace
-~~~csharp
-        Dynarec.Value result = _b.Emit(operation, type, first, second);
-~~~
-
-### Nouveau code
-~~~csharp
-        // SHIL FMAC stores the accumulator in Source1, and its factors in Source2/3.
-        Dynarec.Value result = operation == Dynarec.IrOp.FloatMultiplyAdd
-            ? _b.Emit(operation, type, second, NativeFloatingOperand(op.Source3, wide), first)
-            : _b.Emit(operation, type, first, second);
-~~~
-
-## FMAC - capacite hote rollback et operandes exceptionnels
-
-Fichier : src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Services/Dynarec/Sh4.Compilation.Floating.Status.cs
-
-### Code remplace
-~~~csharp
-        if (TryEmitNativeConversion(op)) return true;
-~~~
-
-### Nouveau code
-~~~csharp
-        if (TryEmitNativeConversion(op)) return true;
-        if (op.Operation == shop_fmac)
-        {
-            if (op.DoublePrecision || !Dynarec.SupportsFusedMultiplyAdd ||
-                (_key.Mode & Sh4CompilationConstants.RollbackMode) != 0)
+            // A region contains only blocks reachable from its entry.
+            var reachable = new bool[count];
+            var work = new Stack<int>();
+            work.Push(region.Entry);
+            while (work.TryPop(out int current))
             {
-                EmitProtectedFloating(op);
-                return true;
+                if (reachable[current]) continue;
+                reachable[current] = true;
+                Terminal end = region.Blocks[current].Terminal;
+                if (end.Kind != TerminalKind.Exit) work.Push(end.Taken);
+                if (end.Kind == TerminalKind.Branch) work.Push(end.NotTaken);
             }
-            Dynarec.Value ordinary = Binary(Dynarec.IrOp.And,
-                OrdinaryFloatingOperand(op.Source1, false, true),
-                Binary(Dynarec.IrOp.And,
-                    OrdinaryFloatingOperand(op.Source2, false, true),
-                    OrdinaryFloatingOperand(op.Source3, false, true)));
-            BeginIf(ordinary);
-            EmitNativeFloating(op);
-            EndIf();
-            BeginIf(Zero(ordinary));
-            EmitProtectedFloating(op);
-            EndIf();
-            return true;
+            foreach (bool live in reachable)
+                if (!live) throw Errors.Create(ErrorCode.Graph);
+
+            Predecessors = new int[count][];
+            _dominators = new bool[count][];
+            for (int i = 0; i < count; i++)
+            {
+                Predecessors[i] = incoming[i].ToArray();
+                _dominators[i] = new bool[count];
+                if (i == region.Entry) _dominators[i][i] = true;
+                else Array.Fill(_dominators[i], true);
+            }
+
+            bool changed;
+            do
+            {
+                changed = false;
+                for (int block = 0; block < count; block++)
+                {
+                    if (block == region.Entry) continue;
+                    for (int candidate = 0; candidate < count; candidate++)
+                    {
+                        bool dominates = candidate == block;
+                        if (!dominates)
+                        {
+                            dominates = true;
+                            foreach (int predecessor in Predecessors[block])
+                                dominates &= _dominators[predecessor][candidate];
+                        }
+                        if (_dominators[block][candidate] == dominates) continue;
+                        _dominators[block][candidate] = dominates;
+                        changed = true;
+                    }
+                }
+            } while (changed);
+~~~
+
+### Nouveau code
+~~~csharp
+            // Reverse postorder without recursion; all CFG nodes must be reachable.
+            var visited = new bool[count];
+            var nextSuccessor = new byte[count];
+            var reversePostorder = new int[count];
+            var path = new Stack<int>();
+            int orderStart = count;
+            visited[region.Entry] = true;
+            path.Push(region.Entry);
+            while (path.Count != 0)
+            {
+                int block = path.Peek();
+                Terminal end = region.Blocks[block].Terminal;
+                int edge = nextSuccessor[block]++;
+                int successor;
+                if (edge == 0 && end.Kind != TerminalKind.Exit) successor = end.Taken;
+                else if (edge == 1 && end.Kind == TerminalKind.Branch) successor = end.NotTaken;
+                else
+                {
+                    path.Pop();
+                    reversePostorder[--orderStart] = block;
+                    continue;
+                }
+                if (!visited[successor])
+                {
+                    visited[successor] = true;
+                    path.Push(successor);
+                }
+            }
+            if (orderStart != 0) throw Errors.Create(ErrorCode.Graph);
+
+            Predecessors = new int[count][];
+            var rank = new int[count];
+            var immediate = new int[count];
+            Array.Fill(immediate, Limits.NoIndex);
+            for (int position = 0; position < count; position++)
+            {
+                rank[reversePostorder[position]] = position;
+                Predecessors[position] = incoming[position].ToArray();
+            }
+            immediate[region.Entry] = region.Entry;
+
+            // Cooper-Harvey-Kennedy: intersect known immediate-dominator chains.
+            bool changed;
+            do
+            {
+                changed = false;
+                for (int position = 1; position < count; position++)
+                {
+                    int block = reversePostorder[position];
+                    int candidate = Limits.NoIndex;
+                    foreach (int predecessor in Predecessors[block])
+                    {
+                        if (immediate[predecessor] == Limits.NoIndex) continue;
+                        candidate = candidate == Limits.NoIndex
+                            ? predecessor : Intersect(candidate, predecessor);
+                    }
+                    if (candidate == Limits.NoIndex || immediate[block] == candidate) continue;
+                    immediate[block] = candidate;
+                    changed = true;
+                }
+            } while (changed);
+
+            // Tree intervals retain constant-time dominance queries with linear storage.
+            var firstChild = new int[count];
+            var nextSibling = new int[count];
+            Array.Fill(firstChild, Limits.NoIndex);
+            Array.Fill(nextSibling, Limits.NoIndex);
+            for (int block = 0; block < count; block++)
+            {
+                if (block == region.Entry) continue;
+                int parent = immediate[block];
+                if (parent == Limits.NoIndex) throw Errors.Create(ErrorCode.Graph);
+                nextSibling[block] = firstChild[parent];
+                firstChild[parent] = block;
+            }
+            _dominatorStart = new int[count];
+            _dominatorEnd = new int[count];
+            int timestamp = 0;
+            path.Push(region.Entry);
+            while (path.TryPop(out int node))
+            {
+                if (node < 0)
+                {
+                    _dominatorEnd[~node] = timestamp;
+                    continue;
+                }
+                _dominatorStart[node] = timestamp++;
+                path.Push(~node);
+                for (int child = firstChild[node]; child != Limits.NoIndex; child = nextSibling[child])
+                    path.Push(child);
+            }
+
+            int Intersect(int first, int second)
+            {
+                while (first != second)
+                {
+                    while (rank[first] > rank[second]) first = immediate[first];
+                    while (rank[second] > rank[first]) second = immediate[second];
+                }
+                return first;
+            }
+~~~
+
+## Dominance - requete par inclusion des intervalles
+
+Fichier : src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Compiler.cs
+
+### Code remplace
+~~~csharp
+        internal bool Dominates(int definition, int use)
+            => _dominators[use][definition];
+~~~
+
+### Nouveau code
+~~~csharp
+        internal bool Dominates(int definition, int use)
+            => _dominatorStart[definition] <= _dominatorStart[use] &&
+                _dominatorEnd[use] <= _dominatorEnd[definition];
+~~~
+
+Reference de l algorithme des dominateurs immediats : [Cooper, Harvey et Kennedy, A Simple, Fast Dominance Algorithm, figure 3](https://www.doc.ic.ac.uk/~livshits/classes/CO444H/reading/dom14.pdf). Les rangs du code sont en ordre inverse de post-parcours croissant ; Intersect remonte donc le rang le plus grand. Le parcours de l arbre ajoute les intervalles utilises par Dominates.
+
+## Bilan - suppression des cliques repetitives et de la matrice des dominateurs
+
+La correction precedente des constantes reduisait le cout de Clique mais laissait ses appels apres chaque instruction IR. Ces appels, la fonction et son tampon sont maintenant supprimes. Le graphe d interference est construit aux definitions SSA : resultat d instruction contre valeurs vivantes, puis definitions phi contre valeurs vivantes a l entree du bloc. Les utilisations des sorties et des helpers restent prises en compte par l analyse de vivacite existante ; les constantes restent exclues.
+
+ControlFlow ne contient plus de matrice bool[B][B]. Les dominateurs immediats sont obtenus par intersections de chaines en ordre inverse de post-parcours. Un parcours iteratif de l arbre construit les intervalles : Dominates devient une comparaison de bornes, et le stockage de dominance est lineaire dans le nombre de blocs. Les graphes inatteignables, les aretes invalides et les verifications des valeurs restent controles.
+
+Compilation ciblee Chips Debug : 0 erreur, 0 avertissement, 8,70 s. DLL : src/RetroMediaLab.Chips/bin/Debug/net10.0/retromedialab.chips.dll. Aucun test fonctionnel ni FPS lance pour ce complement ; aucun gain chiffre attribue a ces modifications. Les mesures precedentes appartiennent aux versions precedentes. Le frontend Z80 et le chemin commun 0/1 ne changent pas dans ce complement.
+
+## Nouvelle mesure Debug dynarec apres corrections Common
+
+Current/Debug reconstruit avec suppression de Clique, dominance sans matrice, simplification des branches constantes et reutilisation de l analyse. Sans blocs et Blocs 1 utilisent desormais le meme chemin a une instruction. Protocole conserve : etat Space Harrier, chauffe 10 s et mesure 30 s. La valeur historique Sans blocs utilisait encore le chemin par phases ; sa difference inclut cette unification.
+
+| Mode | Ancienne mesure FPS | Nouvelle mesure FPS | Ecart |
+|---|---:|---:|---:|
+| Sans blocs | 64.380 | 310.397 | +382.13 % |
+| Blocs 1 | 304.294 | 289.463 | -4.87 % |
+| Blocs 4 | 50.764 | 101.698 | +100.33 % |
+| Blocs 8 | 16.777 | 21.352 | +27.27 % |
+| Blocs 16 | 8.964 | 11.497 | +28.26 % |
+
+Les cinq passages sont termines et leurs empreintes Chips, video/CPU initiaux, etat, media et firmware sont identiques. Valeurs obtenues : sans blocs 310,397 ; 1 = 289,463 ; 4 = 101,698 ; 8 = 21,352 ; 16 = 11,497 FPS.
+
+Les corrections Common ne resolvent pas la regression multi-instructions : 4/8/16 restent nettement sous le chemin a une instruction. Les deux passages 0/1 empruntent le meme chemin mais donnent ici un ecart de 6,74 % ; un passage par cas ne permet pas de confirmer leur equivalence mesuree ni d attribuer cet ecart. Aucun autre changement de production pendant ces cinq passages. Les anciens resultats restent conserves dans les tableaux precedents du present document.
+
+## Recherche des hypotheses de travail repete
+
+Le fonctionnement de la logique Z80 et le debit du chemin a une instruction ne permettent pas de departager le runtime Common et le frontend dynarec Z80. La recherche porte sur leur contrat de compilation, sortie et reprise. Les constats ci-dessous sont statiques ; aucun nouveau test ni modification de production dans cette recherche.
+
+| Hypothese | Constat dans le code | Limite de la conclusion |
+|---|---|---|
+| Le bloc est execute N fois pour produire N resultats | Les boucles instruction/part de CompileInstructionBlock sont des boucles de traduction. La boucle part se termine des que EmitPage indique une instruction complete. Elles ne constituent pas une boucle native N x N d execution du bloc. | Aucun rejeu systematique N fois identifie dans ce parcours normal. Cela ne valide pas tous les snapshots de services et chemins exceptionnels. |
+| Le runtime parcourt toutes les instructions apres chaque instruction executee | NativeRuntime.Run utilise Domain(location), puis TryGet(location.Pc), puis Invoke. Sa boucle reprend sur CodeMissing avec result.Location. Il ne parcourt pas une liste des N instructions du bloc. | Les exits emis par le frontend et leurs snapshots restent a distinguer du fonctionnement propre de cette boucle. |
+| Une partie du bloc est preparee mais la reprise compile sa suite de nouveau | InstructionBoundary teste Target avant chaque instruction et peut sortir au PC courant. BindingDomain.Install publie seulement location.Pc. Il ne publie pas les PCs des instructions interieures. NativeRuntime cherchera cette nouvelle adresse au passage suivant ; si elle n a pas de binding, il traduit une nouvelle region. | Le recouvrement des regions est possible et visible dans le contrat. Sa frequence et son cout dans le dernier passage FPS ne sont pas etablis ici. |
+| Les regions sont retirees puis reconstruites | PublishWithCapacityRecovery retire le plus ancien binding sur Capacity. Remove libere son CodeLease. SharedCodeCache.Release retire l image lorsque sa derniere reference disparait. Un besoin ulterieur peut relancer traduction et compilation. | La presence de cette voie ne prouve pas sa frequence dans le dernier build mesure. |
+
+### Exemple concret de reprise interieure
+
+Une region commence a A et contient les instructions A, B, C, D. L echeance emulee est atteinte avant C : le frontend sort avec le PC de C. Le prochain appel cherche un binding de C. Si seul A a ete publie, il ne rejoint pas directement le code de C contenu dans cette image ; une nouvelle region C, D, E, F peut etre construite.
+
+Le travail repete serait ici la traduction, l emission et le stockage de C/D dans plusieurs regions, et non une attente obligatoire de chaque instruction ou la reexecution de A/B. Agrandir les regions peut augmenter le recouvrement et l occupation du cache. Il faut conserver cette distinction : ce mecanisme n est pas encore identifie comme cause dominante des FPS.
+
+### Fichiers concernes par le contrat
+
+- Frontend : CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Instructions.cs, CompileInstructionBlock et InstructionBoundary.
+- Sorties du frontend : Z80.Compilation.Builder.cs, Guard et Destination, qui utilisent les mots PC/continuation courants.
+- Raccordement du frontend : Z80.Dynarec.Frontend.cs, Run et StateLocation.
+- Runtime commun : Common/Dynarec/Runtime/Dynarec.Execution.cs, Run, Install et PublishWithCapacityRecovery.
+- Publication : Common/Dynarec/Runtime/Dynarec.Bindings.cs, Install, _table.Publish(location.Pc, code.Code.Address), TryRetireForCapacity et Remove.
+- Reutilisation des images : Common/Dynarec/Runtime/Dynarec.Cache.cs, SharedCodeCache.Acquire et Release.
+
+Le frontend transmet une IrRegion a une seule entree. Le runtime publie cette entree et reprend la cle retournee. Le point a departager est donc la facon dont le frontend decoupe et reprend sa region, et ce que le contrat generique sait publier/reutiliser. Aucune attribution exclusive a Common ou au frontend n est etablie a ce stade.
+
+## Arrêt Z80 avant la demande du bloc suivant
+
+Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Instructions.cs`. À une frontière complète, lorsque la borne de cycles est atteinte, sortir avec Stop avant le dispatch. Les préfixes incomplets conservent leur continuation.
+
+### Code remplacé
+~~~csharp
+                ChargeContinuation();
+                _b.Exit(Dynarec.ExitReason.None, Destination());
+~~~
+
+### Nouveau code
+~~~csharp
+                Guard(Bin(Dynarec.IrOp.And,
+                        Equal(Load(Z80InstructionCompilationConstants.Word.Continuation),
+                            Const((uint)Z80InstructionCompilationConstants.Stage.Boundary)),
+                        NotBool(Bin(Dynarec.IrOp.LessUnsigned,
+                            Load(Z80InstructionCompilationConstants.Word.Cycles),
+                            Load(Z80InstructionCompilationConstants.Word.Target)))),
+                    Destination(), Dynarec.ExitReason.Stop);
+                ChargeContinuation();
+                _b.Exit(Dynarec.ExitReason.None, Destination());
+~~~
+
+## Diagnostic de capacité des blocs Z80
+
+La comparaison à cache conservé sur 16 instructions ne répète aucune instruction et reste à 2,0–2,1 µs médians. Sur le jeu, le plafond 16 atteint Capacity entre les images 88 et 92, puis recompile 488 clés à l'image 104 et 1823 sur 240 images. Le plafond 1 ne présente ni Capacity ni recompilation sur cette progression. Le diagnostic et les fichiers du chemin complet sont consignés dans MasterSystem.Surcouts.md. Aucun changement de capacité ni de politique d'éviction appliqué.
+
+## Réutilisation des entrées natives — implémentation
+
+Common possède les entrées indexées par contexte complet et PC. Une région peut déclarer des racines IR supplémentaires ; chaque racine recharge son état et possède sa garde de budget. Les backends publient leurs offsets dans une seule image. Un propriétaire unique retient le code et toutes ses entrées ; invalidation ou éviction révoque toutes les adresses de ce propriétaire. Le Z80 déclare uniquement ses frontières complètes et coupe la capture devant une entrée existante. Les contrôles SSA vérifient qu'aucune racine interne ne dépend d'une valeur calculée avant elle.
+
+### Présence réelle par domaine complet
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Execution.cs`
+
+Code remplacé :
+~~~csharp
+        private BindingDomain Domain(TranslationLocation location)
+~~~
+
+Nouveau code :
+~~~csharp
+        internal bool HasEntry(TranslationLocation location)
+        {
+            EnsureOwner();
+            _invalidationInbox.Drain();
+            return _domains.TryGetValue(TranslationDomainKey.From(location), out BindingDomain? domain)
+                && domain.TryGet(location.Pc, out _);
+        }
+
+        private BindingDomain Domain(TranslationLocation location)
+~~~
+
+### Contrat des entrées IR secondaires
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.IR.cs`
+
+Code remplacé :
+~~~csharp
+    internal sealed class IrRegion
+~~~
+
+Nouveau code :
+~~~csharp
+    internal readonly record struct RegionEntry(TranslationLocation Location, int Block);
+
+    internal sealed class IrRegion
+~~~
+
+### Conserver les entrées secondaires
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.IR.cs`
+
+Code remplacé :
+~~~csharp
+        private readonly IrBlock[] _blocks;
+~~~
+
+Nouveau code :
+~~~csharp
+        private readonly IrBlock[] _blocks;
+        private readonly RegionEntry[] _entries;
+        internal ReadOnlySpan<RegionEntry> Entries => _entries;
+~~~
+
+### Recevoir les entrées dans la région
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.IR.cs`
+
+Code remplacé :
+~~~csharp
+            ReadOnlySpan<CodeDependency> dependencies, ReadOnlySpan<ServiceCallSite> calls)
+~~~
+
+Nouveau code :
+~~~csharp
+            ReadOnlySpan<CodeDependency> dependencies, ReadOnlySpan<ServiceCallSite> calls,
+            ReadOnlySpan<RegionEntry> entries = default)
+~~~
+
+### Copier les contrats des entrées
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.IR.cs`
+
+Code remplacé :
+~~~csharp
+            _calls = calls.ToArray();
+~~~
+
+Nouveau code :
+~~~csharp
+            _calls = calls.ToArray();
+            _entries = entries.ToArray();
+~~~
+
+### Déclarer une entrée dans le même contexte
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.IR.cs`
+
+Code remplacé :
+~~~csharp
+        private readonly List<ServiceCallSite> _calls = [];
+~~~
+
+Nouveau code :
+~~~csharp
+        private readonly List<ServiceCallSite> _calls = [];
+        private readonly List<RegionEntry> _entries = [];
+
+        internal void AddEntry(TranslationLocation location, int block)
+        {
+            EnsureOpen();
+            if ((uint)block >= (uint)_blocks.Count ||
+                TranslationDomainKey.From(location) != TranslationDomainKey.From(_location) ||
+                location.Pc == _location.Pc || _entries.Exists(entry => entry.Location == location))
+                throw Errors.Create(ErrorCode.Graph);
+            _entries.Add(new(location, block));
         }
 ~~~
 
-## Bilan du lot FMA applique
+### Transmettre les racines lors de Finish
 
-- [x] Ajouter la FMA generique a Common.
-  - [x] Modifier Enums/Dynarec.Enums.cs, Contracts/Dynarec.Execution.Contracts.cs et Compilation/Dynarec.Compiler.cs : FloatMultiplyAdd(A, B, C) calcule A * B + C avec un seul arrondi ; verifier trois operandes F32/F64 de meme type et exposer la capacite hote.
-  - [x] Modifier Compilation/Dynarec.Intel.cs, Constants/Dynarec.Intel.Constants.cs et X64/X86/Services/Compilation/Dynarec.X64.cs et Dynarec.X86.cs : emission VFMADD213SS/SD et traitement des constantes/spills dans l espace temporaire existant.
-  - [x] Modifier Arm64/Services/Compilation/Dynarec.Arm64.cs et Constants/Dynarec.Arm64.Constants.cs : FMADD F32/F64 et preservation des valeurs allouees lorsque trois sources doivent etre rechargees.
-- [x] Raccorder le SH-4.
-  - [x] Modifier Sh4.Compilation.Floating.Status.cs : les facteurs SHIL Source2/Source3 et l accumulateur Source1 alimentent la FMA ; les nombres non ordinaires conservent le traitement protege.
-  - [x] Modifier Sh4.Compilation.Constants.cs, Sh4.Dynarec.State.cs et Sh4.Compilation.Control.cs : conserver le choix rollback dans la cle des blocs et leurs sorties ; le mode rollback utilise le traitement protege historique.
-- [x] Compiler le lot cible.
-  - [x] Recreer src/RetroMediaLab.Chips/bin/Debug/net10.0/retromedialab.chips.dll avec dotnet build src/RetroMediaLab.Chips/RetroMediaLab.Chips.csproj --configuration Debug --no-restore --nologo -v:minimal : 0 erreur, 0 avertissement, 8,66 s.
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.IR.cs`
 
-La mention anterieure de FMA absente de Common est desormais resolue par cet ajout autorise. Le service FloatCommit32 deja documente conserve ses effets larges : il peut reprendre le traitement protege, publier FPSCR ou lever une exception SH-4. Le manque de support FMA sur un hote ne provoque aucune decomposition multiplication puis addition.
+Code remplacé :
+~~~csharp
+                _exits.ToArray(), _dependencies.ToArray(), _calls.ToArray());
+~~~
 
-La compilation couvre les sources des trois backends ; elle ne valide pas leur execution native ni leurs performances. Aucun test fonctionnel ni benchmark effectue pour ce lot. Les limites de blocs et leur calibrage restent reportes au travail machine par machine demande.
+Nouveau code :
+~~~csharp
+                _exits.ToArray(), _dependencies.ToArray(), _calls.ToArray(), _entries.ToArray());
+~~~
 
-References d encodage :
-- [Intel, VFMADD213SS/SD, manuel des instructions](https://www.intel.fr/content/dam/www/public/us/en/documents/manuals/64-ia-32-architectures-software-developer-vol-2c-manual.pdf).
-- [Arm, FMADD scalaire](https://support.arm.com/documentation/111181/2025-09_ASL1/SIMD-FP-Instructions/FMADD--Floating-point-fused-multiply-add--scalar--).
+### Dominance commune à toutes les entrées externes
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Compiler.cs`
+
+Code remplacé :
+~~~csharp
+        internal ControlFlow(IrRegion region)
+        {
+            int count = region.Blocks.Length;
+            if (count == 0 || (uint)region.Entry >= (uint)count)
+                throw Errors.Create(ErrorCode.Graph);
+            if (!region.Blocks[region.Entry].Phis.IsEmpty)
+                throw Errors.Create(ErrorCode.Graph);
+
+            var incoming = new List<int>[count];
+            for (int i = 0; i < count; i++) incoming[i] = [];
+            for (int i = 0; i < count; i++)
+            {
+                IrBlock block = region.Blocks[i];
+                if (block.Id != i) throw Errors.Create(ErrorCode.Graph);
+                Terminal end = block.Terminal;
+                switch (end.Kind)
+                {
+                    case TerminalKind.Jump:
+                        Edge(i, end.Taken);
+                        break;
+                    case TerminalKind.Branch:
+                        Edge(i, end.Taken);
+                        Edge(i, end.NotTaken);
+                        break;
+                    case TerminalKind.Exit:
+                        if ((uint)end.ExitMap >= (uint)region.Exits.Length)
+                            throw Errors.Create(ErrorCode.Graph);
+                        break;
+                    default:
+                        throw Errors.Create(ErrorCode.Graph);
+                }
+            }
+
+            // Reverse postorder without recursion; all CFG nodes must be reachable.
+            var visited = new bool[count];
+            var nextSuccessor = new byte[count];
+            var reversePostorder = new int[count];
+            var path = new Stack<int>();
+            int orderStart = count;
+            visited[region.Entry] = true;
+            path.Push(region.Entry);
+            while (path.Count != 0)
+            {
+                int block = path.Peek();
+                Terminal end = region.Blocks[block].Terminal;
+                int edge = nextSuccessor[block]++;
+                int successor;
+                if (edge == 0 && end.Kind != TerminalKind.Exit) successor = end.Taken;
+                else if (edge == 1 && end.Kind == TerminalKind.Branch) successor = end.NotTaken;
+                else
+                {
+                    path.Pop();
+                    reversePostorder[--orderStart] = block;
+                    continue;
+                }
+                if (!visited[successor])
+                {
+                    visited[successor] = true;
+                    path.Push(successor);
+                }
+            }
+            if (orderStart != 0) throw Errors.Create(ErrorCode.Graph);
+
+            Predecessors = new int[count][];
+            var rank = new int[count];
+            var immediate = new int[count];
+            Array.Fill(immediate, Limits.NoIndex);
+            for (int position = 0; position < count; position++)
+            {
+                rank[reversePostorder[position]] = position;
+                Predecessors[position] = incoming[position].ToArray();
+            }
+            immediate[region.Entry] = region.Entry;
+
+            // Cooper-Harvey-Kennedy: intersect known immediate-dominator chains.
+            bool changed;
+            do
+            {
+                changed = false;
+                for (int position = 1; position < count; position++)
+                {
+                    int block = reversePostorder[position];
+                    int candidate = Limits.NoIndex;
+                    foreach (int predecessor in Predecessors[block])
+                    {
+                        if (immediate[predecessor] == Limits.NoIndex) continue;
+                        candidate = candidate == Limits.NoIndex
+                            ? predecessor : Intersect(candidate, predecessor);
+                    }
+                    if (candidate == Limits.NoIndex || immediate[block] == candidate) continue;
+                    immediate[block] = candidate;
+                    changed = true;
+                }
+            } while (changed);
+
+            // Tree intervals retain constant-time dominance queries with linear storage.
+            var firstChild = new int[count];
+            var nextSibling = new int[count];
+            Array.Fill(firstChild, Limits.NoIndex);
+            Array.Fill(nextSibling, Limits.NoIndex);
+            for (int block = 0; block < count; block++)
+            {
+                if (block == region.Entry) continue;
+                int parent = immediate[block];
+                if (parent == Limits.NoIndex) throw Errors.Create(ErrorCode.Graph);
+                nextSibling[block] = firstChild[parent];
+                firstChild[parent] = block;
+            }
+            _dominatorStart = new int[count];
+            _dominatorEnd = new int[count];
+            int timestamp = 0;
+            path.Push(region.Entry);
+            while (path.TryPop(out int node))
+            {
+                if (node < 0)
+                {
+                    _dominatorEnd[~node] = timestamp;
+                    continue;
+                }
+                _dominatorStart[node] = timestamp++;
+                path.Push(~node);
+                for (int child = firstChild[node]; child != Limits.NoIndex; child = nextSibling[child])
+                    path.Push(child);
+            }
+
+            int Intersect(int first, int second)
+            {
+                while (first != second)
+                {
+                    while (rank[first] > rank[second]) first = immediate[first];
+                    while (rank[second] > rank[first]) second = immediate[second];
+                }
+                return first;
+            }
+
+            void Edge(int source, int destination)
+            {
+                if ((uint)destination >= (uint)count)
+                    throw Errors.Create(ErrorCode.Graph);
+                if (!incoming[destination].Contains(source))
+                    incoming[destination].Add(source);
+            }
+        }
+
+
+~~~
+
+Nouveau code :
+~~~csharp
+        internal ControlFlow(IrRegion region)
+        {
+            int count = region.Blocks.Length;
+            if (count == 0 || (uint)region.Entry >= (uint)count)
+                throw Errors.Create(ErrorCode.Graph);
+            int root = count;
+            int nodes = count + 1;
+            var incoming = new List<int>[nodes];
+            for (int i = 0; i < nodes; i++) incoming[i] = [];
+            var roots = new HashSet<int>();
+            AddRoot(region.Entry);
+            var locations = new HashSet<TranslationLocation> { region.Location };
+            foreach (RegionEntry entry in region.Entries)
+            {
+                if (TranslationDomainKey.From(entry.Location) != TranslationDomainKey.From(region.Location) ||
+                    !locations.Add(entry.Location))
+                    throw Errors.Create(ErrorCode.Graph);
+                AddRoot(entry.Block);
+            }
+            for (int i = 0; i < count; i++)
+            {
+                IrBlock block = region.Blocks[i];
+                if (block.Id != i) throw Errors.Create(ErrorCode.Graph);
+                Terminal end = block.Terminal;
+                switch (end.Kind)
+                {
+                    case TerminalKind.Jump: Edge(i, end.Taken); break;
+                    case TerminalKind.Branch: Edge(i, end.Taken); Edge(i, end.NotTaken); break;
+                    case TerminalKind.Exit:
+                        if ((uint)end.ExitMap >= (uint)region.Exits.Length) throw Errors.Create(ErrorCode.Graph);
+                        break;
+                    default: throw Errors.Create(ErrorCode.Graph);
+                }
+            }
+
+            // A virtual root reaches all externally callable entries. Values from
+            // another entry must not dominate uses reached through an internal entry.
+            var visited = new bool[nodes];
+            var nextSuccessor = new int[nodes];
+            var reversePostorder = new int[nodes];
+            var path = new Stack<int>();
+            int orderStart = nodes;
+            visited[root] = true;
+            path.Push(root);
+            while (path.Count != 0)
+            {
+                int block = path.Peek(), edge = nextSuccessor[block]++;
+                int successor;
+                if (block == root)
+                {
+                    if (edge == 0) successor = region.Entry;
+                    else if (edge <= region.Entries.Length) successor = region.Entries[edge - 1].Block;
+                    else { path.Pop(); reversePostorder[--orderStart] = block; continue; }
+                }
+                else
+                {
+                    Terminal end = region.Blocks[block].Terminal;
+                    if (edge == 0 && end.Kind != TerminalKind.Exit) successor = end.Taken;
+                    else if (edge == 1 && end.Kind == TerminalKind.Branch) successor = end.NotTaken;
+                    else { path.Pop(); reversePostorder[--orderStart] = block; continue; }
+                }
+                if (!visited[successor]) { visited[successor] = true; path.Push(successor); }
+            }
+            if (orderStart != 0) throw Errors.Create(ErrorCode.Graph);
+
+            Predecessors = new int[count][];
+            for (int i = 0; i < count; i++)
+                Predecessors[i] = incoming[i].FindAll(value => value != root).ToArray();
+            var rank = new int[nodes];
+            var immediate = new int[nodes];
+            Array.Fill(immediate, Limits.NoIndex);
+            for (int i = 0; i < nodes; i++) rank[reversePostorder[i]] = i;
+            immediate[root] = root;
+            bool changed;
+            do
+            {
+                changed = false;
+                for (int position = 1; position < nodes; position++)
+                {
+                    int block = reversePostorder[position], candidate = Limits.NoIndex;
+                    foreach (int predecessor in incoming[block])
+                    {
+                        if (immediate[predecessor] == Limits.NoIndex) continue;
+                        candidate = candidate == Limits.NoIndex ? predecessor : Intersect(candidate, predecessor);
+                    }
+                    if (candidate == Limits.NoIndex || immediate[block] == candidate) continue;
+                    immediate[block] = candidate; changed = true;
+                }
+            } while (changed);
+
+            var firstChild = new int[nodes];
+            var nextSibling = new int[nodes];
+            Array.Fill(firstChild, Limits.NoIndex);
+            Array.Fill(nextSibling, Limits.NoIndex);
+            for (int block = 0; block < count; block++)
+            {
+                int parent = immediate[block];
+                if (parent == Limits.NoIndex) throw Errors.Create(ErrorCode.Graph);
+                nextSibling[block] = firstChild[parent]; firstChild[parent] = block;
+            }
+            _dominatorStart = new int[nodes]; _dominatorEnd = new int[nodes];
+            int timestamp = 0;
+            path.Push(root);
+            while (path.TryPop(out int node))
+            {
+                if (node < 0) { _dominatorEnd[~node] = timestamp; continue; }
+                _dominatorStart[node] = timestamp++;
+                path.Push(~node);
+                for (int child = firstChild[node]; child != Limits.NoIndex; child = nextSibling[child])
+                    path.Push(child);
+            }
+
+            void AddRoot(int block)
+            {
+                if ((uint)block >= (uint)count || !region.Blocks[block].Phis.IsEmpty || !roots.Add(block))
+                    throw Errors.Create(ErrorCode.Graph);
+                incoming[block].Add(root);
+            }
+            int Intersect(int first, int second)
+            {
+                while (first != second)
+                {
+                    while (rank[first] > rank[second]) first = immediate[first];
+                    while (rank[second] > rank[first]) second = immediate[second];
+                }
+                return first;
+            }
+            void Edge(int source, int destination)
+            {
+                if ((uint)destination >= (uint)count) throw Errors.Create(ErrorCode.Graph);
+                if (!incoming[destination].Contains(source)) incoming[destination].Add(source);
+            }
+        }
+
+
+~~~
+
+### Conserver les entrées après propagation locale
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`
+
+Code remplacé :
+~~~csharp
+                blocks, source.Types, source.Fields, source.Accesses, exits, source.Dependencies, calls);
+~~~
+
+Nouveau code :
+~~~csharp
+                blocks, source.Types, source.Fields, source.Accesses, exits, source.Dependencies, calls, source.Entries);
+~~~
+
+### Conserver tous les chemins appelables
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`
+
+Code remplacé :
+~~~csharp
+            pending.Push(region.Entry);
+~~~
+
+Nouveau code :
+~~~csharp
+            pending.Push(region.Entry);
+            foreach (RegionEntry entry in region.Entries) pending.Push(entry.Block);
+~~~
+
+### Remapper les racines après suppression de blocs
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`
+
+Code remplacé :
+~~~csharp
+                region.Dependencies, region.Calls);
+~~~
+
+Nouveau code :
+~~~csharp
+                region.Dependencies, region.Calls,
+                region.Entries.ToArray().Select(entry => entry with { Block = ids[entry.Block] }).ToArray());
+~~~
+
+### Conserver les entrées après reconstruction IR
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`
+
+Code remplacé :
+~~~csharp
+                source.Dependencies, source.Calls);
+~~~
+
+Nouveau code :
+~~~csharp
+                source.Dependencies, source.Calls, source.Entries);
+~~~
+
+### Vérifier le budget depuis chaque entrée secondaire
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Budget.cs`
+
+Code remplacé :
+~~~csharp
+            _credits[_offsets[region.Entry]] = 0;
+~~~
+
+Nouveau code :
+~~~csharp
+            _credits[_offsets[region.Entry]] = 0;
+            foreach (RegionEntry entry in region.Entries) _credits[_offsets[entry.Block]] = 0;
+~~~
+
+### Offsets des entrées dans une image commune
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Compiler.cs`
+
+Code remplacé :
+~~~csharp
+    internal sealed class NativeImage
+~~~
+
+Nouveau code :
+~~~csharp
+    internal readonly record struct NativeEntry(TranslationLocation Location, int Offset);
+
+    internal sealed class NativeImage
+~~~
+
+### Conserver les offsets publiables
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Compiler.cs`
+
+Code remplacé :
+~~~csharp
+        private readonly Func<nint, byte[]> _finish;
+~~~
+
+Nouveau code :
+~~~csharp
+        private readonly Func<nint, byte[]> _finish;
+        private readonly NativeEntry[] _entries;
+        internal ReadOnlySpan<NativeEntry> Entries => _entries;
+~~~
+
+### Recevoir les offsets de code secondaires
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Compiler.cs`
+
+Code remplacé :
+~~~csharp
+            ReadOnlySpan<FrameAction> epilogue = default)
+~~~
+
+Nouveau code :
+~~~csharp
+            ReadOnlySpan<FrameAction> epilogue = default,
+            ReadOnlySpan<NativeEntry> entries = default)
+~~~
+
+### Copier les offsets des entrées
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Compiler.cs`
+
+Code remplacé :
+~~~csharp
+            _epilogue = epilogue.ToArray();
+~~~
+
+Nouveau code :
+~~~csharp
+            _epilogue = epilogue.ToArray();
+            _entries = entries.ToArray();
+~~~
+
+### Émettre les offsets secondaires X64
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs`
+
+Code remplacé :
+~~~csharp
+    internal static CompiledRegionImage CompileX64Region(IrRegion source,
+        HostLayout layout, GuestMemoryLayout guestMemory, ServiceSet services,
+        DispatchGeometry dispatch, NativeImage entryFrame)
+    {
+        if (layout.Target.Architecture != HostArchitecture.X64 ||
+            HostTarget.Current.Architecture != HostArchitecture.X64 || entryFrame.Layout != layout.Key)
+            throw Errors.Create(ErrorCode.Layout);
+        IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
+        services.Verify(region, layout.Abi);
+        var budget = new RegionBudgetPlan(region);
+        var allocation = new RegisterAllocation(region, flow,
+            AbiRegisters.X64Values, AbiRegisters.X64Vectors,
+            layout.ReservedGeneral, layout.ReservedVector);
+        if (!layout.UsesVectorRegisters && allocation.UsedVector != 0)
+            throw Errors.Create(ErrorCode.Layout);
+        var preservation = new CallPreservation(region, allocation, layout.Abi);
+        var assembler = new IntelAssembler(true);
+        var values = new X64ValueEmitter(region, layout, allocation, assembler);
+        var floating = new X64FloatingEmitter(region, layout, values, preservation.CopyScratchOffset);
+        var control = new X64ControlEmitter(region, layout, values, dispatch, Materialize, Phi);
+        var calls = new X64CallEmitter(region, layout, services, values, floating,
+            control, preservation, budget, Materialize);
+        var memory = new X64MemoryEmitter(region, layout, values, floating, guestMemory, calls.EmitMemory);
+        // Emit the declared entry first without adding a dispatch jump.
+        for (int ordinal = 0; ordinal < region.Blocks.Length; ordinal++)
+        {
+            int id = ordinal == 0 ? region.Entry : ordinal <= region.Entry ? ordinal - 1 : ordinal;
+            IrBlock block = region.Blocks[id];
+            control.BeginBlock(id);
+            for (int i = 0; i < block.Instructions.Length; i++)
+            {
+                IrInstruction instruction = block.Instructions[i];
+                if (values.TryEmit(instruction) || floating.TryEmit(instruction) ||
+                    control.TryEmit(instruction) || calls.TryEmit(id, i, instruction) ||
+                    memory.TryEmit(id, i, instruction)) continue;
+                throw Errors.Create(ErrorCode.Graph);
+            }
+            control.EndBlock(block);
+        }
+        memory.EmitColdPaths();
+        control.EmitColdExits();
+        floating.EmitLiterals();
+        FrameAction[] frame = entryFrame.Frame.ToArray();
+        for (int i = 0; i < frame.Length; i++) frame[i] = frame[i] with { CodeOffset = 0 };
+        var image = new NativeImage(layout, assembler.Code.Position, 0, Limits.NoIndex,
+            entryFrame.StackBytes, frame, address => assembler.Code.Finish(address));
+
+~~~
+
+Nouveau code :
+~~~csharp
+    internal static CompiledRegionImage CompileX64Region(IrRegion source,
+        HostLayout layout, GuestMemoryLayout guestMemory, ServiceSet services,
+        DispatchGeometry dispatch, NativeImage entryFrame)
+    {
+        if (layout.Target.Architecture != HostArchitecture.X64 ||
+            HostTarget.Current.Architecture != HostArchitecture.X64 || entryFrame.Layout != layout.Key)
+            throw Errors.Create(ErrorCode.Layout);
+        IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
+        services.Verify(region, layout.Abi);
+        var budget = new RegionBudgetPlan(region);
+        var allocation = new RegisterAllocation(region, flow,
+            AbiRegisters.X64Values, AbiRegisters.X64Vectors,
+            layout.ReservedGeneral, layout.ReservedVector);
+        if (!layout.UsesVectorRegisters && allocation.UsedVector != 0)
+            throw Errors.Create(ErrorCode.Layout);
+        var preservation = new CallPreservation(region, allocation, layout.Abi);
+        var assembler = new IntelAssembler(true);
+        var values = new X64ValueEmitter(region, layout, allocation, assembler);
+        var floating = new X64FloatingEmitter(region, layout, values, preservation.CopyScratchOffset);
+        var control = new X64ControlEmitter(region, layout, values, dispatch, Materialize, Phi);
+        var calls = new X64CallEmitter(region, layout, services, values, floating,
+            control, preservation, budget, Materialize);
+        var memory = new X64MemoryEmitter(region, layout, values, floating, guestMemory, calls.EmitMemory);
+        // Emit the declared entry first without adding a dispatch jump.
+        var entryOffsets = new int[region.Blocks.Length];
+        for (int ordinal = 0; ordinal < region.Blocks.Length; ordinal++)
+        {
+            int id = ordinal == 0 ? region.Entry : ordinal <= region.Entry ? ordinal - 1 : ordinal;
+            IrBlock block = region.Blocks[id];
+            entryOffsets[id] = assembler.Code.Position;
+            control.BeginBlock(id);
+            for (int i = 0; i < block.Instructions.Length; i++)
+            {
+                IrInstruction instruction = block.Instructions[i];
+                if (values.TryEmit(instruction) || floating.TryEmit(instruction) ||
+                    control.TryEmit(instruction) || calls.TryEmit(id, i, instruction) ||
+                    memory.TryEmit(id, i, instruction)) continue;
+                throw Errors.Create(ErrorCode.Graph);
+            }
+            control.EndBlock(block);
+        }
+        memory.EmitColdPaths();
+        control.EmitColdExits();
+        floating.EmitLiterals();
+        FrameAction[] frame = entryFrame.Frame.ToArray();
+        for (int i = 0; i < frame.Length; i++) frame[i] = frame[i] with { CodeOffset = 0 };
+        var image = new NativeImage(layout, assembler.Code.Position, 0, Limits.NoIndex,
+            entryFrame.StackBytes, frame, address => assembler.Code.Finish(address),
+            entries: region.Entries.ToArray().Select(entry =>
+                new NativeEntry(entry.Location, entryOffsets[entry.Block])).ToArray());
+
+~~~
+
+### Émettre les offsets secondaires X86
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Dynarec.X86.cs`
+
+Code remplacé :
+~~~csharp
+    internal static CompiledRegionImage CompileX86Region(IrRegion source,
+        HostLayout layout, GuestMemoryLayout guestMemory, ServiceSet services,
+        DispatchGeometry dispatch, NativeImage entryFrame)
+    {
+        if (layout.Target.Architecture != HostArchitecture.X86 ||
+            HostTarget.Current.Architecture != HostArchitecture.X86 || entryFrame.Layout != layout.Key)
+            throw Errors.Create(ErrorCode.Layout);
+        IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
+        services.Verify(region, layout.Abi);
+        var budget = new RegionBudgetPlan(region);
+        var allocation = new RegisterAllocation(region, flow,
+            AbiRegisters.X86Values, AbiRegisters.X86Vectors,
+            layout.ReservedGeneral, layout.ReservedVector, general64: false);
+        if (!layout.UsesVectorRegisters && allocation.UsedVector != 0)
+            throw Errors.Create(ErrorCode.Layout);
+        var preservation = new CallPreservation(region, allocation, layout.Abi);
+        var assembler = new IntelAssembler(false);
+        var values = new X86ValueEmitter(region, layout, allocation, assembler, preservation.CopyScratchOffset);
+        var floating = new X86FloatingEmitter(region, layout, values, preservation.CopyScratchOffset);
+        var control = new X86ControlEmitter(region, layout, values, dispatch, Materialize, Phi);
+        var calls = new X86CallEmitter(region, layout, services, values, floating,
+            control, preservation, budget, Materialize);
+        var memory = new X86MemoryEmitter(region, layout, values, floating, guestMemory, calls.EmitMemory);
+        // Emit the declared entry first without adding a dispatch jump.
+        for (int ordinal = 0; ordinal < region.Blocks.Length; ordinal++)
+        {
+            int id = ordinal == 0 ? region.Entry : ordinal <= region.Entry ? ordinal - 1 : ordinal;
+            IrBlock block = region.Blocks[id];
+            control.BeginBlock(id);
+            for (int i = 0; i < block.Instructions.Length; i++)
+            {
+                IrInstruction instruction = block.Instructions[i];
+                if (values.TryEmit(instruction) || floating.TryEmit(instruction) ||
+                    control.TryEmit(instruction) || calls.TryEmit(id, i, instruction) ||
+                    memory.TryEmit(id, i, instruction)) continue;
+                throw Errors.Create(ErrorCode.Graph);
+            }
+            control.EndBlock(block);
+        }
+        memory.EmitColdPaths();
+        control.EmitColdExits();
+        floating.EmitLiterals();
+        values.WideValues.EmitLiterals();
+        FrameAction[] frame = entryFrame.Frame.ToArray();
+        for (int i = 0; i < frame.Length; i++) frame[i] = frame[i] with { CodeOffset = 0 };
+        var image = new NativeImage(layout, assembler.Code.Position, 0, Limits.NoIndex,
+            entryFrame.StackBytes, frame, address => assembler.Code.Finish(address));
+
+~~~
+
+Nouveau code :
+~~~csharp
+    internal static CompiledRegionImage CompileX86Region(IrRegion source,
+        HostLayout layout, GuestMemoryLayout guestMemory, ServiceSet services,
+        DispatchGeometry dispatch, NativeImage entryFrame)
+    {
+        if (layout.Target.Architecture != HostArchitecture.X86 ||
+            HostTarget.Current.Architecture != HostArchitecture.X86 || entryFrame.Layout != layout.Key)
+            throw Errors.Create(ErrorCode.Layout);
+        IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
+        services.Verify(region, layout.Abi);
+        var budget = new RegionBudgetPlan(region);
+        var allocation = new RegisterAllocation(region, flow,
+            AbiRegisters.X86Values, AbiRegisters.X86Vectors,
+            layout.ReservedGeneral, layout.ReservedVector, general64: false);
+        if (!layout.UsesVectorRegisters && allocation.UsedVector != 0)
+            throw Errors.Create(ErrorCode.Layout);
+        var preservation = new CallPreservation(region, allocation, layout.Abi);
+        var assembler = new IntelAssembler(false);
+        var values = new X86ValueEmitter(region, layout, allocation, assembler, preservation.CopyScratchOffset);
+        var floating = new X86FloatingEmitter(region, layout, values, preservation.CopyScratchOffset);
+        var control = new X86ControlEmitter(region, layout, values, dispatch, Materialize, Phi);
+        var calls = new X86CallEmitter(region, layout, services, values, floating,
+            control, preservation, budget, Materialize);
+        var memory = new X86MemoryEmitter(region, layout, values, floating, guestMemory, calls.EmitMemory);
+        // Emit the declared entry first without adding a dispatch jump.
+        var entryOffsets = new int[region.Blocks.Length];
+        for (int ordinal = 0; ordinal < region.Blocks.Length; ordinal++)
+        {
+            int id = ordinal == 0 ? region.Entry : ordinal <= region.Entry ? ordinal - 1 : ordinal;
+            IrBlock block = region.Blocks[id];
+            entryOffsets[id] = assembler.Code.Position;
+            control.BeginBlock(id);
+            for (int i = 0; i < block.Instructions.Length; i++)
+            {
+                IrInstruction instruction = block.Instructions[i];
+                if (values.TryEmit(instruction) || floating.TryEmit(instruction) ||
+                    control.TryEmit(instruction) || calls.TryEmit(id, i, instruction) ||
+                    memory.TryEmit(id, i, instruction)) continue;
+                throw Errors.Create(ErrorCode.Graph);
+            }
+            control.EndBlock(block);
+        }
+        memory.EmitColdPaths();
+        control.EmitColdExits();
+        floating.EmitLiterals();
+        values.WideValues.EmitLiterals();
+        FrameAction[] frame = entryFrame.Frame.ToArray();
+        for (int i = 0; i < frame.Length; i++) frame[i] = frame[i] with { CodeOffset = 0 };
+        var image = new NativeImage(layout, assembler.Code.Position, 0, Limits.NoIndex,
+            entryFrame.StackBytes, frame, address => assembler.Code.Finish(address),
+            entries: region.Entries.ToArray().Select(entry =>
+                new NativeEntry(entry.Location, entryOffsets[entry.Block])).ToArray());
+
+~~~
+
+### Émettre les offsets secondaires Arm64
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs`
+
+Code remplacé :
+~~~csharp
+    internal static CompiledRegionImage CompileArmRegion(IrRegion source,
+        HostLayout layout, GuestMemoryLayout guestMemory, ServiceSet services,
+        DispatchGeometry dispatch, NativeImage entryFrame)
+    {
+        if (layout.Target.Architecture != HostArchitecture.Arm64 ||
+            HostTarget.Current.Architecture != HostArchitecture.Arm64 || entryFrame.Layout != layout.Key)
+            throw Errors.Create(ErrorCode.Layout);
+        IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
+        services.Verify(region, layout.Abi);
+        var budget = new RegionBudgetPlan(region);
+        var allocation = new RegisterAllocation(region, flow,
+            AbiRegisters.Arm64Values, AbiRegisters.Arm64Vectors,
+            layout.ReservedGeneral, layout.ReservedVector);
+        if (!layout.UsesVectorRegisters && allocation.UsedVector != 0)
+            throw Errors.Create(ErrorCode.Layout);
+        var preservation = new CallPreservation(region, allocation, layout.Abi);
+        var assembler = new ArmAssembler();
+        var values = new ArmValueEmitter(region, layout, allocation, assembler);
+        var floating = new ArmFloatingEmitter(region, layout, values, preservation.CopyScratchOffset);
+        var control = new ArmControlEmitter(region, layout, values, dispatch, Materialize, Phi);
+        var calls = new ArmCallEmitter(region, layout, services, values, floating,
+            control, preservation, budget, Materialize);
+        var memory = new ArmMemoryEmitter(region, layout, values, floating, guestMemory, calls.EmitMemory);
+        // Emit the declared entry first without adding a dispatch jump.
+        for (int ordinal = 0; ordinal < region.Blocks.Length; ordinal++)
+        {
+            int id = ordinal == 0 ? region.Entry : ordinal <= region.Entry ? ordinal - 1 : ordinal;
+            IrBlock block = region.Blocks[id];
+            control.BeginBlock(id);
+            for (int i = 0; i < block.Instructions.Length; i++)
+            {
+                IrInstruction instruction = block.Instructions[i];
+                if (values.TryEmit(instruction) || floating.TryEmit(instruction) ||
+                    control.TryEmit(instruction) || calls.TryEmit(id, i, instruction) ||
+                    memory.TryEmit(id, i, instruction)) continue;
+                throw Errors.Create(ErrorCode.Graph);
+            }
+            control.EndBlock(block);
+        }
+        memory.EmitColdPaths();
+        control.EmitColdExits();
+        floating.EmitLiterals();
+        FrameAction[] frame = entryFrame.Frame.ToArray();
+        for (int i = 0; i < frame.Length; i++) frame[i] = frame[i] with { CodeOffset = 0 };
+        var image = new NativeImage(layout, assembler.Code.Position, 0, Limits.NoIndex,
+            entryFrame.StackBytes, frame, assembler.Finish);
+
+~~~
+
+Nouveau code :
+~~~csharp
+    internal static CompiledRegionImage CompileArmRegion(IrRegion source,
+        HostLayout layout, GuestMemoryLayout guestMemory, ServiceSet services,
+        DispatchGeometry dispatch, NativeImage entryFrame)
+    {
+        if (layout.Target.Architecture != HostArchitecture.Arm64 ||
+            HostTarget.Current.Architecture != HostArchitecture.Arm64 || entryFrame.Layout != layout.Key)
+            throw Errors.Create(ErrorCode.Layout);
+        IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
+        services.Verify(region, layout.Abi);
+        var budget = new RegionBudgetPlan(region);
+        var allocation = new RegisterAllocation(region, flow,
+            AbiRegisters.Arm64Values, AbiRegisters.Arm64Vectors,
+            layout.ReservedGeneral, layout.ReservedVector);
+        if (!layout.UsesVectorRegisters && allocation.UsedVector != 0)
+            throw Errors.Create(ErrorCode.Layout);
+        var preservation = new CallPreservation(region, allocation, layout.Abi);
+        var assembler = new ArmAssembler();
+        var values = new ArmValueEmitter(region, layout, allocation, assembler);
+        var floating = new ArmFloatingEmitter(region, layout, values, preservation.CopyScratchOffset);
+        var control = new ArmControlEmitter(region, layout, values, dispatch, Materialize, Phi);
+        var calls = new ArmCallEmitter(region, layout, services, values, floating,
+            control, preservation, budget, Materialize);
+        var memory = new ArmMemoryEmitter(region, layout, values, floating, guestMemory, calls.EmitMemory);
+        // Emit the declared entry first without adding a dispatch jump.
+        var entryOffsets = new int[region.Blocks.Length];
+        for (int ordinal = 0; ordinal < region.Blocks.Length; ordinal++)
+        {
+            int id = ordinal == 0 ? region.Entry : ordinal <= region.Entry ? ordinal - 1 : ordinal;
+            IrBlock block = region.Blocks[id];
+            entryOffsets[id] = assembler.Code.Position;
+            control.BeginBlock(id);
+            for (int i = 0; i < block.Instructions.Length; i++)
+            {
+                IrInstruction instruction = block.Instructions[i];
+                if (values.TryEmit(instruction) || floating.TryEmit(instruction) ||
+                    control.TryEmit(instruction) || calls.TryEmit(id, i, instruction) ||
+                    memory.TryEmit(id, i, instruction)) continue;
+                throw Errors.Create(ErrorCode.Graph);
+            }
+            control.EndBlock(block);
+        }
+        memory.EmitColdPaths();
+        control.EmitColdExits();
+        floating.EmitLiterals();
+        FrameAction[] frame = entryFrame.Frame.ToArray();
+        for (int i = 0; i < frame.Length; i++) frame[i] = frame[i] with { CodeOffset = 0 };
+        var image = new NativeImage(layout, assembler.Code.Position, 0, Limits.NoIndex,
+            entryFrame.StackBytes, frame, assembler.Finish);
+
+~~~
+
+### Inclure les entrées dans la clé du cache
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Cache.cs`
+
+Code remplacé :
+~~~csharp
+        writer.Integer(region.StateBytes); writer.Integer(region.Entry);
+~~~
+
+Nouveau code :
+~~~csharp
+        writer.Integer(region.StateBytes); writer.Integer(region.Entry);
+        writer.Integer(region.Entries.Length);
+        foreach (RegionEntry entry in region.Entries) { Location(entry.Location); writer.Integer(entry.Block); }
+~~~
+
+### Retenir les offsets avec leur code publié
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Cache.cs`
+
+Code remplacé :
+~~~csharp
+        private readonly nint _address;
+~~~
+
+Nouveau code :
+~~~csharp
+        private readonly nint _address;
+        private readonly NativeEntry[] _entries;
+        internal ReadOnlySpan<NativeEntry> Entries => _entries;
+~~~
+
+### Associer le contrat des entrées au propriétaire
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Cache.cs`
+
+Code remplacé :
+~~~csharp
+        internal PublishedImage(CodeArena.CodeAllocation allocation, int spillBytes, HostLayoutKey layout)
+~~~
+
+Nouveau code :
+~~~csharp
+        internal PublishedImage(CodeArena.CodeAllocation allocation, int spillBytes, HostLayoutKey layout,
+            ReadOnlySpan<NativeEntry> entries)
+~~~
+
+### Copier les entrées lors de la publication
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Cache.cs`
+
+Code remplacé :
+~~~csharp
+            Layout = layout;
+~~~
+
+Nouveau code :
+~~~csharp
+            Layout = layout;
+            _entries = entries.ToArray();
+~~~
+
+### Publier les entrées secondaires avec la même allocation
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Cache.cs`
+
+Code remplacé :
+~~~csharp
+            return new PublishedImage(allocation, spillBytes, image.Layout);
+~~~
+
+Nouveau code :
+~~~csharp
+            return new PublishedImage(allocation, spillBytes, image.Layout, image.Entries);
+~~~
+
+### Une seule propriété de code pour toutes ses entrées
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Bindings.cs`
+
+Code remplacé :
+~~~csharp
+            internal readonly SharedCodeCache.CodeLease Code = code;
+~~~
+
+Nouveau code :
+~~~csharp
+            internal readonly SharedCodeCache.CodeLease Code = code;
+            internal readonly List<ulong> Entries = [];
+~~~
+
+### Index des adresses natives et de leur propriétaire
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Bindings.cs`
+
+Code remplacé :
+~~~csharp
+        private readonly Dictionary<ulong, Binding> _bindings = [];
+~~~
+
+Nouveau code :
+~~~csharp
+        private readonly Dictionary<ulong, Binding> _bindings = [];
+        private readonly Dictionary<ulong, (Binding Owner, nint Address)> _entries = [];
+~~~
+
+### Rechercher les racines et les entrées internes
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Bindings.cs`
+
+Code remplacé :
+~~~csharp
+            if (_bindings.TryGetValue(pc, out Binding? binding))
+            {
+                entry = binding.Code.Code.Address;
+~~~
+
+Nouveau code :
+~~~csharp
+            if (_entries.TryGetValue(pc, out var binding))
+            {
+                entry = binding.Address;
+~~~
+
+### Préparer les emplacements de toutes les entrées
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Bindings.cs`
+
+Code remplacé :
+~~~csharp
+            _ = _table.SlotAddress(location.Pc);
+            _bindings.EnsureCapacity(checked(_bindings.Count + 1));
+            _sources.EnsureCapacity(checked(_sources.Count + keys.Length));
+            Remove(location.Pc);
+~~~
+
+Nouveau code :
+~~~csharp
+            _ = _table.SlotAddress(location.Pc);
+            foreach (NativeEntry entry in code.Code.Entries)
+            {
+                if (TranslationDomainKey.From(entry.Location) != Key || entry.Location.Pc == location.Pc)
+                    throw Errors.Create(ErrorCode.Code);
+                _ = _table.SlotAddress(entry.Location.Pc);
+            }
+            _bindings.EnsureCapacity(checked(_bindings.Count + 1));
+            _entries.EnsureCapacity(checked(_entries.Count + code.Code.Entries.Length + 1));
+            _sources.EnsureCapacity(checked(_sources.Count + keys.Length));
+            if (_entries.TryGetValue(location.Pc, out var previous)) Remove(previous.Owner.Retirement.Value);
+~~~
+
+### Publier les entrées compatibles sans écraser un propriétaire existant
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Bindings.cs`
+
+Code remplacé :
+~~~csharp
+                _table.Publish(location.Pc, code.Code.Address);
+                SpillBytes = Math.Max(SpillBytes, code.Code.SpillBytes);
+~~~
+
+Nouveau code :
+~~~csharp
+                PublishEntry(location.Pc, code.Code.Address);
+                foreach (NativeEntry entry in code.Code.Entries)
+                    if (!_entries.ContainsKey(entry.Location.Pc))
+                        PublishEntry(entry.Location.Pc, checked(code.Code.Address + entry.Offset));
+                SpillBytes = Math.Max(SpillBytes, code.Code.SpillBytes);
+
+                void PublishEntry(ulong pc, nint address)
+                {
+                    binding.Entries.Add(pc);
+                    _entries.Add(pc, (binding, address));
+                    _table.Publish(pc, address);
+                }
+~~~
+
+### Annuler la publication de toutes les entrées en cas d échec
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Bindings.cs`
+
+Code remplacé :
+~~~csharp
+                RemoveIndex(location.Pc, keys);
+                _table.Revoke(location.Pc);
+                throw;
+~~~
+
+Nouveau code :
+~~~csharp
+                RemoveIndex(location.Pc, keys);
+                foreach (ulong pc in binding.Entries)
+                {
+                    if (_entries.TryGetValue(pc, out var entry) && ReferenceEquals(entry.Owner, binding))
+                    {
+                        _entries.Remove(pc);
+                        _table.Revoke(pc);
+                    }
+                }
+                throw;
+~~~
+
+### Révoquer les alias avant de libérer leur code
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Bindings.cs`
+
+Code remplacé :
+~~~csharp
+            try { _table.Revoke(pc); }
+            finally
+            {
+                RemoveIndex(pc, binding.Pages);
+                binding.Code.Dispose();
+            }
+~~~
+
+Nouveau code :
+~~~csharp
+            Exception? first = null;
+            foreach (ulong address in binding.Entries)
+            {
+                _entries.Remove(address);
+                try { _table.Revoke(address); }
+                catch (Exception error) { first ??= error; }
+            }
+            try { RemoveIndex(pc, binding.Pages); }
+            finally { binding.Code.Dispose(); }
+            if (first is not null) throw Errors.Wrap(first);
+~~~
+
+### Valider les offsets et l unicité avant publication
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Cache.cs`
+
+Code remplacé :
+~~~csharp
+        HostTarget target = image.Layout.Target;
+        bool windows = target.System == HostSystem.Windows;
+~~~
+
+Nouveau code :
+~~~csharp
+        var entryLocations = new HashSet<TranslationLocation>();
+        foreach (NativeEntry entry in image.Entries)
+            if ((uint)entry.Offset >= (uint)image.Bytes || !entryLocations.Add(entry.Location))
+                throw Errors.Create(ErrorCode.Code);
+        HostTarget target = image.Layout.Target;
+        bool windows = target.System == HostSystem.Windows;
+~~~
+
+### Raccorder le frontend à la recherche Common
+
+Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs`
+
+Code remplacé :
+~~~csharp
+            private readonly Dynarec.TranslationLocation _key;
+~~~
+
+Nouveau code :
+~~~csharp
+            private readonly Dynarec.TranslationLocation _key;
+            private readonly Dynarec.NativeRuntime _nativeRuntime;
+~~~
+
+### Recevoir le runtime propriétaire
+
+Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs`
+
+Code remplacé :
+~~~csharp
+            internal InstructionEmitter(Dynarec.TranslationLocation key, CpuZ80<TBus> cpu)
+~~~
+
+Nouveau code :
+~~~csharp
+            internal InstructionEmitter(Dynarec.TranslationLocation key, CpuZ80<TBus> cpu,
+                Dynarec.NativeRuntime nativeRuntime)
+~~~
+
+### Conserver le point d accès Common
+
+Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs`
+
+Code remplacé :
+~~~csharp
+                _key = key;
+~~~
+
+Nouveau code :
+~~~csharp
+                _key = key;
+                _nativeRuntime = nativeRuntime;
+~~~
+
+### Prologue autonome pour chaque entrée externe
+
+Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Builder.cs`
+
+Code remplacé :
+~~~csharp
+                _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None,
+                    immediate: Z80InstructionCompilationConstants.ContinuationBudget, auxiliary: _b.AddExit(key, [], false));
+                Dynarec.Value entries = _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I64,
+                    auxiliary: Field(Z80InstructionCompilationConstants.NativeEntriesOffset));
+                _b.Effect(Dynarec.IrOp.StoreState,
+                    _b.Emit(Dynarec.IrOp.Add, Dynarec.DataType.I64, entries, _b.Constant(Dynarec.DataType.I64, 1)),
+                    Dynarec.Value.None, Dynarec.Value.None, auxiliary: Field(Z80InstructionCompilationConstants.NativeEntriesOffset));
+            }
+
+~~~
+
+Nouveau code :
+~~~csharp
+                EmitEntry(key);
+            }
+
+            private void EmitEntry(Dynarec.TranslationLocation location)
+            {
+                _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None,
+                    immediate: Z80InstructionCompilationConstants.ContinuationBudget,
+                    auxiliary: _b.AddExit(location, [], false));
+                Dynarec.Value entries = _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I64,
+                    auxiliary: Field(Z80InstructionCompilationConstants.NativeEntriesOffset));
+                _b.Effect(Dynarec.IrOp.StoreState,
+                    _b.Emit(Dynarec.IrOp.Add, Dynarec.DataType.I64, entries, _b.Constant(Dynarec.DataType.I64, 1)),
+                    Dynarec.Value.None, Dynarec.Value.None,
+                    auxiliary: Field(Z80InstructionCompilationConstants.NativeEntriesOffset));
+            }
+
+~~~
+
+### Transmettre le runtime au traducteur
+
+Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Compiler.cs`
+
+Code remplacé :
+~~~csharp
+new InstructionEmitter(key, _cpu).Compile()
+~~~
+
+Nouveau code :
+~~~csharp
+new InstructionEmitter(key, _cpu, _runtime!).Compile()
+~~~
+
+### Couper la capture et déclarer les frontières réutilisables
+
+Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Instructions.cs`
+
+Code remplacé :
+~~~csharp
+                int limit = Math.Max(1, _translationCpu._nativeBlockInstructionLimit);
+                for (int instruction = 0; instruction < limit; instruction++)
+                {
+                    uint address = _captureAddress;
+                    InstructionBoundary(address);
+~~~
+
+Nouveau code :
+~~~csharp
+                int limit = Math.Max(1, _translationCpu._nativeBlockInstructionLimit);
+                Dynarec.TranslationLocation? tail = null;
+                for (int instruction = 0; instruction < limit; instruction++)
+                {
+                    uint address = _captureAddress;
+                    if (instruction != 0)
+                    {
+                        var location = new Dynarec.TranslationLocation(address,
+                            (ulong)Z80InstructionCompilationConstants.Stage.Boundary,
+                            _key.Variant, _key.MemoryView, _key.Continuation);
+                        if (_nativeRuntime.HasEntry(location))
+                        {
+                            tail = location;
+                            break;
+                        }
+
+                        int body = _b.CreateBlock();
+                        _b.Jump(body);
+                        int entry = _b.CreateBlock();
+                        _b.AddEntry(location, entry);
+                        _b.SelectBlock(entry);
+                        EmitEntry(location);
+                        _b.Jump(body);
+                        _b.SelectBlock(body);
+                    }
+                    InstructionBoundary(address);
+~~~
+
+### Associer tous les opcodes compilés à leur propriétaire
+
+Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Instructions.cs`
+
+Code remplacé :
+~~~csharp
+                        complete = EmitPage();
+~~~
+
+Nouveau code :
+~~~csharp
+                        _b.AddDependency(new(Z80InstructionCompilationConstants.CodeSpace,
+                            (_captureAddress - 1) & Z80InstructionCompilationConstants.WordMask, 1, _key.Mode));
+                        complete = EmitPage();
+~~~
+
+### Chaîner vers la destination réutilisée sans recopier son corps
+
+Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Instructions.cs`
+
+Code remplacé :
+~~~csharp
+                _b.Exit(Dynarec.ExitReason.None, Destination());
+                // Captured opcodes are checked at each actual fetch. Operands remain live reads.
+                _b.AddDependency(new(Z80InstructionCompilationConstants.CodeSpace, _key.Pc, 1, _key.Mode));
+~~~
+
+Nouveau code :
+~~~csharp
+                _b.Exit(Dynarec.ExitReason.None,
+                    tail is { } location ? _b.AddExit(location, [], true) : Destination());
+                // Every captured opcode belongs to this image; operands remain live reads.
+~~~
+
+### Nom distinct pour la destination finale
+
+Fichier : `src/RetroMediaLab.Chips/CPU/Zilog/Z80/Instruction/Services/Execution/Dynarec/Z80.Compilation.Instructions.cs`
+
+Code remplacé :
+~~~csharp
+tail is { } location ? _b.AddExit(location, [], true) : Destination()
+~~~
+
+Nouveau code :
+~~~csharp
+tail is { } tailLocation ? _b.AddExit(tailLocation, [], true) : Destination()
+~~~
+
+### Validation du lot de réutilisation
+
+Exécution x64 : suffixes partagés sans recompilation, clés de domaine complètes, invalidation et éviction du propriétaire avec révocation de ses entrées. Master System : états CPU et machine identiques aux 30 points du parcours de 24 images (cinq plafonds), puis aux 60 points du parcours de 240 images (plafond 16). Sur ce dernier : 3145 → 597 installations, 1823 → 0 recompilations de clés, aucune erreur Capacity, 9492688 octets d'arène libres. Les détails et limites figurent dans MasterSystem.Surcouts.md. Banc temporaire et sauvegardes retirés, banc normal reconstruit, manifeste actualisé. Build : zéro erreur ; avertissement NU1900 de consultation NuGet. Exécution ARM64/x86 non vérifiée sur l'hôte x64.

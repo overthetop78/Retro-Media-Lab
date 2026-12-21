@@ -9,7 +9,7 @@ internal static class Z80InstructionCompilationConstants
         Pc, Sp, Af, Bc, De, Hl, Ix, Iy, Wz, Af2, Bc2, De2, Hl2,
         R, R2, Iff1, Iff2, Halt, Im, I, NmiState, NmiPending, IrqState,
         AfterEi, Cycles, EffectiveAddress, LastFetch,
-        Continuation, OpcodePage, Opcode, WindowReady, MemoryValue, Count
+        Continuation, OpcodePage, Opcode, WindowReady, MemoryValue, Target, Count
     }
 
     internal static int Offset(Word slot) => checked((int)slot * sizeof(uint));
@@ -68,9 +68,12 @@ internal static class Z80InstructionCompilationConstants
     internal const uint BoundaryReady = 0;
     internal const uint BoundaryConsumed = 1;
     internal const int MaximumBindings = 16384;
+    internal const int DefaultBlockInstructions = 16;
+    internal const int CycleRatioShift = 5;
+    internal const int CycleShiftMask = 31;
     internal const string FrontendId = "1a7d423e-b1c8-57bb-b03e-e39bb6b78a54";
-    internal const ulong FrontendRevision = 3;
-    internal const ulong StateRevision = 2;
+    internal const ulong FrontendRevision = 4;
+    internal const ulong StateRevision = 3;
     internal const ulong HelperRevision = 4;
     internal const string StateError = "Z80 instruction native continuation state is inconsistent.";
     internal const string PlatformError = "Native Z80 compilation is not supported on this host.";

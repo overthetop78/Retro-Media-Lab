@@ -18,9 +18,13 @@ internal static partial class Dynarec
         int CodeOffset, FrameActionKind Kind, int Register, int Bytes, int StackOffset,
         int OtherRegister = Limits.NoIndex);
 
+    internal readonly record struct NativeEntry(TranslationLocation Location, int Offset);
+
     internal sealed class NativeImage
     {
         private readonly Func<nint, byte[]> _finish;
+        private readonly NativeEntry[] _entries;
+        internal ReadOnlySpan<NativeEntry> Entries => _entries;
         private readonly FrameAction[] _frame;
         private readonly FrameAction[] _epilogue;
         internal HostLayoutKey Layout { get; }
@@ -33,7 +37,8 @@ internal static partial class Dynarec
 
         internal NativeImage(HostLayout layout, int bytes, int prologueBytes, int epilogueOffset,
             int stackBytes, ReadOnlySpan<FrameAction> frame, Func<nint, byte[]> finish,
-            ReadOnlySpan<FrameAction> epilogue = default)
+            ReadOnlySpan<FrameAction> epilogue = default,
+            ReadOnlySpan<NativeEntry> entries = default)
         {
             Layout = layout.Key;
             Bytes = bytes;
@@ -42,6 +47,7 @@ internal static partial class Dynarec
             StackBytes = stackBytes;
             _frame = frame.ToArray();
             _epilogue = epilogue.ToArray();
+            _entries = entries.ToArray();
             _finish = finish;
         }
 
@@ -51,18 +57,28 @@ internal static partial class Dynarec
     internal sealed class ControlFlow
     {
         internal int[][] Predecessors { get; }
-        private readonly bool[][] _dominators;
+        private readonly int[] _dominatorStart;
+        private readonly int[] _dominatorEnd;
 
         internal ControlFlow(IrRegion region)
         {
             int count = region.Blocks.Length;
             if (count == 0 || (uint)region.Entry >= (uint)count)
                 throw Errors.Create(ErrorCode.Graph);
-            if (!region.Blocks[region.Entry].Phis.IsEmpty)
-                throw Errors.Create(ErrorCode.Graph);
-
-            var incoming = new List<int>[count];
-            for (int i = 0; i < count; i++) incoming[i] = [];
+            int root = count;
+            int nodes = count + 1;
+            var incoming = new List<int>[nodes];
+            for (int i = 0; i < nodes; i++) incoming[i] = [];
+            var roots = new HashSet<int>();
+            AddRoot(region.Entry);
+            var locations = new HashSet<TranslationLocation> { region.Location };
+            foreach (RegionEntry entry in region.Entries)
+            {
+                if (TranslationDomainKey.From(entry.Location) != TranslationDomainKey.From(region.Location) ||
+                    !locations.Add(entry.Location))
+                    throw Errors.Create(ErrorCode.Graph);
+                AddRoot(entry.Block);
+            }
             for (int i = 0; i < count; i++)
             {
                 IrBlock block = region.Blocks[i];
@@ -70,81 +86,117 @@ internal static partial class Dynarec
                 Terminal end = block.Terminal;
                 switch (end.Kind)
                 {
-                    case TerminalKind.Jump:
-                        Edge(i, end.Taken);
-                        break;
-                    case TerminalKind.Branch:
-                        Edge(i, end.Taken);
-                        Edge(i, end.NotTaken);
-                        break;
+                    case TerminalKind.Jump: Edge(i, end.Taken); break;
+                    case TerminalKind.Branch: Edge(i, end.Taken); Edge(i, end.NotTaken); break;
                     case TerminalKind.Exit:
-                        if ((uint)end.ExitMap >= (uint)region.Exits.Length)
-                            throw Errors.Create(ErrorCode.Graph);
+                        if ((uint)end.ExitMap >= (uint)region.Exits.Length) throw Errors.Create(ErrorCode.Graph);
                         break;
-                    default:
-                        throw Errors.Create(ErrorCode.Graph);
+                    default: throw Errors.Create(ErrorCode.Graph);
                 }
             }
 
-            // A region contains only blocks reachable from its entry.
-            var reachable = new bool[count];
-            var work = new Stack<int>();
-            work.Push(region.Entry);
-            while (work.TryPop(out int current))
+            // A virtual root reaches all externally callable entries. Values from
+            // another entry must not dominate uses reached through an internal entry.
+            var visited = new bool[nodes];
+            var nextSuccessor = new int[nodes];
+            var reversePostorder = new int[nodes];
+            var path = new Stack<int>();
+            int orderStart = nodes;
+            visited[root] = true;
+            path.Push(root);
+            while (path.Count != 0)
             {
-                if (reachable[current]) continue;
-                reachable[current] = true;
-                Terminal end = region.Blocks[current].Terminal;
-                if (end.Kind != TerminalKind.Exit) work.Push(end.Taken);
-                if (end.Kind == TerminalKind.Branch) work.Push(end.NotTaken);
+                int block = path.Peek(), edge = nextSuccessor[block]++;
+                int successor;
+                if (block == root)
+                {
+                    if (edge == 0) successor = region.Entry;
+                    else if (edge <= region.Entries.Length) successor = region.Entries[edge - 1].Block;
+                    else { path.Pop(); reversePostorder[--orderStart] = block; continue; }
+                }
+                else
+                {
+                    Terminal end = region.Blocks[block].Terminal;
+                    if (edge == 0 && end.Kind != TerminalKind.Exit) successor = end.Taken;
+                    else if (edge == 1 && end.Kind == TerminalKind.Branch) successor = end.NotTaken;
+                    else { path.Pop(); reversePostorder[--orderStart] = block; continue; }
+                }
+                if (!visited[successor]) { visited[successor] = true; path.Push(successor); }
             }
-            foreach (bool live in reachable)
-                if (!live) throw Errors.Create(ErrorCode.Graph);
+            if (orderStart != 0) throw Errors.Create(ErrorCode.Graph);
 
             Predecessors = new int[count][];
-            _dominators = new bool[count][];
             for (int i = 0; i < count; i++)
-            {
-                Predecessors[i] = incoming[i].ToArray();
-                _dominators[i] = new bool[count];
-                if (i == region.Entry) _dominators[i][i] = true;
-                else Array.Fill(_dominators[i], true);
-            }
-
+                Predecessors[i] = incoming[i].FindAll(value => value != root).ToArray();
+            var rank = new int[nodes];
+            var immediate = new int[nodes];
+            Array.Fill(immediate, Limits.NoIndex);
+            for (int i = 0; i < nodes; i++) rank[reversePostorder[i]] = i;
+            immediate[root] = root;
             bool changed;
             do
             {
                 changed = false;
-                for (int block = 0; block < count; block++)
+                for (int position = 1; position < nodes; position++)
                 {
-                    if (block == region.Entry) continue;
-                    for (int candidate = 0; candidate < count; candidate++)
+                    int block = reversePostorder[position], candidate = Limits.NoIndex;
+                    foreach (int predecessor in incoming[block])
                     {
-                        bool dominates = candidate == block;
-                        if (!dominates)
-                        {
-                            dominates = true;
-                            foreach (int predecessor in Predecessors[block])
-                                dominates &= _dominators[predecessor][candidate];
-                        }
-                        if (_dominators[block][candidate] == dominates) continue;
-                        _dominators[block][candidate] = dominates;
-                        changed = true;
+                        if (immediate[predecessor] == Limits.NoIndex) continue;
+                        candidate = candidate == Limits.NoIndex ? predecessor : Intersect(candidate, predecessor);
                     }
+                    if (candidate == Limits.NoIndex || immediate[block] == candidate) continue;
+                    immediate[block] = candidate; changed = true;
                 }
             } while (changed);
 
+            var firstChild = new int[nodes];
+            var nextSibling = new int[nodes];
+            Array.Fill(firstChild, Limits.NoIndex);
+            Array.Fill(nextSibling, Limits.NoIndex);
+            for (int block = 0; block < count; block++)
+            {
+                int parent = immediate[block];
+                if (parent == Limits.NoIndex) throw Errors.Create(ErrorCode.Graph);
+                nextSibling[block] = firstChild[parent]; firstChild[parent] = block;
+            }
+            _dominatorStart = new int[nodes]; _dominatorEnd = new int[nodes];
+            int timestamp = 0;
+            path.Push(root);
+            while (path.TryPop(out int node))
+            {
+                if (node < 0) { _dominatorEnd[~node] = timestamp; continue; }
+                _dominatorStart[node] = timestamp++;
+                path.Push(~node);
+                for (int child = firstChild[node]; child != Limits.NoIndex; child = nextSibling[child])
+                    path.Push(child);
+            }
+
+            void AddRoot(int block)
+            {
+                if ((uint)block >= (uint)count || !region.Blocks[block].Phis.IsEmpty || !roots.Add(block))
+                    throw Errors.Create(ErrorCode.Graph);
+                incoming[block].Add(root);
+            }
+            int Intersect(int first, int second)
+            {
+                while (first != second)
+                {
+                    while (rank[first] > rank[second]) first = immediate[first];
+                    while (rank[second] > rank[first]) second = immediate[second];
+                }
+                return first;
+            }
             void Edge(int source, int destination)
             {
-                if ((uint)destination >= (uint)count)
-                    throw Errors.Create(ErrorCode.Graph);
-                if (!incoming[destination].Contains(source))
-                    incoming[destination].Add(source);
+                if ((uint)destination >= (uint)count) throw Errors.Create(ErrorCode.Graph);
+                if (!incoming[destination].Contains(source)) incoming[destination].Add(source);
             }
         }
 
         internal bool Dominates(int definition, int use)
-            => _dominators[use][definition];
+            => _dominatorStart[definition] <= _dominatorStart[use] &&
+                _dominatorEnd[use] <= _dominatorEnd[definition];
 
         private static void VerifyOperations(IrRegion region)
         {

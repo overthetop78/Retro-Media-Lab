@@ -9,6 +9,9 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
     private uint _portableTarget;
     private uint[] PortableWords => _portableWords ??= GC.AllocateArray<uint>(Z80InstructionCompilationConstants.StateWords, pinned: true);
 
+    private ulong PortableVariant => (_cycleRatio << Z80InstructionCompilationConstants.CycleRatioShift)
+        | checked((uint)_cycleShift);
+
     private ulong PortableMode
     {
         get
@@ -57,8 +60,11 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
         words[offset] = (uint)mode;
         words[offset + 1] = (uint)(mode >> Z80InstructionCompilationConstants.StateBits);
         offset = Z80InstructionCompilationConstants.VariantOffset / sizeof(uint);
-        words[offset] = words[offset + 1] = 0;
-        return new(unchecked((uint)PCD), mode, 0, 0);
+        ulong variant = PortableVariant;
+        words[offset] = (uint)variant;
+        words[offset + 1] = (uint)(variant >> Z80InstructionCompilationConstants.StateBits);
+        words[(int)Z80InstructionCompilationConstants.Word.Target] = _portableTarget;
+        return new(unchecked((uint)PCD), mode, variant, 0);
     }
 
     private void ImportPortable()

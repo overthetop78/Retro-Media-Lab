@@ -112,9 +112,13 @@ internal static unsafe partial class Dynarec
         }
     }
 
+    internal readonly record struct RegionEntry(TranslationLocation Location, int Block);
+
     internal sealed class IrRegion
     {
         private readonly IrBlock[] _blocks;
+        private readonly RegionEntry[] _entries;
+        internal ReadOnlySpan<RegionEntry> Entries => _entries;
         private readonly DataType[] _types;
         private readonly StateField[] _fields;
         private readonly MemoryAccess[] _accesses;
@@ -137,7 +141,8 @@ internal static unsafe partial class Dynarec
             int stateBytes, int entry, ReadOnlySpan<IrBlock> blocks,
             ReadOnlySpan<DataType> types, ReadOnlySpan<StateField> fields,
             ReadOnlySpan<MemoryAccess> accesses, ReadOnlySpan<ExitMap> exits,
-            ReadOnlySpan<CodeDependency> dependencies, ReadOnlySpan<ServiceCallSite> calls)
+            ReadOnlySpan<CodeDependency> dependencies, ReadOnlySpan<ServiceCallSite> calls,
+            ReadOnlySpan<RegionEntry> entries = default)
         {
             Identity = identity;
             Location = location;
@@ -150,6 +155,7 @@ internal static unsafe partial class Dynarec
             _exits = exits.ToArray();
             _dependencies = dependencies.ToArray();
             _calls = calls.ToArray();
+            _entries = entries.ToArray();
         }
     }
 
@@ -173,6 +179,17 @@ internal static unsafe partial class Dynarec
         private readonly List<ExitMap> _exits = [];
         private readonly List<CodeDependency> _dependencies = [];
         private readonly List<ServiceCallSite> _calls = [];
+        private readonly List<RegionEntry> _entries = [];
+
+        internal void AddEntry(TranslationLocation location, int block)
+        {
+            EnsureOpen();
+            if ((uint)block >= (uint)_blocks.Count ||
+                TranslationDomainKey.From(location) != TranslationDomainKey.From(_location) ||
+                location.Pc == _location.Pc || _entries.Exists(entry => entry.Location == location))
+                throw Errors.Create(ErrorCode.Graph);
+            _entries.Add(new(location, block));
+        }
         private int _current = -1;
         private bool _finished;
 
@@ -317,7 +334,7 @@ internal static unsafe partial class Dynarec
             }
             var region = new IrRegion(_identity, _location, _stateBytes, entry,
                 blocks, _types.ToArray(), _fields, _accesses.ToArray(),
-                _exits.ToArray(), _dependencies.ToArray(), _calls.ToArray());
+                _exits.ToArray(), _dependencies.ToArray(), _calls.ToArray(), _entries.ToArray());
             var flow = new ControlFlow(region);
             flow.VerifyValues(region);
             _finished = true;

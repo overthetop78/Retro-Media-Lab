@@ -9,6 +9,21 @@ public sealed partial class CpuZ80<TBus> : IDisposable where TBus : class, ICpuZ
     private bool _portableEnabled;
     private bool _portableDisposed;
     private bool _portableDisposePending;
+    private int _nativeBlockInstructionLimit = Z80InstructionCompilationConstants.DefaultBlockInstructions;
+
+    /// <summary>Maximum guest instructions per native region; zero uses the same single-instruction path as one.</summary>
+    public int NativeBlockInstructionLimit
+    {
+        get => _nativeBlockInstructionLimit;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            ObjectDisposedException.ThrowIf(_portableDisposed || _portableDisposePending, this);
+            if (value == _nativeBlockInstructionLimit) return;
+            ReleaseExecutionResources();
+            _nativeBlockInstructionLimit = value;
+        }
+    }
 
     public bool UseDynarec
     {

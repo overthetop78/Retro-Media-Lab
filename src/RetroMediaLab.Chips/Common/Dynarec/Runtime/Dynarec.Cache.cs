@@ -72,6 +72,8 @@ internal static partial class Dynarec
         writer.Number(region.Identity.ServiceLayout);
         Location(region.Location);
         writer.Integer(region.StateBytes); writer.Integer(region.Entry);
+        writer.Integer(region.Entries.Length);
+        foreach (RegionEntry entry in region.Entries) { Location(entry.Location); writer.Integer(entry.Block); }
         writer.Integer(region.Types.Length);
         foreach (DataType type in region.Types) writer.Number((byte)type);
         writer.Integer(region.Fields.Length);
@@ -160,6 +162,8 @@ internal static partial class Dynarec
     {
         private CodeArena.CodeAllocation? _allocation;
         private readonly nint _address;
+        private readonly NativeEntry[] _entries;
+        internal ReadOnlySpan<NativeEntry> Entries => _entries;
         internal int SpillBytes { get; }
         internal HostLayoutKey Layout { get; }
         internal nint Address
@@ -170,12 +174,14 @@ internal static partial class Dynarec
                 return _address;
             }
         }
-        internal PublishedImage(CodeArena.CodeAllocation allocation, int spillBytes, HostLayoutKey layout)
+        internal PublishedImage(CodeArena.CodeAllocation allocation, int spillBytes, HostLayoutKey layout,
+            ReadOnlySpan<NativeEntry> entries)
         {
             _address = allocation.EntryAddress;
             _allocation = allocation;
             SpillBytes = spillBytes;
             Layout = layout;
+            _entries = entries.ToArray();
         }
         public void Dispose()
             => Interlocked.Exchange(ref _allocation, null)?.Retire();
@@ -186,6 +192,10 @@ internal static partial class Dynarec
     {
         if (image.Layout.Target != HostTarget.Current || spillBytes < 0)
             throw Errors.Create(ErrorCode.Target);
+        var entryLocations = new HashSet<TranslationLocation>();
+        foreach (NativeEntry entry in image.Entries)
+            if ((uint)entry.Offset >= (uint)image.Bytes || !entryLocations.Add(entry.Location))
+                throw Errors.Create(ErrorCode.Code);
         HostTarget target = image.Layout.Target;
         bool windows = target.System == HostSystem.Windows;
         bool registrationRequired = !windows || target.Architecture != HostArchitecture.X86;
@@ -231,7 +241,7 @@ internal static partial class Dynarec
             }
             finally { registration?.Dispose(); }
             allocation.SealResources();
-            return new PublishedImage(allocation, spillBytes, image.Layout);
+            return new PublishedImage(allocation, spillBytes, image.Layout, image.Entries);
         }
         catch (Exception error)
         {

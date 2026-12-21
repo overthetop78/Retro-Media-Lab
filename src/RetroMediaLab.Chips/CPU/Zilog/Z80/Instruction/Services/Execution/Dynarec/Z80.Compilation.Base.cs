@@ -36,6 +36,18 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             }
             private void ConditionalRelative(Dynarec.Value condition)
             {
+                if (_instructionBlock)
+                {
+                    Dynarec.Value displacement = SignedByte(Argument());
+                    BeginIf(condition);
+                    PairWord(Z80InstructionCompilationConstants.Word.Pc,
+                        Add(PairWord(Z80InstructionCompilationConstants.Word.Pc), displacement));
+                    PairWord(Z80InstructionCompilationConstants.Word.Wz,
+                        PairWord(Z80InstructionCompilationConstants.Word.Pc));
+                    Extra(Opcode);
+                    EndIf();
+                    return;
+                }
                 Taken(condition);
                 PairWord(Z80InstructionCompilationConstants.Word.Pc, Add(PairWord(Z80InstructionCompilationConstants.Word.Pc), Const(1)));
             }

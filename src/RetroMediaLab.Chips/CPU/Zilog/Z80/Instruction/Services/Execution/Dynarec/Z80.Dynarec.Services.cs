@@ -145,7 +145,15 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
         }
         private void AfterService(Dynarec.NativeContext* context, bool refresh)
         {
-            try { context->Location = _cpu.ExportPortable(); }
+            try
+            {
+                Dynarec.TranslationLocation entry = context->Location;
+                Dynarec.TranslationLocation current = _cpu.ExportPortable();
+                // A helper inside a region must not replace its dispatch domain
+                // with the instruction's temporary acquisition/execution phase.
+                context->Location = new(current.Pc, entry.Mode, entry.Variant,
+                    entry.MemoryView, entry.Continuation);
+            }
             finally { if (refresh) RefreshWindows(); }
         }
         uint IZ80InstructionNativeServices.Before(Dynarec.NativeContext* context)

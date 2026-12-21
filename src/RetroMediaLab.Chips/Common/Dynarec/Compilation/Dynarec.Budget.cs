@@ -43,6 +43,7 @@ internal static partial class Dynarec
                     }
                 }
             _credits[_offsets[region.Entry]] = 0;
+            foreach (RegionEntry entry in region.Entries) _credits[_offsets[entry.Block]] = 0;
             for (int b = 0; b < region.Blocks.Length; b++)
             {
                 IrBlock block = region.Blocks[b];

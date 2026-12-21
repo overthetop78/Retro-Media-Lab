@@ -7,11 +7,11 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
 {
     private sealed unsafe partial class PortableFrontend
     {
-        private static Dynarec.IrRegion CompileContinuation(Dynarec.TranslationLocation key) => new InstructionEmitter(key).Compile();
+        private Dynarec.IrRegion CompileContinuation(Dynarec.TranslationLocation key) => new InstructionEmitter(key, _cpu, _runtime!).Compile();
 
         private sealed partial class InstructionEmitter
         {
-            private void EmitPage()
+            private bool EmitPage()
             {
                 int table = Page switch
                 {
@@ -35,10 +35,17 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                     default: throw new InvalidOperationException(Z80InstructionCompilationConstants.StateError);
                 }
                 if (complete) Finish();
+                return complete;
             }
 
             internal Dynarec.IrRegion Compile()
             {
+                if ((Z80InstructionCompilationConstants.Stage)(byte)_key.Mode ==
+                    Z80InstructionCompilationConstants.Stage.Boundary)
+                {
+                    _captureAddress = (uint)_key.Pc;
+                    if (TryCaptureOpcode(out _)) return CompileInstructionBlock();
+                }
                 switch ((Z80InstructionCompilationConstants.Stage)(byte)_key.Mode)
                 {
                     case Z80InstructionCompilationConstants.Stage.Boundary:
