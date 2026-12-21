@@ -43,6 +43,22 @@ public partial class Cpu6502
                 bool direct;
                 if (mode == Mode.Accumulator)
                     direct = operation is Op.Asl or Op.Lsr or Op.Rol or Op.Ror;
+                else if (operation is Op.Asl or Op.Lsr or Op.Rol or Op.Ror or Op.Inc or Op.Dec)
+                    direct = mode is Mode.ZeroPage or Mode.ZeroPageX or Mode.Absolute or Mode.AbsoluteX;
+                else if (operation == Op.Jmp)
+                    direct = mode is Mode.Absolute or Mode.Indirect;
+                else if (operation is Op.Rts or Op.Rti or Op.Pla or Op.Plp)
+                    direct = mode == Mode.Implied;
+                else if (operation == Op.Jsr)
+                    direct = mode == Mode.Absolute;
+                else if (operation is Op.Pha or Op.Php)
+                    direct = mode == Mode.Implied;
+                else if (operation is Op.Sta or Op.Stx or Op.Sty)
+                    direct = mode is Mode.ZeroPage or Mode.ZeroPageX or Mode.ZeroPageY
+                        or Mode.Absolute or Mode.AbsoluteX or Mode.AbsoluteY
+                        or Mode.IndexedIndirect or Mode.IndirectIndexed;
+                else if (mode == Mode.Relative)
+                    direct = operation is Op.Bpl or Op.Bmi or Op.Bvc or Op.Bvs or Op.Bcc or Op.Bcs or Op.Bne or Op.Beq;
                 else if (mode == Mode.Implied)
                     direct = operation is Op.Tax or Op.Tay or Op.Txa or Op.Tya or Op.Tsx or Op.Txs
                         or Op.Dex or Op.Dey or Op.Inx or Op.Iny or Op.Clc or Op.Sec or Op.Cli

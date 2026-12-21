@@ -533,20 +533,32 @@ internal static partial class Dynarec
             foreach (StateBinding binding in map.Bindings) _materialize(binding);
             TranslationLocation target = map.Location;
             Value pc = map.Dynamic(LocationField.Pc);
-            bool constantPc = pc.IsNone || _values.IsConstant(pc, out _, out _);
             ulong targetPc = target.Pc;
-            if (pc.IsNone) StoreLocation(LocationOffsets.Pc, target.Pc, sizeof(ulong));
-            else if (_values.IsConstant(pc, out targetPc, out _))
-                StoreLocation(LocationOffsets.Pc, targetPc, sizeof(ulong));
+            bool constantPc = pc.IsNone || _values.IsConstant(pc, out targetPc, out _);
+            if (constantPc) StoreLocation(LocationOffsets.Pc, targetPc, sizeof(ulong));
             else StoreDynamicLocation(LocationField.Pc, pc);
+            uint dynamicFields = 0;
             bool changed = Field(LocationField.Mode, target.Mode, _region.Location.Mode) |
                 Field(LocationField.Variant, target.Variant, _region.Location.Variant) |
                 Field(LocationField.MemoryView, target.MemoryView, _region.Location.MemoryView) |
                 Field(LocationField.Continuation, target.Continuation, _region.Location.Continuation);
             if (reason == ExitReason.None && !changed && !preserveReason)
             {
+                int differentDomain = dynamicFields == 0 ? -1 : _assembler.Code.Label();
+                if (differentDomain >= 0)
+                {
+                    CompareDynamic(LocationField.Mode, _region.Location.Mode, differentDomain);
+                    CompareDynamic(LocationField.Variant, _region.Location.Variant, differentDomain);
+                    CompareDynamic(LocationField.MemoryView, _region.Location.MemoryView, differentDomain);
+                    CompareDynamic(LocationField.Continuation, _region.Location.Continuation, differentDomain);
+                }
                 if (constantPc) DispatchConstant(targetPc);
                 else DispatchDynamic(mapIndex);
+                if (differentDomain >= 0)
+                {
+                    _assembler.Code.Bind(differentDomain);
+                    ReturnToHost(ExitReason.CodeMissing, mapIndex);
+                }
                 return;
             }
             if (preserveReason) ReturnWithExistingReason(mapIndex);
@@ -560,7 +572,8 @@ internal static partial class Dynarec
                     if (!_values.IsConstant(dynamic, out fixedValue, out _))
                     {
                         StoreDynamicLocation(field, dynamic);
-                        return true;
+                        dynamicFields |= 1u << (int)field;
+                        return false;
                     }
                 }
                 if (fixedValue == oldValue) return false;
@@ -568,6 +581,19 @@ internal static partial class Dynarec
                     field == LocationField.Continuation ? sizeof(uint) : sizeof(ulong));
                 return true;
             }
+
+            void CompareDynamic(LocationField field, ulong expected, int different)
+            {
+                if ((dynamicFields & (1u << (int)field)) == 0) return;
+                bool wide = field != LocationField.Continuation;
+                _assembler.Load(IntelRegisters.Accumulator, _layout.Context,
+                    checked(ContextOffsets.Location + LocationOffset(field)),
+                    wide ? sizeof(ulong) : sizeof(uint), false, true);
+                _assembler.MoveImmediate(IntelRegisters.Data, expected, wide);
+                _assembler.Compare(IntelRegisters.Accumulator, IntelRegisters.Data, wide);
+                _assembler.JumpCondition(IntelEncoding.NotEqualCondition, different);
+            }
+
         }
 
         private void StoreDynamicLocation(LocationField field, Value value)

@@ -1,3 +1,5 @@
+using Operation = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502Operation;
+using Cpu6502AddressMode = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502AddressMode;
 using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 using Cpu6502CompilationConstants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502CompilationConstants;
 namespace RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
@@ -84,18 +86,72 @@ public partial class Cpu6502
                 return _b.Emit(Dynarec.IrOp.LoadMemory, type, address, immediate: (ulong)before,
                     high: (ulong)after, auxiliary: _b.AddMemoryAccess(access));
             }
-            private Dynarec.IrRegion FinishRegion(uint cycles, Dynarec.ExitReason reason)
+            private Dynarec.IrRegion FinishRegion(
+                uint cycles,
+                Dynarec.ExitReason reason)
             {
                 Charge(cycles);
-                _b.Exit(reason, Destination());
-                if (_instructions is not null)
-                    foreach (var instruction in _instructions.Take(EmittedInstructions))
-                        _b.AddDependency(new(Cpu6502CompilationConstants.CodeSpace, instruction.Address, 1, instruction.Opcode));
+
+                if (_directRegisters is not null &&
+                    reason == Dynarec.ExitReason.None && _operation != Operation.Plp)
+                {
+                    if (_instructions is null ||
+                        EmittedInstructions <= 0 ||
+                        EmittedInstructions > _instructions.Length)
+                    {
+                        throw new InvalidOperationException(
+                            Cpu6502CompilationConstants.StateError);
+                    }
+
+                    CapturedInstruction last =
+                        _instructions[EmittedInstructions - 1];
+
+                    var destination = new Dynarec.TranslationLocation(
+                        last.Next,
+                        _key.Mode,
+                        _key.Variant,
+                        _key.MemoryView,
+                        _key.Continuation);
+
+                    int exit = _mode == Cpu6502AddressMode.Relative || _operation is Operation.Jsr or Operation.Jmp or Operation.Rts
+                        ? _b.AddExit(destination, [], true,
+                            [new(Dynarec.LocationField.Pc,
+                                Unary(Dynarec.IrOp.ZeroExtend,
+                                    Load(Cpu6502CompilationConstants.Word.Pc), Dynarec.DataType.I64))])
+                        : _b.AddExit(destination, [], true);
+                    _b.Exit(Dynarec.ExitReason.None, exit);
+                }
                 else
-                    // Phase recipes depend on the immutable decode identity, not
-                    // the current opcode byte. Keep their retirement address.
-                    _b.AddDependency(new(Cpu6502CompilationConstants.CodeSpace, _key.Pc, 1,
+                {
+                    _b.Exit(reason, Destination());
+                }
+
+                if (_instructions is not null)
+                {
+                    int count = Math.Min(
+                        EmittedInstructions,
+                        _instructions.Length);
+
+                    for (int i = 0; i < count; i++)
+                    {
+                        CapturedInstruction instruction = _instructions[i];
+
+                        _b.AddDependency(new(
+                            Cpu6502CompilationConstants.CodeSpace,
+                            instruction.Address,
+                            1,
+                            instruction.Opcode));
+                    }
+                }
+                else
+                {
+                    _b.AddDependency(new(
+                        Cpu6502CompilationConstants.CodeSpace,
+                        _key.Pc,
+                        1,
                         Cpu6502CompilationConstants.PhaseDependencyGeneration));
+                }
+
                 return _b.Finish(_entry);
             }
         }

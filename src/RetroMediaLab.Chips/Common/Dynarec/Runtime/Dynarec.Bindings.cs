@@ -16,11 +16,13 @@ internal static partial class Dynarec
     {
         private readonly record struct SourcePage(ulong Space, ulong Address);
         private sealed class Binding(SharedCodeCache.CodeLease code,
-            CodeDependency[] dependencies, SourcePage[] pages)
+            CodeDependency[] dependencies, SourcePage[] pages, ulong pc, long sequence)
         {
             internal readonly SharedCodeCache.CodeLease Code = code;
             internal readonly CodeDependency[] Dependencies = dependencies;
             internal readonly SourcePage[] Pages = pages;
+            internal readonly long Sequence = sequence;
+            internal readonly LinkedListNode<ulong> Retirement = new(pc);
         }
 
         private readonly int _thread = Environment.CurrentManagedThreadId;
@@ -28,6 +30,17 @@ internal static partial class Dynarec
         private readonly Func<CodeDependency, bool> _validate;
         private readonly NativeAddressTable _table;
         private readonly Dictionary<ulong, Binding> _bindings = [];
+        private readonly LinkedList<ulong> _retirementOrder = new();
+        private static long _nextInstallSequence;
+        internal long OldestSequence
+        {
+            get
+            {
+                EnsureOwner();
+                return _retirementOrder.First is { } first
+                    ? _bindings[first.Value].Sequence : long.MaxValue;
+            }
+        }
         private readonly Dictionary<SourcePage, HashSet<ulong>> _sources = [];
         private IDisposable? _subscription;
         private bool _disposed;
@@ -82,7 +95,8 @@ internal static partial class Dynarec
             }
             var keys = new SourcePage[pages.Count];
             pages.CopyTo(keys);
-            var binding = new Binding(code, dependencies.ToArray(), keys);
+            var binding = new Binding(code, dependencies.ToArray(), keys, location.Pc,
+                System.Threading.Interlocked.Increment(ref _nextInstallSequence));
             _ = _table.SlotAddress(location.Pc);
             _bindings.EnsureCapacity(checked(_bindings.Count + 1));
             _sources.EnsureCapacity(checked(_sources.Count + keys.Length));
@@ -99,12 +113,14 @@ internal static partial class Dynarec
                     set.Add(location.Pc);
                 }
                 _bindings.Add(location.Pc, binding);
+                _retirementOrder.AddLast(binding.Retirement);
                 _table.Publish(location.Pc, code.Code.Address);
                 SpillBytes = Math.Max(SpillBytes, code.Code.SpillBytes);
             }
             catch
             {
                 _bindings.Remove(location.Pc);
+                if (binding.Retirement.List is not null) _retirementOrder.Remove(binding.Retirement);
                 RemoveIndex(location.Pc, keys);
                 _table.Revoke(location.Pc);
                 throw;
@@ -154,19 +170,15 @@ internal static partial class Dynarec
         internal bool TryRetireForCapacity()
         {
             EnsureOwner();
-            ulong pc;
-            using (Dictionary<ulong, Binding>.KeyCollection.Enumerator iterator = _bindings.Keys.GetEnumerator())
-            {
-                if (!iterator.MoveNext()) return false;
-                pc = iterator.Current;
-            }
-            Remove(pc);
+            if (_retirementOrder.First is not { } first) return false;
+            Remove(first.Value);
             return true;
         }
 
         private void Remove(ulong pc)
         {
             if (!_bindings.Remove(pc, out Binding? binding)) return;
+            _retirementOrder.Remove(binding.Retirement);
             try { _table.Revoke(pc); }
             finally
             {

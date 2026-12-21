@@ -17,6 +17,7 @@ public partial class Cpu6502
         private bool _diagnosticInstructionInProgress;
 #endif
         private readonly HashSet<ushort> _instructionBlockStarts = [];
+        private readonly HashSet<ushort> _directInstructionCoverage = [];
 
         private readonly record struct CapturedInstruction(
             ushort Address, byte Opcode, uint Descriptor, ushort Next, bool EndsBlock,
@@ -73,6 +74,9 @@ public partial class Cpu6502
             }
             var emitter = new PhaseEmitter(key, instructions.ToArray(), _cpu._samplesReset);
             Dynarec.IrRegion block = directReads ? emitter.CompileDirectReads(snapshot) : emitter.Compile(snapshot);
+            if (directReads)
+                for (int i = 0; i < emitter.EmittedInstructions; i++)
+                    _directInstructionCoverage.Add(instructions[i].Address);
 #if RML_DYNAREC_DIAGNOSTICS
             _diagnosticCapturedBlocks++;
             _diagnosticCapturedInstructions += emitter.EmittedInstructions;

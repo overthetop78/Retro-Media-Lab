@@ -1,3 +1,4 @@
+using Operation = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502Operation;
 using Cpu6502Constants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
 using Cpu6502CompilationConstants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502CompilationConstants;
 using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
@@ -41,6 +42,32 @@ public partial class Cpu6502
 
                     _operation = (Op)(instruction.Descriptor & Cpu6502CompilationConstants.ByteMask);
                     _mode = (Mode)((instruction.Descriptor >> Cpu6502CompilationConstants.MetadataModeShift) & Cpu6502CompilationConstants.ByteMask);
+                    if (_mode == Mode.Relative)
+                    {
+                        CompileDirectBranch(instruction);
+                        continue;
+                    }
+                    if (_operation is Operation.Jmp or Operation.Rts or Operation.Rti or Operation.Pla or Operation.Plp)
+                    {
+                        CompileDirectControlRead(instruction);
+                        continue;
+                    }
+                    if (_operation is Operation.Jsr or Operation.Pha or Operation.Php)
+                    {
+                        CompileDirectStack(instruction);
+                        continue;
+                    }
+                    if (_operation is Operation.Sta or Operation.Stx or Operation.Sty)
+                    {
+                        CompileDirectStore(instruction);
+                        continue;
+                    }
+                    if (_mode != Mode.Accumulator && (_operation is Operation.Asl or Operation.Lsr
+                        or Operation.Rol or Operation.Ror or Operation.Inc or Operation.Dec))
+                    {
+                        CompileDirectModify(instruction);
+                        continue;
+                    }
                     uint cycles = Cpu6502CompilationConstants.ImmediateReadCycles;
                     Dynarec.Value low = Dynarec.Value.None, pointer = Dynarec.Value.None, baseAddress = Dynarec.Value.None;
                     Dynarec.Value address = Dynarec.Value.None, value, extra = Const(0);
@@ -133,7 +160,8 @@ public partial class Cpu6502
                     Guard(NonZero(And(status, Cpu6502CompilationConstants.ReadCapabilityChanged)), Destination(), Dynarec.ExitReason.None, _completedCycles);
                     EmittedInstructions++;
                 }
-                return FinishRegion(_completedCycles, Dynarec.ExitReason.None);
+                return FinishRegion(_completedCycles, _operation == Operation.Rti
+                    ? Dynarec.ExitReason.Budget : Dynarec.ExitReason.None);
             }
         }
     }

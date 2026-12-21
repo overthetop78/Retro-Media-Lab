@@ -85,20 +85,27 @@ public partial class Cpu6502
             uint baseCycles = encodedCycles & Cpu6502CompilationConstants.ByteMask;
             uint extraCycles = encodedCycles >> Cpu6502CompilationConstants.ReadExtraCyclesShift;
             uint cycles = baseCycles + extraCycles;
-            if (baseCycles is < Cpu6502CompilationConstants.ImmediateReadCycles or > Cpu6502CompilationConstants.IndexedIndirectReadCycles || extraCycles > 1)
+            bool branch = (interruptFlags & Cpu6502CompilationConstants.BranchTimingFlag) != 0;
+            if (baseCycles is < Cpu6502CompilationConstants.ImmediateReadCycles or > Cpu6502CompilationConstants.IndexedIndirectReadCycles
+                || extraCycles > 1 || branch && (cycles is < 2 or > 4))
                 throw new InvalidOperationException(Cpu6502CompilationConstants.ClockError);
+            bool branchIrq = false, branchNmi = false;
             for (uint cycle = 0; cycle < cycles; cycle++)
             {
                 _cpu.SetNmosSync(cycle == 0);
                 _cpu.Tick();
-                // The bus trailing edge follows CPU interrupt sampling, as in ReadNmosCycle.
                 _cpu.bus.CompleteDirectReadCycle();
+                if (branch && (cycle == 1 || cycles == 4 && cycle == 3))
+                {
+                    branchIrq |= _cpu._irqPrevious && (interruptFlags & InterruptDisable) == 0;
+                    branchNmi |= _cpu._nmiPrevious;
+                }
             }
             _cpu._branchIrqSample = _cpu._branchNmiSample = null;
             _cpu._nmosHardwareInterrupt = false;
             _cpu._nmosOpcodeHeld = _cpu._nmosHeldSync = false;
-            _cpu._irqPending = _cpu._irqPrevious && (interruptFlags & InterruptDisable) == 0;
-            _cpu._nmiAccepted = _cpu._nmiPrevious;
+            _cpu._irqPending = branch ? branchIrq : _cpu._irqPrevious && (interruptFlags & InterruptDisable) == 0;
+            _cpu._nmiAccepted = branch ? branchNmi : _cpu._nmiPrevious;
             _cpu._clockPhaseAdvanced = true;
             uint result = 0;
             if (_canContinue?.Invoke() != true) result |= Cpu6502CompilationConstants.ReadBudgetReached;

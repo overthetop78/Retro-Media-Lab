@@ -95,7 +95,8 @@ public partial class Cpu6502
         words[(int)Cpu6502CompilationConstants.Word.ModeHigh] = (uint)(modeKey >> Cpu6502CompilationConstants.StateWordBits);
         words[(int)Cpu6502CompilationConstants.Word.VariantLow] = (uint)variant;
         words[(int)Cpu6502CompilationConstants.Word.VariantHigh] = (uint)(variant >> Cpu6502CompilationConstants.StateWordBits);
-        return new(_pc, modeKey, variant, 0);
+        return new((cmos ? _cmosPhase : _nmosPhase) == Phase.Opcode
+            ? _pc : Cpu6502CompilationConstants.PhaseRecipeKeyPc, modeKey, variant, 0);
     }
 
     private void ImportPortable6502()

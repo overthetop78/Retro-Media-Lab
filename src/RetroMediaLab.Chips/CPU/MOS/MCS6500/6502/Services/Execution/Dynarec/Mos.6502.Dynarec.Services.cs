@@ -106,8 +106,12 @@ private void SampleBranch(bool enabled, bool accumulate)
 private ulong EndCycle(bool prepareEveryPhase)
         {
             _cpu.FinishPortableClock();
-            return (!_cpu._portableSinglePhase && _canContinue?.Invoke() != true) ||
-                (!prepareEveryPhase && _cpu._samplesReset) ? 1UL : 0UL;
+            bool canYield = !_cpu._portableAtomicInstructions
+                || _cpu.AtInstructionBoundary
+                || !_cpu._clockPhaseAdvanced
+                || (!_cpu.cmos && _cpu._nmosPhase == Phase.Jammed);
+            return (!_cpu._portableSinglePhase && canYield && _canContinue?.Invoke() != true)
+                || (!prepareEveryPhase && _cpu._samplesReset) ? 1UL : 0UL;
         }
 
 private bool AcceptHeldOpcode()
@@ -187,7 +191,17 @@ private bool AcceptHeldOpcode()
                     Dynarec.DataType.I32, [Dynarec.DataType.I64], unmodified, true),
                 new(Cpu6502CompilationConstants.ReadDirectHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&ReadDirectService,
-                    Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true)
+                    Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
+                new(Cpu6502CompilationConstants.CommitStoreHelper,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, uint>)&CommitStoreService,
+                    Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
+                new(Cpu6502CompilationConstants.CommitModifyHelper,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, uint, uint, uint, uint>)&CommitModifyService,
+                    Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32,
+                        Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
+                new(Cpu6502CompilationConstants.CommitStackHelper,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, uint, uint, uint>)&CommitStackService,
+                    Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true)
             ]);
         }
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -511,6 +525,7 @@ private bool AcceptHeldOpcode()
             _diagnosticOpcodeMismatches++;
 #endif
             _instructionBlockStarts.Clear();
+            _directInstructionCoverage.Clear();
             _runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, _cpu._instructionAddress, 1);
         }
     }

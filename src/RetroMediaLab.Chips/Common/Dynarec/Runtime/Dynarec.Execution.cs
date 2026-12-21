@@ -252,9 +252,14 @@ internal static unsafe partial class Dynarec
         {
             EnsureOwner();
             if (_execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            BindingDomain? oldest = null;
+            long sequence = long.MaxValue;
             foreach (BindingDomain domain in _domains.Values)
-                if (domain.TryRetireForCapacity()) return true;
-            return false;
+            {
+                long candidate = domain.OldestSequence;
+                if (candidate < sequence) { sequence = candidate; oldest = domain; }
+            }
+            return oldest?.TryRetireForCapacity() ?? false;
         }
 
         public void Invalidate(ulong space, ulong address, ulong bytes)

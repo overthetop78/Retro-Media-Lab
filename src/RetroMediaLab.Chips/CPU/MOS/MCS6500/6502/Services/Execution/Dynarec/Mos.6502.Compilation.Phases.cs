@@ -137,15 +137,25 @@ public partial class Cpu6502
                 Store(Cpu6502CompilationConstants.Word.Phase, Choose(condition, Const((uint)yes), Const((uint)no)));
             }
             private int Destination(bool effectCommitted = true)
-                => _b.AddExit(new(0, 0, 0, 0), [], effectCommitted,
+            {
+                Dynarec.Value pc = Unary(Dynarec.IrOp.ZeroExtend,
+                    Load(Cpu6502CompilationConstants.Word.Pc), Dynarec.DataType.I64);
+                if (_directRegisters is null)
+                {
+                    Dynarec.Value phase = And(ShiftRight(Load(Cpu6502CompilationConstants.Word.ModeLow),
+                        Cpu6502CompilationConstants.PhaseKeyShift), Cpu6502CompilationConstants.ByteMask);
+                    pc = Choose(Equal(phase, Const((uint)Phase.Opcode)), pc,
+                        _b.Constant(Dynarec.DataType.I64, Cpu6502CompilationConstants.PhaseRecipeKeyPc));
+                }
+                return _b.AddExit(new(0, 0, 0, 0), [], effectCommitted,
                 [
-                    new(Dynarec.LocationField.Pc, Unary(Dynarec.IrOp.ZeroExtend,
-                        Load(Cpu6502CompilationConstants.Word.Pc), Dynarec.DataType.I64)),
+                    new(Dynarec.LocationField.Pc, pc),
                     new(Dynarec.LocationField.Mode, LoadState(Cpu6502CompilationConstants.Offset(
                         Cpu6502CompilationConstants.Word.ModeLow), Dynarec.DataType.I64)),
                     new(Dynarec.LocationField.Variant, LoadState(Cpu6502CompilationConstants.Offset(
                         Cpu6502CompilationConstants.Word.VariantLow), Dynarec.DataType.I64))
                 ]);
+            }
             private uint CallbackOffset(uint cycles) => checked(_completedCycles - _checkpointCycleBase + cycles);
             private void Call(int helper, ReadOnlySpan<Dynarec.Value> arguments, uint? cycles = null)
                 => CallService(helper, null, arguments, CallbackOffset(cycles ?? _cycles),
@@ -211,6 +221,7 @@ public partial class Cpu6502
                 Checkpoint(_key.Pc, 0);
                 uint totalCycles;
                 int instructionIndex = 0;
+                Dynarec.Value finalDeadline = Dynarec.Value.None;
                 while (true)
                 {
                     _nextPhase = null;
@@ -258,6 +269,7 @@ public partial class Cpu6502
                     EmitPhase();
                     totalCycles = checked(_completedCycles + _cycles);
                     Dynarec.Value deadline = EmitEndCycle(totalCycles);
+                    finalDeadline = deadline;
                     if (!_opcodeMismatch.IsNone)
                     {
                         BeginIf(_opcodeMismatch);
@@ -280,12 +292,21 @@ public partial class Cpu6502
                     _completedCycles = totalCycles;
                     _phase = nextPhase;
                 }
+                if (!_single && !_present)
+                    Guard(finalDeadline, Destination(), Dynarec.ExitReason.Budget, totalCycles);
                 if (_instructions is not null)
                 {
                     EmittedInstructions = Math.Min(_instructions.Length, instructionIndex + 1);
                     snapshot = snapshot[..(EmittedInstructions * Cpu6502CompilationConstants.CapturedInstructionBytes)];
                 }
-                return FinishRegion(totalCycles, _return);
+                // RTI ends this native instruction quantum before its arbitrary return PC.
+                // The frontend can rejoin an existing block instead of compiling a suffix.
+                Dynarec.ExitReason reason = _return;
+                if (reason == Dynarec.ExitReason.None && _operation == Op.Rti
+                    && _phase == Phase.PullHigh
+                    && (_key.Variant & Cpu6502CompilationConstants.AtomicReadVariant) != 0)
+                    reason = Dynarec.ExitReason.Budget;
+                return FinishRegion(totalCycles, reason);
             }
 
             private void Opcode()

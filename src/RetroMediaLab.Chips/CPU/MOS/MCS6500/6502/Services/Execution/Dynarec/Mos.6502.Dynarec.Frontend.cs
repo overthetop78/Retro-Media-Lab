@@ -1,3 +1,4 @@
+using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
@@ -77,7 +78,11 @@ public partial class Cpu6502
                 | ((ulong)words[(int)Cpu6502CompilationConstants.Word.ModeHigh] << Cpu6502CompilationConstants.StateWordBits);
             ulong variant = words[(int)Cpu6502CompilationConstants.Word.VariantLow]
                 | ((ulong)words[(int)Cpu6502CompilationConstants.Word.VariantHigh] << Cpu6502CompilationConstants.StateWordBits);
-            return new(words[(int)Cpu6502CompilationConstants.Word.Pc], mode, variant, 0);
+            ulong pc = ((mode >> Cpu6502CompilationConstants.PhaseKeyShift)
+                & Cpu6502CompilationConstants.ByteMask) == (uint)Phase.Opcode
+                ? words[(int)Cpu6502CompilationConstants.Word.Pc]
+                : Cpu6502CompilationConstants.PhaseRecipeKeyPc;
+            return new(pc, mode, variant, 0);
         }
         public Dynarec.IrRegion Translate(Dynarec.TranslationLocation location, Dynarec.GuestMemory memory)
         {
@@ -134,6 +139,21 @@ public partial class Cpu6502
         }
         private Dynarec.ExitReason Execute()
         {
+            if (_cpu._portableAtomicInstructions)
+            {
+                int rejoined = 0;
+                while (rejoined < Cpu6502CompilationConstants.MaximumBlockInstructions
+                    && _cpu.AtInstructionBoundary && _cpu.CanDeferReadCycles
+                    && !_instructionBlockStarts.Contains(_cpu._pc)
+                    && _directInstructionCoverage.Contains(_cpu._pc))
+                {
+                    if (_canContinue?.Invoke() != true) return Dynarec.ExitReason.Stop;
+                    InterpretInstruction();
+                    rejoined++;
+                }
+                if (rejoined != 0 && _canContinue?.Invoke() != true)
+                    return Dynarec.ExitReason.Stop;
+            }
             Dynarec.NativeExecutionResult result;
             try
             {
@@ -210,6 +230,7 @@ public partial class Cpu6502
         {
             AssertCanDispose();
             _instructionBlockStarts.Clear();
+            _directInstructionCoverage.Clear();
             _preciseReadAddresses.Clear();
             foreach (ulong address in _cached.Keys.ToArray())
                 _runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, address, 1);
