@@ -225,10 +225,36 @@ internal static unsafe partial class Dynarec
             {
                 CompiledRegionImage compiled = _backend.Compile(region, _layout, _memory.Layout,
                     _services, _dispatch, _entryFrame);
-                return _backend.Publish(_arena!, compiled.Image, compiled.SpillBytes, _services);
+                return PublishWithCapacityRecovery(compiled);
             });
             try { domain.Install(location, lease, region.Dependencies); lease = null; }
             finally { lease?.Dispose(); }
+        }
+
+        private PublishedImage PublishWithCapacityRecovery(CompiledRegionImage compiled)
+        {
+            if (_execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            CodeArena.ArenaOwner arena = _arena ?? throw Errors.Create(ErrorCode.Session);
+            while (true)
+            {
+                try
+                {
+                    return _backend.Publish(arena, compiled.Image, compiled.SpillBytes, _services);
+                }
+                catch (DynarecException error) when (error.Code == ErrorCode.Capacity)
+                {
+                    if (!TryRetireForCapacity()) throw;
+                }
+            }
+        }
+
+        private bool TryRetireForCapacity()
+        {
+            EnsureOwner();
+            if (_execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            foreach (BindingDomain domain in _domains.Values)
+                if (domain.TryRetireForCapacity()) return true;
+            return false;
         }
 
         public void Invalidate(ulong space, ulong address, ulong bytes)

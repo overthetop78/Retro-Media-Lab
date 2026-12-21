@@ -151,6 +151,19 @@ internal static partial class Dynarec
             if (firstError is not null) throw Errors.Wrap(firstError);
         }
 
+        internal bool TryRetireForCapacity()
+        {
+            EnsureOwner();
+            ulong pc;
+            using (Dictionary<ulong, Binding>.KeyCollection.Enumerator iterator = _bindings.Keys.GetEnumerator())
+            {
+                if (!iterator.MoveNext()) return false;
+                pc = iterator.Current;
+            }
+            Remove(pc);
+            return true;
+        }
+
         private void Remove(ulong pc)
         {
             if (!_bindings.Remove(pc, out Binding? binding)) return;
