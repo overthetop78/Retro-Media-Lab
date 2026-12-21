@@ -1,7 +1,6 @@
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN7438.Contracts;
 using System.Numerics;
 using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN7438.Interfaces;
-using RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN7438.Contracts;
 using Sn7438Constants = RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN7438.Constants.Sn7438Constants;
 
 namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN7438.Services;

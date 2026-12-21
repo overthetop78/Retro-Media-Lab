@@ -210,8 +210,6 @@ internal partial class Sh4Interpreter
         Trace.TraceInformation("Sh4 Term");
     }
 
-    internal static Sh4Executor GetSh4Interpreter(Sh4AddressSpace addressSpace, Sh4Debugger debugger) =>
-        new Sh4Interpreter(addressSpace, debugger);
 }
 
 internal abstract partial class Sh4Executor

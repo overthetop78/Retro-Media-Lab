@@ -110,34 +110,3 @@ Ce callback par instruction et ses synchronisations sont une piste concrete de s
 Les six JSON correspondent aux DLL conservees Reference/{configuration}, ont une duree mesuree d'au moins 30 s et des champs VIDC positifs. Empreinte CPU initiale commune : `C9B674CAE00CF18D3FE5AA6F95BC8590B698F97B0C04C2F11A5D50F1DC4CB26C` ; video initiale commune : `5CFFBB99FDEC9A30C6F238EB0CD51F6BD6109C879227D57FAE840083748E836D`. Les trois interpreteurs comptent zero instruction native ; les trois dynarecs en comptent respectivement 11 351 196, 125 804 406 et 116 085 341 (Debug, DebugOptimized, Release). Aucun echec signale au chargement, a la mesure ou a la liberation. Ces controles ne constituent pas une comparaison image/PCM exhaustive des trajectoires apres chauffe. La charge hote reste non maitrisee.
 
 Aucune correction de production necessaire ; seuls les commandes et evenements d'entree du banc ont ete ajustes pour demarrer le jeu original. Les anciens FPS de bureau restent dans leurs rapports historiques et ne sont pas compares numeriquement a ce nouveau scenario Elite.
-
-
-## Pourquoi RefreshControlInputs ne retrouve-t-il plus IocChip ?
-
-Build Debug du commit `fe7e2ea355` : deux CS0103, ligne 179 des boards ARM2 et ARM3. La puce externe est Vl86C410 ; PinDescription est son API publique existante. Remplacer le nom obsolète, sans importer ses constantes internes.
-
-**Corrections appliquées ; compilation non relancée.**
-
-### `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/Archimedes/Archimedes.Board.cs`
-
-Code remplacé :
-```csharp
-        var pins = IocChip.PinDescription.ControlInputMask;
-```
-
-Nouveau code appliqué :
-```csharp
-        var pins = Vl86C410.PinDescription.ControlInputMask;
-```
-
-### `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/Archimedes/Archimedes.Arm3.Board.cs`
-
-Code remplacé :
-```csharp
-        var pins = IocChip.PinDescription.ControlInputMask;
-```
-
-Nouveau code appliqué :
-```csharp
-        var pins = Vl86C410.PinDescription.ControlInputMask;
-```

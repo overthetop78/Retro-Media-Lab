@@ -136,8 +136,8 @@ public partial class Cpu6502
                 _exitCondition = condition;
                 Store(Cpu6502CompilationConstants.Word.Phase, Choose(condition, Const((uint)yes), Const((uint)no)));
             }
-            private int Destination()
-                => _b.AddExit(new(0, 0, 0, 0), [], true,
+            private int Destination(bool effectCommitted = true)
+                => _b.AddExit(new(0, 0, 0, 0), [], effectCommitted,
                 [
                     new(Dynarec.LocationField.Pc, Unary(Dynarec.IrOp.ZeroExtend,
                         Load(Cpu6502CompilationConstants.Word.Pc), Dynarec.DataType.I64)),

@@ -80,7 +80,7 @@ public partial class Cpu6502
             private Dynarec.Value ReadNativeMemory(Dynarec.Value address, Dynarec.DataType type,
                 Dynarec.MemoryAccess access, uint cycles = 0)
             {
-                int before = Destination(), after = _b.AddExit(_key, [], true);
+                int before = Destination(effectCommitted: false), after = _b.AddExit(_key, [], true);
                 return _b.Emit(Dynarec.IrOp.LoadMemory, type, address, immediate: (ulong)before,
                     high: (ulong)after, auxiliary: _b.AddMemoryAccess(access));
             }
