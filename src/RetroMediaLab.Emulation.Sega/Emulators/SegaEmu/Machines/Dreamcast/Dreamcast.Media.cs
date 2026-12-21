@@ -8,8 +8,8 @@ internal sealed partial class DreamcastEmulator
     {
         if (Sh4.Platform.IsArcade)
             return;
-        DreamcastDiscDrive.InsertDisk(path);
-        DreamcastSettings.Content.Path = path;
+        DiscDrive.InsertDisk(path);
+        Settings.Content.Path = path;
         DiscChange();
     }
 
@@ -17,30 +17,30 @@ internal sealed partial class DreamcastEmulator
     {
         if (Sh4.Platform.IsArcade)
             return;
-        DreamcastDiscDrive.OpenLid();
-        DreamcastSettings.Content.Path = string.Empty;
+        DiscDrive.OpenLid();
+        Settings.Content.Path = string.Empty;
         DiscChange();
     }
 
-    private static partial void DiscChange()
+    private partial void DiscChange()
     {
-        DreamcastOptions.Reset();
-        DreamcastOptions.Load(false);
-        Instance.Holly.GraphicsTerminateCustomTextures();
-        if (DreamcastSettings.Content.Path.Length != 0)
+        Options.Reset();
+        Options.Load(false);
+        Holly.GraphicsTerminateCustomTextures();
+        if (Settings.Content.Path.Length != 0)
         {
-            var file = DreamcastHostStorage.GetFileInfo(DreamcastSettings.Content.Path);
-            DreamcastSettings.Content.FileName = file.Name;
+            var file = HostStorage.GetFileInfo(Settings.Content.Path);
+            Settings.Content.FileName = file.Name;
             LoadGameSpecificSettings();
         }
         else
         {
-            DreamcastSettings.Content.Reset();
-            DreamcastSettings.Content.Title = BiosTitle;
+            Settings.Content.Reset();
+            Settings.Content.Title = BiosTitle;
         }
 
-        if (DreamcastHost.ResetCheats?.Invoke(DreamcastSettings.Content.GameId) == true)
-            DreamcastOptions.ScreenStretching.Override(DreamcastConfigurationConstants.WidescreenCheatStretching);
-        DreamcastEvents.Broadcast(DreamcastEvent.DiscChange);
+        if (Host.ResetCheats?.Invoke(Settings.Content.GameId) == true)
+            Options.ScreenStretching.Override(DreamcastConfigurationConstants.WidescreenCheatStretching);
+        Events.Broadcast(DreamcastEvent.DiscChange);
     }
 }

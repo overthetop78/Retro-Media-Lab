@@ -6,21 +6,21 @@ using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.Maple
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static partial class MapleConfiguration
+internal sealed partial class MapleConfiguration
 {
 
-    private static void CreateDreamcastDevices()
+    private void CreateDreamcastDevices()
     {
         for (uint bus = 0; bus < MapleBusConstants.PortCount; bus++)
         {
-            MapleDeviceType main = MapleSettings.MainDevices[bus];
+            MapleDeviceType main = _owner.Settings.MainDevices[bus];
             if (main == None)
                 continue;
 
             Create(main, bus, 5);
             for (uint slot = 0; slot < MapleSettings.ExpansionSlotCount; slot++)
             {
-                MapleDeviceType expansion = MapleSettings.ExpansionDevices[bus, slot];
+                MapleDeviceType expansion = _owner.Settings.ExpansionDevices[bus, slot];
                 if (expansion != None)
                     Create(expansion, bus, slot);
             }

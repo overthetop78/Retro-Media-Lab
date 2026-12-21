@@ -1,10 +1,11 @@
+using System.IO;
+
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
 internal partial class DreamcastMapleVmu
 {
     private const int SaveVersion22 = 817;
     private const int SaveVersion49 = 844;
-    internal static bool SoundEnabled { get; set; }
     private static readonly int[] ToneAttenuation = CreateToneAttenuation();
     private static int[] CreateToneAttenuation()
     {
@@ -21,7 +22,7 @@ internal partial class DreamcastMapleVmu
     }
     private static int FPMul(int a, int b, int bits) => (a * b) >> bits;
 
-    private sealed class VmuBeeper
+    internal sealed class VmuBeeper
     {
         private bool _active;
         private int _attenuation = 256;
@@ -109,11 +110,16 @@ internal partial class DreamcastMapleVmu
         }
     }
 
-    private static readonly VmuBeeper Beep = new();
-
-    internal static void SetTone(int on, int period) => Beep.Update(period, on);
-    internal static void ResetTone() => Beep.Init();
-    internal static int ReadToneSample() => SoundEnabled ? Beep.GetSample() : 0;
-    internal static void SerializeTone(BinaryWriter writer) => Beep.Serialize(writer);
-    internal static void DeserializeTone(BinaryReader reader, int version) => Beep.Deserialize(reader, version);
+    private const int IndependentToneStateVersion = 861;
+    private readonly VmuBeeper _beep = new();
+    private void SetTone(int on, int period) => Machine.Audio.Update(this, on, period);
+    internal void UpdateToneState(int on, int period) => _beep.Update(period, on);
+    internal void ResetToneState() => _beep.Init();
+    internal int ReadToneState() => _beep.GetSample();
+    internal void SerializeToneState(BinaryWriter writer) => _beep.Serialize(writer);
+    internal void DeserializeToneState(BinaryReader reader, int version)
+    {
+        if (version >= IndependentToneStateVersion) _beep.Deserialize(reader, version);
+        else _beep.Init();
+    }
 }

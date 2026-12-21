@@ -17,7 +17,7 @@ internal abstract unsafe partial class JvsIoBoard
 
     protected virtual ushort ReadAnalogAxis(int player, int axis, bool inverted)
     {
-        ushort value = axis is >= 0 and < 4 ? (ushort)(MapleConfiguration.InputState[player].FullAxes[axis] + 0x8000) : (ushort)0x8000;
+        ushort value = axis is >= 0 and < 4 ? (ushort)(Parent.Machine.Configuration.InputState[player].FullAxes[axis] + 0x8000) : (ushort)0x8000;
         return inverted ? (ushort)(0xffff - value) : value;
     }
 

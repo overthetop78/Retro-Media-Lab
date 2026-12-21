@@ -14,7 +14,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
 internal sealed partial class ManagedCore
 {
     private DreamcastEmulator? _dreamcast;
-    private static int _dreamcastInUse;
+
     private bool IsDreamcast => _configuration?.Model == ModelConstants.Dreamcast;
 
     private static bool IsDreamcastDisc(string path) =>
@@ -24,25 +24,22 @@ internal sealed partial class ManagedCore
 
     private void StartDreamcast()
     {
-        if (Interlocked.CompareExchange(ref _dreamcastInUse, 1, 0) != 0)
-            throw new InvalidOperationException(ErrorMessages.CoreNotInitialized());
-
         bool ready = false;
         try
         {
-            DreamcastEmulator machine = DreamcastEmulator.Instance;
+            DreamcastEmulator machine = new();
             _dreamcast = machine;
-            DreamcastDiscDrive.PrecacheEnabled = () => GetOption(OptionConstants.CdPrecache) == EmulationSettingConstants.Enabled;
-            DreamcastBoard.Instance.Sh4.BindContent(static () =>
-                (DreamcastSettings.Content.Path, DreamcastSettings.Content.GameId, DreamcastSettings.Content.FileName));
+            machine.DiscDrive.PrecacheEnabled = () => GetOption(OptionConstants.CdPrecache) == EmulationSettingConstants.Enabled;
+            machine.Sh4.BindContent(() =>
+                (_dreamcast!.Settings.Content.Path, _dreamcast!.Settings.Content.GameId, _dreamcast!.Settings.Content.FileName));
             BindDreamcastInput();
             var network = ConfigureDreamcastNetwork(machine);
             ConfigureDreamcastExecution();
-            DreamcastHost.RequestShutdown = _lifetime.Cancel;
-            DreamcastAudioOutput.Bind(CollectDreamcastAudio);
+            machine.Host.RequestShutdown = _lifetime.Cancel;
+            machine.AudioOutput.Bind(CollectDreamcastAudio);
             ConfigureDreamcastPorts();
             _dreamcast.LoadGame(DreamcastDiscPath);
-            _dreamcast.Holly.GraphicsBindFrameSynchronization(Ggpo.Active, Ggpo.EndOfFrame);
+            _dreamcast.Holly.GraphicsBindFrameSynchronization(_dreamcast!.Netplay.Active, _dreamcast!.Netplay.EndOfFrame);
             CompleteDreamcastNetwork(network);
             InitializeDreamcastVideo();
             _dreamcast.Start();
@@ -64,9 +61,9 @@ internal sealed partial class ManagedCore
         {
             machine.UnloadGame();
             machine.LoadGame(DreamcastDiscPath);
-            machine.Holly.GraphicsBindFrameSynchronization(Ggpo.Active, Ggpo.EndOfFrame);
-            DreamcastNetwork.WriteBridgeIpv4();
-            DreamcastNetwork.UpdateForwardProfile(DreamcastDiscPath is null ? null : DreamcastSettings.Content.GameId);
+            machine.Holly.GraphicsBindFrameSynchronization(_dreamcast!.Netplay.Active, _dreamcast!.Netplay.EndOfFrame);
+            _dreamcast!.Network.WriteBridgeIpv4();
+            _dreamcast!.Network.UpdateForwardProfile(DreamcastDiscPath is null ? null : _dreamcast!.Settings.Content.GameId);
         }
         else
         {
@@ -85,7 +82,7 @@ internal sealed partial class ManagedCore
             _dreamcast!.InsertGdRom(path);
         else
             throw new InvalidDataException(ErrorMessages.ContentRefused());
-        DreamcastNetwork.UpdateForwardProfile(path is null ? null : DreamcastSettings.Content.GameId);
+        _dreamcast!.Network.UpdateForwardProfile(path is null ? null : _dreamcast!.Settings.Content.GameId);
     }
 
     private void DisposeDreamcast()
@@ -113,26 +110,19 @@ internal sealed partial class ManagedCore
                 }
                 finally
                 {
-                    DreamcastDiscDrive.PrecacheEnabled = null;
-                    DreamcastHost.RequestShutdown = null;
-                    DreamcastAudioOutput.Bind(null);
-                    global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureArm7(true);
-                    global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(false, true);
-                    DreamcastBoard.Instance.Sh4.BindContent(null);
-                    MapleMachine.BindInputRefresh(null);
-                    MapleMachine.BindHostedPeripherals(null);
+                    machine.DiscDrive.PrecacheEnabled = null;
+                    machine.Host.RequestShutdown = null;
+                    machine.AudioOutput.Bind(null);
+                    machine.AicaChip.ConfigureArm7(true);
+                    machine.AicaChip.ConfigureDsp(false, true);
+                    machine.Sh4.BindContent(null);
+                    machine.Maple.BindInputRefresh(null);
+                    machine.Maple.BindHostedPeripherals(null);
                     lock (_dreamcastVibrationGate)
                         Array.Clear(_dreamcastVibration);
-                    MapleMachine.BindPeripherals(null);
-                    MapleMachine.BindArcadeSettings(null);
-                    try
-                    {
-                        DreamcastNetwork.Release();
-                    }
-                    finally
-                    {
-                        Volatile.Write(ref _dreamcastInUse, 0);
-                    }
+                    machine.Maple.BindPeripherals(null);
+                    machine.Maple.BindArcadeSettings(null);
+                    machine.Network.Release();
                 }
             }
         }
@@ -141,7 +131,7 @@ internal sealed partial class ManagedCore
     private int ExecuteDreamcastFrame(DreamcastEmulator machine)
     {
         PollDreamcastInput();
-        DreamcastNetwork.Poll();
+        machine.Network.Poll();
         _dreamcastAudioSamples = 0;
         var vulkan = Volatile.Read(ref _vulkanFramePresenter);
         _dreamcastVideo?.PrepareVulkanSharedPresentation(vulkan is not null && vulkan.Available?.Invoke() != false);

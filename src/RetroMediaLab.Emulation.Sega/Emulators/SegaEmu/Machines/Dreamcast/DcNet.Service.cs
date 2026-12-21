@@ -11,7 +11,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal sealed class DcNetService(Action<bool> setNetworkState, string server = "", IPAddress? localAddress = null) : INetworkSession
+internal sealed class DcNetService(Action<bool> setNetworkState, Func<string> readGameId, DreamcastNetwork network, string server = "", IPAddress? localAddress = null) : INetworkSession
 {
     private const string DefaultHost = "dcnet.flyca.st";
     private const int PppPort = 7654;
@@ -42,8 +42,8 @@ internal sealed class DcNetService(Action<bool> setNetworkState, string server =
 
         var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
-        bool ethernet = DreamcastNetwork.BroadbandAdapterEnabled;
-        bool powerSmash = DreamcastNetworkSession.GameId is DreamcastNetworkDiagnostics.StartThreadMessage0 or DreamcastNetworkDiagnostics.StartThreadMessage1 or DreamcastNetworkDiagnostics.StartThreadMessage2 or DreamcastNetworkDiagnostics.StartThreadMessage3;
+        bool ethernet = network.BroadbandAdapterEnabled;
+        bool powerSmash = readGameId() is DreamcastNetworkDiagnostics.StartThreadMessage0 or DreamcastNetworkDiagnostics.StartThreadMessage1 or DreamcastNetworkDiagnostics.StartThreadMessage2 or DreamcastNetworkDiagnostics.StartThreadMessage3;
         _worker = Task.Run(() => RunAsync(ethernet, powerSmash, cancellation.Token));
     }
 
@@ -232,7 +232,7 @@ internal sealed class DcNetService(Action<bool> setNetworkState, string server =
         }
     }
 
-    private static async Task ReceiveEthernetAsync(NetworkStream stream, WiresharkCapture capture, CancellationToken cancellation)
+    private async Task ReceiveEthernetAsync(NetworkStream stream, WiresharkCapture capture, CancellationToken cancellation)
     {
         byte[] length = new byte[2];
         byte[] frame = new byte[MaxEthernetFrameSize];
@@ -247,7 +247,7 @@ internal sealed class DcNetService(Action<bool> setNetworkState, string server =
             }
             await stream.ReadExactlyAsync(frame.AsMemory(0, frameLength), cancellation).ConfigureAwait(false);
             capture.Ethernet(frame.AsSpan(0, frameLength));
-            DreamcastNetwork.ReceiveBroadbandFrame(frame.AsSpan(0, frameLength));
+            network.ReceiveBroadbandFrame(frame.AsSpan(0, frameLength));
         }
     }
 

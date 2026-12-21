@@ -7,6 +7,6 @@ using System.Buffers;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 public sealed unsafe partial class GdRomMedia
 {
-    public void ReadAudioSample(out int left, out int right) => GdRom.ReadCddaSample(out left, out right);
-    public void ResetAudioSamples() => GdRom.ResetAudioSamples();
+    public void ReadAudioSample(out int left, out int right) => _drive.ReadCddaSample(out left, out right);
+    public void ResetAudioSamples() => _drive.ResetAudioSamples();
 }

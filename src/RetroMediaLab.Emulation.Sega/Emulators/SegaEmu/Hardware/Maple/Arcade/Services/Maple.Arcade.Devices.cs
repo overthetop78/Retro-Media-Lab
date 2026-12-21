@@ -1,11 +1,13 @@
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static partial class MapleArcadeDevices
+internal sealed partial class MapleArcadeDevices
 {
-    internal static IMapleArcadeDevices? Devices { get; set; }
+    private readonly MapleMachine _owner;
+    internal MapleArcadeDevices(MapleMachine owner) => _owner = owner;
+    internal IMapleArcadeDevices? Devices { get; set; }
 
 
-    internal static IMapleArcadeDevices Require() =>
-        Devices ?? throw new NotSupportedException(MapleSettings.Platform.System.ToString());
+    internal IMapleArcadeDevices Require() =>
+        Devices ?? throw new NotSupportedException(_owner.Settings.Platform.System.ToString());
 
 }

@@ -8,6 +8,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Buses;
 /// <summary>Borrowed bank map; the machine owns its memory and mapped devices.</summary>
 internal abstract class MappedCpuBus(CartridgeMemoryBank[] banks) : ICpu68000Bus, ICpu68000StableCodeBus, ICpu68000DirectMemoryBus, ICpu68000NativeRefreshBus, ICpu68000ObservedCodeBus
 {
+    private readonly CartridgeMappingVersion _mapping = banks[0].Mapping;
     private long _writableBackingRevision = long.MinValue;
     private readonly HashSet<byte[]> _writableBackings = [];
     public uint Read8(uint address)
@@ -90,8 +91,8 @@ internal abstract class MappedCpuBus(CartridgeMemoryBank[] banks) : ICpu68000Bus
     }
     public long GetStableCodeContentVersion(uint address, ReadOnlyMemory<byte> memory, uint logicalBase)
         => CartridgeRomCode.ContentVersion(memory);
-    public virtual long DirectMemoryVersion => CartridgeMemoryBank.MappingVersion;
-    public long CodeMemoryVersion => CartridgeMemoryBank.MappingVersion;
+    public virtual long DirectMemoryVersion => _mapping.Value;
+    public long CodeMemoryVersion => _mapping.Value;
     public virtual void GetDirectMemory(int page, out ReadOnlyMemory<byte> read, out Memory<byte> write)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(page);

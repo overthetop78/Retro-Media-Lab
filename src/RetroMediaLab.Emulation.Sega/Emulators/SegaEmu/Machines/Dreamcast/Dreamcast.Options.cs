@@ -6,23 +6,26 @@ using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal static class DreamcastOptions
+internal sealed class DreamcastOptions
 {
-    private static readonly List<Action> ResetOptions = [];
-    private static string _gameId = string.Empty;
-    private static bool _perGame;
+    private readonly DreamcastEmulator _owner;
+    private readonly List<Action> ResetOptions = [];
+    private string _gameId = string.Empty;
+    private bool _perGame;
 
     internal sealed class Option<T>
     {
+        private readonly DreamcastOptions _options;
         private T _configured;
         private bool _overridden;
         private readonly Action<T>? _apply;
 
-        internal Option(T initial, Action<T>? apply = null)
+        internal Option(DreamcastOptions options, T initial, Action<T>? apply = null)
         {
+            _options = options;
             _value = _configured = initial;
             _apply = apply;
-            ResetOptions.Add(Reset);
+            options.ResetOptions.Add(Reset);
         }
 
         private T _value;
@@ -31,7 +34,7 @@ internal static class DreamcastOptions
             get => _value;
             set => Set(value);
         }
-        internal bool IsReadOnly => _overridden && !_perGame;
+        internal bool IsReadOnly => _overridden && !_options._perGame;
 
         internal void Configure(T value)
         {
@@ -58,9 +61,9 @@ internal static class DreamcastOptions
         }
     }
 
-    internal static void ApplyGraphicsOptions()
+    internal void ApplyGraphicsOptions()
     {
-        if (DreamcastBoard.Instance.Holly is not { } holly)
+        if (_owner.Holly is not { } holly)
             return;
         holly.GraphicsThreadedRendering = ThreadedRendering.Value;
         holly.GraphicsVblankPacing = VblankPacing.Value;
@@ -73,45 +76,45 @@ internal static class DreamcastOptions
         holly.GraphicsTranslucentPolygonDepthMask = TranslucentPolygonDepthMask.Value;
     }
 
-    internal static readonly Option<bool> DynarecEnabled = new(true, value => DreamcastBoard.Instance.Sh4.SetDynarecEnabled(value));
-    internal static readonly Option<int> Sh4Clock = new(DreamcastHardwareDescription.CpuClockMegahertz, value => DreamcastBoard.Instance.Sh4.SetClock(value));
-    internal static readonly Option<int> Cable = new(DreamcastConfigurationConstants.CompositeCable, value => DreamcastBoard.Instance.Sh4.SetCable(value));
-    internal static readonly Option<int> Region = new(DreamcastConfigurationConstants.UsaRegion);
-    internal static readonly Option<int> Broadcast = new(DreamcastConfigurationConstants.NtscBroadcast);
-    internal static readonly Option<int> Language = new(DreamcastConfigurationConstants.EnglishLanguage);
-    internal static readonly Option<bool> AutoLoadState = new(false);
-    internal static readonly Option<bool> AutoSaveState = new(false);
-    internal static readonly Option<int> SavestateSlot = new(0);
-    internal static readonly Option<bool> ForceFreePlay = new(true);
-    internal static readonly Option<bool> RenderToTextureBuffer = new(false, _ => ApplyGraphicsOptions());
-    internal static readonly Option<bool> TranslucentPolygonDepthMask = new(false, _ => ApplyGraphicsOptions());
-    internal static readonly Option<float> ExtraDepthScale = new(1f, _ => ApplyGraphicsOptions());
-    internal static readonly Option<int> ScreenStretching = new(100, _ => ApplyGraphicsOptions());
-    internal static readonly Option<bool> WidescreenGameHacks = new(false);
-    internal static readonly Option<bool> ThreadedRendering = new(true, _ => ApplyGraphicsOptions());
-    internal static readonly Option<bool> VblankPacing = new(false, _ => ApplyGraphicsOptions());
-    internal static readonly Option<int> PerPixelLayers = new(32, _ => ApplyGraphicsOptions());
-    internal static readonly Option<bool> NativeDepthInterpolation = new(false, _ => ApplyGraphicsOptions());
-    internal static readonly Option<bool> EmulateFramebuffer = new(false, _ => ApplyGraphicsOptions());
-    internal static readonly Option<bool> GDB = new(false);
-    internal static readonly Option<bool> GDBWaitForConnection = new(false);
-    internal static readonly Option<bool> UseReios = new(false);
-    internal static readonly Option<bool> RamMod32MB = new(false);
-    internal static readonly Option<bool> EmulateBba = new(false, DreamcastNetwork.SetBroadbandAdapterEnabled);
-    internal static readonly Option<bool> GGPOEnable = new(false, DreamcastBoard.Instance.Sh4.SetRollbackEnabled);
-    internal static readonly Option<int> MultiboardSlaves = new(1, MapleMachine.SetMultiboardSlaves);
-    internal static readonly Option<bool> UseDCNet = new(true, DreamcastNetwork.SetDcNetEnabled);
-    internal static readonly Option<string> DCNetServer = new(string.Empty);
-    internal static readonly Option<string> IspUsername = new(string.Empty);
-    internal static readonly Option<bool> UsePhysicalVmuMemory = new(false);
-    internal static readonly Option<bool> EnableAchievements = new(false);
-    internal static readonly Option<bool> AchievementsHardcoreMode = new(false);
+    internal readonly Option<bool> DynarecEnabled;
+    internal readonly Option<int> Sh4Clock;
+    internal readonly Option<int> Cable;
+    internal readonly Option<int> Region;
+    internal readonly Option<int> Broadcast;
+    internal readonly Option<int> Language;
+    internal readonly Option<bool> AutoLoadState;
+    internal readonly Option<bool> AutoSaveState;
+    internal readonly Option<int> SavestateSlot;
+    internal readonly Option<bool> ForceFreePlay;
+    internal readonly Option<bool> RenderToTextureBuffer;
+    internal readonly Option<bool> TranslucentPolygonDepthMask;
+    internal readonly Option<float> ExtraDepthScale;
+    internal readonly Option<int> ScreenStretching;
+    internal readonly Option<bool> WidescreenGameHacks;
+    internal readonly Option<bool> ThreadedRendering;
+    internal readonly Option<bool> VblankPacing;
+    internal readonly Option<int> PerPixelLayers;
+    internal readonly Option<bool> NativeDepthInterpolation;
+    internal readonly Option<bool> EmulateFramebuffer;
+    internal readonly Option<bool> GDB;
+    internal readonly Option<bool> GDBWaitForConnection;
+    internal readonly Option<bool> UseReios;
+    internal readonly Option<bool> RamMod32MB;
+    internal readonly Option<bool> EmulateBba;
+    internal readonly Option<bool> GGPOEnable;
+    internal readonly Option<int> MultiboardSlaves;
+    internal readonly Option<bool> UseDCNet;
+    internal readonly Option<string> DCNetServer;
+    internal readonly Option<string> IspUsername;
+    internal readonly Option<bool> UsePhysicalVmuMemory;
+    internal readonly Option<bool> EnableAchievements;
+    internal readonly Option<bool> AchievementsHardcoreMode;
 
-    internal static Action<string>? LoadProfile { get; set; }
+    internal Action<string>? LoadProfile { get; set; }
 
-    internal static void SetGameId(string gameId) => _gameId = gameId;
+    internal void SetGameId(string gameId) => _gameId = gameId;
 
-    internal static void Reset()
+    internal void Reset()
     {
         _perGame = false;
         _gameId = string.Empty;
@@ -119,9 +122,48 @@ internal static class DreamcastOptions
             reset();
     }
 
-    internal static void Load(bool perGame)
+    internal void Load(bool perGame)
     {
         _perGame = perGame && _gameId.Length != 0;
         LoadProfile?.Invoke(_perGame ? _gameId : string.Empty);
+    }
+
+    internal DreamcastOptions(DreamcastEmulator owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        _owner = owner;
+        DynarecEnabled = new(this, true, value => _owner.Sh4.SetDynarecEnabled(value));
+        Sh4Clock = new(this, DreamcastHardwareDescription.CpuClockMegahertz, value => _owner.Sh4.SetClock(value));
+        Cable = new(this, DreamcastConfigurationConstants.CompositeCable, value => _owner.Sh4.SetCable(value));
+        Region = new(this, DreamcastConfigurationConstants.UsaRegion);
+        Broadcast = new(this, DreamcastConfigurationConstants.NtscBroadcast);
+        Language = new(this, DreamcastConfigurationConstants.EnglishLanguage);
+        AutoLoadState = new(this, false);
+        AutoSaveState = new(this, false);
+        SavestateSlot = new(this, 0);
+        ForceFreePlay = new(this, true);
+        RenderToTextureBuffer = new(this, false, _ => ApplyGraphicsOptions());
+        TranslucentPolygonDepthMask = new(this, false, _ => ApplyGraphicsOptions());
+        ExtraDepthScale = new(this, 1f, _ => ApplyGraphicsOptions());
+        ScreenStretching = new(this, 100, _ => ApplyGraphicsOptions());
+        WidescreenGameHacks = new(this, false);
+        ThreadedRendering = new(this, true, _ => ApplyGraphicsOptions());
+        VblankPacing = new(this, false, _ => ApplyGraphicsOptions());
+        PerPixelLayers = new(this, 32, _ => ApplyGraphicsOptions());
+        NativeDepthInterpolation = new(this, false, _ => ApplyGraphicsOptions());
+        EmulateFramebuffer = new(this, false, _ => ApplyGraphicsOptions());
+        GDB = new(this, false);
+        GDBWaitForConnection = new(this, false);
+        UseReios = new(this, false);
+        RamMod32MB = new(this, false);
+        EmulateBba = new(this, false, value => _owner.Network.SetBroadbandAdapterEnabled(value));
+        GGPOEnable = new(this, false, _owner.Sh4.SetRollbackEnabled);
+        MultiboardSlaves = new(this, 1, value => _owner.Maple.SetMultiboardSlaves(value));
+        UseDCNet = new(this, true, value => _owner.Network.SetDcNetEnabled(value));
+        DCNetServer = new(this, string.Empty);
+        IspUsername = new(this, string.Empty);
+        UsePhysicalVmuMemory = new(this, false);
+        EnableAchievements = new(this, false);
+        AchievementsHardcoreMode = new(this, false);
     }
 }

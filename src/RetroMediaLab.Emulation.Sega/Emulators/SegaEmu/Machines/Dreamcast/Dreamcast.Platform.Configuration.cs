@@ -15,7 +15,7 @@ internal sealed partial class DreamcastEmulator
             case Sh4PlatformSystem.Dreamcast:
                 (platform.RamSize, platform.VramSize, platform.AramSize, platform.BiosSize, platform.FlashSize) =
                     DreamcastHardwareDescription.Memory;
-                if (DreamcastOptions.RamMod32MB.Value)
+                if (Options.RamMod32MB.Value)
                     platform.RamSize = DreamcastHardwareDescription.ExpandedRamBytes;
                 break;
             case Sh4PlatformSystem.Naomi:

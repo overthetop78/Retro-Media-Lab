@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    internal static void WriteMem(uint address, uint data, uint size)
+    internal void WriteMem(uint address, uint data, uint size)
     {
         switch (address)
         {

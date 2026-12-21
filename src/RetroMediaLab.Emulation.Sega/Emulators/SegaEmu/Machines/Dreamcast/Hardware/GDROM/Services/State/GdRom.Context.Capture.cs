@@ -4,15 +4,15 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    internal static void SerializeAudioSamples(BinaryWriter writer)
+    internal void SerializeAudioSamples(BinaryWriter writer)
     {
         writer.Write(MemoryMarshal.AsBytes(CddaSector.AsSpan()));
         writer.Write(_cddaIndex);
     }
 
-    internal static void Serialize(BinaryWriter writer)
+    internal void Serialize(BinaryWriter writer)
     {
         writer.Write(MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref _hardware, 1)));
         writer.Write(SenseAsc);

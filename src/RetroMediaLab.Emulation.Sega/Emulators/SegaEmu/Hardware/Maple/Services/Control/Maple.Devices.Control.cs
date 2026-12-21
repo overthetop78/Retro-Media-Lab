@@ -7,31 +7,42 @@ using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.Maple
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static partial class MapleConfiguration
+internal sealed partial class MapleConfiguration
 {
 
-    private static void Create(MapleDeviceType type, uint bus, uint port, int playerNumber = -1)
+    private void Create(MapleDeviceType type, uint bus, uint port, int playerNumber = -1)
     {
-        if (MapleInterface.Devices[bus, port] is not null)
+        if (_owner.Interface.Devices[bus, port] is not null)
             return;
-        bool physicalStorage = MapleLink.GetMapleLink(bus, port)?.StorageEnabled ?? false;
-        var device = MapleDevices.Create(type, physicalStorage);
+        bool physicalStorage = _owner.Links.GetMapleLink(bus, port)?.StorageEnabled ?? false;
+        var device = MapleDevices.Create(_owner, type, physicalStorage);
         if (device is not null)
         {
-            device.Bus = MapleMachine.Bus;
-            device.Setup(bus, port, playerNumber);
-            MapleInterface.Devices[bus, port] = device;
+            device.BindMachine(_owner);
+            bool attached = false;
+            try
+            {
+                if (device is DreamcastMapleVmu vmu) _owner.Audio.Attach(vmu);
+                device.Bus = _owner.Bus;
+                device.Setup(bus, port, playerNumber);
+                _owner.Interface.Devices[bus, port] = device;
+                attached = true;
+            }
+            finally
+            {
+                if (!attached) device.Dispose();
+            }
         }
     }
 
 
-    internal static void CreateDevices()
+    internal void CreateDevices()
     {
-        MapleSettings.Input.LightGunGame = false;
-        MapleSettings.Input.KeyboardGame = false;
-        MapleSettings.Input.MouseGame = false;
-        MapleSettings.Input.FourPlayerGames = false;
-        switch (MapleSettings.Platform.System)
+        _owner.Settings.Input.LightGunGame = false;
+        _owner.Settings.Input.KeyboardGame = false;
+        _owner.Settings.Input.MouseGame = false;
+        _owner.Settings.Input.FourPlayerGames = false;
+        switch (_owner.Settings.Platform.System)
         {
             case Sh4PlatformSystem.Dreamcast:
                 CreateDreamcastDevices();
@@ -44,8 +55,8 @@ internal static partial class MapleConfiguration
                 CreateAtomiswaveDevices();
                 break;
             case Sh4PlatformSystem.SystemSp:
-                if (MapleSettings.Content.GameId == "INW PUPPY 2008 VER1.001")
-                    MapleSettings.Input.LightGunGame = true;
+                if (_owner.Settings.Content.GameId == "INW PUPPY 2008 VER1.001")
+                    _owner.Settings.Input.LightGunGame = true;
                 return;
             default:
                 Sh4Machine.Die("Unknown system");
@@ -55,14 +66,14 @@ internal static partial class MapleConfiguration
     }
 
 
-    internal static void DestroyDevices(bool full = true)
+    internal void DestroyDevices(bool full = true)
     {
         for (int bus = 0; bus < MapleBusConstants.PortCount; bus++)
         for (int port = 0; port <= 5; port++)
         {
-            if (MapleInterface.Devices[bus, port] is { } device && (full || device.DeviceType != NaomiJamma))
+            if (_owner.Interface.Devices[bus, port] is { } device && (full || device.DeviceType != NaomiJamma))
             {
-                MapleInterface.Devices[bus, port] = null;
+                _owner.Interface.Devices[bus, port] = null;
                 device.Dispose();
             }
         }

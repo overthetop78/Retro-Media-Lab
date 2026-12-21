@@ -40,7 +40,7 @@ internal sealed class JvsNamcoV226 : JvsIoBoard
 
     private ushort ReadJoystickX(int joystick)
     {
-        var state = MapleConfiguration.InputState[joystick];
+        var state = Parent.Machine.Configuration.InputState[joystick];
         sbyte axisX = (sbyte)(state.FullAxes[(int)PlainJoystickAxis.X1] >> 8);
         _axisY = (sbyte)(state.FullAxes[(int)PlainJoystickAxis.Y1] >> 8);
         LimitJoystickMagnitude(64, ref axisX, ref _axisY);
@@ -55,10 +55,10 @@ internal sealed class JvsNamcoV226 : JvsIoBoard
         2 => ReadJoystickX(1), 3 => ReadJoystickY(1),
         4 => ReadJoystickX(2), 5 => ReadJoystickY(2),
         6 => ReadJoystickX(3), 7 => ReadJoystickY(3),
-        8 => MapleConfiguration.InputState[0].HalfAxes[(int)PlainJoystickTrigger.R],
-        9 => MapleConfiguration.InputState[1].HalfAxes[(int)PlainJoystickTrigger.R],
-        10 => MapleConfiguration.InputState[2].HalfAxes[(int)PlainJoystickTrigger.R],
-        11 => MapleConfiguration.InputState[3].HalfAxes[(int)PlainJoystickTrigger.R],
+        8 => Parent.Machine.Configuration.InputState[0].HalfAxes[(int)PlainJoystickTrigger.R],
+        9 => Parent.Machine.Configuration.InputState[1].HalfAxes[(int)PlainJoystickTrigger.R],
+        10 => Parent.Machine.Configuration.InputState[2].HalfAxes[(int)PlainJoystickTrigger.R],
+        11 => Parent.Machine.Configuration.InputState[3].HalfAxes[(int)PlainJoystickTrigger.R],
         _ => 0x8000
     };
 }

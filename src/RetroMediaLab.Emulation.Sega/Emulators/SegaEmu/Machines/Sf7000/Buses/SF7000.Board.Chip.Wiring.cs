@@ -62,8 +62,8 @@ internal sealed partial class Sf7000Machine : ICpuZ80NativeMemoryBus
     private void fm_reset(uint cycles) => _sound.ResetFm(cycles);
     private void psg_write(uint cycles, uint data) => _sound.WritePsg(cycles, data);
     private void psg_config(uint cycles, uint preamp, uint pan) => _sound.ConfigurePsg(cycles, preamp, pan);
-    internal bool ConsolePausePressed { private get; set; }
-    internal bool ConsoleResetPressed { private get; set; }
+    public bool ConsolePausePressed { private get; set; }
+    public bool ConsoleResetPressed { private get; set; }
 
     private uint io_z80_read(uint address)
     {
@@ -91,8 +91,8 @@ internal sealed partial class Sf7000Machine : ICpuZ80NativeMemoryBus
 
     byte ICpuZ80Bus.ReadMemory(int address) => z80_readmem((uint)address);
     void ICpuZ80Bus.WriteMemory(int address, byte value) => z80_writemem((uint)address, value);
-    byte ICpuZ80Bus.ReadComputerPort(int port) => z80_readport((uint)port);
-    void ICpuZ80Bus.WriteComputerPort(int port, byte value) => z80_writeport((uint)port, value);
+    byte ICpuZ80Bus.ReadPort(int port) => z80_readport((uint)port);
+    void ICpuZ80Bus.WritePort(int port, byte value) => z80_writeport((uint)port, value);
     bool ICpuZ80NativeMemoryBus.TryGetNativeMemoryVersion(out long version)
     {
         bool ram = false;

@@ -1,17 +1,17 @@
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-public static partial class MapleMachine
+public sealed partial class MapleMachine
 {
 
-    public static void ClearDigests()
+    public void ClearDigests()
     {
-        Array.Clear(MapleSettings.EepromDigest);
-        Array.Clear(MapleSettings.VmuDigest);
+        Array.Clear(this.Settings.EepromDigest);
+        Array.Clear(this.Settings.VmuDigest);
     }
 
-    public static void SerializeDevices(BinaryWriter writer, Action<BinaryWriter>? captureController = null) => MapleConfiguration.SerializeDevices(writer, captureController);
+    public void SerializeDevices(BinaryWriter writer, Action<BinaryWriter>? captureController = null) => this.Configuration.SerializeDevices(writer, captureController);
 
-    public static void DeserializeDevices(BinaryReader reader, int version, bool rollback, Action<BinaryReader, int>? restoreController = null) =>
-        MapleConfiguration.DeserializeDevices(reader, version, rollback, restoreController);
+    public void DeserializeDevices(BinaryReader reader, int version, bool rollback, Action<BinaryReader, int>? restoreController = null) =>
+        this.Configuration.DeserializeDevices(reader, version, rollback, restoreController);
 
 }

@@ -8,20 +8,22 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-public static partial class MapleMachine
+public sealed partial class MapleMachine
 {
-    public static IMapleBus Bus { get; } = new ProtocolBus();
+    public IMapleBus Bus { get; }
 
 
     private sealed class ProtocolBus : IMapleBus
     {
+        private readonly MapleMachine _owner;
+        internal ProtocolBus(MapleMachine owner) => _owner = owner;
         public uint GetAttachedDevices(uint bus)
         {
-            Sh4Machine.Verify(MapleInterface.Devices[bus, 5] is not null, "MapleDevices[bus][5] != nullptr");
+            Sh4Machine.Verify(_owner.Interface.Devices[bus, 5] is not null, "MapleDevices[bus][5] != nullptr");
             uint attached = 0;
             for (int port = 0; port < 5; port++)
             {
-                MapleDevice? device = MapleInterface.Devices[bus, port];
+                MapleDevice? device = _owner.Interface.Devices[bus, port];
                 if (device is not null && device.LinkStatus())
                     attached |= 1u << port;
             }
@@ -32,37 +34,37 @@ public static partial class MapleMachine
         public IHollyMapleDevice? ResolveDevice(uint bus, uint recipient, out uint port)
         {
             port = 5;
-            MapleDevice? device = MapleInterface.Devices[bus, 5];
+            MapleDevice? device = _owner.Interface.Devices[bus, 5];
             if (device is not null && MapleConfiguration.GetPortCount(device.DeviceType) != 0)
             {
                 port = MapleInterface.GetPort(recipient);
                 if (port != 5)
-                    device = MapleInterface.Devices[bus, port];
+                    device = _owner.Interface.Devices[bus, port];
             }
 
             return device;
         }
 
-        public IHollyMapleDevice? GetMainDevice(uint bus) => MapleInterface.Devices[bus, 5];
+        public IHollyMapleDevice? GetMainDevice(uint bus) => _owner.Interface.Devices[bus, 5];
 
         public void PrepareTransfer()
         {
-            MapleMachine.RefreshInput?.Invoke(MapleConfiguration.InputState);
-            if (MapleSettings.Platform.IsNaomi)
+            _owner.RefreshInput?.Invoke(_owner.Configuration.InputState);
+            if (_owner.Settings.Platform.IsNaomi)
             {
-                for (int i = 0; i < MapleConfiguration.InputState.Length; i++)
+                for (int i = 0; i < _owner.Configuration.InputState.Length; i++)
                 {
-                    uint keys = MapleConfiguration.InputState[i].Keys;
+                    uint keys = _owner.Configuration.InputState[i].Keys;
                     if ((keys & (uint)DreamcastKey.ButtonInsertCard) == 0 && (LastKeys[i] & (uint)DreamcastKey.ButtonInsertCard) != 0)
-                        MapleArcadeDevices.Require().InsertCard(i);
+                        _owner.Arcade.Require().InsertCard(i);
                     LastKeys[i] = keys;
                 }
             }
 
         }
 
-        public void Reset(bool hard) => MapleInterface.Reset(hard);
-        public void Terminate() => MapleInterface.Term();
+        public void Reset(bool hard) => _owner.Interface.Reset(hard);
+        public void Terminate() => _owner.Interface.Term();
     }
 
 }

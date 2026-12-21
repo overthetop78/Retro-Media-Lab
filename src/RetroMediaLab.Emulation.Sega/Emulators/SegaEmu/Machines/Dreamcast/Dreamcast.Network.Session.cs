@@ -4,24 +4,26 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal static class DreamcastNetworkSession
+internal sealed class DreamcastNetworkSession
 {
-    private static INetworkSession? _service;
-    private static Func<INetworkSession>? _createDcNet;
-    private static Func<INetworkSession>? _createPicoTcp;
-    private static bool _usingDcNet;
+    private readonly DreamcastSettings _settings;
+    internal DreamcastNetworkSession(DreamcastSettings settings) => _settings = settings;
+    private INetworkSession? _service;
+    private Func<INetworkSession>? _createDcNet;
+    private Func<INetworkSession>? _createPicoTcp;
+    private bool _usingDcNet;
 
-    internal static string GameId => DreamcastSettings.Content.GameId;
-    internal static bool UseDcNet { get; set; } = true;
+    internal string GameId => _settings.Content.GameId;
+    internal bool UseDcNet { get; set; } = true;
 
-    internal static void Configure(Func<INetworkSession>? createDcNet, Func<INetworkSession>? createPicoTcp)
+    internal void Configure(Func<INetworkSession>? createDcNet, Func<INetworkSession>? createPicoTcp)
     {
         ReleaseService();
         _createDcNet = createDcNet;
         _createPicoTcp = createPicoTcp;
     }
 
-    internal static bool Start()
+    internal bool Start()
     {
         bool useDcNet = UseDcNet;
         if (_service is null || _usingDcNet != useDcNet)
@@ -35,33 +37,33 @@ internal static class DreamcastNetworkSession
         return _service.Start();
     }
 
-    internal static void Stop() => _service?.Stop();
+    internal void Stop() => _service?.Stop();
 
-    internal static void WriteModem(byte value)
+    internal void WriteModem(byte value)
     {
         Sh4Machine.Verify(_service is not null);
         _service!.WriteModem(value);
     }
 
-    internal static int ReadModem()
+    internal int ReadModem()
     {
         Sh4Machine.Verify(_service is not null);
         return _service!.ReadModem();
     }
 
-    internal static int ModemAvailable()
+    internal int ModemAvailable()
     {
         Sh4Machine.Verify(_service is not null);
         return _service!.ModemAvailable();
     }
 
-    internal static void ReceiveEthernetFrame(ReadOnlySpan<byte> frame)
+    internal void ReceiveEthernetFrame(ReadOnlySpan<byte> frame)
     {
         Start();
         _service!.ReceiveEthernetFrame(frame);
     }
 
-    private static void ReleaseService()
+    private void ReleaseService()
     {
         INetworkSession? service = _service;
         _service = null;

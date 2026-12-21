@@ -6,7 +6,7 @@ using System.Buffers.Binary;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static class DreamcastMapleLightGun
+internal sealed class DreamcastMapleLightGun(MapleMachine machine)
 {
     private const int StatusSize = 112;
     private const int ConditionSize = 12;
@@ -17,7 +17,7 @@ internal static class DreamcastMapleLightGun
     private const uint Reload = 1u << 16;
     private const uint UnusedButtons = 0xff01;
 
-    internal static byte Reply(int player, byte command, Span<byte> response, out int length)
+    internal byte Reply(int player, byte command, Span<byte> response, out int length)
     {
         switch (command)
         {
@@ -36,7 +36,7 @@ internal static class DreamcastMapleLightGun
                 return command == MDC_DeviceRequest ? MDRS_DeviceStatus : MDRS_DeviceStatusAll;
 
             case MDCF_GetCondition:
-                uint keys = MapleMachine.ReadControllerInput(player).Keys;
+                uint keys = machine.ReadControllerInput(player).Keys;
                 if ((keys & VerticalDirections) == 0)
                     keys |= VerticalDirections;
                 if ((keys & HorizontalDirections) == 0)
@@ -57,13 +57,13 @@ internal static class DreamcastMapleLightGun
         }
     }
 
-    internal static bool SamplePosition(int player)
+    internal bool SamplePosition(int player)
     {
-        var (x, y, _) = MapleMachine.ReadAbsolutePointer(player);
-        if ((MapleMachine.ReadControllerInput(player).Keys & Reload) == 0)
+        var (x, y, _) = machine.ReadAbsolutePointer(player);
+        if ((machine.ReadControllerInput(player).Keys & Reload) == 0)
             (x, y) = (-1, -1);
 
-        DreamcastBoard.Instance.Holly.GraphicsSampleLightGunPosition(x, y);
+        machine.Owner.Holly.GraphicsSampleLightGunPosition(x, y);
         return true;
     }
 }

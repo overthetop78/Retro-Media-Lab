@@ -5,32 +5,42 @@ using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal static class DreamcastAudioOutput
+internal sealed class DreamcastAudioOutput
 {
     public delegate void SubmitSamples(ReadOnlySpan<short> stereoSamples);
 
-    private const int FramesPerBlock = 512;
-    private static readonly short[] Buffer = new short[FramesPerBlock * 2];
-    private static int _writePosition;
-    private static SubmitSamples? _submit;
+    private readonly AicaMachine _aica;
+    private readonly DreamcastSettings _settings;
+    private readonly MapleVmuAudio _vmuAudio;
+    internal DreamcastAudioOutput(AicaMachine aica, DreamcastSettings settings, MapleVmuAudio vmuAudio)
+    {
+        _aica = aica;
+        _settings = settings;
+        _vmuAudio = vmuAudio;
+    }
 
-    public static void Bind(SubmitSamples? submit)
+    private const int FramesPerBlock = 512;
+    private readonly short[] Buffer = new short[FramesPerBlock * 2];
+    private int _writePosition;
+    private SubmitSamples? _submit;
+
+    public void Bind(SubmitSamples? submit)
     {
         _submit = submit;
-        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.SampleOutput = submit is null ? null : ReceiveAicaSample;
+        _aica.SampleOutput = submit is null ? null : ReceiveAicaSample;
         Reset();
     }
 
-    public static void Reset() => _writePosition = 0;
+    public void Reset() => _writePosition = 0;
 
-    public static void WritePendingSamples(BinaryWriter writer)
+    public void WritePendingSamples(BinaryWriter writer)
     {
         writer.Write((ushort)_writePosition);
         foreach (short sample in Buffer.AsSpan(0, _writePosition))
             writer.Write(sample);
     }
 
-    public static void ReadPendingSamples(BinaryReader reader)
+    public void ReadPendingSamples(BinaryReader reader)
     {
         int count = reader.ReadUInt16();
         if (count >= Buffer.Length || (count & 1) != 0)
@@ -43,28 +53,28 @@ internal static class DreamcastAudioOutput
         _writePosition = count;
     }
 
-    internal static float VolumeScale { get; private set; } = 1f;
-    internal static void SetVolume(int value)
+    internal float VolumeScale { get; private set; } = 1f;
+    internal void SetVolume(int value)
     {
         VolumeScale = Math.Min(MathF.Exp(4.605f * value / 100f) / 100f, 1f);
         if (value < 10) VolumeScale *= value / 10f;
     }
 
-    private static void ReceiveAicaSample(short left, short right)
+    private void ReceiveAicaSample(short left, short right)
     {
 #if LIBRETRO
-        if (DreamcastSettings.Aica.MuteAudio)
+        if (_settings.Aica.MuteAudio)
 #else
-        if (DreamcastSettings.Input.FastForwardMode || DreamcastSettings.Aica.MuteAudio)
+        if (_settings.Input.FastForwardMode || _settings.Aica.MuteAudio)
 #endif
             return;
 
-        int beep = DreamcastMapleVmu.ReadToneSample();
+        int beep = _vmuAudio.ReadToneSample();
         WriteSample((short)Math.Clamp(right + beep, short.MinValue, short.MaxValue),
             (short)Math.Clamp(left + beep, short.MinValue, short.MaxValue));
     }
 
-    internal static void WriteSample(short right, short left)
+    internal void WriteSample(short right, short left)
     {
         float gain = VolumeScale;
         Buffer[_writePosition++] = (short)(left * gain);

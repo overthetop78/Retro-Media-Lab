@@ -2,26 +2,26 @@ using System.IO;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
 
-internal static unsafe partial class DreamcastNvMemory
+internal sealed unsafe partial class DreamcastNvMemory
 {
-    public static partial void Init();
-    public static partial void Term();
-    public static partial void Reset();
+    public partial void Init();
+    public partial void Term();
+    public partial void Reset();
 
-    internal static partial void Serialize(BinaryWriter writer);
-    internal static partial void Deserialize(BinaryReader reader);
+    internal partial void Serialize(BinaryWriter writer);
+    internal partial void Deserialize(BinaryReader reader);
 
-    public static partial uint ReadFlash(uint address, uint size);
-    public static partial void WriteFlash(uint address, uint data, uint size);
-    internal static partial Span<byte> GetFlashData();
+    public partial uint ReadFlash(uint address, uint size);
+    public partial void WriteFlash(uint address, uint data, uint size);
+    internal partial Span<byte> GetFlashData();
 
-    public static partial uint ReadBios(uint address, uint size);
-    public static partial void WriteAwBios(uint address, uint data, uint size);
-    internal static partial Span<byte> GetBiosData();
+    public partial uint ReadBios(uint address, uint size);
+    public partial void WriteAwBios(uint address, uint data, uint size);
+    internal partial Span<byte> GetBiosData();
 
-    internal static partial bool LoadFiles();
-    internal static partial void SaveFiles();
-    internal static partial bool LoadHle();
+    internal partial bool LoadFiles();
+    internal partial void SaveFiles();
+    internal partial bool LoadHle();
 
     internal delegate void FirmwareReset(Span<byte> rom);
 

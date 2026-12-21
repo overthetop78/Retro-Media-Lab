@@ -391,7 +391,7 @@ internal sealed partial class MdCartridge
     private void ResetCheatAdapters(bool hard)
     {
         if (config.CheatAdapters.Length == 0) return;
-        _cartridgeBank ??= new();
+        _cartridgeBank ??= new(cart.Mapping);
         CopyBank(_cartridgeBank, memory_map[0]);
         for (int i = config.CheatAdapters.Length - 1; i >= 0; i--)
             if (config.CheatAdapters[i] == 1) _gameGenie.Switch(false);

@@ -4,6 +4,13 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
 public abstract unsafe partial class MapleDevice : IDisposable, IHollyMapleDevice
 {
+    protected internal MapleMachine Machine { get; private set; } = null!;
+    internal void BindMachine(MapleMachine machine)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        if (Machine is not null) throw new InvalidOperationException();
+        Machine = machine;
+    }
     public byte MaplePort;
 
     public byte BusPort;

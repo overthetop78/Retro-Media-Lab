@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
     private const int SpiPacketByteCount = 12;
     private const int SpiPacketWordCount = SpiPacketByteCount / sizeof(ushort);

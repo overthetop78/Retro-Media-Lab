@@ -129,14 +129,14 @@ internal sealed partial class MdCartridge : IDisposable
         }
         return 0;
     }
-    private static void CopyMemory(ArrayPointer<byte> destination, ArrayPointer<byte> source, int length)
+    private void CopyMemory(ArrayPointer<byte> destination, ArrayPointer<byte> source, int length)
     {
-        if (length > 0) CartridgeRomCode.NotifyContentChanged(destination.Memory);
+        if (length > 0) CartridgeRomCode.NotifyContentChanged(destination.Memory, cart.Mapping);
         source.Bytes(length).CopyTo(destination.Bytes(length));
     }
-    private static void FillMemory(ArrayPointer<byte> memory, int value, int length)
+    private void FillMemory(ArrayPointer<byte> memory, int value, int length)
     {
-        if (length > 0) CartridgeRomCode.NotifyContentChanged(memory.Memory);
+        if (length > 0) CartridgeRomCode.NotifyContentChanged(memory.Memory, cart.Mapping);
         memory.Bytes(length).Fill(unchecked((byte)value));
     }
     private void m68k_pulse_reset() => _bus.ResetMainCpu();

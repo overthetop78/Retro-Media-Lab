@@ -96,7 +96,7 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     {
         _host = host; memory_map = addressSpace.Main; zbank_memory_map = addressSpace.Z80;
         sub_memory_map = new CartridgeMemoryBank[256];
-        for (int i = 0; i < sub_memory_map.Length; i++) sub_memory_map[i] = new();
+        for (int i = 0; i < sub_memory_map.Length; i++) sub_memory_map[i] = new(addressSpace.Mapping);
         _mce = new(this, mceRevision);
         word_ram = new(_wordPages);
         InitializeNativeMemoryDelegates();

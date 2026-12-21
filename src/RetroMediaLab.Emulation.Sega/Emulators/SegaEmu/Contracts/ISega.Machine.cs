@@ -7,6 +7,8 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 internal interface ISegaMachine : IDisposable
 {
     bool Has32X { get; }
+    bool ConsolePausePressed { set; }
+    bool ConsoleResetPressed { set; }
     Action? PollInput { get; set; }
     SegaInput Input { get; }
     Vdp Video { get; }

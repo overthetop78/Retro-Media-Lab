@@ -35,7 +35,7 @@ internal abstract unsafe partial class JvsIoBoard
                 keycode |= NAOMI_BTN0_KEY;
             if (LightGunAsAnalog && (keycode & NAOMI_BTN0_KEY) != 0)
             {
-                var input = MapleConfiguration.InputState[player].AbsolutePosition;
+                var input = Parent.Machine.Configuration.InputState[player].AbsolutePosition;
                 if (input.X < 0 || input.X > 639 || input.Y < 0 || input.Y > 479 || (keycode & NAOMI_RELOAD_KEY) != 0)
                     keycode |= NAOMI_BTN1_KEY;
             }
@@ -74,7 +74,7 @@ internal abstract unsafe partial class JvsIoBoard
         uint changes = newOutput ^ _digitalOutput;
         for (int i = 0; i < 32; i++)
             if ((changes & (1u << i)) != 0)
-                MapleNetworkOutput.Output("lamp" + i, (int)((newOutput >> i) & 1));
+                Parent.Machine.NetworkOutput.Output("lamp" + i, (int)((newOutput >> i) & 1));
         _digitalOutput = newOutput;
     }
 

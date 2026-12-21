@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    private static void ProcessAtaCommand()
+    private void ProcessAtaCommand()
     {
         _error.Abrt = 0;
         _status.Check = SenseKey is 0 or 0xb or 6 ? 0u : 1u;

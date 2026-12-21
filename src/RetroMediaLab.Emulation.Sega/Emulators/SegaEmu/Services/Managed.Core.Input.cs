@@ -97,7 +97,7 @@ internal sealed partial class ManagedCore
         if (_configuration.Model == ModelConstants.Dreamcast)
         {
             ConfigureDreamcastPorts();
-            RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleMachine.ReconnectPort(port);
+            _dreamcast!.Maple.ReconnectPort(port);
             return;
         }
         var input = _system!.Input;

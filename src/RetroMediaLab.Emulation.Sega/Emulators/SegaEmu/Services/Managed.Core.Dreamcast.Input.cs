@@ -24,9 +24,9 @@ internal sealed partial class ManagedCore
         }
         PeripheralScreensChanged?.Invoke(this, EventArgs.Empty);
     }
-    private readonly (float Power, long End)[] _dreamcastVibration = new (float, long)[MapleMachine.PortCount];
+    private readonly (float Power, long End)[] _dreamcastVibration = new (float, long)[MapleBusConstants.PortCount];
     private readonly DreamcastMapleKeyboard _dreamcastKeyboard = new();
-    private readonly DreamcastMapleMouse[] _dreamcastMice = Enumerable.Range(0, MapleMachine.PortCount)
+    private readonly DreamcastMapleMouse[] _dreamcastMice = Enumerable.Range(0, MapleBusConstants.PortCount)
         .Select(_ => new DreamcastMapleMouse()).ToArray();
 
     public IReadOnlyList<ControllerFeedbackState> ControllerFeedback
@@ -64,35 +64,36 @@ internal sealed partial class ManagedCore
 
     private void BindDreamcastInput()
     {
-        MapleMachine.BindInputRefresh(Ggpo.GetInput);
-        MapleMachine.BindHostedPeripherals((type, physicalStorage) => type == MapleDeviceType.SegaVmu
+        MapleMachine maple = _dreamcast!.Maple;
+        maple.BindInputRefresh(maple.Owner.Netplay.GetInput);
+        maple.BindHostedPeripherals((type, physicalStorage) => type == MapleDeviceType.SegaVmu
             ? physicalStorage ? new DreamcastMapleLinkVmu(PublishDreamcastPeripheralScreen) : new DreamcastMapleVmu(PublishDreamcastPeripheralScreen)
             : null);
-        MapleMachine.BindPeripherals(type => type switch
+        maple.BindPeripherals(type => type switch
         {
-            MapleDeviceType.SegaController => DreamcastMapleController.Reply,
+            MapleDeviceType.SegaController => maple.Controllers.Reply,
             MapleDeviceType.Keyboard => _dreamcastKeyboard.Reply,
             MapleDeviceType.Mouse => ReplyDreamcastMouse,
-            MapleDeviceType.LightGun => DreamcastMapleLightGun.Reply,
-            MapleDeviceType.TwinStick => DreamcastMapleController.ReplyTwinStick,
-            MapleDeviceType.AsciiStick => DreamcastMapleController.ReplyAsciiStick,
-            MapleDeviceType.MaracasController => DreamcastMapleController.ReplyMaracas,
-            MapleDeviceType.FishingController => new DreamcastMapleFishingController().Reply,
-            MapleDeviceType.PopnMusicController => DreamcastMapleController.ReplyPopnMusic,
-            MapleDeviceType.RacingController => DreamcastMapleController.ReplyRacing,
-            MapleDeviceType.DenshaDeGoController => DreamcastMapleController.ReplyDensha,
-            MapleDeviceType.SegaControllerXl => DreamcastMapleController.ReplyPanther,
+            MapleDeviceType.LightGun => maple.LightGun.Reply,
+            MapleDeviceType.TwinStick => maple.Controllers.ReplyTwinStick,
+            MapleDeviceType.AsciiStick => maple.Controllers.ReplyAsciiStick,
+            MapleDeviceType.MaracasController => maple.Controllers.ReplyMaracas,
+            MapleDeviceType.FishingController => new DreamcastMapleFishingController(maple).Reply,
+            MapleDeviceType.PopnMusicController => maple.Controllers.ReplyPopnMusic,
+            MapleDeviceType.RacingController => maple.Controllers.ReplyRacing,
+            MapleDeviceType.DenshaDeGoController => maple.Controllers.ReplyDensha,
+            MapleDeviceType.SegaControllerXl => maple.Controllers.ReplyPanther,
             _ => null
-        }, static type => type == MapleDeviceType.LightGun ? DreamcastMapleLightGun.SamplePosition : null,
-            static type => type == MapleDeviceType.DreamParaParaController ? DreamcastMapleParaPara.Reply : null,
+        }, type => type == MapleDeviceType.LightGun ? maple.LightGun.SamplePosition : null,
+            type => type == MapleDeviceType.DreamParaParaController ? maple.ParaPara.Reply : null,
             type => type switch
             {
                 MapleDeviceType.PurupuruPack => new DreamcastMapleVibrationPack(SetDreamcastVibration),
                 MapleDeviceType.Microphone => new DreamcastMapleMicrophone(null),
                 _ => null
             });
-        MapleMachine.BindArcadeSettings(static () =>
-            (DreamcastSettings.Naomi.Slave, DreamcastSettings.Naomi.DrivingSimSlave));
+        maple.BindArcadeSettings(() =>
+            (maple.Owner.Settings.Naomi.Slave, maple.Owner.Settings.Naomi.DrivingSimSlave));
     }
 
     private MapleDeviceType DreamcastPortDevice(int port)
@@ -123,8 +124,8 @@ internal sealed partial class ManagedCore
     private void ConfigureDreamcastPorts()
     {
         const int FishingVibrationSlot = 4;
-        Span<MapleDeviceType> expansions = stackalloc MapleDeviceType[MapleMachine.ExpansionSlotCount];
-        for (int port = 0; port < MapleMachine.PortCount; port++)
+        Span<MapleDeviceType> expansions = stackalloc MapleDeviceType[_dreamcast!.Maple.ExpansionSlotCount];
+        for (int port = 0; port < _dreamcast!.Maple.PortCount; port++)
         {
             MapleDeviceType device = DreamcastPortDevice(port);
             expansions.Fill(MapleDeviceType.None);
@@ -146,7 +147,7 @@ internal sealed partial class ManagedCore
                     break;
             }
 
-            MapleMachine.ConfigurePort(port, device, expansions);
+            _dreamcast!.Maple.ConfigurePort(port, device, expansions);
         }
     }
 
@@ -170,7 +171,7 @@ internal sealed partial class ManagedCore
                 keyboardKeys[keyboardCount++] = (byte)usage;
         }
         _dreamcastKeyboard.SetInput(modifiers, keyboardKeys[..keyboardCount]);
-        for (int port = 0; port < MapleMachine.PortCount; port++)
+        for (int port = 0; port < _dreamcast!.Maple.PortCount; port++)
         {
             EmulationControllerState state = port < input.Controllers.Count
                 ? input.Controllers[port] : EmulationControllerState.Empty;
@@ -191,7 +192,7 @@ internal sealed partial class ManagedCore
                 if ((buttons & DreamcastLightGunConstants.SourceReload) != 0) pressed |= DreamcastLightGunConstants.Reload;
                 SetDreamcastLightGunPosition(port, state);
             }
-            MapleMachine.SetControllerInput(port, ~pressed, state.LeftX, state.LeftY,
+            _dreamcast!.Maple.SetControllerInput(port, ~pressed, state.LeftX, state.LeftY,
                 (ushort)(Math.Max(0, (int)state.LeftTrigger) * 2),
                 (ushort)(Math.Max(0, (int)state.RightTrigger) * 2), state.RightX, state.RightY);
             if (device == MapleDeviceType.FishingController)

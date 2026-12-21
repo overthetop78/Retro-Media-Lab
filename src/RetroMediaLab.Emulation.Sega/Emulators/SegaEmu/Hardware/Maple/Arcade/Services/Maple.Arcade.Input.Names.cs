@@ -7,15 +7,15 @@ internal static partial class MapleDevices
 {
 
 
-    internal static string? GetCurrentGameButtonName(DreamcastKey key)
+    internal static string? GetCurrentGameButtonName(MapleMachine machine, DreamcastKey key)
     {
-        if (MapleArcadeDevices.Devices?.Inputs is not { } game || key == DreamcastKey.None || key > DreamcastKey.LastBitmapButton)
+        if (machine.Arcade.Devices?.Inputs is not { } game || key == DreamcastKey.None || key > DreamcastKey.LastBitmapButton)
             return null;
         int position = BitOperations.TrailingZeroCount((uint)key);
         if (position >= NaomiButtons.Length)
             return null;
-        uint arcadeKey = MapleSettings.Platform.IsNaomi ? NaomiButtons[position]
-            : (MapleSettings.Input.LightGunGame ? MapleConfigMap.AtomiswaveLightGunButtons : MapleConfigMap.AtomiswaveButtons)[position];
+        uint arcadeKey = machine.Settings.Platform.IsNaomi ? NaomiButtons[position]
+            : (machine.Settings.Input.LightGunGame ? MapleConfigMap.AtomiswaveLightGunButtons : MapleConfigMap.AtomiswaveButtons)[position];
         for (int i = 0; game.Buttons[i].Source != 0; i++)
             if (game.Buttons[i].Source == arcadeKey)
                 return game.Buttons[i].Name;
@@ -23,9 +23,9 @@ internal static partial class MapleDevices
     }
 
 
-    internal static string? GetCurrentGameAxisName(DreamcastKey axis)
+    internal static string? GetCurrentGameAxisName(MapleMachine machine, DreamcastKey axis)
     {
-        if (MapleArcadeDevices.Devices?.Inputs is not { } game || axis == DreamcastKey.None)
+        if (machine.Arcade.Devices?.Inputs is not { } game || axis == DreamcastKey.None)
             return null;
         for (int i = 0; game.Axes[i].Name is not null; i++)
         {

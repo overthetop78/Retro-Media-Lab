@@ -4,21 +4,21 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    private static void ResetDrive()
+    private void ResetDrive()
     {
         SetDisc();
         SetState(DriveState.WaitCmd);
     }
 
-    internal static void RegTerm()
+    internal void RegTerm()
     {
         Bus.UnregisterEvent(_schedulerId);
         _schedulerId = -1;
     }
 
-    internal static void RegReset(bool hard)
+    internal void RegReset(bool hard)
     {
         if (_schedulerId >= 0)
             Bus.RequestEvent(_schedulerId, -1);
@@ -37,7 +37,7 @@ internal static unsafe partial class GdRom
                 GdRomDiagnostics.SystemDate.CopyTo(new Span<byte>(hardware->SystemDate, 6));
             }
 
-            GdRom.Media.TermDrive();
+            Media.TermDrive();
         }
 
         _deviceControl = 0;

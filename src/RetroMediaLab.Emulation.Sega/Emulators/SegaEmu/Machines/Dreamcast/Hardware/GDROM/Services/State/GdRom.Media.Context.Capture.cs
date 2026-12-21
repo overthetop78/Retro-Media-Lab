@@ -7,11 +7,11 @@ using System.Buffers;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 public sealed unsafe partial class GdRomMedia
 {
-    public void SerializeAudioSamples(BinaryWriter writer) => GdRom.SerializeAudioSamples(writer);
+    public void SerializeAudioSamples(BinaryWriter writer) => _drive.SerializeAudioSamples(writer);
     public void Serialize(BinaryWriter writer)
     {
         writer.Write(Volatile.Read(ref _nullDriveDiscType));
         writer.Write(Subchannel);
-        GdRom.Bus.CaptureEvent(writer, _swapSchedulerId);
+        _drive.Bus.CaptureEvent(writer, _swapSchedulerId);
     }
 }

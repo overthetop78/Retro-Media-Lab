@@ -4,12 +4,12 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed partial class DreamcastEmulator
 {
-    private readonly Hks0100TouchScreen _touchScreen = new();
+    private readonly Hks0100TouchScreen _touchScreen;
 
     private void AttachSerialPeripherals()
     {
         if (Sh4.Platform.IsConsole &&
-            DreamcastSettings.Content.GameId == DreamcastGamePatches.TouchScreenProductId)
+            Settings.Content.GameId == DreamcastGamePatches.TouchScreenProductId)
         {
             _touchScreen.Reset();
             Sh4.AttachSerialFifoPeripheral(_touchScreen);

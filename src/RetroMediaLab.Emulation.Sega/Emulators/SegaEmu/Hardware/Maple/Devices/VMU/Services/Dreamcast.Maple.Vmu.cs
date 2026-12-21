@@ -35,6 +35,7 @@ internal partial class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScr
         writer.Write(FlashData);
         writer.Write(LcdData);
         writer.Write(_lcdDataDecoded);
+        Machine.Audio.Serialize(this, writer);
     }
 
     protected override void ReadState(BinaryReader reader, int version)
@@ -42,6 +43,7 @@ internal partial class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScr
         reader.BaseStream.ReadExactly(FlashData);
         reader.BaseStream.ReadExactly(LcdData);
         reader.BaseStream.ReadExactly(_lcdDataDecoded);
+        Machine.Audio.Deserialize(this, reader, version);
         PublishScreen();
         foreach (byte value in LcdData)
         {
@@ -111,9 +113,9 @@ internal partial class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScr
     {
         Array.Clear(FlashData);
         Array.Clear(LcdData);
-        (File, string? previousPath) = DreamcastHostStorage.OpenVmu(LogicalPort, FlashData);
+        (File, string? previousPath) = Machine.Owner.HostStorage.OpenVmu(LogicalPort, FlashData);
         if (previousPath is not null && FullSave())
-            DreamcastHostStorage.RemoveVmuFile(previousPath);
+            Machine.Owner.HostStorage.RemoveVmuFile(previousPath);
 
         byte sum = 0;
         foreach (byte value in FlashData)
@@ -143,7 +145,8 @@ internal partial class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScr
             }
             finally
             {
-                base.Dispose();
+                try { Machine.Audio.Detach(this); }
+                finally { base.Dispose(); }
             }
         }
     }

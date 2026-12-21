@@ -129,7 +129,7 @@ internal sealed partial class ThirtyTwoXMachine : ISegaMachine, ICpuZ80Bus, IVdp
         _gpu32XComposer = gpu32XComposer;
         _useDynamicCpuBlocks = useDynamicCpuBlocks;
         _useNative68000Blocks = useNative68000Blocks;
-        cart = new(SystemHardware.IsSixteenBit(hardware) ? CartridgeState.MaximumRomCapacity : 0x800000);
+        cart = new(SystemHardware.IsSixteenBit(hardware) ? CartridgeState.MaximumRomCapacity : 0x800000, _addresses.Mapping);
         if (config.system == 0) config.system = hardware;
         _openFile = openFile; _loadFirmware = loadFirmware; _cancellation = cancellation;
         z80_readmap = new(_readMap, NativeZ80MappingChanged);

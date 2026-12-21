@@ -8,29 +8,31 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static unsafe partial class MapleInterface
+internal sealed unsafe partial class MapleInterface
 {
-    internal static partial void Reset(bool hard);
+    private readonly MapleMachine _owner;
+    internal MapleInterface(MapleMachine owner) => _owner = owner;
+    internal partial void Reset(bool hard);
 
-    internal static partial void Term();
+    internal partial void Term();
 
-    internal static partial void ReconnectDevices();
+    internal partial void ReconnectDevices();
 
-    internal static partial void ReconnectDevice(int bus, int port);
+    internal partial void ReconnectDevice(int bus, int port);
 
 
-    internal static partial void VBlank();
+    internal partial void VBlank();
 
 }
 
-internal static unsafe partial class MapleInterface
+internal sealed unsafe partial class MapleInterface
 {
-    internal static readonly MapleDevice?[,] Devices = new MapleDevice?[MapleBusConstants.PortCount, 6];
+    internal readonly MapleDevice?[,] Devices = new MapleDevice?[MapleBusConstants.PortCount, 6];
 
 
 
 
-    private static ulong _reconnectTime;
+    private ulong _reconnectTime;
 
 
     internal static uint GetPort(uint address)
@@ -42,27 +44,27 @@ internal static unsafe partial class MapleInterface
     }
 
 
-    internal static partial void VBlank()
+    internal partial void VBlank()
     {
-        if (MapleSettings.Platform.IsConsole)
+        if (_owner.Settings.Platform.IsConsole)
             HandleReconnect();
     }
 
 
-    internal static partial void Reset(bool hard) => _reconnectTime = 0;
+    internal partial void Reset(bool hard) => _reconnectTime = 0;
 
 
-    internal static partial void Term() => MapleConfiguration.DestroyDevices();
+    internal partial void Term() => _owner.Configuration.DestroyDevices();
 
 
-    internal static partial void ReconnectDevices()
+    internal partial void ReconnectDevices()
     {
-        MapleConfiguration.DestroyDevices();
-        _reconnectTime = DreamcastBoard.Instance.Sh4.GetClockCycles() + Sh4Machine.MainClock / 10;
+        _owner.Configuration.DestroyDevices();
+        _reconnectTime = _owner.Owner.Sh4.GetClockCycles() + Sh4Machine.MainClock / 10;
     }
 
 
-    internal static partial void ReconnectDevice(int bus, int port)
+    internal partial void ReconnectDevice(int bus, int port)
     {
         if (port == 5)
         {
@@ -79,16 +81,16 @@ internal static unsafe partial class MapleInterface
             Devices[bus, port] = null;
             device?.Dispose();
         }
-        _reconnectTime = DreamcastBoard.Instance.Sh4.GetClockCycles() + Sh4Machine.MainClock / 10;
+        _reconnectTime = _owner.Owner.Sh4.GetClockCycles() + Sh4Machine.MainClock / 10;
     }
 
 
-    private static void HandleReconnect()
+    private void HandleReconnect()
     {
-        if (_reconnectTime != 0 && _reconnectTime <= DreamcastBoard.Instance.Sh4.GetClockCycles())
+        if (_reconnectTime != 0 && _reconnectTime <= _owner.Owner.Sh4.GetClockCycles())
         {
             _reconnectTime = 0;
-            MapleConfiguration.CreateDevices();
+            _owner.Configuration.CreateDevices();
         }
     }
 

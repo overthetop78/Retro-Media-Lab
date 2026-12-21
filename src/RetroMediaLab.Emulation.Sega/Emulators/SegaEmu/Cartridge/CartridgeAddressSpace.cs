@@ -4,12 +4,17 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Cartridge;
 
 internal delegate bool CartridgeCodeWindow(uint address, out ReadOnlyMemory<byte> memory, out uint logicalBase);
 
-internal sealed class CartridgeMemoryBank
+internal sealed class CartridgeMappingVersion
 {
-    private static long _mappingVersion;
-    internal static long MappingVersion => System.Threading.Volatile.Read(ref _mappingVersion);
-    private static void Changed() => System.Threading.Interlocked.Increment(ref _mappingVersion);
-    internal static void NotifyCodeContentChanged() => Changed();
+    private long _value;
+    internal long Value => System.Threading.Volatile.Read(ref _value);
+    internal void Changed() => System.Threading.Interlocked.Increment(ref _value);
+}
+
+internal sealed class CartridgeMemoryBank(CartridgeMappingVersion mapping)
+{
+    internal CartridgeMappingVersion Mapping { get; } = mapping;
+    private void Changed() => Mapping.Changed();
     private bool _mappedReadsUseHandlers;
     private Memory<byte> _data;
     private Func<uint, uint>? _read8, _read16;
@@ -62,7 +67,7 @@ internal sealed class CartridgeState
     internal void NotifyRomCodeContentChanged()
     {
         System.Threading.Interlocked.Increment(ref _nativeRomContentVersion);
-        CartridgeMemoryBank.NotifyCodeContentChanged();
+        Mapping.Changed();
     }
     internal bool NativeRomCodeReadOnly
     {
@@ -71,11 +76,13 @@ internal sealed class CartridgeState
         {
             if (_nativeRomCodeReadOnly == value) return;
             _nativeRomCodeReadOnly = value;
-            CartridgeMemoryBank.NotifyCodeContentChanged();
+            Mapping.Changed();
         }
     }
-    internal CartridgeState(int capacity = MaximumRomCapacity)
+    internal CartridgeMappingVersion Mapping { get; }
+    internal CartridgeState(int capacity = MaximumRomCapacity, CartridgeMappingVersion? mapping = null)
     {
+        Mapping = mapping ?? new();
         _rom = new byte[capacity]; CartridgeRomCode.Register(_rom, this);
     }
     internal void EnsureRomCapacity(int minimum)
@@ -86,7 +93,7 @@ internal sealed class CartridgeState
             NativeRomCodeReadOnly = false;
             Array.Resize(ref _rom, minimum);
             CartridgeRomCode.Register(_rom, this);
-            CartridgeMemoryBank.NotifyCodeContentChanged();
+            Mapping.Changed();
         }
     }
     internal readonly CartridgeHardware hw = new();
@@ -102,6 +109,7 @@ internal sealed class CartridgeState
 
 internal sealed class CartridgeAddressSpace
 {
+    internal CartridgeMappingVersion Mapping { get; } = new();
     private CartridgeMemoryBank[]? _main;
     public CartridgeMemoryBank[] Main => _main ??= CreateMain();
     private CartridgeZ80Bank[]? _z80;
@@ -113,10 +121,10 @@ internal sealed class CartridgeAddressSpace
         if (_z80 is not null)
             foreach (var bank in _z80) { bank.read = null; bank.write = null; }
     }
-    private static CartridgeMemoryBank[] CreateMain()
+    private CartridgeMemoryBank[] CreateMain()
     {
         CartridgeMemoryBank[] banks = new CartridgeMemoryBank[256];
-        for (int i = 0; i < banks.Length; i++) banks[i] = new();
+        for (int i = 0; i < banks.Length; i++) banks[i] = new(Mapping);
         return banks;
     }
     private static CartridgeZ80Bank[] CreateZ80()

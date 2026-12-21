@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     internal struct DriveHardwareInfo

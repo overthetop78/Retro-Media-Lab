@@ -138,7 +138,7 @@ internal sealed partial class MegaCdThirtyTwoXMachine
                 {
                     system_hw = SystemHardware.MegaCd; cd_boot = 0;
                     DetectCdHardware(rominfo.domestic);
-                    using var biosWrite = CartridgeRomCode.BeginFirmwareWrite(_cd.BootRom);
+                    using var biosWrite = CartridgeRomCode.BeginFirmwareWrite(_cd.BootRom, _addresses.Mapping);
                     cart.rom.AsSpan(0, _cd.BootRom.Length).CopyTo(_cd.BootRom.Span);
                     biosWrite.Complete();
                     system_bios = (byte)((system_bios | 0x10) & 0xf0 | region_code >> 4);
@@ -156,7 +156,7 @@ internal sealed partial class MegaCdThirtyTwoXMachine
             if (!AcceptsHardware(system_hw)) return false;
             if ((config.bios & 1) != 0 && system_hw == SystemHardware.MegaDrive)
             {
-                using var biosWrite = CartridgeRomCode.BeginFirmwareWrite(boot_rom);
+                using var biosWrite = CartridgeRomCode.BeginFirmwareWrite(boot_rom, _addresses.Mapping);
                 int bytes = _loadFirmware(FirmwareId(SystemHardware.MegaDrive, region_code), boot_rom);
                 if (bytes > 0)
                 {
@@ -184,7 +184,7 @@ internal sealed partial class MegaCdThirtyTwoXMachine
         if (hardware == SystemHardware.MegaCd)
         {
             if ((system_bios & 0x10) != 0 && (system_bios & 0x0c) == region_code >> 4) return -1;
-            using var biosWrite = CartridgeRomCode.BeginFirmwareWrite(_cd.BootRom);
+            using var biosWrite = CartridgeRomCode.BeginFirmwareWrite(_cd.BootRom, _addresses.Mapping);
             int size = _loadFirmware(FirmwareId((byte)hardware, region_code), _cd.BootRom);
             if (size > 0)
             {

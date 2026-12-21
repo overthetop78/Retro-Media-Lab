@@ -1,7 +1,9 @@
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static partial class MapleConfiguration
+internal sealed partial class MapleConfiguration
 {
+    private readonly MapleMachine _owner;
+    internal MapleConfiguration(MapleMachine owner) => _owner = owner;
     internal static int GetPortCount(MapleDeviceType type) => type switch
     {
         MapleDeviceType.SegaController or MapleDeviceType.SegaControllerXl => 2,
@@ -11,6 +13,6 @@ internal static partial class MapleConfiguration
     };
 
 
-    internal static readonly MapleInputState[] InputState = [new(), new(), new(), new()];
+    internal readonly MapleInputState[] InputState = [new(), new(), new(), new()];
 
 }

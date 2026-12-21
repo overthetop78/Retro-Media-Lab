@@ -9,26 +9,29 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal static partial class DreamcastStateFiles
+internal sealed partial class DreamcastStateFiles
 {
+    private readonly DreamcastEmulator _owner;
+    internal DreamcastStateFiles(DreamcastEmulator owner) => _owner = owner;
+
     private const int ChunkSize = 1024 * 1024;
     private static ReadOnlySpan<byte> StateMagic => "FLYSAVE1"u8;
     private static ReadOnlySpan<byte> RzipMagic => "#RZIPv\u0001#"u8;
 
-    internal static partial bool CanSave() => DreamcastSettings.Content.Path.Length != 0
-        && !DreamcastSettings.Network.Online
-        && !DreamcastSettings.Naomi.Multiboard
-        && !MapleMachine.AnyStorageEnabled();
+    internal partial bool CanSave() => _owner.Settings.Content.Path.Length != 0
+        && !_owner.Settings.Network.Online
+        && !_owner.Settings.Naomi.Multiboard
+        && !_owner.Maple.AnyStorageEnabled();
 
-    internal static void SaveAutomatic(bool stopRestart)
+    internal void SaveAutomatic(bool stopRestart)
     {
-        DreamcastEmulator machine = DreamcastEmulator.Instance;
+        DreamcastEmulator machine = _owner;
         bool resume = stopRestart && machine.Running;
         if (resume)
             machine.Stop();
         try
         {
-            Save(DreamcastOptions.SavestateSlot.Value);
+            Save(_owner.Options.SavestateSlot.Value);
         }
         finally
         {
@@ -37,15 +40,15 @@ internal static partial class DreamcastStateFiles
         }
     }
 
-    internal static byte[] Capture()
+    internal byte[] Capture()
     {
-        using var counter = new DreamcastStateWriter();
-        DreamcastStateSerializer.Serialize(counter);
+        using var counter = new DreamcastStateWriter(_owner);
+        DreamcastStateSerializer.Serialize(_owner, counter);
         byte[] state = GC.AllocateUninitializedArray<byte>(checked((int)counter.Size));
         int written;
-        using (var stateWriter = new DreamcastStateWriter(state.AsMemory(), state.Length, false))
+        using (var stateWriter = new DreamcastStateWriter(_owner, state.AsMemory(), state.Length, false))
         {
-            DreamcastStateSerializer.Serialize(stateWriter);
+            DreamcastStateSerializer.Serialize(_owner, stateWriter);
             written = checked((int)stateWriter.Size);
         }
         if (written != state.Length)
@@ -53,13 +56,13 @@ internal static partial class DreamcastStateFiles
         return state;
     }
 
-    internal static void Restore(DreamcastEmulator machine, ReadOnlyMemory<byte> data)
+    internal void Restore(ReadOnlyMemory<byte> data)
     {
-        using var state = new DreamcastStateDeserializer(data);
-        machine.LoadState(state);
+        using var state = new DreamcastStateDeserializer(_owner, data);
+        _owner.LoadState(state);
     }
 
-    internal static partial void Save(int index, ReadOnlySpan<byte> pngData)
+    internal partial void Save(int index, ReadOnlySpan<byte> pngData)
     {
         if (!CanSave())
             return;
@@ -87,9 +90,9 @@ internal static partial class DreamcastStateFiles
         }
     }
 
-    internal static partial void Load(int index)
+    internal partial void Load(int index)
     {
-        if (!CanSave() || DreamcastSettings.RaHardcoreMode)
+        if (!CanSave() || _owner.Settings.RaHardcoreMode)
             return;
         string path = GetPath(index);
         if (!File.Exists(path))
@@ -98,16 +101,16 @@ internal static partial class DreamcastStateFiles
         using var reader = new BinaryReader(File.OpenRead(path));
         if (ReadHeader(reader, out _, out uint pngSize))
             reader.BaseStream.Seek(pngSize, SeekOrigin.Current);
-        if (index == -1 && DreamcastOptions.GGPOEnable.Value)
+        if (index == -1 && _owner.Options.GGPOEnable.Value)
         {
             long payloadPosition = reader.BaseStream.Position;
-            MD5.HashData(reader.BaseStream).CopyTo(DreamcastSettings.Network.Md5.SaveState, 0);
+            MD5.HashData(reader.BaseStream).CopyTo(_owner.Settings.Network.Md5.SaveState, 0);
             reader.BaseStream.Position = payloadPosition;
         }
-        Restore(DreamcastEmulator.Instance, ReadState(reader));
+        Restore(ReadState(reader));
     }
 
-    internal static partial long GetCreationDate(int index)
+    internal partial long GetCreationDate(int index)
     {
         string path = GetPath(index);
         if (!File.Exists(path))
@@ -118,7 +121,7 @@ internal static partial class DreamcastStateFiles
             : new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeSeconds();
     }
 
-    internal static partial void GetScreenshot(int index, List<byte> pngData)
+    internal partial void GetScreenshot(int index, List<byte> pngData)
     {
         pngData.Clear();
         string path = GetPath(index);
@@ -129,12 +132,12 @@ internal static partial class DreamcastStateFiles
             pngData.AddRange(reader.ReadBytes((int)pngSize));
     }
 
-    private static string GetPath(int index)
+    private string GetPath(int index)
     {
-        string basename = Path.GetFileNameWithoutExtension(DreamcastSettings.Content.FileName);
+        string basename = Path.GetFileNameWithoutExtension(_owner.Settings.Content.FileName);
         string slot = index > 0 ? "_" + Math.Min(index, 99).ToString(CultureInfo.InvariantCulture) : string.Empty;
         string extension = index switch { -1 => ".state.net", -2 => ".state.tmp", _ => ".state" };
-        return DreamcastBoard.Instance.Sh4.GetWritableDataPath(basename + slot + extension);
+        return _owner.Sh4.GetWritableDataPath(basename + slot + extension);
     }
 
     private static bool ReadHeader(BinaryReader reader, out long creationTime, out uint pngSize)

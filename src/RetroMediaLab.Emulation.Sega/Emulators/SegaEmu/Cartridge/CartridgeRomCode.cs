@@ -13,7 +13,7 @@ internal static class CartridgeRomCode
     internal static void Register(byte[] bytes, CartridgeState owner) => Owners.Add(bytes, owner);
 
     /// <summary>Invalidates before a firmware load, then publishes only an explicitly completed write.</summary>
-    internal static FirmwareWrite BeginFirmwareWrite(Memory<byte> memory)
+    internal static FirmwareWrite BeginFirmwareWrite(Memory<byte> memory, CartridgeMappingVersion mapping)
     {
         FirmwareBacking? backing = null;
         if (MemoryMarshal.TryGetArray((ReadOnlyMemory<byte>)memory, out ArraySegment<byte> segment)
@@ -23,15 +23,20 @@ internal static class CartridgeRomCode
             backing.Ready = false;
             System.Threading.Interlocked.Increment(ref backing.Revision);
         }
-        CartridgeMemoryBank.NotifyCodeContentChanged();
-        return new FirmwareWrite(backing);
+        mapping.Changed();
+        return new FirmwareWrite(backing, mapping);
     }
 
     internal sealed class FirmwareWrite : IDisposable
     {
         private readonly FirmwareBacking? _backing;
+        private readonly CartridgeMappingVersion _mapping;
         private bool _complete, _disposed;
-        internal FirmwareWrite(FirmwareBacking? backing) => _backing = backing;
+        internal FirmwareWrite(FirmwareBacking? backing, CartridgeMappingVersion mapping)
+        {
+            _backing = backing;
+            _mapping = mapping;
+        }
         internal void Complete()
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -46,7 +51,7 @@ internal static class CartridgeRomCode
                 _backing.Ready = _complete;
                 System.Threading.Interlocked.Increment(ref _backing.Revision);
             }
-            CartridgeMemoryBank.NotifyCodeContentChanged();
+            _mapping.Changed();
         }
     }
 
@@ -71,7 +76,7 @@ internal static class CartridgeRomCode
             ? System.Threading.Volatile.Read(ref loaded.Revision) : 0;
     }
 
-    internal static void NotifyContentChanged(Memory<byte> memory)
+    internal static void NotifyContentChanged(Memory<byte> memory, CartridgeMappingVersion mapping)
     {
         if (MemoryMarshal.TryGetArray((ReadOnlyMemory<byte>)memory, out ArraySegment<byte> segment) && segment.Array is not null)
         {
@@ -83,6 +88,6 @@ internal static class CartridgeRomCode
             if (Firmware.TryGetValue(segment.Array, out var loaded))
                 System.Threading.Interlocked.Increment(ref loaded.Revision);
         }
-        CartridgeMemoryBank.NotifyCodeContentChanged();
+        mapping.Changed();
     }
 }

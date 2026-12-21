@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static partial class DreamcastMapleController
+internal sealed partial class DreamcastMapleController
 {
 
     internal static byte ReplyStatus(byte command, Span<byte> response, out int length,

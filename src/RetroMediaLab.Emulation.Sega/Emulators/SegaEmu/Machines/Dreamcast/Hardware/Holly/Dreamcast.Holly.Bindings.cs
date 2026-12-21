@@ -12,7 +12,7 @@ using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Holly;
 
-internal sealed unsafe class DreamcastHollyHost(Sh4Machine sh4, AicaMachine aica, Action requestReset) : IHollyHost
+internal sealed unsafe class DreamcastHollyHost(Sh4Machine sh4, AicaMachine aica, DreamcastNetwork network, MapleMachine maple, Action requestReset) : IHollyHost
 {
     private readonly Sh4FirmwareMemory _memory = sh4.MemoryAccess;
     public IHollyCpuDma Dma { get; } = new CpuDmaPort(sh4.DmaPort);
@@ -35,16 +35,16 @@ internal sealed unsafe class DreamcastHollyHost(Sh4Machine sh4, AicaMachine aica
     public void RequestReset() => requestReset();
     public void Verify(bool condition) => Sh4Machine.Verify(condition);
     public void Fail(string message) => Sh4Machine.Die(message);
-    public void InitializeSystemPorts() => DreamcastNetwork.Modem.Initialize();
+    public void InitializeSystemPorts() => network.Modem.Initialize();
     public void ResetSystemPorts(bool hard)
     {
-        DreamcastNetwork.ResetBroadbandAdapter(hard);
-        DreamcastNetwork.Modem.Reset();
+        network.ResetBroadbandAdapter(hard);
+        network.Modem.Reset();
     }
     public void TerminateSystemPorts()
     {
-        DreamcastNetwork.TerminateBroadbandAdapter();
-        DreamcastNetwork.Modem.Terminate();
+        network.TerminateBroadbandAdapter();
+        network.Modem.Terminate();
     }
     public void BindSoundInterrupt(Action<bool>? callback) => aica.MainInterruptChanged = callback;
     public void SynchronizeExternalInterrupts() => aica.SynchronizeMainInterrupt();
@@ -54,12 +54,12 @@ internal sealed unsafe class DreamcastHollyHost(Sh4Machine sh4, AicaMachine aica
     public void BindExternalInterrupts(Action<HollyInterruptId, bool, bool>? callback)
     {
         _externalInterrupts = callback;
-        DreamcastNetwork.PciInterruptChanged = callback is null ? null : OnPciInterrupt;
-        DreamcastNetwork.ExpansionInterruptChanged = callback is null ? null : OnExpansionInterrupt;
+        network.PciInterruptChanged = callback is null ? null : OnPciInterrupt;
+        network.ExpansionInterruptChanged = callback is null ? null : OnExpansionInterrupt;
     }
 
     public void NotifyGraphicsVblank() =>
-        RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleMachine.NotifyVBlank();
+        maple.NotifyVBlank();
 
     private void OnPciInterrupt(bool asserted) => _externalInterrupts?.Invoke(HollyInterruptId.ExpPci, asserted, false);
     private void OnExpansionInterrupt(bool asserted) => _externalInterrupts?.Invoke(HollyInterruptId.Exp8Bit, asserted, false);

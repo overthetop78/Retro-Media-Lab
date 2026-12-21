@@ -9,7 +9,7 @@ internal sealed partial class ManagedCore
     {
         int x = state.LeftX;
         int y = state.LeftY;
-        MapleMachine.SetAbsolutePointer(port,
+        _dreamcast!.Maple.SetAbsolutePointer(port,
             (x + DreamcastLightGunConstants.AxisMaximum) * (DreamcastLightGunConstants.Width - 1) / DreamcastLightGunConstants.AxisSpan,
             (y + DreamcastLightGunConstants.AxisMaximum) * (DreamcastLightGunConstants.Height - 1) / DreamcastLightGunConstants.AxisSpan);
     }

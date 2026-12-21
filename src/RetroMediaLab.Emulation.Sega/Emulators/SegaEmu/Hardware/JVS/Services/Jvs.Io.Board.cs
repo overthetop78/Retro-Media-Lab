@@ -14,7 +14,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.JVS;
 
 internal abstract unsafe partial class JvsIoBoard
 {
-    private static readonly bool[] OldCoinChute = new bool[4];
+    private readonly bool[] OldCoinChute = new bool[4];
 
     private byte _nodeId;
 
@@ -68,8 +68,8 @@ internal abstract unsafe partial class JvsIoBoard
 
 internal abstract unsafe partial class JvsIoBoard
 {
-    private static short _rotX;
+    private short _rotX;
 
-    private static short _rotY;
+    private short _rotY;
 
 }

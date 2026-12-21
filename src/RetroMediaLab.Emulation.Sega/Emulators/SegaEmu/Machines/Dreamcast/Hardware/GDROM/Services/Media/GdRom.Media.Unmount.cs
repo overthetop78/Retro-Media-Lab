@@ -13,7 +13,7 @@ public sealed unsafe partial class GdRomMedia
         if (mounted is null || !ReferenceEquals(mounted.Owner, owner))
             return;
         if (ReferenceEquals(Interlocked.CompareExchange(ref _disc, null, mounted), mounted))
-            GdRom.SetDisc();
+            _drive.SetDisc();
     }
 
     internal void TermDrive()
@@ -26,7 +26,7 @@ public sealed unsafe partial class GdRomMedia
     public void Term()
     {
         TermDrive();
-        GdRom.Bus.UnregisterEvent(_swapSchedulerId);
+        _drive.Bus.UnregisterEvent(_swapSchedulerId);
         _swapSchedulerId = -1;
     }
 }

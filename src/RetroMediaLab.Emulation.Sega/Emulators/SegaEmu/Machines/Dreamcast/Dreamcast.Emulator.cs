@@ -13,6 +13,25 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed partial class DreamcastEmulator
 {
+    internal DreamcastStateFiles StateFiles { get; }
+    internal Hardware.Arcade.DreamcastArcadeDevices ArcadeHardware { get; } = new();
+    internal DreamcastHost Host { get; }
+    internal DreamcastEvents Events { get; } = new();
+    internal DreamcastSettings Settings { get; } = new();
+    internal DreamcastOptions Options { get; }
+    internal DreamcastNvMemory NvMemory { get; }
+    internal DreamcastFirmwareStorage FirmwareStorage { get; }
+    internal DreamcastHostStorage HostStorage { get; }
+    internal DreamcastConsoleState ConsoleState { get; } = new();
+    internal DreamcastAudioOutput AudioOutput { get; }
+    internal DreamcastDiscDrive DiscDrive { get; }
+    internal Hardware.GDROM.GdRom GdRom { get; }
+    internal GdRomFirmware DriveFirmware { get; }
+    internal DreamcastGdRomHle GdRomHle { get; }
+    internal DreamcastReios Reios { get; }
+    internal DreamcastNetwork Network { get; }
+    internal Ggpo Netplay { get; } = new();
+    internal MapleMachine Maple { get; }
     internal NaomiSerialIds BoardSerialIds { get; } = new();
     internal HollyChip Holly { get; private set; } = null!;
     internal Sh4Machine Sh4 { get; } = new();
@@ -20,14 +39,28 @@ internal sealed partial class DreamcastEmulator
     private readonly DreamcastMemoryMap _memoryMap;
     private readonly DreamcastAudioClock _audioClock;
 
-    private DreamcastEmulator()
+    internal DreamcastEmulator()
     {
+        StateFiles = new DreamcastStateFiles(this);
+        Host = new DreamcastHost(this);
+        HostStorage = new DreamcastHostStorage(this);
+        Maple = new MapleMachine(this);
+        _touchScreen = new Hks0100TouchScreen(Maple);
+        Options = new DreamcastOptions(this);
+        NvMemory = new DreamcastNvMemory(Sh4.Platform, AicaChip.GetRtcNow);
+        FirmwareStorage = new DreamcastFirmwareStorage(NvMemory);
+        AudioOutput = new DreamcastAudioOutput(AicaChip, Settings, Maple.Audio);
+        GdRom = new Hardware.GDROM.GdRom(new DreamcastGdRomBus(Sh4, asserted => Holly.SetGdRomCommandInterrupt(asserted)));
+        DiscDrive = new DreamcastDiscDrive(GdRom.Media);
+        DriveFirmware = new GdRomFirmware(GdRom);
+        GdRomHle = new DreamcastGdRomHle(this);
+        Reios = new DreamcastReios(this);
+        Network = new DreamcastNetwork(this);
         _audioClock = new DreamcastAudioClock(Sh4, AicaChip);
-        _memoryMap = new DreamcastMemoryMap(Sh4, BoardSerialIds, AicaChip);
+        _memoryMap = new DreamcastMemoryMap(Sh4, BoardSerialIds, AicaChip, NvMemory, Network, Options, ArcadeHardware);
     }
 
-    private readonly GdRomMedia _gdRomMedia = new();
-    internal static readonly DreamcastEmulator Instance = new();
+
 
     internal partial void Reset(bool hard)
     {
@@ -35,7 +68,7 @@ internal sealed partial class DreamcastEmulator
         DrainVblankProducer();
         if (hard)
         {
-            DreamcastHost.EndNetworkHandshake?.Invoke();
+            Host.EndNetworkHandshake?.Invoke();
             Sh4.UnprotectWatchedMemory();
             Sh4.ResetMemoryWatch();
         }
@@ -44,7 +77,7 @@ internal sealed partial class DreamcastEmulator
         AicaChip.Reset(hard);
         if (hard)
         {
-            DreamcastMapleVmu.ResetTone();
+            Maple.Audio.ResetTone();
             GdRom.Media.ResetAudioSamples();
         }
         _audioClock.Reset(hard);
@@ -60,10 +93,10 @@ internal sealed partial class DreamcastEmulator
             return;
         }
 
-        DreamcastConsoleState.ResetDma();
+        ConsoleState.ResetDma();
         Sh4.BindMemoryMap(_memoryMap);
-        var hollyHost = new DreamcastHollyHost(Sh4, AicaChip, RequestReset);
-        Holly = new HollyChip(hollyHost, MapleMachine.Bus);
+        var hollyHost = new DreamcastHollyHost(Sh4, AicaChip, Network, Maple, RequestReset);
+        Holly = new HollyChip(hollyHost, Maple.Bus);
         bool initialized = false;
         try
         {
@@ -71,12 +104,11 @@ internal sealed partial class DreamcastEmulator
             BindHardware(hollyHost);
             Sh4.ReserveAddressSpace();
             SetPlatform(Sh4PlatformSystem.Dreamcast);
-            Hardware.GDROM.GdRom.Media = _gdRomMedia;
-            Holly.AttachG1Device(Hardware.GDROM.GdRom.BusDevice);
-            DreamcastDiscDrive.Init();
+            Holly.AttachG1Device(GdRom.BusDevice);
+            DiscDrive.Init();
             Holly.GraphicsInit();
             AicaChip.Init();
-            DreamcastMapleVmu.ResetTone();
+            Maple.Audio.ResetTone();
             GdRom.Media.ResetAudioSamples();
             AicaChip.ReadExternalAudio = GdRom.Media.ReadAudioSample;
             _audioClock.Init();
@@ -85,12 +117,12 @@ internal sealed partial class DreamcastEmulator
                 _audioClock.SampleSchedulerId, _audioClock.RtcSchedulerId,
                 Holly.G1EventId, Holly.MapleEventId, Holly.G2EventId,
                 Holly.GraphicsRenderEndEventId, Holly.GraphicsVblankEventId));
-            DreamcastReios.Init();
+            Reios.Init();
 
 #if !SH4_DYNAREC_NONE
             _recompiler = Sh4.CreateRecompiler();
             _recompiler.Initialize();
-            if (DreamcastOptions.DynarecEnabled.Value)
+            if (Options.DynarecEnabled.Value)
                 Trace.TraceInformation("Using Recompiler");
             else
 #endif
@@ -110,17 +142,17 @@ internal sealed partial class DreamcastEmulator
         }
     }
 
-    internal static partial Sh4PlatformSystem GetGamePlatform(string filename)
+    internal partial Sh4PlatformSystem GetGamePlatform(string filename)
     {
-        if (DreamcastSettings.Naomi.Slave)
+        if (Settings.Naomi.Slave)
             return Sh4PlatformSystem.Naomi;
         if (filename.Length == 0)
             return Sh4PlatformSystem.Dreamcast;
-        string extension = DreamcastHostStorage.GetFileExtension(filename);
+        string extension = HostStorage.GetFileExtension(filename);
         if (extension.Length == 0)
             return Sh4PlatformSystem.Dreamcast;
         if (extension is "zip" or "7z" or "bin" or "dat" or "lst")
-            return DreamcastHost.RequireArcadeDevices().GetPlatform(filename);
+            return Host.RequireArcadeDevices().GetPlatform(filename);
         return Sh4PlatformSystem.Dreamcast;
     }
 
@@ -143,7 +175,7 @@ internal sealed partial class DreamcastEmulator
                     finally { _recompiler = null; }
                 }
                 Holly.GraphicsTerminateCustomTextures();
-                DreamcastReios.Term();
+                Reios.Term();
                 try { _audioClock.Term(); }
                 finally
                 {
@@ -152,8 +184,8 @@ internal sealed partial class DreamcastEmulator
                 }
                 Holly.GraphicsTerm();
                 Sh4.TerminateMemory();
-                DreamcastDiscDrive.Term();
-                DreamcastHost.EndNetworkSession?.Invoke();
+                DiscDrive.Term();
+                Host.EndNetworkSession?.Invoke();
                 _state = State.Terminated;
             }
         }
@@ -188,8 +220,8 @@ internal sealed partial class DreamcastEmulator
     internal partial void RequestReset()
     {
         _resetRequested = true;
-        if (DreamcastOptions.GGPOEnable.Value)
-            DreamcastHost.EndNetworkHandshake?.Invoke();
+        if (Options.GGPOEnable.Value)
+            Host.EndNetworkHandshake?.Invoke();
         GetSh4Executor().Stop();
     }
 

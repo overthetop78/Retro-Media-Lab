@@ -6,7 +6,7 @@ using RetroMediaLab.Network;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal sealed class DreamcastSwitchTransport(EthernetSwitch ethernetSwitch, PhysicalAddress address, Action<bool> setNetworkState)
+internal sealed class DreamcastSwitchTransport(EthernetSwitch ethernetSwitch, PhysicalAddress address, Action<bool> setNetworkState, DreamcastNetwork network)
     : INetworkSession
 {
     private const int ReceiveBatchSize = 32;
@@ -46,7 +46,7 @@ internal sealed class DreamcastSwitchTransport(EthernetSwitch ethernetSwitch, Ph
         if (_port is not { } port)
             return;
         for (int i = 0; i < ReceiveBatchSize && port.TryReceive(out var frame); i++)
-            DreamcastNetwork.ReceiveBroadbandFrame(frame.Span);
+            network.ReceiveBroadbandFrame(frame.Span);
     }
 
     public void WriteModem(byte value) { }

@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static class DreamcastMapleParaPara
+internal sealed class DreamcastMapleParaPara(MapleMachine machine)
 {
     private const uint ButtonC = 1u << 0;
     private const uint ButtonB = 1u << 1;
@@ -24,7 +24,7 @@ internal static class DreamcastMapleParaPara
     private const ushort ArrowUpperRight = 1 << 12;
     private const ushort ArrowRight = 1 << 15;
 
-    private static ushort Unshift(uint value)
+    private ushort Unshift(uint value)
     {
         ushort result = 0;
         for (int input = 1, output = 0; input < 32; input += 2, output++)
@@ -35,10 +35,10 @@ internal static class DreamcastMapleParaPara
         return result;
     }
 
-    private static ushort GetState(int player)
+    private ushort GetState(int player)
     {
         ushort result = 0;
-        uint keys = MapleMachine.ReadControllerInput(player).Keys;
+        uint keys = machine.ReadControllerInput(player).Keys;
         if ((keys & ButtonStart) != 0)
             result |= Start;
         if ((keys & DpadLeft) != 0)
@@ -60,7 +60,7 @@ internal static class DreamcastMapleParaPara
         return result;
     }
 
-    internal static int Reply(int player, ReadOnlySpan<uint> input, Span<uint> output)
+    internal int Reply(int player, ReadOnlySpan<uint> input, Span<uint> output)
     {
         if (input.IsEmpty || (input[0] != 0x08000000 && input.Length < 2))
         {

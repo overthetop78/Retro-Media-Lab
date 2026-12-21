@@ -33,7 +33,7 @@ internal sealed unsafe partial class MapleMieImpl
     {
         base.Deserialize(reader, version);
         _crazyMode = reader.ReadBoolean();
-        _hotd2p = version >= 830 ? reader.ReadBoolean() : MapleSettings.Content.GameId == "hotd2p";
+        _hotd2p = version >= 830 ? reader.ReadBoolean() : Machine.Settings.Content.GameId == "hotd2p";
         reader.BaseStream.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref _repeatRequests[0, 0], _repeatRequests.Length));
         for (int i = 0; i < _receiveLength.Length; i++)
             _receiveLength[i] = reader.ReadUInt32();

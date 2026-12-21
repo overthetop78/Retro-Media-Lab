@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static partial class DreamcastMapleController
+internal sealed partial class DreamcastMapleController
 {
 
     private static byte EncodeAxis(short value) => (byte)((value >> 8) + StickCenter);

@@ -68,9 +68,9 @@ internal abstract partial class MapleLightGun : MaplePeripheralBase
         Config.GetInput(state);
         Config.GetAbsCoordinates(out int x, out int y);
         if ((state.Keys & ButtonReload) == 0)
-            DreamcastBoard.Instance.Holly.GraphicsSampleLightGunPosition(-1, -1);
+            Machine.Owner.Holly.GraphicsSampleLightGunPosition(-1, -1);
         else
-            DreamcastBoard.Instance.Holly.GraphicsSampleLightGunPosition(x, y);
+            Machine.Owner.Holly.GraphicsSampleLightGunPosition(x, y);
         return true;
     }
 

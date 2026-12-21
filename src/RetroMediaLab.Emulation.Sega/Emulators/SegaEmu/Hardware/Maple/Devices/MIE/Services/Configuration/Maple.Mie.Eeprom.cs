@@ -3,13 +3,13 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 internal sealed unsafe partial class MapleMieImpl
 {
 
-    private string GetEepromPath() => MapleSettings.Naomi.Slave ? "" :
-        MapleHostStorage.GetArcadeFlashPath() + (_derby ? "-main.eeprom" : ".eeprom");
+    private string GetEepromPath() => Machine.Settings.Naomi.Slave ? "" :
+        Machine.Storage.GetArcadeFlashPath() + (_derby ? "-main.eeprom" : ".eeprom");
 
 }
 
-internal static partial class MapleDevices
+internal sealed partial class MapleArcadeDevices
 {
-    internal static byte[]? Eeprom;
+    internal byte[]? Eeprom;
 
 }

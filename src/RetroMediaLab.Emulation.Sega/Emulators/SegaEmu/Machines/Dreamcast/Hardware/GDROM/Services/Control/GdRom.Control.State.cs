@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
     private static void Verify(bool condition)
     {
@@ -12,7 +12,7 @@ internal static unsafe partial class GdRom
             throw new InvalidOperationException(GdRomDiagnostics.InvalidInternalState);
     }
 
-    private static void SetState(DriveState state)
+    private void SetState(DriveState state)
     {
         DriveState previous = _state;
         _state = state;
@@ -64,7 +64,7 @@ internal static unsafe partial class GdRom
                 }
 
                 fixed (ushort* buffer = Pio.Fill(count * _readParameters.SectorType))
-                    GdRom.Media.ReadSector((byte*)buffer, _readParameters.StartSector, count, _readParameters.SectorType);
+                    Media.ReadSector((byte*)buffer, _readParameters.StartSector, count, _readParameters.SectorType);
                 _readParameters.StartSector += count;
                 _readParameters.RemainingSectors -= count;
                 EndSpiPio(null, 0, nextState);
@@ -97,13 +97,13 @@ internal static unsafe partial class GdRom
         }
     }
 
-    internal static void SetDisc()
+    internal void SetDisc()
     {
         _openRequested = false;
         _scanStep = 0;
         _cdda.Status = CddaStatus.NoInfo;
         InvalidateCddaSector();
-        GdRomDiscType disc = GdRom.Media.GetDiscType();
+        GdRomDiscType disc = Media.GetDiscType();
         switch (disc)
         {
             case GdRomDiscType.NoDisk:
@@ -122,7 +122,7 @@ internal static unsafe partial class GdRom
         _sectorNumber.DiscFormat = (uint)_discType >> 4;
     }
 
-    internal static void SetDiscSwapBusy()
+    internal void SetDiscSwapBusy()
     {
         SenseAsc = 4;
         SenseAscq = 1;
@@ -130,7 +130,7 @@ internal static unsafe partial class GdRom
         _sectorNumber.Status = GD_BUSY;
     }
 
-    private static void DiscChange()
+    private void DiscChange()
     {
         SetDisc();
         _readParameters = default;

@@ -4,8 +4,10 @@ using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
 
-internal static class DreamcastFirmwareStorage
+internal sealed class DreamcastFirmwareStorage
 {
+    private readonly DreamcastNvMemory _memory;
+    internal DreamcastFirmwareStorage(DreamcastNvMemory memory) => _memory = memory;
     public delegate void FirmwareReset(Span<byte> rom);
 
     public sealed record Bindings(
@@ -24,9 +26,9 @@ internal static class DreamcastFirmwareStorage
         bool NaomiSlave, bool DrivingSimSlave, bool GgpoEnabled,
         Memory<byte> BiosDigest, Memory<byte> NvMemoryDigest, Memory<byte> NvMemory2Digest);
 
-    public static void Bind(Bindings bindings)
+    public void Bind(Bindings bindings)
     {
-        DreamcastNvMemory.Bind(new(
+        _memory.Bind(new(
             () =>
             {
                 Configuration settings = bindings.ReadSettings();
@@ -41,11 +43,11 @@ internal static class DreamcastFirmwareStorage
             bindings.ResetFirmware.Invoke));
     }
 
-    public static bool LoadFiles() => DreamcastNvMemory.LoadFiles();
-    public static void SaveFiles() => DreamcastNvMemory.SaveFiles();
-    public static bool LoadHle() => DreamcastNvMemory.LoadHle();
-    public static void Serialize(BinaryWriter writer) => DreamcastNvMemory.Serialize(writer);
-    public static void Deserialize(BinaryReader reader) => DreamcastNvMemory.Deserialize(reader);
+    public bool LoadFiles() => _memory.LoadFiles();
+    public void SaveFiles() => _memory.SaveFiles();
+    public bool LoadHle() => _memory.LoadHle();
+    public void Serialize(BinaryWriter writer) => _memory.Serialize(writer);
+    public void Deserialize(BinaryReader reader) => _memory.Deserialize(reader);
 }
 
 internal readonly struct DreamcastFirmwareFlash

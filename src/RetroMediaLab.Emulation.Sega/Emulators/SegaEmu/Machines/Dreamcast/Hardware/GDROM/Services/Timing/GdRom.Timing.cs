@@ -1,8 +1,8 @@
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    private static int ScheduleMechanical()
+    private int ScheduleMechanical()
     {
         if (_sectorNumber.Status == GD_SEEK)
         {

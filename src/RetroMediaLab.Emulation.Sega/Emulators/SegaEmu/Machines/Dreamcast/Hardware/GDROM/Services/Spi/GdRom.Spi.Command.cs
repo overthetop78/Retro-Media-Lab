@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    private static void ProcessSpiCommand()
+    private void ProcessSpiCommand()
     {
         Debug.WriteLine(string.Format(GdRomDiagnostics.Sense, SenseAsc, SenseAscq, SenseKey));
         fixed (byte* packet = _packet.Bytes)
@@ -39,7 +39,7 @@ internal static unsafe partial class GdRom
                     Debug.WriteLine(GdRomDiagnostics.SPIUnknownX71);
                     fixed (ushort* reply = Reply71)
                         EndSpiPio((byte*)reply, (uint)Reply71Size);
-                    if (GdRom.Media.GetDiscType() == GdRomDiscType.GdRom || GdRom.Media.GetDiscType() == GdRomDiscType.CdRom_XA)
+                    if (Media.GetDiscType() == GdRomDiscType.GdRom || Media.GetDiscType() == GdRomDiscType.CdRom_XA)
                         _sectorNumber.Status = GD_PAUSE;
                     else
                         _sectorNumber.Status = GD_STANDBY;

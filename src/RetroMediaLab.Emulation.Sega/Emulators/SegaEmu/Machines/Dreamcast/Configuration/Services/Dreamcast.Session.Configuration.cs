@@ -2,38 +2,38 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed partial class DreamcastEmulator
 {
-    private static void ConfigureSessionOptions()
+    private void ConfigureSessionOptions()
     {
-        if (DreamcastOptions.GGPOEnable.Value || DreamcastSettings.RaHardcoreMode)
-            DreamcastOptions.Sh4Clock.Override(DreamcastHardwareDescription.CpuClockMegahertz);
-        if (DreamcastSettings.RaHardcoreMode)
+        if (Options.GGPOEnable.Value || Settings.RaHardcoreMode)
+            Options.Sh4Clock.Override(DreamcastHardwareDescription.CpuClockMegahertz);
+        if (Settings.RaHardcoreMode)
         {
-            DreamcastOptions.WidescreenGameHacks.Override(false);
-            DreamcastOptions.DynarecEnabled.Override(true);
+            Options.WidescreenGameHacks.Override(false);
+            Options.DynarecEnabled.Override(true);
         }
     }
 
-    private static void ConfigureSessionAchievements()
+    private void ConfigureSessionAchievements()
     {
 #if USE_RACHIEVEMENTS
-        if (DreamcastOptions.GGPOEnable.Value)
-            DreamcastOptions.EnableAchievements.Override(false);
-        DreamcastSettings.RaHardcoreMode = DreamcastOptions.EnableAchievements.Value
-            && DreamcastOptions.AchievementsHardcoreMode.Value && DreamcastHost.ArcadeDevices?.NetworkSupported != true;
+        if (Options.GGPOEnable.Value)
+            Options.EnableAchievements.Override(false);
+        Settings.RaHardcoreMode = Options.EnableAchievements.Value
+            && Options.AchievementsHardcoreMode.Value && Host.ArcadeDevices?.NetworkSupported != true;
 #endif
     }
 
-    private static void ConfigureSessionFramebuffer()
+    private void ConfigureSessionFramebuffer()
     {
-        if (DreamcastOptions.GGPOEnable.Value && DreamcastOptions.ThreadedRendering.Value)
-            DreamcastOptions.EmulateFramebuffer.Override(false);
+        if (Options.GGPOEnable.Value && Options.ThreadedRendering.Value)
+            Options.EmulateFramebuffer.Override(false);
     }
 
     private void ConfigureOnlineSession(bool online)
     {
-        if (online && Sh4.Platform.IsConsole && DreamcastOptions.Sh4Clock.Value != DreamcastHardwareDescription.CpuClockMegahertz)
+        if (online && Sh4.Platform.IsConsole && Options.Sh4Clock.Value != DreamcastHardwareDescription.CpuClockMegahertz)
         {
-            DreamcastOptions.Sh4Clock.Override(DreamcastHardwareDescription.CpuClockMegahertz);
+            Options.Sh4Clock.Override(DreamcastHardwareDescription.CpuClockMegahertz);
             GetSh4Executor().ResetCache();
         }
     }

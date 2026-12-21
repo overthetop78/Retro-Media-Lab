@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    internal static void ReadCddaSample(out int left, out int right)
+    internal void ReadCddaSample(out int left, out int right)
     {
         left = right = 0;
         if (CddaNoInfo)
@@ -32,11 +32,11 @@ internal static unsafe partial class GdRom
             CompleteCddaSector();
     }
 
-    internal static void ReadCddaSector(short* sector)
+    internal void ReadCddaSector(short* sector)
     {
         if (_cdda.Status == CddaStatus.Playing)
         {
-            if (GdRom.Media.ReadSector((byte*)sector, _cdda.CurrentAddress.Fad, 1, GdRomMediaConstants.RawSectorSize, true) == 0)
+            if (Media.ReadSector((byte*)sector, _cdda.CurrentAddress.Fad, 1, GdRomMediaConstants.RawSectorSize, true) == 0)
             {
                 _cdda.Status = CddaStatus.Terminated;
                 _sectorNumber.Status = GD_PAUSE;

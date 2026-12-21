@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    private static void ProcessSpiRequestMode(byte* packet)
+    private void ProcessSpiRequestMode(byte* packet)
     {
         fixed (DriveHardwareInfo* hardware = &_hardware)
         {
@@ -24,7 +24,7 @@ internal static unsafe partial class GdRom
         return;
     }
 
-    private static void ProcessSpiSetMode(byte* packet)
+    private void ProcessSpiSetMode(byte* packet)
     {
         {
             Debug.WriteLine(GdRomDiagnostics.SPISETMODE);

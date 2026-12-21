@@ -3,10 +3,10 @@ using System.Buffers.Binary;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static partial class DreamcastMapleController
+internal sealed partial class DreamcastMapleController
 {
 
-    private static byte Reply(int player, byte command, Span<byte> response, out int length,
+    private byte Reply(int player, byte command, Span<byte> response, out int length,
         ReadOnlySpan<byte> name, uint capabilities, uint unusedButtons, ushort current, ushort maximumCurrent,
         ControllerKind kind)
     {
@@ -17,7 +17,7 @@ internal static partial class DreamcastMapleController
                 return ReplyStatus(command, response, out length, name, capabilities, current, maximumCurrent);
             case MDCF_GetCondition:
                 length = ConditionSize;
-                var (keys, x, y, leftTrigger, rightTrigger) = MapleMachine.ReadControllerInput(player);
+                var (keys, x, y, leftTrigger, rightTrigger) = _machine.ReadControllerInput(player);
                 if (kind == ControllerKind.Racing)
                 {
                     byte steering = EncodeAxis(x);
@@ -41,7 +41,7 @@ internal static partial class DreamcastMapleController
                 BinaryPrimitives.WriteUInt16LittleEndian(response[4..], (ushort)(keys | unusedButtons));
                 if (kind == ControllerKind.Maracas)
                 {
-                    var (secondX, secondY) = MapleMachine.ReadSecondaryStick(player);
+                    var (secondX, secondY) = _machine.ReadSecondaryStick(player);
                     response[6] = response[7] = 0;
                     response[8] = EncodeAxis(x);
                     response[9] = EncodeAxis(y);
@@ -72,7 +72,7 @@ internal static partial class DreamcastMapleController
                         WriteStick(response[8..], x, y);
                         if (kind == ControllerKind.Panther)
                         {
-                            var (secondX, secondY) = MapleMachine.ReadSecondaryStick(player);
+                            var (secondX, secondY) = _machine.ReadSecondaryStick(player);
                             WriteStick(response[10..], secondX, secondY);
                         }
                         break;

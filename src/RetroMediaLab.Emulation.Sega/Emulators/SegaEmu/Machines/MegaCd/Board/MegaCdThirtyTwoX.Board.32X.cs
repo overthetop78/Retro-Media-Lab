@@ -74,7 +74,7 @@ internal sealed partial class MegaCdThirtyTwoXMachine
     private void Map32XBanks()
     {
         if (_mega32X is null) return;
-        _mega32X.CodeMappingChanged = () => { if (_useMapped32XRomFetch) CartridgeMemoryBank.NotifyCodeContentChanged(); };
+        _mega32X.CodeMappingChanged = () => { if (_useMapped32XRomFetch) _addresses.Mapping.Changed(); };
         foreach (int page in new[] { 0, 0xa1 }.Concat(Enumerable.Range(0x84, 0x1c)))
         {
             if (!_mapped32XPages.Add(page)) continue;

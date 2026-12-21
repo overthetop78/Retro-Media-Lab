@@ -8,9 +8,9 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
 internal static partial class MapleDevices
 {
-    internal static MapleDevice? Create(MapleDeviceType type, bool physicalStorage)
+    internal static MapleDevice? Create(MapleMachine machine, MapleDeviceType type, bool physicalStorage)
     {
-        if ((MapleSettings.Platform.System == Sh4PlatformSystem.Atomiswave))
+        if ((machine.Settings.Platform.System == Sh4PlatformSystem.Atomiswave))
         {
             if (type == SegaController)
                 return new MapleAtomiswaveController();
@@ -18,17 +18,17 @@ internal static partial class MapleDevices
                 return new MapleAtomiswaveLightGun();
         }
 
-        if (MapleMachine.ResolveHostedPeripheral?.Invoke(type, physicalStorage) is { } hosted)
+        if (machine.ResolveHostedPeripheral?.Invoke(type, physicalStorage) is { } hosted)
             return hosted;
 
-        if (MapleMachine.ResolveStatefulPeripheral?.Invoke(type) is { } stateful)
+        if (machine.ResolveStatefulPeripheral?.Invoke(type) is { } stateful)
             return new MapleExternalStatefulPeripheral(type, stateful);
 
-        if (MapleMachine.ResolveRawPeripheral?.Invoke(type) is { } rawHandler)
+        if (machine.ResolveRawPeripheral?.Invoke(type) is { } rawHandler)
             return new MapleExternalRawPeripheral(type, rawHandler);
 
-        if (MapleMachine.ResolvePeripheral?.Invoke(type) is { } handler)
-            return new MapleExternalPeripheral(type, handler, MapleMachine.ResolvePositionSampler?.Invoke(type));
+        if (machine.ResolvePeripheral?.Invoke(type) is { } handler)
+            return new MapleExternalPeripheral(type, handler, machine.ResolvePositionSampler?.Invoke(type));
 
         switch (type)
         {

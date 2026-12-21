@@ -5,23 +5,23 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed partial class DreamcastEmulator
 {
-    private void BindHardwareEvents() => DreamcastEvents.BindMachine(HandleHardwareEvent);
+    private void BindHardwareEvents() => Events.BindMachine(HandleHardwareEvent);
 
-    private void UnbindHardwareEvents() => DreamcastEvents.UnbindMachine(HandleHardwareEvent);
+    private void UnbindHardwareEvents() => Events.UnbindMachine(HandleHardwareEvent);
 
     private void HandleHardwareEvent(DreamcastEvent kind)
     {
         switch (kind)
         {
             case DreamcastEvent.Start:
-                MapleMachine.NotifyStart();
+                Maple.NotifyStart();
                 break;
             case DreamcastEvent.Terminate:
-                MapleMachine.NotifyTerminate();
-                DreamcastAudioOutput.Reset();
+                Maple.NotifyTerminate();
+                AudioOutput.Reset();
                 break;
             case DreamcastEvent.LoadState:
-                MapleMachine.NotifyLoadState();
+                Maple.NotifyLoadState();
                 break;
         }
         Holly?.GraphicsBroadcast((PvrMachineEvent)kind);

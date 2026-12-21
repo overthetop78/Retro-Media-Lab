@@ -18,118 +18,118 @@ internal sealed partial class DreamcastEmulator
 
             if (!string.IsNullOrEmpty(path))
             {
-                DreamcastSettings.Content.Path = path;
+                Settings.Content.Path = path;
                 try
                 {
-                    var file = DreamcastHostStorage.GetFileInfo(DreamcastSettings.Content.Path);
-                    DreamcastSettings.Content.FileName = file.Name;
-                    if (DreamcastSettings.Content.Title.Length == 0)
-                        DreamcastSettings.Content.Title = DreamcastHostStorage.GetFileBasename(file.Name);
+                    var file = HostStorage.GetFileInfo(Settings.Content.Path);
+                    Settings.Content.FileName = file.Name;
+                    if (Settings.Content.Title.Length == 0)
+                        Settings.Content.Title = HostStorage.GetFileBasename(file.Name);
                 }
                 catch (DreamcastStorageException)
                 {
-                    if (!DreamcastSettings.Naomi.Slave)
+                    if (!Settings.Naomi.Slave)
                         throw;
-                    DreamcastSettings.Content.FileName = path;
+                    Settings.Content.FileName = path;
                 }
             }
             else
             {
-                DreamcastSettings.Content.Path = string.Empty;
-                DreamcastSettings.Content.FileName = string.Empty;
+                Settings.Content.Path = string.Empty;
+                Settings.Content.FileName = string.Empty;
             }
 
-            SetPlatform(GetGamePlatform(DreamcastSettings.Content.FileName));
+            SetPlatform(GetGamePlatform(Settings.Content.FileName));
             Sh4.MapDefaultMemory();
-            DreamcastOptions.Reset();
-            DreamcastOptions.Load(false);
+            Options.Reset();
+            Options.Load(false);
             Reset(true);
-            DreamcastSettings.Network.Md5.Clear();
-            MapleMachine.ClearDigests();
+            Settings.Network.Md5.Clear();
+            Maple.ClearDigests();
 
             if (Sh4.Platform.IsConsole)
             {
-                if (DreamcastSettings.Content.Path.Length == 0)
+                if (Settings.Content.Path.Length == 0)
                 {
-                    if (!DreamcastFirmwareStorage.LoadFiles())
+                    if (!FirmwareStorage.LoadFiles())
                         throw new DreamcastException(string.Format(Sh4HostNotifications.Translate("No BIOS file found in {0}"),
-                            DreamcastHostStorage.GetFlashSavePath("", "")));
-                    DreamcastDiscDrive.InitDrive("");
+                            HostStorage.GetFlashSavePath("", "")));
+                    DiscDrive.InitDrive("");
                 }
                 else
                 {
-                    string extension = DreamcastHostStorage.GetFileExtension(DreamcastSettings.Content.Path);
+                    string extension = HostStorage.GetFileExtension(Settings.Content.Path);
                     if (extension != "elf")
                     {
-                        if (DreamcastDiscDrive.InitDrive(DreamcastSettings.Content.Path))
+                        if (DiscDrive.InitDrive(Settings.Content.Path))
                         {
                             LoadGameSpecificSettings();
-                            if (DreamcastOptions.UseReios.Value || !DreamcastFirmwareStorage.LoadFiles())
+                            if (Options.UseReios.Value || !FirmwareStorage.LoadFiles())
                             {
-                                DreamcastFirmwareStorage.LoadHle();
+                                FirmwareStorage.LoadHle();
                                 Trace.TraceInformation("Did not load BIOS, using reios");
-                                if (!DreamcastOptions.UseReios.Value && DreamcastOptions.UseReios.IsReadOnly)
+                                if (!Options.UseReios.Value && Options.UseReios.IsReadOnly)
                                     Sh4HostNotifications.Notify(Sh4HostNotifications.Translate("This game requires a real BIOS"), 15000);
                             }
                         }
                         else
                         {
-                            DreamcastSettings.Content.Path = string.Empty;
-                            if (!DreamcastFirmwareStorage.LoadFiles())
+                            Settings.Content.Path = string.Empty;
+                            if (!FirmwareStorage.LoadFiles())
                                 throw new DreamcastException(Sh4HostNotifications.Translate("This media cannot be loaded"));
-                            DreamcastDiscDrive.InitDrive("");
+                            DiscDrive.InitDrive("");
                         }
                     }
                     else
                     {
-                        DreamcastFirmwareStorage.LoadHle();
-                        DreamcastDiscDrive.InitDrive("");
+                        FirmwareStorage.LoadHle();
+                        DiscDrive.InitDrive("");
                     }
                 }
 
-                if (DreamcastSettings.Content.Path.Length == 0)
-                    DreamcastSettings.Content.Title = BiosTitle;
+                if (Settings.Content.Path.Length == 0)
+                    Settings.Content.Title = BiosTitle;
                 if (progress is not null)
                     progress.Progress = 1.0f;
             }
             else if (Sh4.Platform.IsArcade)
             {
-                DreamcastHost.RequireArcadeDevices().LoadRom(DreamcastSettings.Content.Path, DreamcastSettings.Content.FileName, progress);
-                DreamcastFirmwareStorage.LoadFiles();
+                Host.RequireArcadeDevices().LoadRom(Settings.Content.Path, Settings.Content.FileName, progress);
+                FirmwareStorage.LoadFiles();
                 LoadGameSpecificSettings();
-                DreamcastHost.RequireArcadeDevices().LoadBios(path);
+                Host.RequireArcadeDevices().LoadBios(path);
             }
 
-            MapleMachine.DestroyDevices();
-            MapleMachine.CreateDevices();
+            Maple.DestroyDevices();
+            Maple.CreateDevices();
             AttachSerialPeripherals();
             if (Sh4.Platform.IsNaomi)
-                DreamcastHost.RequireArcadeDevices().ConfigureEeprom();
+                Host.RequireArcadeDevices().ConfigureEeprom();
 
             ConfigureSessionAchievements();
-            if (DreamcastHost.ResetCheats?.Invoke(DreamcastSettings.Content.GameId) == true)
+            if (Host.ResetCheats?.Invoke(Settings.Content.GameId) == true)
             {
                 Sh4HostNotifications.Notify(Sh4HostNotifications.Translate("Widescreen cheat activated"), 2000);
-                DreamcastOptions.ScreenStretching.Override(DreamcastConfigurationConstants.WidescreenCheatStretching);
+                Options.ScreenStretching.Override(DreamcastConfigurationConstants.WidescreenCheatStretching);
             }
             LoadGameSpecificSettings();
-            DreamcastHost.BeginNetworkHandshake?.Invoke();
-            DreamcastSettings.Input.FastForwardMode = false;
-            DreamcastEvents.Broadcast(DreamcastEvent.Start);
-            if (DreamcastSettings.Content.Path.Length != 0)
+            Host.BeginNetworkHandshake?.Invoke();
+            Settings.Input.FastForwardMode = false;
+            Events.Broadcast(DreamcastEvent.Start);
+            if (Settings.Content.Path.Length != 0)
             {
 #if !LIBRETRO
-                if (DreamcastOptions.GGPOEnable.Value)
-                    DreamcastStateFiles.Load(-1);
-                else if (DreamcastOptions.AutoLoadState.Value
-                    && DreamcastHost.ArcadeDevices?.NetworkSupported != true && !DreamcastSettings.Naomi.Multiboard)
-                    DreamcastStateFiles.Load(DreamcastOptions.SavestateSlot.Value);
+                if (Options.GGPOEnable.Value)
+                    StateFiles.Load(-1);
+                else if (Options.AutoLoadState.Value
+                    && Host.ArcadeDevices?.NetworkSupported != true && !Settings.Naomi.Multiboard)
+                    StateFiles.Load(Options.SavestateSlot.Value);
 #endif
             }
             if (progress is not null)
             {
 #if GDB_SERVER
-                if (DreamcastOptions.GDB.Value && DreamcastOptions.GDBWaitForConnection.Value)
+                if (Options.GDB.Value && Options.GDBWaitForConnection.Value)
                     progress.Label = "Waiting for debugger...";
                 else
 #endif
@@ -157,10 +157,10 @@ internal sealed partial class DreamcastEmulator
         if (_state is State.Loaded or State.Error)
         {
 #if !LIBRETRO
-            if (_state == State.Loaded && DreamcastOptions.AutoSaveState.Value
-                && DreamcastSettings.Content.Path.Length != 0 && !DreamcastSettings.Naomi.Multiboard
-                && !DreamcastOptions.GGPOEnable.Value && DreamcastHost.ArcadeDevices?.NetworkSupported != true)
-                DreamcastStateFiles.SaveAutomatic(false);
+            if (_state == State.Loaded && Options.AutoSaveState.Value
+                && Settings.Content.Path.Length != 0 && !Settings.Naomi.Multiboard
+                && !Options.GGPOEnable.Value && Host.ArcadeDevices?.NetworkSupported != true)
+                StateFiles.SaveAutomatic(false);
 #endif
             try
             {
@@ -174,14 +174,14 @@ internal sealed partial class DreamcastEmulator
             {
                 DetachSerialPeripherals();
             }
-            MapleMachine.DestroyDevices(true);
-            DreamcastOptions.Reset();
-            DreamcastOptions.Load(false);
-            DreamcastSettings.Content.Reset();
+            Maple.DestroyDevices(true);
+            Options.Reset();
+            Options.Load(false);
+            Settings.Content.Reset();
             Sh4.Platform.System = Sh4PlatformSystem.Dreamcast;
             Holly.GraphicsTerminateCustomTextures();
             _state = State.Init;
-            DreamcastEvents.Broadcast(DreamcastEvent.Terminate);
+            Events.Broadcast(DreamcastEvent.Terminate);
         }
     }
 }

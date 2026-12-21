@@ -11,14 +11,14 @@ internal sealed partial class ManagedCore
 
     private void ConfigureDreamcastExecution()
     {
-        DreamcastHostStorage.Configure(_systemDirectory, _contentDirectory, _saveDirectory, _firmwarePaths);
+        _dreamcast!.HostStorage.Configure(_systemDirectory, _contentDirectory, _saveDirectory, _firmwarePaths);
         bool useDynarec = DreamcastUseDynarec && GetOption(OptionConstants.DreamcastCpu) != OptionConstants.Interpreter;
-        DreamcastOptions.DynarecEnabled.Configure(useDynarec);
-        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureArm7(GetOption(OptionConstants.DreamcastArm7) != OptionConstants.Interpreter);
+        _dreamcast!.Options.DynarecEnabled.Configure(useDynarec);
+        _dreamcast!.AicaChip.ConfigureArm7(GetOption(OptionConstants.DreamcastArm7) != OptionConstants.Interpreter);
         string dspMode = GetOption(OptionConstants.DreamcastDsp);
-        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureDsp(dspMode is OptionConstants.Interpreter or OptionConstants.Dynarec,
+        _dreamcast!.AicaChip.ConfigureDsp(dspMode is OptionConstants.Interpreter or OptionConstants.Dynarec,
             dspMode == OptionConstants.Dynarec);
-        DreamcastOptions.ThreadedRendering.Configure(GetOption(OptionConstants.DreamcastThreadedRendering) == EmulationSettingConstants.Enabled);
-        DreamcastOptions.VblankPacing.Configure(true);
+        _dreamcast!.Options.ThreadedRendering.Configure(GetOption(OptionConstants.DreamcastThreadedRendering) == EmulationSettingConstants.Enabled);
+        _dreamcast!.Options.VblankPacing.Configure(true);
     }
 }

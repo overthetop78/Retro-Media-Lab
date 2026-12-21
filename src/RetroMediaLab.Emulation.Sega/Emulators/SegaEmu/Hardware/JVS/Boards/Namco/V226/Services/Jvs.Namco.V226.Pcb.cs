@@ -32,7 +32,7 @@ internal sealed class JvsNamcoV226Pcb : JvsIoBoard
         base.ReadDigitalIn(buttons, values);
         for (int player = FirstPlayer; player < FirstPlayer + PlayerCount && player < 4; player++)
         {
-            uint trigger = (uint)(MapleConfiguration.InputState[player].HalfAxes[(int)PlainJoystickTrigger.R] >> 10);
+            uint trigger = (uint)(Parent.Machine.Configuration.InputState[player].HalfAxes[(int)PlainJoystickTrigger.R] >> 10);
             int index = player - FirstPlayer;
             values[index] = ((trigger & 0x20) << 3) | ((trigger & 0x10) << 5) | ((trigger & 8) << 7)
                 | ((trigger & 4) << 9) | ((trigger & 2) << 11) | ((trigger & 1) << 13)
@@ -43,7 +43,7 @@ internal sealed class JvsNamcoV226Pcb : JvsIoBoard
 
     private ushort ReadJoystickX(int joystick)
     {
-        var state = MapleConfiguration.InputState[joystick];
+        var state = Parent.Machine.Configuration.InputState[joystick];
         sbyte axisX = (sbyte)(state.FullAxes[(int)PlainJoystickAxis.X1] >> 8);
         _axisY = (sbyte)(state.FullAxes[(int)PlainJoystickAxis.Y1] >> 8);
         LimitJoystickMagnitude(48, ref axisX, ref _axisY);

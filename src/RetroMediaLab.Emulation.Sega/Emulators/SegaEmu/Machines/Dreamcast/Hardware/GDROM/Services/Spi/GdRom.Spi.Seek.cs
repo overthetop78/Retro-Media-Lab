@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    private static void ProcessSpiSeek(byte* packet)
+    private void ProcessSpiSeek(byte* packet)
     {
         {
             _scanStep = 0;
@@ -23,7 +23,7 @@ internal static unsafe partial class GdRom
 #if STRICT_MODE
                         _sectorNumber.Status = GD_SEEK;
                         _status.Dsc = 0;
-                        GdRom.Bus.RequestEvent(_schedulerId, GdRom.Bus.ClockFrequency / 50);
+                        Bus.RequestEvent(_schedulerId, Bus.ClockFrequency / 50);
 #else
                 _status.Dsc = 1;
 #endif
@@ -36,7 +36,7 @@ internal static unsafe partial class GdRom
 #if STRICT_MODE
                         _sectorNumber.Status = GD_BUSY;
                         _status.Dsc = 0;
-                        GdRom.Bus.RequestEvent(_schedulerId, GdRom.Bus.ClockFrequency / 50);
+                        Bus.RequestEvent(_schedulerId, Bus.ClockFrequency / 50);
 #else
                 _sectorNumber.Status = GD_STANDBY;
                 _status.Dsc = 1;

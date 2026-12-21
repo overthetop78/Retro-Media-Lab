@@ -6,21 +6,21 @@ using System.Diagnostics;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static partial class MapleConfiguration
+internal sealed partial class MapleConfiguration
 {
 
-    private static void CreateNaomiDevices()
+    private void CreateNaomiDevices()
     {
-        string gameId = MapleSettings.Content.GameId;
+        string gameId = _owner.Settings.Content.GameId;
         Create(NaomiJamma, 0, 5);
-        if (MapleSettings.Naomi.Slave)
+        if (_owner.Settings.Naomi.Slave)
             return;
         if (gameId is "THE TYPING OF THE DEAD" or " LUPIN THE THIRD  -THE TYPING-" or "------La Keyboardxyu------")
         {
             Debug.WriteLine($"Enabling keyboard for game {gameId}");
             Create(Keyboard, 1, 5, 0);
             Create(Keyboard, 2, 5, 1);
-            MapleSettings.Input.KeyboardGame = true;
+            _owner.Settings.Input.KeyboardGame = true;
         }
         else if (gameId.StartsWith("MKG TKOB", StringComparison.Ordinal)
             || gameId is "VIRTUA FIGHTER 4 JAPAN" or "VF4 EVOLUTION JAPAN" or "VF4 FINAL TUNED JAPAN")
@@ -38,22 +38,22 @@ internal static partial class MapleConfiguration
             Create(SegaController, 1, 5);
             Create(Microphone, 1, 0);
         }
-        else if ((MapleSettings.Platform.System == Sh4PlatformSystem.Naomi))
+        else if ((_owner.Settings.Platform.System == Sh4PlatformSystem.Naomi))
         {
             Create(SegaController, 1, 5);
             Create(SegaVmu, 1, 0);
             Create(SegaController, 2, 5);
             Create(SegaVmu, 2, 0);
         }
-        if (MapleSettings.MultiboardSlaves <= 1
+        if (_owner.Settings.MultiboardSlaves <= 1
             && gameId is " DERBY OWNERS CLUB WE ---------" or " DERBY OWNERS CLUB ------------" or " DERBY OWNERS CLUB II-----------")
-            MapleArcadeDevices.Require().InitializeDerbyCards();
+            _owner.Arcade.Require().InitializeDerbyCards();
     }
 
 
-    internal static MapleMie? GetMieDevice()
+    internal MapleMie? GetMieDevice()
     {
-        MapleDevice? device = MapleInterface.Devices[0, 5];
+        MapleDevice? device = _owner.Interface.Devices[0, 5];
         return device is null || device.DeviceType != NaomiJamma ? null : (MapleMie)device;
     }
 

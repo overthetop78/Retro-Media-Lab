@@ -8,7 +8,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal static unsafe partial class DreamcastElfLoader
 {
-    internal static partial bool LoadElf(string elf)
+    internal static partial bool LoadElf(Sh4FirmwareMemory addressSpace, string elf)
     {
         FileStream stream;
         try
@@ -67,7 +67,7 @@ internal static unsafe partial class DreamcastElfLoader
             }
             if (memorySize == 0)
                 continue;
-            byte* pointer = DreamcastBoard.Instance.Sh4.FirmwareContext.AddressSpace.GetMemoryPointer((uint)destination, (uint)memorySize);
+            byte* pointer = addressSpace.GetMemoryPointer((uint)destination, (uint)memorySize);
             if (pointer == null)
             {
                 Debug.WriteLine($"Invalid load address or size for section {i}: {destination:x8} size {memorySize:x}");

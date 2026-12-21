@@ -241,7 +241,7 @@ internal static partial class Dynarec
         }
     }
 
-    internal static class SharedCodeCache
+    internal sealed class SharedCodeCache
     {
         internal sealed class Entry(CodeFingerprint fingerprint, PublishedImage code)
         {
@@ -249,10 +249,10 @@ internal static partial class Dynarec
             internal readonly PublishedImage Code = code;
             internal int References = 1;
         }
-        private static readonly object Gate = new();
-        private static readonly Dictionary<CodeFingerprint, Entry> Entries = [];
+        private readonly object Gate = new();
+        private readonly Dictionary<CodeFingerprint, Entry> Entries = [];
 
-        internal static CodeLease Acquire(CodeFingerprint fingerprint, Func<PublishedImage> factory)
+        internal CodeLease Acquire(CodeFingerprint fingerprint, Func<PublishedImage> factory)
         {
             ArgumentNullException.ThrowIfNull(factory);
             lock (Gate)
@@ -269,7 +269,7 @@ internal static partial class Dynarec
                     else
                     {
                         var entry = new Entry(fingerprint, candidate);
-                        result = new CodeLease(entry);
+                        result = new CodeLease(this, entry);
                         Entries.Add(fingerprint, entry);
                         result.Commit();
                         candidate = null;
@@ -288,16 +288,16 @@ internal static partial class Dynarec
                 throw Errors.Wrap(failure);
             }
         }
-        private static CodeLease Retain(Entry entry)
+        private CodeLease Retain(Entry entry)
         {
             int references = checked(entry.References + 1);
-            var lease = new CodeLease(entry);
+            var lease = new CodeLease(this, entry);
             entry.References = references;
             lease.Commit();
             return lease;
         }
 
-        private static void Release(Entry entry)
+        private void Release(Entry entry)
         {
             lock (Gate)
             {
@@ -313,7 +313,12 @@ internal static partial class Dynarec
         {
             private Entry? _entry;
             private bool _committed;
-            internal CodeLease(Entry entry) => _entry = entry;
+            private readonly SharedCodeCache _cache;
+            internal CodeLease(SharedCodeCache cache, Entry entry)
+            {
+                _cache = cache;
+                _entry = entry;
+            }
             internal void Commit() => _committed = true;
             internal PublishedImage Code => Volatile.Read(ref _entry)?.Code
                 ?? throw new ObjectDisposedException(nameof(CodeLease));
@@ -326,7 +331,7 @@ internal static partial class Dynarec
             private void ReleaseOnce()
             {
                 Entry? entry = Interlocked.Exchange(ref _entry, null);
-                if (entry is not null && _committed) Release(entry);
+                if (entry is not null && _committed) _cache.Release(entry);
             }
         }
     }

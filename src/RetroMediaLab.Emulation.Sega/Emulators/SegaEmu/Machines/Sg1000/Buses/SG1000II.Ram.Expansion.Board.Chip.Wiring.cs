@@ -63,8 +63,8 @@ internal sealed partial class Sg1000IIRamExpansionMachine : ICpuZ80NativeMemoryB
     private void fm_reset(uint cycles) => _sound.ResetFm(cycles);
     private void psg_write(uint cycles, uint data) => _sound.WritePsg(cycles, data);
     private void psg_config(uint cycles, uint preamp, uint pan) => _sound.ConfigurePsg(cycles, preamp, pan);
-    internal bool ConsolePausePressed { private get; set; }
-    internal bool ConsoleResetPressed { private get; set; }
+    public bool ConsolePausePressed { private get; set; }
+    public bool ConsoleResetPressed { private get; set; }
     private bool PauseInterruptPressed => system_hw switch
     {
         SystemHardware.Sg1000 or SystemHardware.Sg1000II or SystemHardware.Sg1000IIExtendedRam or SystemHardware.MarkIII or SystemHardware.MasterSystem or SystemHardware.MasterSystemII or SystemHardware.PowerBaseConverter => ConsolePausePressed,

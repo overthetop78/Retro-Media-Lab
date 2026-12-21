@@ -62,8 +62,8 @@ internal sealed partial class Sc3000Machine : ICpuZ80NativeMemoryBus
     private void fm_reset(uint cycles) => _sound.ResetFm(cycles);
     private void psg_write(uint cycles, uint data) => _sound.WritePsg(cycles, data);
     private void psg_config(uint cycles, uint preamp, uint pan) => _sound.ConfigurePsg(cycles, preamp, pan);
-    internal bool ConsolePausePressed { private get; set; }
-    internal bool ConsoleResetPressed { private get; set; }
+    public bool ConsolePausePressed { private get; set; }
+    public bool ConsoleResetPressed { private get; set; }
 
     private uint io_z80_read(uint address)
     {

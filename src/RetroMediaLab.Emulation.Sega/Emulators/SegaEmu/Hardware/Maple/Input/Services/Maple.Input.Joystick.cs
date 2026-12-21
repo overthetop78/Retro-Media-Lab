@@ -16,8 +16,8 @@ internal sealed partial class MapleConfigMap
 
     internal void GetInput(PlainJoystickState joystick)
     {
-        MapleInputState state = MapleConfiguration.InputState[PlayerNumber()];
-        if (MapleSettings.Platform.IsConsole)
+        MapleInputState state = _device.Machine.Configuration.InputState[PlayerNumber()];
+        if (_device.Machine.Settings.Platform.IsConsole)
         {
             joystick.Keys = state.Keys;
             for (int axis = 0; axis < (int)PlainJoystickAxis.Count; axis++)
@@ -27,12 +27,12 @@ internal sealed partial class MapleConfigMap
             joystick.Trigger[(int)PlainJoystickTrigger.L2] = (byte)(state.HalfAxes[(int)PlainJoystickTrigger.L2] >> 8);
             joystick.Trigger[(int)PlainJoystickTrigger.R2] = (byte)(state.HalfAxes[(int)PlainJoystickTrigger.R2] >> 8);
         }
-        else if ((MapleSettings.Platform.System == Sh4PlatformSystem.Atomiswave))
+        else if ((_device.Machine.Settings.Platform.System == Sh4PlatformSystem.Atomiswave))
         {
 #if LIBRETRO
             joystick.Keys = state.Keys;
 #else
-            uint[] mapping = MapleSettings.Input.LightGunGame ? AtomiswaveLightGunButtons : AtomiswaveButtons;
+            uint[] mapping = _device.Machine.Settings.Input.LightGunGame ? AtomiswaveLightGunButtons : AtomiswaveButtons;
             joystick.Keys = uint.MaxValue;
             for (int i = 0; i < AtomiswaveButtons.Length; i++)
             {
@@ -40,7 +40,7 @@ internal sealed partial class MapleConfigMap
                     joystick.Keys &= ~mapping[i];
             }
 #endif
-            if (MapleArcadeDevices.Devices?.Inputs is { } game)
+            if (_device.Machine.Arcade.Devices?.Inputs is { } game)
             {
                 for (int axis = 0; axis < (int)PlainJoystickAxis.Count; axis++)
                 {

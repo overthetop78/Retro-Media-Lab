@@ -15,13 +15,13 @@ internal interface IDreamcastArcadeDevices
     void WriteExternalMemory(uint address, uint value, uint size);
 }
 
-internal static class DreamcastArcadeDevices
+internal sealed class DreamcastArcadeDevices
 {
-    internal static IDreamcastArcadeDevices? Naomi { get; set; }
-    internal static IDreamcastArcadeDevices? Atomiswave { get; set; }
-    internal static IDreamcastArcadeDevices? SystemSp { get; set; }
+    internal IDreamcastArcadeDevices? Naomi { get; set; }
+    internal IDreamcastArcadeDevices? Atomiswave { get; set; }
+    internal IDreamcastArcadeDevices? SystemSp { get; set; }
 
-    internal static IDreamcastArcadeDevices? Find(Sh4PlatformSystem system) => system switch
+    internal IDreamcastArcadeDevices? Find(Sh4PlatformSystem system) => system switch
     {
         Sh4PlatformSystem.Naomi or Sh4PlatformSystem.Naomi2 => Naomi,
         Sh4PlatformSystem.Atomiswave => Atomiswave,
@@ -29,6 +29,6 @@ internal static class DreamcastArcadeDevices
         _ => null
     };
 
-    internal static IDreamcastArcadeDevices Require(Sh4PlatformSystem system) =>
+    internal IDreamcastArcadeDevices Require(Sh4PlatformSystem system) =>
         Find(system) ?? throw new NotSupportedException(system.ToString());
 }

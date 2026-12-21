@@ -5,16 +5,16 @@ using RetroMediaLab.Chips.Memory.Flash;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal static unsafe partial class DreamcastReios
+internal sealed unsafe partial class DreamcastReios
 {
-    internal static partial void Init();
-    internal static partial void Serialize(BinaryWriter writer);
-    internal static partial void Deserialize(BinaryReader reader, int version);
-    internal static partial void Term();
-    internal static partial void SetFlash(DreamcastFirmwareFlash flash);
-    internal static partial void Reset(Span<byte> rom);
-    internal static partial void Trap(Sh4FirmwareTrapContext context, uint opcode);
-    internal static partial void DiskId();
+    internal partial void Init();
+    internal partial void Serialize(BinaryWriter writer);
+    internal partial void Deserialize(BinaryReader reader, int version);
+    internal partial void Term();
+    internal partial void SetFlash(DreamcastFirmwareFlash flash);
+    internal partial void Reset(Span<byte> rom);
+    internal partial void Trap(Sh4FirmwareTrapContext context, uint opcode);
+    internal partial void DiskId();
 
     internal sealed class IpMeta
     {

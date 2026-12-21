@@ -35,7 +35,7 @@ Scénario : **Elite (Acornsoft, 1984)**, BBC Micro Model A avec extension RAM 32
 |---|---|---:|---:|---:|---:|---:|---:|
 | Référence | 36107b1f9 + worktree | 53.299 | 16.206 | 318.795 | 73.374 | 304.410 | 59.704 |
 | MAJ 2 | 973acc91b | 54.324 | 21.653 | 313.658 | 138.495 | 324.398 | 132.031 |
-| MultiThread | 4d582fea6 | 52.932 | 15.657 | — | — | — | — |
+| MultiThread | 8c0115b814 | 55.429 | 54.404 | 321.909 | 257.673 | 319.533 | 265.588 |
 
 ### BbcMicroModelB
 
@@ -44,6 +44,7 @@ Scénario : **Elite (Acornsoft, 1984)**, BBC Micro Model B 32 Kio, 6502 NMOS 2 M
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Référence | 36107b1f9 + worktree | 48.480 | 12.353 | 280.355 | 65.527 | 283.463 | 59.157 |
+| MultiThread | 8c0115b814 | 54.109 | 52.343 | 307.110 | 110.073 | 308.538 | 104.140 |
 
 ### BbcMicroModelBPlus
 
@@ -233,6 +234,7 @@ Scénario : **Space Harrier (Europe)**, Master System I Z80, VDP 8 bits, PAL et 
 |---|---|---:|---:|---:|---:|---:|---:|
 | Référence | 36107b1f9 + worktree | 184.061 | 31.167 | 3599.404 | 231.565 | 3644.591 | 229.752 |
 | MAJ 2 | 973acc91b | 354.106 | 31.152 | 3865.884 | 213.988 | 4006.319 | 187.378 |
+| MultiThread | 8c0115b814 | 429.441 | 53.689 | 4349.786 | 264.490 | 4163.117 | 264.162 |
 
 ### MasterSystemII
 

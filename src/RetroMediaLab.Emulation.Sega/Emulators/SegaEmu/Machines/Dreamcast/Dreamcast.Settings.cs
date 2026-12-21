@@ -1,13 +1,13 @@
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal static class DreamcastSettings
+internal sealed class DreamcastSettings
 {
-    public static SoundSettings Aica { get; } = new();
-    public static ContentSettings Content { get; } = new();
-    public static InputSettings Input { get; } = new();
-    public static NetworkSettings Network { get; } = new();
-    public static ArcadeSettings Naomi { get; } = new();
-    public static bool RaHardcoreMode { get; set; }
+    public SoundSettings Aica { get; } = new();
+    public ContentSettings Content { get; } = new();
+    public InputSettings Input { get; } = new();
+    public NetworkSettings Network { get; } = new();
+    public ArcadeSettings Naomi { get; } = new();
+    public bool RaHardcoreMode { get; set; }
 
     public sealed class SoundSettings
     {

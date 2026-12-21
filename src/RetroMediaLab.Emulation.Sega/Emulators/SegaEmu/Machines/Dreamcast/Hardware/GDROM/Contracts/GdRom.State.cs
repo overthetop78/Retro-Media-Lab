@@ -4,37 +4,37 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    private static readonly short[] CddaSector = new short[CddaSize];
-    private static uint _cddaIndex = CddaSize;
-    private static int _schedulerId;
-    internal static int SenseAsc;
-    internal static int SenseAscq;
-    internal static int SenseKey;
-    private static byte _deviceControl;
-    private static bool _commandInterruptPending;
-    private static bool _openRequested;
-    private static int _scanStep;
-    private static uint _setModeOffset;
-    private static ReadParameters _readParameters;
-    private static PacketCommand _packet;
-    private static readonly DmaBuffer Dma = new();
-    private static readonly PioBuffer Pio = new();
-    private static byte _ataCommand;
-    private static Cdda _cdda;
-    private static DriveState _state;
-    private static GdRomDiscType _discType;
-    private static uint _dataWriteMode;
-    private static uint _driveSelect;
-    private static ErrorRegister _error;
-    private static InterruptReasonRegister _interruptReason;
-    private static FeaturesRegister _features;
-    private static SectorCountRegister _sectorCount;
-    private static SectorNumberRegister _sectorNumber;
-    private static StatusRegister _status;
-    private static ByteCountRegister _byteCount;
-    private static DriveHardwareInfo _hardware;
+    private readonly short[] CddaSector = new short[CddaSize];
+    private uint _cddaIndex = CddaSize;
+    private int _schedulerId;
+    internal int SenseAsc;
+    internal int SenseAscq;
+    internal int SenseKey;
+    private byte _deviceControl;
+    private bool _commandInterruptPending;
+    private bool _openRequested;
+    private int _scanStep;
+    private uint _setModeOffset;
+    private ReadParameters _readParameters;
+    private PacketCommand _packet;
+    private readonly DmaBuffer Dma;
+    private readonly PioBuffer Pio = new();
+    private byte _ataCommand;
+    private Cdda _cdda;
+    private DriveState _state;
+    private GdRomDiscType _discType;
+    private uint _dataWriteMode;
+    private uint _driveSelect;
+    private ErrorRegister _error;
+    private InterruptReasonRegister _interruptReason;
+    private FeaturesRegister _features;
+    private SectorCountRegister _sectorCount;
+    private SectorNumberRegister _sectorNumber;
+    private StatusRegister _status;
+    private ByteCountRegister _byteCount;
+    private DriveHardwareInfo _hardware;
     [StructLayout(LayoutKind.Explicit, Size = 4)]
     private struct StatusRegister
     {
@@ -121,7 +121,7 @@ internal static unsafe partial class GdRom
         internal ushort Full;
     }
 
-    internal static ref Cdda HleCdda => ref _cdda;
-    internal static ref SectorNumberRegister HleSectorNumber => ref _sectorNumber;
-    internal static ref DriveHardwareInfo HleHardware => ref _hardware;
+    internal ref Cdda HleCdda => ref _cdda;
+    internal ref SectorNumberRegister HleSectorNumber => ref _sectorNumber;
+    internal ref DriveHardwareInfo HleHardware => ref _hardware;
 }

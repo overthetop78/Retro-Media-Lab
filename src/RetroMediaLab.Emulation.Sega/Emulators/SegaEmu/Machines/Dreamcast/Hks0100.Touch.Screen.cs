@@ -3,7 +3,7 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal sealed class Hks0100TouchScreen : Sh4SerialPipe
+internal sealed class Hks0100TouchScreen(MapleMachine maple) : Sh4SerialPipe
 {
     private bool _button;
     private int _x;
@@ -12,7 +12,7 @@ internal sealed class Hks0100TouchScreen : Sh4SerialPipe
 
     private void Update()
     {
-        var (x, y, button) = MapleMachine.ReadAbsolutePointer(0);
+        var (x, y, button) = maple.ReadAbsolutePointer(0);
         if (button != _button || x != _x || y != _y)
         {
             _button = button;

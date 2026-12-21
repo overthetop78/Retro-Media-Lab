@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static partial class DreamcastMapleController
+internal sealed partial class DreamcastMapleController
 {
     private const uint Capabilities = 0xfe060f00;
     private const uint VerticalDirections = 0x30;

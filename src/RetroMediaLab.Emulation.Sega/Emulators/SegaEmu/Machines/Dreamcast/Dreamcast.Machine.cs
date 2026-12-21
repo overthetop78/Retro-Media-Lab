@@ -169,7 +169,6 @@ internal sealed class DreamcastMachine : ISh4Bus
         if (disc is null)
         {
             DiscDrive.SetDisc([], null);
-            GdRom.Media.Unmount(this);
             return;
         }
 
@@ -184,7 +183,6 @@ internal sealed class DreamcastMachine : ISh4Bus
         bool ReadRaw(int frame, Memory<byte> destination) => TryReadDiscSector(disc.ReadRawSectorAsync, frame, destination);
 
         DiscDrive.SetDisc(driveTracks, ReadData, ReadAudio, ReadRaw);
-        GdRom.Media.Mount(this, tracks, ReadData, ReadAudio, ReadRaw);
     }
 
     private static bool TryReadDiscSector(

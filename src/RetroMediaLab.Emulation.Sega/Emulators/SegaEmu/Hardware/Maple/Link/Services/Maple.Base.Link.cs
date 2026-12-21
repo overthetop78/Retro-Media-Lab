@@ -7,7 +7,7 @@ public abstract unsafe partial class MaplePeripheralBase : MapleBase
 {
     protected bool RelayMapleLink()
     {
-        var link = MapleLink.GetMapleLink(BusId, BusPort);
+        var link = Machine.Links.GetMapleLink(BusId, BusPort);
         return link is null || link.Send(*InMessage);
     }
 
@@ -23,7 +23,7 @@ internal abstract partial class BaseMapleLink : MapleLink, IDisposable
 
 internal abstract partial class BaseMapleLink
 {
-    protected BaseMapleLink(bool storageSupported)
+    protected BaseMapleLink(MapleLinkRegistry registry, bool storageSupported) : base(registry)
     {
         StorageSupported = storageSupported;
         Listen(EventHandler);

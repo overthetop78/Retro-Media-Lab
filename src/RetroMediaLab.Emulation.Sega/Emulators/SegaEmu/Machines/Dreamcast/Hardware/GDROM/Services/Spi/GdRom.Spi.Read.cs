@@ -4,16 +4,16 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    private static uint GetFad(byte* data, bool msf)
+    private uint GetFad(byte* data, bool msf)
     {
         if (msf)
             return (uint)(data[0] * GdRomMediaConstants.SecondsPerMinute * GdRomMediaConstants.FramesPerSecond + data[1] * GdRomMediaConstants.FramesPerSecond + data[2]);
         return (uint)((data[0] << 16) | (data[1] << 8) | data[2]);
     }
 
-    private static void ProcessSpiRead(byte* packet)
+    private void ProcessSpiRead(byte* packet)
     {
         {
             _scanStep = 0;
@@ -32,9 +32,9 @@ internal static unsafe partial class GdRom
             }
             uint start = GetFad(&packet[2], read.ParameterType != 0);
             uint count = packet[0] == SPI_CD_READ ? (uint)((packet[8] << 16) | (packet[9] << 8) | packet[10]) : (uint)((packet[6] << 8) | packet[7]);
-            if (!GdRom.Media.ContainsSectorRange(start, count))
+            if (!Media.ContainsSectorRange(start, count))
             {
-                bool loaded = GdRom.Media.IsLoaded();
+                bool loaded = Media.IsLoaded();
                 SenseKey = loaded ? 5 : 2;
                 SenseAsc = loaded ? 0x21 : 0x3A;
                 SenseAscq = 0;

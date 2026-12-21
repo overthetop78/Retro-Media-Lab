@@ -10,8 +10,7 @@ internal static partial class Dynarec
     internal sealed class CodeArena
     {
         private readonly record struct FreeRange(int Offset, int Bytes);
-        private static readonly object Gate = new();
-        private static CodeArena? _shared;
+        private readonly object Gate = new();
         private readonly ExecutableMemory _memory;
         private readonly List<FreeRange> _free = [];
         private readonly List<CodeAllocation> _retired = [];
@@ -30,23 +29,17 @@ internal static partial class Dynarec
         internal static ArenaOwner Acquire(int bytes)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
-            lock (Gate)
+            var arena = new CodeArena(bytes);
+            try
             {
-                CodeArena arena = _shared ??= new CodeArena(bytes);
-                if (arena._memory.Length != bytes)
-                    throw Errors.Create(ErrorCode.Capacity);
-                try
-                {
-                    int owners = checked(arena._owners + 1);
-                    var owner = new ArenaOwner(arena);
-                    arena._owners = owners;
-                    return owner;
-                }
-                catch
-                {
-                    arena.CloseIfUnused();
-                    throw;
-                }
+                var owner = new ArenaOwner(arena);
+                arena._owners = 1;
+                return owner;
+            }
+            catch
+            {
+                arena.CloseIfUnused();
+                throw;
             }
         }
 
@@ -78,15 +71,15 @@ internal static partial class Dynarec
             _retired.Add(allocation);
         }
 
-        private static void DrainRetired()
+        private void DrainRetired()
         {
-            CodeArena arena;
+            CodeArena arena = this;
             int remaining;
             lock (Gate)
             {
-                if (_shared is not { } current || current._active != 0 || current._draining || current._retired.Count == 0)
+                if (_active != 0 || _draining || _retired.Count == 0)
                     return;
-                arena = current; arena._draining = true;
+                arena._draining = true;
                 remaining = arena._retired.Count;
             }
             Exception? first = null;
@@ -165,7 +158,6 @@ internal static partial class Dynarec
         {
             if (_owners != 0 || _active != 0) return;
             _memory.Dispose();
-            _shared = null;
         }
 
         internal sealed class ArenaOwner : IDisposable
@@ -173,12 +165,18 @@ internal static partial class Dynarec
             private CodeArena? _arena;
             private readonly int _thread = Environment.CurrentManagedThreadId;
             private bool _executing;
-            internal ArenaOwner(CodeArena arena) => _arena = arena;
+            private readonly object Gate;
+            internal ArenaOwner(CodeArena arena)
+            {
+                _arena = arena;
+                Gate = arena.Gate;
+            }
 
             internal CodeAllocation Allocate(int bytes)
             {
                 EnsureOwner();
-                DrainRetired();
+                CodeArena arena = _arena ?? throw new ObjectDisposedException(nameof(ArenaOwner));
+                arena.DrainRetired();
                 lock (Gate)
                 {
                     ObjectDisposedException.ThrowIf(_arena is null, this);
@@ -203,16 +201,17 @@ internal static partial class Dynarec
             internal void Leave()
             {
                 EnsureOwner();
+                CodeArena arena;
                 lock (Gate)
                 {
                     if (!_executing || _arena is null)
                         throw Errors.Create(ErrorCode.Session);
-                    CodeArena arena = _arena;
+                    arena = _arena;
                     _executing = false;
                     arena._active--;
                     arena.CloseIfUnused();
                 }
-                DrainRetired();
+                arena.DrainRetired();
             }
 
             ~ArenaOwner() { try { Release(false); } catch { } }
@@ -224,16 +223,17 @@ internal static partial class Dynarec
             private void Release(bool checkThread)
             {
                 if (checkThread) EnsureOwner();
+                CodeArena? arena;
                 lock (Gate)
                 {
                     if (_executing) throw Errors.Create(ErrorCode.Session);
-                    CodeArena? arena = _arena;
+                    arena = _arena;
                     if (arena is null) return;
                     _arena = null;
                     arena._owners--;
                     arena.CloseIfUnused();
                 }
-                DrainRetired();
+                arena.DrainRetired();
             }
 
             private void EnsureOwner()
@@ -246,6 +246,7 @@ internal static partial class Dynarec
         internal sealed class CodeAllocation
         {
             internal CodeArena? _arena;
+            private readonly object Gate;
             private bool _published;
             private bool _resourcesSealed;
             internal bool _retired;
@@ -256,6 +257,7 @@ internal static partial class Dynarec
             internal CodeAllocation(CodeArena arena, int offset, int bytes, int reserved)
             {
                 _arena = arena;
+                Gate = arena.Gate;
                 Offset = offset;
                 Bytes = bytes;
                 ReservedBytes = reserved;
@@ -352,14 +354,15 @@ internal static partial class Dynarec
             // Every binding must already be unpublished before the last code lease is released.
             internal void Retire()
             {
+                CodeArena? arena;
                 lock (Gate)
                 {
-                    CodeArena? arena = _arena;
+                    arena = _arena;
                     if (arena is null || _retired) return;
                     // Queue/range capacity was reserved by the cold Allocate() path.
                     arena.ReleaseRange(this);
                 }
-                DrainRetired();
+                arena.DrainRetired();
             }
 
         }

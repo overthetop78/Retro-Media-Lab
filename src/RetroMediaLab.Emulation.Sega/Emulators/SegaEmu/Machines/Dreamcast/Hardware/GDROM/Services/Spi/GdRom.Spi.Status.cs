@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    private static ushort CcittCrc(byte* data, int length)
+    private ushort CcittCrc(byte* data, int length)
     {
         ushort crc = 0;
         while (length-- > 0)
@@ -14,8 +14,8 @@ internal static unsafe partial class GdRom
         return (ushort)~crc;
     }
 
-    private static int BinaryToBcd(int value) => (value % 10) | ((value / 10) << 4);
-    private static void EncodeSubcode(byte* buffer, byte data)
+    private int BinaryToBcd(int value) => (value % 10) | ((value / 10) << 4);
+    private void EncodeSubcode(byte* buffer, byte data)
     {
         buffer[0] = (byte)((data & 0x80) != 0 ? 0x40 : 0);
         buffer[1] = (byte)((data & 0x40) != 0 ? 0x40 : 0);
@@ -27,7 +27,7 @@ internal static unsafe partial class GdRom
         buffer[7] = (byte)((data & 0x01) != 0 ? 0x40 : 0);
     }
 
-    internal static uint GetSubcode(uint format, uint fad, byte* subcode)
+    internal uint GetSubcode(uint format, uint fad, byte* subcode)
     {
         subcode[0] = 0;
         switch (_cdda.Status)
@@ -54,9 +54,9 @@ internal static unsafe partial class GdRom
                 subcode[2] = 0;
                 subcode[3] = 100;
                 uint currentFad = _cdda.Status is CddaStatus.Playing or CddaStatus.Paused ? _cdda.CurrentAddress.Fad : fad;
-                uint track = GdRom.Media.GetTrackNumber(currentFad, out uint elapsed);
+                uint track = Media.GetTrackNumber(currentFad, out uint elapsed);
                 byte* q = stackalloc byte[12];
-                GdRom.Media.GetTrackAdrAndControl(track, out byte adr, out byte control);
+                Media.GetTrackAdrAndControl(track, out byte adr, out byte control);
                 q[0] = (byte)((control << 4) | adr);
                 q[1] = (byte)BinaryToBcd((int)track);
                 q[2] = (byte)BinaryToBcd(1);
@@ -84,10 +84,10 @@ internal static unsafe partial class GdRom
             default:
             {
                 uint currentFad = _cdda.Status is CddaStatus.Playing or CddaStatus.Paused ? _cdda.CurrentAddress.Fad : fad;
-                uint track = GdRom.Media.GetTrackNumber(currentFad, out uint elapsed);
+                uint track = Media.GetTrackNumber(currentFad, out uint elapsed);
                 subcode[2] = 0;
                 subcode[3] = 0xe;
-                GdRom.Media.GetTrackAdrAndControl(track, out byte adr, out byte control);
+                Media.GetTrackAdrAndControl(track, out byte adr, out byte control);
                 subcode[4] = (byte)((control << 4) | adr);
                 byte* dataQ = &subcode[4];
                 dataQ[1] = (byte)track;
@@ -121,27 +121,27 @@ internal static unsafe partial class GdRom
         return subcode[3];
     }
 
-    private static void ProcessSpiToc(byte* packet)
+    private void ProcessSpiToc(byte* packet)
     {
         {
             Debug.WriteLine(GdRomDiagnostics.SPIGETTOC);
             uint* toc = stackalloc uint[102];
-            GdRom.Media.GetToc(toc, packet[1] & 1);
+            Media.GetToc(toc, packet[1] & 1);
             EndSpiPio((byte*)toc, Math.Min((uint)(packet[4] | (packet[3] << 8)), 102u * sizeof(uint)));
             return;
         }
     }
 
-    private static void ProcessSpiStatus(byte* packet)
+    private void ProcessSpiStatus(byte* packet)
     {
         {
             uint fad = _cdda.Status is CddaStatus.Playing or CddaStatus.Paused ? _cdda.CurrentAddress.Fad : _readParameters.StartSector - 1;
             Debug.WriteLine(string.Format(GdRomDiagnostics.SPIREQSTATStatusFmtFad, _sectorNumber.Status, _sectorNumber.DiscFormat, fad));
-            uint track = GdRom.Media.GetTrackNumber(fad, out _);
+            uint track = Media.GetTrackNumber(fad, out _);
             byte* status = stackalloc byte[10];
             status[0] = (byte)_sectorNumber.Status;
             status[1] = (byte)((_sectorNumber.DiscFormat << 4) | _cdda.Repeats);
-            GdRom.Media.GetTrackAdrAndControl(track, out byte adr, out byte control);
+            Media.GetTrackAdrAndControl(track, out byte adr, out byte control);
             status[2] = (byte)((control << 4) | adr);
             status[3] = (byte)track;
             status[4] = 1;
@@ -155,7 +155,7 @@ internal static unsafe partial class GdRom
         }
     }
 
-    private static void ProcessSpiError(byte* packet)
+    private void ProcessSpiError(byte* packet)
     {
         {
             Debug.WriteLine(GdRomDiagnostics.SPIREQERROR);
@@ -176,20 +176,20 @@ internal static unsafe partial class GdRom
         }
     }
 
-    private static void ProcessSpiSession(byte* packet)
+    private void ProcessSpiSession(byte* packet)
     {
         {
             Debug.WriteLine(string.Format(GdRomDiagnostics.SPIREQSESStatus, _sectorNumber.Status));
             byte* session = stackalloc byte[6];
             new Span<byte>(session, 6).Clear();
-            GdRom.Media.GetSessionInfo(session, packet[2]);
+            Media.GetSessionInfo(session, packet[2]);
             session[0] = (byte)_sectorNumber.Status;
             EndSpiPio(session, Math.Min((uint)packet[4], 6u));
             return;
         }
     }
 
-    private static void ProcessSpiSubcode(byte* packet)
+    private void ProcessSpiSubcode(byte* packet)
     {
         {
             Debug.WriteLine(GdRomDiagnostics.SPIGETSCD);

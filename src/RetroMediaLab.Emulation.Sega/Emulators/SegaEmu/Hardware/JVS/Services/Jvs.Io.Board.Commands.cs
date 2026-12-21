@@ -131,11 +131,11 @@ internal abstract unsafe partial class JvsIoBoard
                     buttons.Clear();
 #if LIBRETRO
                     for (int player = 0; player < 4; player++)
-                        buttons[player] = ~MapleConfiguration.InputState[player].Keys;
+                        buttons[player] = ~Parent.Machine.Configuration.InputState[player].Keys;
 #else
                     for (int i = 0; i < NaomiButtons.Length; i++)
                         for (int player = 0; player < 4; player++)
-                            if ((MapleConfiguration.InputState[player].Keys & (1u << i)) == 0)
+                            if ((Parent.Machine.Configuration.InputState[player].Keys & (1u << i)) == 0)
                                 buttons[player] |= NaomiButtons[i];
 #endif
                     foreach (ref uint button in buttons)
@@ -199,7 +199,7 @@ internal abstract unsafe partial class JvsIoBoard
                                     for (; axis / 2 < PlayerCount && axis < input[i + 1]; axis += 2)
                                     {
                                         int player = FirstPlayer + axis / 2;
-                                        var position = MapleConfiguration.InputState[Math.Min(player, MapleConfiguration.InputState.Length - 1)].AbsolutePosition;
+                                        var position = Parent.Machine.Configuration.InputState[Math.Min(player, Parent.Machine.Configuration.InputState.Length - 1)].AbsolutePosition;
                                         ushort x;
                                         ushort y;
                                         if (position.X < 0 || position.X > 639 || position.Y < 0 || position.Y > 479 || (buttons[player] & NAOMI_RELOAD_KEY) != 0)
@@ -225,7 +225,7 @@ internal abstract unsafe partial class JvsIoBoard
                                 for (; axis < input[i + 1]; axis++, playerAxis++)
                                 {
                                     ushort value;
-                                    if (MapleArcadeDevices.Devices?.Inputs is { } game)
+                                    if (Parent.Machine.Arcade.Devices?.Inputs is { } game)
                                     {
                                         if (playerAxis >= game.Axes.Length || game.Axes[playerAxis].Name is null)
                                         {
@@ -237,7 +237,7 @@ internal abstract unsafe partial class JvsIoBoard
                                             var definition = game.Axes[playerAxis];
                                             if (definition.Type == MapleArcadeAxisType.Half)
                                             {
-                                                ushort[] half = MapleConfiguration.InputState[playerNumber].HalfAxes;
+                                                ushort[] half = Parent.Machine.Configuration.InputState[playerNumber].HalfAxes;
                                                 value = definition.Axis switch
                                                 {
                                                     4 => half[(int)PlainJoystickTrigger.R],
@@ -278,7 +278,7 @@ internal abstract unsafe partial class JvsIoBoard
                             case 0x23:
                             {
                                 output[length++] = 1;
-                                ref var position = ref MapleConfiguration.InputState[FirstPlayer].RelativePosition;
+                                ref var position = ref Parent.Machine.Configuration.InputState[FirstPlayer].RelativePosition;
                                 _rotX += (short)(position.X * 3);
                                 _rotY -= (short)(position.Y * 3);
                                 position.X = 0;
@@ -327,7 +327,7 @@ internal abstract unsafe partial class JvsIoBoard
                             case 0x74:
                                 int count = input[i + 1];
                                 for (int b = 0; b < count; b++)
-                                    MapleArcadeDevices.Require().Print(input[i + 2 + b]);
+                                    Parent.Machine.Arcade.Require().Print(input[i + 2 + b]);
                                 i += count + 2;
                                 output[length++] = 1;
                                 output[length++] = 0xf;

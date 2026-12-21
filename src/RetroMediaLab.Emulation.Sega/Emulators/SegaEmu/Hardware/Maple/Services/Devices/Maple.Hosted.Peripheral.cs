@@ -36,23 +36,23 @@ public abstract unsafe partial class MapleHostedPeripheral(MapleDeviceType type)
     protected virtual void ReadState(BinaryReader reader, int version) { }
 
 
-    protected bool HasPhysicalLink => MapleLink.GetMapleLink(BusId, BusPort) is not null;
+    protected bool HasPhysicalLink => Machine.Links.GetMapleLink(BusId, BusPort) is not null;
 
-    protected bool IsPhysicalLinkConnected => MapleLink.GetMapleLink(BusId, BusPort)?.IsConnected ?? false;
+    protected bool IsPhysicalLinkConnected => Machine.Links.GetMapleLink(BusId, BusPort)?.IsConnected ?? false;
 
 
     protected void SendPhysicalFrame(in MapleMessage request) =>
-        MapleLink.GetMapleLink(BusId, BusPort)?.Send(request);
+        Machine.Links.GetMapleLink(BusId, BusPort)?.Send(request);
 
 
     protected bool ExchangePhysicalFrame(in MapleMessage request, out MapleMessage response)
     {
         response = default;
-        return MapleLink.GetMapleLink(BusId, BusPort)?.SendReceive(request, out response) ?? false;
+        return Machine.Links.GetMapleLink(BusId, BusPort)?.SendReceive(request, out response) ?? false;
     }
 
 
     protected bool HandlePhysicalError(in MapleMessage request) =>
-        MapleLink.GetMapleLink(BusId, BusPort)?.HandleGetLastError(request) ?? false;
+        Machine.Links.GetMapleLink(BusId, BusPort)?.HandleGetLastError(request) ?? false;
 
 }

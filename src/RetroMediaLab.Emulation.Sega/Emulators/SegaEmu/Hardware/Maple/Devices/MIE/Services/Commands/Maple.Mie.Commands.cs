@@ -192,9 +192,9 @@ internal sealed unsafe partial class MapleMieImpl
                 W8(0);
                 W8(0xff);
                 byte value = 0xf9;
-                if (MapleSettings.Naomi.DrivingSimSlave == 1)
+                if (Machine.Settings.Naomi.DrivingSimSlave == 1)
                     value |= 2;
-                else if (MapleSettings.Naomi.DrivingSimSlave == 2)
+                else if (Machine.Settings.Naomi.DrivingSimSlave == 2)
                     value |= 4;
                 W8(value);
                 W8(0xff);

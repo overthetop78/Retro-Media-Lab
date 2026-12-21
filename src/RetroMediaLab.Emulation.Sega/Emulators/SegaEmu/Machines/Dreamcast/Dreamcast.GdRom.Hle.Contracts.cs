@@ -100,8 +100,8 @@ internal static class DreamcastGdRomHleContracts
     }
 }
 
-internal static unsafe partial class DreamcastGdRomHle
+internal sealed unsafe partial class DreamcastGdRomHle
 {
-    internal static partial void Op();
-    internal static partial void Reset();
+    internal partial void Op();
+    internal partial void Reset();
 }

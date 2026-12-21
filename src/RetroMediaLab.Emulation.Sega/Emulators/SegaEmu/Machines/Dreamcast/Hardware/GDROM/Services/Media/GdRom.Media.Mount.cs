@@ -28,6 +28,6 @@ public sealed unsafe partial class GdRomMedia
         CancelDiscSwap();
         Volatile.Write(ref _nullDriveDiscType, (int)GdRomDiscType.NoDisk);
         Volatile.Write(ref _disc, mounted);
-        GdRom.SetDisc();
+        _drive.SetDisc();
     }
 }

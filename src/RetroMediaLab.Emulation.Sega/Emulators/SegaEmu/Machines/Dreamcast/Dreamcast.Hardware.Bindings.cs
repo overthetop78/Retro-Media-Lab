@@ -11,7 +11,7 @@ internal sealed partial class DreamcastEmulator
 {
     private void BindHardware(DreamcastHollyHost hollyHost)
     {
-        DreamcastOptions.ApplyGraphicsOptions();
+        Options.ApplyGraphicsOptions();
         _memoryMap.BindHolly(Holly);
         AicaChip.BindHostInputs(new AicaHostInputs(
             () => Sh4.RollbackEnabled,
@@ -22,19 +22,19 @@ internal sealed partial class DreamcastEmulator
                 Sh4Machine.Verify(condition, expression, function, file, line)));
         Sh4.BindMachine(
             BoardSerialIds.WriteBoardId, BoardSerialIds.ReadBoardId, GetSh4Executor,
-            static () => DreamcastSettings.Aica.MuteAudio,
-            static () => DreamcastSettings.Input.FastForwardMode,
+            () => Settings.Aica.MuteAudio,
+            () => Settings.Input.FastForwardMode,
             RequestReset, RestartCpu, () =>
             {
                 GetSh4Executor().Stop();
-                DreamcastHost.RequestShutdown?.Invoke();
-            }, DreamcastReios.Trap);
+                Host.RequestShutdown?.Invoke();
+            }, Reios.Trap);
         Holly.GraphicsBind(VBlank, () => GetSh4Executor().Stop());
         Holly.GraphicsBindClock(hollyHost, Sh4.GetClockCycles);
-        DreamcastHostStorage.BindGraphicsStorage(Holly);
-        MapleSettings.BindGraphicsPointingInput(Holly);
+        HostStorage.BindGraphicsStorage(Holly);
+        Maple.Settings.BindGraphicsPointingInput(Holly);
         Holly.GraphicsBindHostInputs(new HollyGraphicsHostInputs(
-            static () => DreamcastSettings.Input.FastForwardMode,
+            () => Settings.Input.FastForwardMode,
             () => Sh4.Content.GameId,
             () => Sh4.Content.Path,
             Sh4.GetWritableDataPath,
@@ -45,17 +45,17 @@ internal sealed partial class DreamcastEmulator
             static (condition, expression, function, file, line) =>
                 Sh4Machine.Verify(condition, expression, function, file, line),
             static (reason, function, file, line) => Sh4Machine.Die(reason, function, file, line));
-        DreamcastFirmwareStorage.Bind(new(
-            static () => new(
-                DreamcastOptions.Region.Value, DreamcastOptions.Language.Value, DreamcastOptions.Broadcast.Value,
-                DreamcastOptions.IspUsername.Value, DreamcastSettings.Content.FileName, DreamcastSettings.Content.GameId,
-                DreamcastOptions.MultiboardSlaves.Value, DreamcastSettings.Naomi.Slave,
-                DreamcastSettings.Naomi.DrivingSimSlave != 0, DreamcastOptions.GGPOEnable.Value,
-                DreamcastSettings.Network.Md5.Bios, DreamcastSettings.Network.Md5.NvMemory,
-                DreamcastSettings.Network.Md5.NvMemory2),
-            DreamcastHostStorage.FindFlash, DreamcastHostStorage.GetFlashSavePath,
-            DreamcastHostStorage.GetArcadeFlashPath, DreamcastHostStorage.GetFileBasename, DreamcastResources.Load,
-            DreamcastReios.SetFlash, DreamcastReios.Reset));
-        MapleMachine.BindHost(static () => DreamcastOptions.UsePhysicalVmuMemory.Value, Run);
+        FirmwareStorage.Bind(new(
+            () => new(
+                Options.Region.Value, Options.Language.Value, Options.Broadcast.Value,
+                Options.IspUsername.Value, Settings.Content.FileName, Settings.Content.GameId,
+                Options.MultiboardSlaves.Value, Settings.Naomi.Slave,
+                Settings.Naomi.DrivingSimSlave != 0, Options.GGPOEnable.Value,
+                Settings.Network.Md5.Bios, Settings.Network.Md5.NvMemory,
+                Settings.Network.Md5.NvMemory2),
+            HostStorage.FindFlash, HostStorage.GetFlashSavePath,
+            HostStorage.GetArcadeFlashPath, HostStorage.GetFileBasename, DreamcastResources.Load,
+            Reios.SetFlash, Reios.Reset));
+        Maple.BindHost(() => Options.UsePhysicalVmuMemory.Value, Run);
     }
 }

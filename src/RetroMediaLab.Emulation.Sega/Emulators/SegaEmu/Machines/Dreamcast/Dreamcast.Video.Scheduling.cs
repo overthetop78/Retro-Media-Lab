@@ -7,17 +7,17 @@ internal sealed partial class DreamcastEmulator
 {
     internal partial bool Render()
     {
-        if (!DreamcastOptions.ThreadedRendering.Value || !DreamcastOptions.VblankPacing.Value)
+        if (!Options.ThreadedRendering.Value || !Options.VblankPacing.Value)
             StopVblankProducer();
-        if (!DreamcastOptions.ThreadedRendering.Value)
+        if (!Options.ThreadedRendering.Value)
         {
             StopContinuousProducer();
             if (_stopRequested)
             {
                 _stopRequested = false;
-                DreamcastAudioOutput.Reset();
-                DreamcastFirmwareStorage.SaveFiles();
-                DreamcastEvents.Broadcast(DreamcastEvent.Pause);
+                AudioOutput.Reset();
+                FirmwareStorage.SaveFiles();
+                Events.Broadcast(DreamcastEvent.Pause);
                 return false;
             }
             if (_state != State.Running)
@@ -25,7 +25,7 @@ internal sealed partial class DreamcastEmulator
             Run();
             return true;
         }
-        if (DreamcastOptions.VblankPacing.Value)
+        if (Options.VblankPacing.Value)
             return RenderVblankBudget();
         if (!CheckStatus())
             return false;
@@ -96,14 +96,14 @@ internal sealed partial class DreamcastEmulator
 
     internal partial void VBlank()
     {
-        DreamcastEvents.Broadcast(DreamcastEvent.VBlank);
+        Events.Broadcast(DreamcastEvent.VBlank);
         _runner.ExecuteTasks();
-        if (!DreamcastOptions.VblankPacing.Value
+        if (!Options.VblankPacing.Value
             && unchecked(Sh4.GetClockCycles() - _startTime) <= DreamcastVideoSchedulingConstants.UnpacedVblankBudgetMilliseconds * (Sh4Machine.MainClock / 1000))
             return;
-        if (Ggpo.Active())
-            Ggpo.EndOfFrame();
-        else if (!DreamcastOptions.ThreadedRendering.Value || DreamcastOptions.VblankPacing.Value)
+        if (Netplay.Active())
+            Netplay.EndOfFrame();
+        else if (!Options.ThreadedRendering.Value || Options.VblankPacing.Value)
             GetSh4Executor().Stop();
     }
 }

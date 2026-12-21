@@ -56,7 +56,8 @@ internal enum DreamcastStateVersion : int
     V63,
     V64,
     V65,
-    Current = V65,
+    V66,
+    Current = V66,
     Next = Current + 1,
 }
 
@@ -64,8 +65,8 @@ internal sealed class DreamcastStateException(string message) : Exception(messag
 
 internal static partial class DreamcastStateSerializer
 {
-    internal static partial void Serialize(DreamcastStateWriter serializer);
-    internal static partial void Deserialize(DreamcastStateDeserializer deserializer);
+    internal static partial void Serialize(DreamcastEmulator machine, DreamcastStateWriter serializer);
+    internal static partial void Deserialize(DreamcastEmulator machine, DreamcastStateDeserializer deserializer);
 }
 
 internal abstract class DreamcastStateBase(DreamcastStateBuffer buffer, bool rollback)

@@ -20,7 +20,7 @@ public sealed unsafe partial class GdRomMedia
         Span<uint> entries = new(toc, TocEntryCount);
         entries.Fill(uint.MaxValue);
         MountedDisc? disc = CurrentDisc;
-        if (disc is null || GdRom.IsTrayOpening || area is not (0 or 1))
+        if (disc is null || _drive.IsTrayOpening || area is not (0 or 1))
             return;
         bool isGdRom = disc.DiscType == GdRomDiscType.GdRom;
         if (!isGdRom && area == 1)

@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    private static void ProcessSpiPlay(byte* packet)
+    private void ProcessSpiPlay(byte* packet)
     {
         {
             _scanStep = 0;
@@ -29,7 +29,7 @@ internal static unsafe partial class GdRom
                         0,
                         0
                     };
-                    GdRom.Media.GetSessionInfo(session, 0);
+                    Media.GetSessionInfo(session, 0);
                     _cdda.EndAddress.Fad = (uint)((session[3] << 16) | (session[4] << 8) | session[5]);
                 }
 

@@ -4,7 +4,7 @@ using System.IO;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sc3000;
 internal sealed partial class Sc3000Machine
 {
-    public virtual byte PicoPage
+    public byte PicoPage
     {
         get => 0;
         set

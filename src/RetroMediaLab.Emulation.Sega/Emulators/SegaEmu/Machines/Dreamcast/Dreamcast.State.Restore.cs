@@ -18,11 +18,11 @@ internal sealed partial class DreamcastEmulator
         Sh4.UnprotectWatchedMemory();
         Sh4.ResetMemoryWatch();
 
-        DreamcastAudioOutput.Reset();
-        DreamcastStateSerializer.Deserialize(reader);
+        AudioOutput.Reset();
+        DreamcastStateSerializer.Deserialize(this, reader);
 
         Sh4.SetMmuState();
         GetSh4Executor().ResetCache();
-        DreamcastEvents.Broadcast(DreamcastEvent.LoadState);
+        Events.Broadcast(DreamcastEvent.LoadState);
     }
 }

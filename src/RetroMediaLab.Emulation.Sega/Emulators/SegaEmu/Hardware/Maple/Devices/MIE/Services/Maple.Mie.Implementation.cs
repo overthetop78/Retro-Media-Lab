@@ -40,7 +40,8 @@ internal sealed unsafe partial class MapleMieImpl : MapleMie
 
     public override void Dispose()
     {
-        Eeprom = null;
+        if (ReferenceEquals(Machine.Arcade.Eeprom, _eeprom))
+            Machine.Arcade.Eeprom = null;
         base.Dispose();
     }
 

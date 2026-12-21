@@ -1,17 +1,17 @@
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    private static void SetCommandInterrupt(bool asserted)
+    private void SetCommandInterrupt(bool asserted)
     {
         _commandInterruptPending = asserted;
         UpdateCommandInterrupt();
     }
 
-    private static void UpdateCommandInterrupt() => Bus.SetCommandInterrupt(
+    private void UpdateCommandInterrupt() => Bus.SetCommandInterrupt(
         _commandInterruptPending && (_deviceControl & InterruptDisableMask) == 0 && (_driveSelect & SlaveSelectMask) == 0);
 
-    private static void RejectSpiParameter()
+    private void RejectSpiParameter()
     {
         SenseKey = SenseIllegalRequest;
         SenseAsc = SenseInvalidField;
@@ -20,9 +20,9 @@ internal static unsafe partial class GdRom
         SetState(DriveState.ProcessPacketDone);
     }
 
-    internal static bool IsTrayOpening => _openRequested;
+    internal bool IsTrayOpening => _openRequested;
 
-    private static void ProcessSpiOpen()
+    private void ProcessSpiOpen()
     {
         _scanStep = 0;
         _openRequested = true;
@@ -33,7 +33,7 @@ internal static unsafe partial class GdRom
         SetState(DriveState.ProcessPacketDone);
     }
 
-    private static void ProcessSpiScan(byte* packet)
+    private void ProcessSpiScan(byte* packet)
     {
         if (_cdda.Status is not (CddaStatus.Playing or CddaStatus.Paused) ||
             _sectorNumber.Status is not (GD_PLAY or GD_PAUSE or GD_SCAN))

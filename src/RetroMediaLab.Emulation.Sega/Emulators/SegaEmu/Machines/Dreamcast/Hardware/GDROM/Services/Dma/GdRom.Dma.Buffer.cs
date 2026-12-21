@@ -4,10 +4,12 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
     private sealed partial class DmaBuffer
     {
+        private readonly GdRom _drive;
+        internal DmaBuffer(GdRom drive) => _drive = drive;
         internal void Fill(ref ReadParameters parameters)
         {
             if (!IsEmpty)
@@ -16,7 +18,7 @@ internal static unsafe partial class GdRom
             Verify(parameters.RemainingSectors > 0);
             uint count = Math.Min(parameters.RemainingSectors, SectorCount);
             _size = count * parameters.SectorType;
-            GdRom.Media.ReadSector(_cache.AsMemory(0, checked((int)_size)), parameters.StartSector, count, parameters.SectorType);
+            _drive.Media.ReadSector(_cache.AsMemory(0, checked((int)_size)), parameters.StartSector, count, parameters.SectorType);
             parameters.StartSector += count;
             parameters.RemainingSectors -= count;
         }
@@ -63,7 +65,7 @@ internal static unsafe partial class GdRom
         private readonly byte[] _cache = new byte[GdRomMediaConstants.RawSectorSize * SectorCount];
         private uint _index;
         private uint _size;
-        internal DmaBuffer() => Clear();
+
         internal bool IsEmpty => _size == 0;
         internal uint Size => _size;
 

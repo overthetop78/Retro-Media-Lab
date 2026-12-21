@@ -8,19 +8,25 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
 
-internal static unsafe partial class DreamcastNvMemory
+internal sealed unsafe partial class DreamcastNvMemory
 {
-    private static DreamcastMemoryChip _rom = null!;
-    private static DreamcastWritableChip _flash = null!;
+    private DreamcastMemoryChip _rom = null!;
+    private DreamcastWritableChip _flash = null!;
 
-    private static Sh4MachinePlatform Platform => DreamcastBoard.Instance.Sh4.Platform;
-    private static Bindings _bindings = null!;
+    private readonly Sh4MachinePlatform Platform;
+    private readonly Func<uint> _readRtc;
+    internal DreamcastNvMemory(Sh4MachinePlatform platform, Func<uint> readRtc)
+    {
+        Platform = platform;
+        _readRtc = readRtc;
+    }
+    private Bindings _bindings = null!;
 
-    internal static bool BiosLoaded { get; set; }
+    internal bool BiosLoaded { get; set; }
 
-    internal static void Bind(Bindings bindings) => _bindings = bindings;
+    internal void Bind(Bindings bindings) => _bindings = bindings;
 
-    private static string GetRomPrefix() => Platform.System switch
+    private string GetRomPrefix() => Platform.System switch
     {
         Sh4PlatformSystem.Dreamcast => "dc_",
         Sh4PlatformSystem.Naomi => "naomi_",
@@ -29,7 +35,7 @@ internal static unsafe partial class DreamcastNvMemory
         _ => ""
     };
 
-    private static void AddIspToNvMemory(DreamcastFlashChip flash, string? username)
+    private void AddIspToNvMemory(DreamcastFlashChip flash, string? username)
     {
         const int user = DreamcastFlashChip.UserPartition;
         const int internet = DreamcastFlashChip.UserInternet;
@@ -131,7 +137,7 @@ internal static unsafe partial class DreamcastNvMemory
         }
     }
 
-    private static void WriteUsername(string username, Span<byte> destination)
+    private void WriteUsername(string username, Span<byte> destination)
     {
         ReadOnlySpan<char> source = username.AsSpan();
         int terminator = source.IndexOf('\0');
@@ -142,7 +148,7 @@ internal static unsafe partial class DreamcastNvMemory
         utf8.AsSpan(0, Math.Min(utf8.Length, destination.Length - 1)).CopyTo(destination);
     }
 
-    private static void FixUpDcFlash()
+    private void FixUpDcFlash()
     {
         var flash = (DreamcastFlashChip)_flash;
         flash.Validate();
@@ -175,7 +181,7 @@ internal static unsafe partial class DreamcastNvMemory
             syscfg.Mono = 0;
             syscfg.AutoStart = 1;
         }
-        uint now = global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.GetRtcNow();
+        uint now = _readRtc();
         syscfg.TimeLow = (ushort)(now & 0xffff);
         syscfg.TimeHigh = (ushort)(now >> 16);
         if (settings.Language <= 5)
@@ -217,9 +223,9 @@ internal static unsafe partial class DreamcastNvMemory
     [DllImport("ucrtbase.dll", EntryPoint = "rand", CallingConvention = CallingConvention.Cdecl)]
     private static extern int NextRandom();
 
-    private static byte[]? LoadFlashResource(string fileName) => _bindings.LoadResource("flash/" + fileName);
+    private byte[]? LoadFlashResource(string fileName) => _bindings.LoadResource("flash/" + fileName);
 
-    private static void LoadDefaultAwBiosFlash()
+    private void LoadDefaultAwBiosFlash()
     {
         string name = _bindings.GetFileBasename(_bindings.ReadSettings().FileName) + ".nvmem2";
         byte[]? buffer = LoadFlashResource(name);
@@ -227,7 +233,7 @@ internal static unsafe partial class DreamcastNvMemory
             _rom.Load(buffer);
     }
 
-    private static string GetArcadeFlashPath()
+    private string GetArcadeFlashPath()
     {
         Configuration settings = _bindings.ReadSettings();
         string suffix = settings.GameId.StartsWith(" DERBY", StringComparison.Ordinal) && settings.MultiboardSlaves >= 2
@@ -235,7 +241,7 @@ internal static unsafe partial class DreamcastNvMemory
         return _bindings.GetArcadeFlashPath() + suffix;
     }
 
-    private static bool LoadFlash()
+    private bool LoadFlash()
     {
         bool loaded = true;
         Configuration settings = _bindings.ReadSettings();
@@ -278,7 +284,7 @@ internal static unsafe partial class DreamcastNvMemory
         return true;
     }
 
-    internal static partial bool LoadFiles()
+    internal partial bool LoadFiles()
     {
         LoadFlash();
         if (!Platform.IsConsole)
@@ -295,7 +301,7 @@ internal static unsafe partial class DreamcastNvMemory
         return false;
     }
 
-    internal static partial void SaveFiles()
+    internal partial void SaveFiles()
     {
         Configuration settings = _bindings.ReadSettings();
         if (settings.NaomiSlave || settings.DrivingSimSlave)
@@ -308,7 +314,7 @@ internal static unsafe partial class DreamcastNvMemory
             ((DreamcastWritableChip)_rom).Save(_bindings.GetArcadeFlashPath() + ".nvmem2");
     }
 
-    internal static partial bool LoadHle()
+    internal partial bool LoadHle()
     {
         if (!LoadFlash())
             Trace.TraceWarning("No nvmem loaded");
@@ -317,12 +323,12 @@ internal static unsafe partial class DreamcastNvMemory
         return true;
     }
 
-    public static partial uint ReadFlash(uint address, uint size) => _flash.Read(address, size);
-    public static partial void WriteFlash(uint address, uint data, uint size) => _flash.Write(address, data, size);
-    internal static partial Span<byte> GetFlashData() => _flash.Data;
-    public static partial uint ReadBios(uint address, uint size) => _rom.Read(address, size);
+    public partial uint ReadFlash(uint address, uint size) => _flash.Read(address, size);
+    public partial void WriteFlash(uint address, uint data, uint size) => _flash.Write(address, data, size);
+    internal partial Span<byte> GetFlashData() => _flash.Data;
+    public partial uint ReadBios(uint address, uint size) => _rom.Read(address, size);
 
-    public static bool TryReadRomLiteral(uint offset, uint size, out uint value)
+    public bool TryReadRomLiteral(uint offset, uint size, out uint value)
     {
         value = 0;
         if (_rom is not DreamcastRomChip rom || offset + size > Math.Min(rom.Size, NativeRomCodeLimit))
@@ -331,11 +337,11 @@ internal static unsafe partial class DreamcastNvMemory
         value = size switch { 1 => unchecked((uint)(sbyte)value), 2 => unchecked((uint)(short)value), _ => value };
         return true;
     }
-    public static partial void WriteAwBios(uint address, uint data, uint size) =>
+    public partial void WriteAwBios(uint address, uint data, uint size) =>
         ((DreamcastWritableChip)_rom).Write(address, data, size);
-    internal static partial Span<byte> GetBiosData() => _rom.Data;
+    internal partial Span<byte> GetBiosData() => _rom.Data;
 
-    public static partial void Init()
+    public partial void Init()
     {
         switch (Platform.System)
         {
@@ -360,30 +366,30 @@ internal static unsafe partial class DreamcastNvMemory
         }
     }
 
-    public static partial void Term()
+    public partial void Term()
     {
         _rom = null!;
         _flash = null!;
     }
 
-    public static partial void Reset()
+    public partial void Reset()
     {
         _rom.Reset();
         _flash.Reset();
     }
 
-    internal static partial void Serialize(BinaryWriter writer)
+    internal partial void Serialize(BinaryWriter writer)
     {
         _rom.Serialize(writer);
         _flash.Serialize(writer);
     }
 
-    internal static partial void Deserialize(BinaryReader reader)
+    internal partial void Deserialize(BinaryReader reader)
     {
         _rom.Deserialize(reader);
         _flash.Deserialize(reader);
     }
-    public static bool TryGetRomCodeMemory(uint offset, uint length, out ReadOnlyMemory<byte> memory)
+    public bool TryGetRomCodeMemory(uint offset, uint length, out ReadOnlyMemory<byte> memory)
     {
         memory = default;
         if (_rom is not DreamcastRomChip rom || length == 0 ||

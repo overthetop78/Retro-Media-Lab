@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal sealed class DreamcastMapleFishingController
+internal sealed class DreamcastMapleFishingController(MapleMachine machine)
 {
     private const uint DpadUp = 1u << 4;
     private const uint DpadDown = 1u << 5;
@@ -22,14 +22,14 @@ internal sealed class DreamcastMapleFishingController
                     "Dreamcast Fishing Controller"u8, 0xfe063f00, 0x0258, 0x0960);
             case MDCF_GetCondition:
                 length = ConditionSize;
-                var (keys, x, y, _, rightTrigger) = MapleMachine.ReadControllerInput(player);
-                var (secondX, secondY) = MapleMachine.ReadSecondaryStick(player);
+                var (keys, x, y, _, rightTrigger) = machine.ReadControllerInput(player);
+                var (secondX, secondY) = machine.ReadSecondaryStick(player);
                 byte axisX = EncodeAxis(x);
                 byte axisY = EncodeAxis(y);
                 BinaryPrimitives.WriteUInt32LittleEndian(response, MFID_0_Input);
                 BinaryPrimitives.WriteUInt16LittleEndian(response[4..], GetButtonState(keys, axisX, axisY));
                 response[6] = (byte)(rightTrigger >> 8);
-                response[7] = EncodeAxis(MapleMachine.ReadThirdHorizontalAxis(player));
+                response[7] = EncodeAxis(machine.ReadThirdHorizontalAxis(player));
                 response[8] = axisX;
                 response[9] = axisY;
                 response[10] = EncodeAxis(secondX);

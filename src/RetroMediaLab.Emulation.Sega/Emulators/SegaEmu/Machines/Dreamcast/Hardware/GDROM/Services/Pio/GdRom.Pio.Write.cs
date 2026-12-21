@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    private static void EndSpiPioRead(uint length, DriveState nextState)
+    private void EndSpiPioRead(uint length, DriveState nextState)
     {
         if (length >= PioBuffer.Capacity || !Pio.ResetSize(length))
         {

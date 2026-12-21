@@ -118,8 +118,8 @@ internal sealed partial class MegaCdThirtyTwoXMachine : ICpuZ80NativeMemoryBus
     private void psg_config(uint cycles, uint preamp, uint pan) => _sound.ConfigurePsg(cycles, preamp, pan);
     private uint io_68k_read(uint address) => _input.Read68K(address);
     private void io_68k_write(uint address, uint data) => _input.Write68K(address, data);
-    internal bool ConsolePausePressed { private get; set; }
-    internal bool ConsoleResetPressed { private get; set; }
+    public bool ConsolePausePressed { private get; set; }
+    public bool ConsoleResetPressed { private get; set; }
 
     private bool PauseInterruptPressed => system_hw switch
     {

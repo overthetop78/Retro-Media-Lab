@@ -2828,3 +2828,2496 @@ internal static unsafe partial class Dynarec
 
 ```
 
+
+## Pourquoi un MOS 6502 et un Z80 ne démarrent-ils pas ensemble dans le même processus ?
+
+Conflit reproduit en Debug dynarec avec un seul build et une seule DLL Chips, base `8c0115b814`, processus 19320 : Master System / Space Harrier et BBC Micro Model B / Elite, états conservés. Le Z80 initialise son arène à 16 Mio ; le MOS demande ensuite 32 Mio et reçoit `DynarecException: The native execution capacity is insufficient` dans `CodeArena.Acquire`. Le BBC échoue pendant la chauffe, avant toute exécution simultanée mesurée. La Master System exécute du code natif ; les deux machines ne fonctionnent donc pas ensemble dans ce test.
+
+Fichier responsable : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Code.cs`.
+
+```csharp
+private static CodeArena? _shared;
+// Dans Acquire(int bytes), sous le verrou Gate :
+CodeArena arena = _shared ??= new CodeArena(bytes);
+if (arena._memory.Length != bytes)
+    throw Errors.Create(ErrorCode.Capacity);
+```
+
+La taille demandée est comparée à celle d’une arène globale déjà créée ; aucun épuisement réel des 32 Mio n’est établi. Ce refus est un défaut générique du moteur commun lorsque deux propriétaires demandent des capacités différentes, indépendamment de leurs threads. Le test utilise bien deux threads distincts dans le même processus et la même instance chargée de Chips ; deux processus séparés auraient masqué ce conflit.
+
+Résultat autonome : `artifacts/Tests_Machines/Concurrent/Results/Concurrent.Debug.Dynarec.json`, avec pile d’erreur, tailles, identité du processus et empreintes des assemblies. Diagnostic uniquement ; moteur inchangé.
+
+## Correction : arène et cache propres à chaque instance du dynarec
+
+Le conflit 16/32 Mio est corrigé en créant une arène par NativeRuntime. Son verrou, ses allocations et son retrait différé restent locaux. Le cache d’images est également instancié par runtime afin qu’aucune lease ne désigne une allocation appartenant à un autre runtime. Les contrôles de thread propriétaire et les protections du code actif sont conservés. Les bindings d’une même instance continuent de réutiliser leurs images compilées ; aucun partage inter-instance n’est introduit. Aucune valeur de capacité des puces n’est changée.
+
+### Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Code.cs`
+
+#### Code remplacé complet
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace RetroMediaLab.Chips.Common.Dynarec;
+
+internal static partial class Dynarec
+{
+    internal sealed class CodeArena
+    {
+        private readonly record struct FreeRange(int Offset, int Bytes);
+        private static readonly object Gate = new();
+        private static CodeArena? _shared;
+        private readonly ExecutableMemory _memory;
+        private readonly List<FreeRange> _free = [];
+        private readonly List<CodeAllocation> _retired = [];
+        private int _owners;
+        private int _active;
+        private int _liveAllocations;
+        private bool _draining;
+
+        private CodeArena(int bytes)
+        {
+            _free.EnsureCapacity(1);
+            _memory = ExecutableMemory.Create(bytes);
+            _free.Add(new(0, bytes));
+        }
+
+        internal static ArenaOwner Acquire(int bytes)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
+            lock (Gate)
+            {
+                CodeArena arena = _shared ??= new CodeArena(bytes);
+                if (arena._memory.Length != bytes)
+                    throw Errors.Create(ErrorCode.Capacity);
+                try
+                {
+                    int owners = checked(arena._owners + 1);
+                    var owner = new ArenaOwner(arena);
+                    arena._owners = owners;
+                    return owner;
+                }
+                catch
+                {
+                    arena.CloseIfUnused();
+                    throw;
+                }
+            }
+        }
+
+        private CodeAllocation Allocate(int bytes)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
+            int reserved = HostAbi.Align(bytes, Limits.StackAlignment);
+            for (int i = 0; i < _free.Count; i++)
+            {
+                FreeRange range = _free[i];
+                if (range.Bytes < reserved) continue;
+                int live = checked(_liveAllocations + 1);
+                _retired.EnsureCapacity(live);
+                _free.EnsureCapacity(checked(_free.Count + live));
+                var allocation = new CodeAllocation(this, range.Offset, bytes, reserved);
+                int owners = checked(_owners + 1);
+                if (range.Bytes == reserved) _free.RemoveAt(i);
+                else _free[i] = new(checked(range.Offset + reserved), range.Bytes - reserved);
+                _owners = owners;
+                _liveAllocations = live;
+                return allocation;
+            }
+            throw Errors.Create(ErrorCode.Capacity);
+        }
+
+        private void ReleaseRange(CodeAllocation allocation)
+        {
+            allocation._retired = true;
+            _retired.Add(allocation);
+        }
+
+        private static void DrainRetired()
+        {
+            CodeArena arena;
+            int remaining;
+            lock (Gate)
+            {
+                if (_shared is not { } current || current._active != 0 || current._draining || current._retired.Count == 0)
+                    return;
+                arena = current; arena._draining = true;
+                remaining = arena._retired.Count;
+            }
+            Exception? first = null;
+            try
+            {
+                while (true)
+                {
+                    CodeAllocation allocation;
+                    lock (Gate)
+                    {
+                        if (arena._active != 0) break;
+                        if (remaining == 0)
+                        {
+                            if (first is not null || arena._retired.Count == 0) break;
+                            remaining = arena._retired.Count;
+                        }
+                        int index = --remaining;
+                        allocation = arena._retired[index];
+                        arena._retired.RemoveAt(index);
+                    }
+                    bool released;
+                    Exception? error;
+                    try { released = allocation.TryReleaseResources(out error); }
+                    catch (Exception failure) { released = false; error = failure; }
+                    lock (Gate)
+                    {
+                        if (released)
+                        {
+                            arena._free.Add(new(allocation.Offset, allocation.ReservedBytes));
+                            allocation._arena = null;
+                            arena._owners--; arena._liveAllocations--;
+                            arena.Coalesce();
+                        }
+                        else
+                        {
+                            arena._retired.Add(allocation);
+                            first ??= error ?? Errors.Create(ErrorCode.Code);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                lock (Gate)
+                {
+                    arena._draining = false;
+                    arena.CloseIfUnused();
+                }
+            }
+            if (first is not null) throw Errors.Wrap(first);
+        }
+
+        private void Coalesce()
+        {
+            _free.Sort(static (a, b) => a.Offset.CompareTo(b.Offset));
+            int written = 0;
+            for (int i = 0; i < _free.Count; i++)
+            {
+                FreeRange current = _free[i];
+                if (written != 0)
+                {
+                    FreeRange previous = _free[written - 1];
+                    if (previous.Offset + previous.Bytes == current.Offset)
+                    {
+                        _free[written - 1] = new(previous.Offset,
+                            checked(previous.Bytes + current.Bytes));
+                        continue;
+                    }
+                }
+                _free[written++] = current;
+            }
+            if (written != _free.Count) _free.RemoveRange(written, _free.Count - written);
+        }
+
+        private void CloseIfUnused()
+        {
+            if (_owners != 0 || _active != 0) return;
+            _memory.Dispose();
+            _shared = null;
+        }
+
+        internal sealed class ArenaOwner : IDisposable
+        {
+            private CodeArena? _arena;
+            private readonly int _thread = Environment.CurrentManagedThreadId;
+            private bool _executing;
+            internal ArenaOwner(CodeArena arena) => _arena = arena;
+
+            internal CodeAllocation Allocate(int bytes)
+            {
+                EnsureOwner();
+                DrainRetired();
+                lock (Gate)
+                {
+                    ObjectDisposedException.ThrowIf(_arena is null, this);
+                    return _arena.Allocate(bytes);
+                }
+            }
+
+            // Enter/Leave surround the entire native dispatch session.
+            // No arena operation occurs at an instruction or linked-block boundary.
+            internal void Enter()
+            {
+                EnsureOwner();
+                lock (Gate)
+                {
+                    ObjectDisposedException.ThrowIf(_arena is null, this);
+                    if (_executing) throw Errors.Create(ErrorCode.Session);
+                    _arena._active = checked(_arena._active + 1);
+                    _executing = true;
+                }
+            }
+
+            internal void Leave()
+            {
+                EnsureOwner();
+                lock (Gate)
+                {
+                    if (!_executing || _arena is null)
+                        throw Errors.Create(ErrorCode.Session);
+                    CodeArena arena = _arena;
+                    _executing = false;
+                    arena._active--;
+                    arena.CloseIfUnused();
+                }
+                DrainRetired();
+            }
+
+            ~ArenaOwner() { try { Release(false); } catch { } }
+            public void Dispose()
+            {
+                Release(true);
+                GC.SuppressFinalize(this);
+            }
+            private void Release(bool checkThread)
+            {
+                if (checkThread) EnsureOwner();
+                lock (Gate)
+                {
+                    if (_executing) throw Errors.Create(ErrorCode.Session);
+                    CodeArena? arena = _arena;
+                    if (arena is null) return;
+                    _arena = null;
+                    arena._owners--;
+                    arena.CloseIfUnused();
+                }
+                DrainRetired();
+            }
+
+            private void EnsureOwner()
+            {
+                if (Environment.CurrentManagedThreadId != _thread)
+                    throw Errors.Create(ErrorCode.Session);
+            }
+        }
+
+        internal sealed class CodeAllocation
+        {
+            internal CodeArena? _arena;
+            private bool _published;
+            private bool _resourcesSealed;
+            internal bool _retired;
+            private List<IDisposable>? _resources;
+            internal int Offset { get; }
+            internal int Bytes { get; }
+            internal int ReservedBytes { get; }
+            internal CodeAllocation(CodeArena arena, int offset, int bytes, int reserved)
+            {
+                _arena = arena;
+                Offset = offset;
+                Bytes = bytes;
+                ReservedBytes = reserved;
+            }
+
+            internal nint Address
+            {
+                get
+                {
+                    lock (Gate)
+                    {
+                        ObjectDisposedException.ThrowIf(_arena is null || _retired, this);
+                        return checked(_arena._memory.Address + Offset);
+                    }
+                }
+            }
+
+            // Ownership transfers only after this call returns successfully.
+            // Service-library leases and unwind registrations follow code lifetime.
+            internal void AttachResource(IDisposable resource)
+            {
+                ArgumentNullException.ThrowIfNull(resource);
+                lock (Gate)
+                {
+                    ObjectDisposedException.ThrowIf(_arena is null, this);
+                    if (_resourcesSealed || _retired) throw Errors.Create(ErrorCode.Code);
+                    (_resources ??= []).Add(resource);
+                }
+            }
+
+            internal void ReserveResources(int count)
+            {
+                lock (Gate)
+                {
+                    ObjectDisposedException.ThrowIf(_arena is null || _retired, this);
+                    if (count < 0 || _resourcesSealed) throw Errors.Create(ErrorCode.Code);
+                    (_resources ??= new List<IDisposable>(count)).EnsureCapacity(count);
+                }
+            }
+
+            internal void SealResources()
+            {
+                lock (Gate)
+                {
+                    ObjectDisposedException.ThrowIf(_arena is null || _retired, this);
+                    if (!_published) throw Errors.Create(ErrorCode.Code);
+                    _resourcesSealed = true;
+                }
+            }
+
+            internal nint EntryAddress
+            {
+                get
+                {
+                    lock (Gate)
+                    {
+                        ObjectDisposedException.ThrowIf(_arena is null || _retired, this);
+                        if (!_resourcesSealed) throw Errors.Create(ErrorCode.Code);
+                        return checked(_arena._memory.Address + Offset);
+                    }
+                }
+            }
+
+            internal bool TryReleaseResources(out Exception? error)
+            {
+                error = null;
+                List<IDisposable>? resources = _resources;
+                if (resources is null) return true;
+                for (int i = resources.Count - 1; i >= 0; i--)
+                    try { resources[i].Dispose(); resources[i] = null!; }
+                    catch (Exception current) { error ??= current; }
+                int retained = 0;
+                for (int i = 0; i < resources.Count; i++)
+                    if (resources[i] is { } resource) resources[retained++] = resource;
+                if (retained != resources.Count) resources.RemoveRange(retained, resources.Count - retained);
+                if (retained == 0) _resources = null;
+                return retained == 0;
+            }
+
+            internal void Publish(ReadOnlySpan<byte> code)
+            {
+                lock (Gate)
+                {
+                    ObjectDisposedException.ThrowIf(_arena is null, this);
+                    if (_published || _retired || code.Length != Bytes)
+                        throw Errors.Create(ErrorCode.Code);
+                    _arena._memory.Write(Offset, code);
+                    _published = true;
+                }
+            }
+
+            // The caller must remove dispatch entries and incoming links first.
+            // This action executes before any address can become reusable.
+            // Every binding must already be unpublished before the last code lease is released.
+            internal void Retire()
+            {
+                lock (Gate)
+                {
+                    CodeArena? arena = _arena;
+                    if (arena is null || _retired) return;
+                    // Queue/range capacity was reserved by the cold Allocate() path.
+                    arena.ReleaseRange(this);
+                }
+                DrainRetired();
+            }
+
+        }
+    }
+    internal readonly record struct DispatchGeometry(int AddressBits, int AlignmentShift)
+    {
+        internal int Levels => Math.Max(1, checked((AddressBits - AlignmentShift +
+            Limits.DispatchIndexBits - 1) / Limits.DispatchIndexBits));
+        internal void Validate()
+        {
+            if (AddressBits < 1 || AddressBits > Limits.AddressBits ||
+                AlignmentShift < 0 || AlignmentShift > AddressBits || AlignmentShift >= Limits.AddressBits)
+                throw Errors.Create(ErrorCode.Layout);
+        }
+    }
+
+    internal sealed unsafe class NativeAddressTable : IDisposable
+    {
+        private readonly int _thread = Environment.CurrentManagedThreadId;
+        private readonly ExecutionStorage _execution;
+        private readonly DispatchGeometry _geometry;
+        private readonly nint _missing;
+        private readonly nint[] _empty;
+        private readonly List<nint> _allocations = [];
+        private readonly List<nint> _leaves = [];
+        private nint _root;
+        private bool _disposed;
+        internal DispatchGeometry Geometry => _geometry;
+        internal nint Address { get { EnsureOwner(); return _root; } }
+
+        internal NativeAddressTable(ExecutionStorage execution,
+            DispatchGeometry geometry, nint missingEntry)
+        {
+            ArgumentNullException.ThrowIfNull(execution);
+            _ = execution.IsExecuting;
+            geometry.Validate();
+            if (missingEntry == 0) throw Errors.Create(ErrorCode.Code);
+            _execution = execution;
+            _geometry = geometry;
+            _missing = missingEntry;
+            _empty = new nint[geometry.Levels];
+            try
+            {
+                _empty[0] = AllocateTable(_missing, false);
+                for (int level = 1; level < _empty.Length; level++)
+                    _empty[level] = AllocateTable(_empty[level - 1], false);
+                _root = AllocateTable(_empty.Length == 1 ? _missing : _empty[^2],
+                    _empty.Length == 1);
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        // Domain selection fixes mode, variant, memory view and continuation.
+        // The native path indexes this root using only the guest PC.
+        internal nint SlotAddress(ulong pc)
+        {
+            EnsureOwner();
+            return (nint)Slot(pc, true);
+        }
+
+        internal void Publish(ulong pc, nint entry)
+        {
+            EnsureOwner();
+            if (entry == 0) throw Errors.Create(ErrorCode.Code);
+            Volatile.Write(ref *Slot(pc, true), entry);
+        }
+
+        internal void Revoke(ulong pc)
+        {
+            EnsureOwner();
+            nint* slot = Slot(pc, false);
+            if (Volatile.Read(ref *slot) == _missing) return;
+            if (_execution.IsExecuting) _execution.Signal(Pending.Invalidated);
+            Volatile.Write(ref *slot, _missing);
+        }
+
+        internal void Clear()
+        {
+            EnsureOwner();
+            if (_execution.IsExecuting) _execution.Signal(Pending.Invalidated);
+            foreach (nint leaf in _leaves)
+                for (int i = 0; i < Limits.DispatchEntries; i++)
+                    Volatile.Write(ref ((nint*)leaf)[i], _missing);
+        }
+
+        private nint* Slot(ulong pc, bool create)
+        {
+            if ((_geometry.AddressBits < Limits.AddressBits &&
+                    (pc >> _geometry.AddressBits) != 0) ||
+                (pc & ((1UL << _geometry.AlignmentShift) - 1)) != 0)
+                throw Errors.Create(ErrorCode.Code);
+            ulong index = pc >> _geometry.AlignmentShift;
+            nint table = _root;
+            for (int level = _geometry.Levels - 1; level > 0; level--)
+            {
+                int part = (int)((index >> (level * Limits.DispatchIndexBits)) & Limits.DispatchMask);
+                ref nint cell = ref ((nint*)table)[part];
+                nint child = Volatile.Read(ref cell);
+                if (create && child == _empty[level - 1])
+                {
+                    child = AllocateTable(level == 1 ? _missing : _empty[level - 2], level == 1);
+                    Volatile.Write(ref cell, child);
+                }
+                table = child;
+            }
+            return &((nint*)table)[(int)(index & Limits.DispatchMask)];
+        }
+
+        private nint AllocateTable(nint fill, bool leaf)
+        {
+            _allocations.EnsureCapacity(checked(_allocations.Count + 1));
+            if (leaf) _leaves.EnsureCapacity(checked(_leaves.Count + 1));
+            nuint bytes = checked((nuint)Limits.DispatchEntries * (nuint)sizeof(nint));
+            nint table = (nint)NativeMemory.Alloc(bytes);
+            if (table == 0) throw new OutOfMemoryException();
+            _allocations.Add(table);
+            new Span<nint>((void*)table, Limits.DispatchEntries).Fill(fill);
+            if (leaf) _leaves.Add(table);
+            return table;
+        }
+
+        private void EnsureOwner()
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (Environment.CurrentManagedThreadId != _thread)
+                throw Errors.Create(ErrorCode.Session);
+        }
+
+        ~NativeAddressTable() { ReleaseAllocations(); }
+        public void Dispose()
+        {
+            if (_disposed) return;
+            EnsureOwner();
+            if (_execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            ReleaseAllocations();
+            GC.SuppressFinalize(this);
+        }
+        internal void ReleaseAllocations()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            try
+            {
+                foreach (nint allocation in _allocations)
+                    NativeMemory.Free((void*)allocation);
+            }
+            finally
+            {
+                _allocations.Clear();
+                _leaves.Clear();
+                _root = 0;
+            }
+        }
+    }
+
+}
+
+```
+
+#### Nouveau code complet
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace RetroMediaLab.Chips.Common.Dynarec;
+
+internal static partial class Dynarec
+{
+    internal sealed class CodeArena
+    {
+        private readonly record struct FreeRange(int Offset, int Bytes);
+        private readonly object Gate = new();
+        private readonly ExecutableMemory _memory;
+        private readonly List<FreeRange> _free = [];
+        private readonly List<CodeAllocation> _retired = [];
+        private int _owners;
+        private int _active;
+        private int _liveAllocations;
+        private bool _draining;
+
+        private CodeArena(int bytes)
+        {
+            _free.EnsureCapacity(1);
+            _memory = ExecutableMemory.Create(bytes);
+            _free.Add(new(0, bytes));
+        }
+
+        internal static ArenaOwner Acquire(int bytes)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
+            var arena = new CodeArena(bytes);
+            try
+            {
+                var owner = new ArenaOwner(arena);
+                arena._owners = 1;
+                return owner;
+            }
+            catch
+            {
+                arena.CloseIfUnused();
+                throw;
+            }
+        }
+
+        private CodeAllocation Allocate(int bytes)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
+            int reserved = HostAbi.Align(bytes, Limits.StackAlignment);
+            for (int i = 0; i < _free.Count; i++)
+            {
+                FreeRange range = _free[i];
+                if (range.Bytes < reserved) continue;
+                int live = checked(_liveAllocations + 1);
+                _retired.EnsureCapacity(live);
+                _free.EnsureCapacity(checked(_free.Count + live));
+                var allocation = new CodeAllocation(this, range.Offset, bytes, reserved);
+                int owners = checked(_owners + 1);
+                if (range.Bytes == reserved) _free.RemoveAt(i);
+                else _free[i] = new(checked(range.Offset + reserved), range.Bytes - reserved);
+                _owners = owners;
+                _liveAllocations = live;
+                return allocation;
+            }
+            throw Errors.Create(ErrorCode.Capacity);
+        }
+
+        private void ReleaseRange(CodeAllocation allocation)
+        {
+            allocation._retired = true;
+            _retired.Add(allocation);
+        }
+
+        private void DrainRetired()
+        {
+            CodeArena arena = this;
+            int remaining;
+            lock (Gate)
+            {
+                if (_active != 0 || _draining || _retired.Count == 0)
+                    return;
+                arena._draining = true;
+                remaining = arena._retired.Count;
+            }
+            Exception? first = null;
+            try
+            {
+                while (true)
+                {
+                    CodeAllocation allocation;
+                    lock (Gate)
+                    {
+                        if (arena._active != 0) break;
+                        if (remaining == 0)
+                        {
+                            if (first is not null || arena._retired.Count == 0) break;
+                            remaining = arena._retired.Count;
+                        }
+                        int index = --remaining;
+                        allocation = arena._retired[index];
+                        arena._retired.RemoveAt(index);
+                    }
+                    bool released;
+                    Exception? error;
+                    try { released = allocation.TryReleaseResources(out error); }
+                    catch (Exception failure) { released = false; error = failure; }
+                    lock (Gate)
+                    {
+                        if (released)
+                        {
+                            arena._free.Add(new(allocation.Offset, allocation.ReservedBytes));
+                            allocation._arena = null;
+                            arena._owners--; arena._liveAllocations--;
+                            arena.Coalesce();
+                        }
+                        else
+                        {
+                            arena._retired.Add(allocation);
+                            first ??= error ?? Errors.Create(ErrorCode.Code);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                lock (Gate)
+                {
+                    arena._draining = false;
+                    arena.CloseIfUnused();
+                }
+            }
+            if (first is not null) throw Errors.Wrap(first);
+        }
+
+        private void Coalesce()
+        {
+            _free.Sort(static (a, b) => a.Offset.CompareTo(b.Offset));
+            int written = 0;
+            for (int i = 0; i < _free.Count; i++)
+            {
+                FreeRange current = _free[i];
+                if (written != 0)
+                {
+                    FreeRange previous = _free[written - 1];
+                    if (previous.Offset + previous.Bytes == current.Offset)
+                    {
+                        _free[written - 1] = new(previous.Offset,
+                            checked(previous.Bytes + current.Bytes));
+                        continue;
+                    }
+                }
+                _free[written++] = current;
+            }
+            if (written != _free.Count) _free.RemoveRange(written, _free.Count - written);
+        }
+
+        private void CloseIfUnused()
+        {
+            if (_owners != 0 || _active != 0) return;
+            _memory.Dispose();
+        }
+
+        internal sealed class ArenaOwner : IDisposable
+        {
+            private CodeArena? _arena;
+            private readonly int _thread = Environment.CurrentManagedThreadId;
+            private bool _executing;
+            private readonly object Gate;
+            internal ArenaOwner(CodeArena arena)
+            {
+                _arena = arena;
+                Gate = arena.Gate;
+            }
+
+            internal CodeAllocation Allocate(int bytes)
+            {
+                EnsureOwner();
+                CodeArena arena = _arena ?? throw new ObjectDisposedException(nameof(ArenaOwner));
+                arena.DrainRetired();
+                lock (Gate)
+                {
+                    ObjectDisposedException.ThrowIf(_arena is null, this);
+                    return _arena.Allocate(bytes);
+                }
+            }
+
+            // Enter/Leave surround the entire native dispatch session.
+            // No arena operation occurs at an instruction or linked-block boundary.
+            internal void Enter()
+            {
+                EnsureOwner();
+                lock (Gate)
+                {
+                    ObjectDisposedException.ThrowIf(_arena is null, this);
+                    if (_executing) throw Errors.Create(ErrorCode.Session);
+                    _arena._active = checked(_arena._active + 1);
+                    _executing = true;
+                }
+            }
+
+            internal void Leave()
+            {
+                EnsureOwner();
+                CodeArena arena;
+                lock (Gate)
+                {
+                    if (!_executing || _arena is null)
+                        throw Errors.Create(ErrorCode.Session);
+                    arena = _arena;
+                    _executing = false;
+                    arena._active--;
+                    arena.CloseIfUnused();
+                }
+                arena.DrainRetired();
+            }
+
+            ~ArenaOwner() { try { Release(false); } catch { } }
+            public void Dispose()
+            {
+                Release(true);
+                GC.SuppressFinalize(this);
+            }
+            private void Release(bool checkThread)
+            {
+                if (checkThread) EnsureOwner();
+                CodeArena? arena;
+                lock (Gate)
+                {
+                    if (_executing) throw Errors.Create(ErrorCode.Session);
+                    arena = _arena;
+                    if (arena is null) return;
+                    _arena = null;
+                    arena._owners--;
+                    arena.CloseIfUnused();
+                }
+                arena.DrainRetired();
+            }
+
+            private void EnsureOwner()
+            {
+                if (Environment.CurrentManagedThreadId != _thread)
+                    throw Errors.Create(ErrorCode.Session);
+            }
+        }
+
+        internal sealed class CodeAllocation
+        {
+            internal CodeArena? _arena;
+            private readonly object Gate;
+            private bool _published;
+            private bool _resourcesSealed;
+            internal bool _retired;
+            private List<IDisposable>? _resources;
+            internal int Offset { get; }
+            internal int Bytes { get; }
+            internal int ReservedBytes { get; }
+            internal CodeAllocation(CodeArena arena, int offset, int bytes, int reserved)
+            {
+                _arena = arena;
+                Gate = arena.Gate;
+                Offset = offset;
+                Bytes = bytes;
+                ReservedBytes = reserved;
+            }
+
+            internal nint Address
+            {
+                get
+                {
+                    lock (Gate)
+                    {
+                        ObjectDisposedException.ThrowIf(_arena is null || _retired, this);
+                        return checked(_arena._memory.Address + Offset);
+                    }
+                }
+            }
+
+            // Ownership transfers only after this call returns successfully.
+            // Service-library leases and unwind registrations follow code lifetime.
+            internal void AttachResource(IDisposable resource)
+            {
+                ArgumentNullException.ThrowIfNull(resource);
+                lock (Gate)
+                {
+                    ObjectDisposedException.ThrowIf(_arena is null, this);
+                    if (_resourcesSealed || _retired) throw Errors.Create(ErrorCode.Code);
+                    (_resources ??= []).Add(resource);
+                }
+            }
+
+            internal void ReserveResources(int count)
+            {
+                lock (Gate)
+                {
+                    ObjectDisposedException.ThrowIf(_arena is null || _retired, this);
+                    if (count < 0 || _resourcesSealed) throw Errors.Create(ErrorCode.Code);
+                    (_resources ??= new List<IDisposable>(count)).EnsureCapacity(count);
+                }
+            }
+
+            internal void SealResources()
+            {
+                lock (Gate)
+                {
+                    ObjectDisposedException.ThrowIf(_arena is null || _retired, this);
+                    if (!_published) throw Errors.Create(ErrorCode.Code);
+                    _resourcesSealed = true;
+                }
+            }
+
+            internal nint EntryAddress
+            {
+                get
+                {
+                    lock (Gate)
+                    {
+                        ObjectDisposedException.ThrowIf(_arena is null || _retired, this);
+                        if (!_resourcesSealed) throw Errors.Create(ErrorCode.Code);
+                        return checked(_arena._memory.Address + Offset);
+                    }
+                }
+            }
+
+            internal bool TryReleaseResources(out Exception? error)
+            {
+                error = null;
+                List<IDisposable>? resources = _resources;
+                if (resources is null) return true;
+                for (int i = resources.Count - 1; i >= 0; i--)
+                    try { resources[i].Dispose(); resources[i] = null!; }
+                    catch (Exception current) { error ??= current; }
+                int retained = 0;
+                for (int i = 0; i < resources.Count; i++)
+                    if (resources[i] is { } resource) resources[retained++] = resource;
+                if (retained != resources.Count) resources.RemoveRange(retained, resources.Count - retained);
+                if (retained == 0) _resources = null;
+                return retained == 0;
+            }
+
+            internal void Publish(ReadOnlySpan<byte> code)
+            {
+                lock (Gate)
+                {
+                    ObjectDisposedException.ThrowIf(_arena is null, this);
+                    if (_published || _retired || code.Length != Bytes)
+                        throw Errors.Create(ErrorCode.Code);
+                    _arena._memory.Write(Offset, code);
+                    _published = true;
+                }
+            }
+
+            // The caller must remove dispatch entries and incoming links first.
+            // This action executes before any address can become reusable.
+            // Every binding must already be unpublished before the last code lease is released.
+            internal void Retire()
+            {
+                CodeArena? arena;
+                lock (Gate)
+                {
+                    arena = _arena;
+                    if (arena is null || _retired) return;
+                    // Queue/range capacity was reserved by the cold Allocate() path.
+                    arena.ReleaseRange(this);
+                }
+                arena.DrainRetired();
+            }
+
+        }
+    }
+    internal readonly record struct DispatchGeometry(int AddressBits, int AlignmentShift)
+    {
+        internal int Levels => Math.Max(1, checked((AddressBits - AlignmentShift +
+            Limits.DispatchIndexBits - 1) / Limits.DispatchIndexBits));
+        internal void Validate()
+        {
+            if (AddressBits < 1 || AddressBits > Limits.AddressBits ||
+                AlignmentShift < 0 || AlignmentShift > AddressBits || AlignmentShift >= Limits.AddressBits)
+                throw Errors.Create(ErrorCode.Layout);
+        }
+    }
+
+    internal sealed unsafe class NativeAddressTable : IDisposable
+    {
+        private readonly int _thread = Environment.CurrentManagedThreadId;
+        private readonly ExecutionStorage _execution;
+        private readonly DispatchGeometry _geometry;
+        private readonly nint _missing;
+        private readonly nint[] _empty;
+        private readonly List<nint> _allocations = [];
+        private readonly List<nint> _leaves = [];
+        private nint _root;
+        private bool _disposed;
+        internal DispatchGeometry Geometry => _geometry;
+        internal nint Address { get { EnsureOwner(); return _root; } }
+
+        internal NativeAddressTable(ExecutionStorage execution,
+            DispatchGeometry geometry, nint missingEntry)
+        {
+            ArgumentNullException.ThrowIfNull(execution);
+            _ = execution.IsExecuting;
+            geometry.Validate();
+            if (missingEntry == 0) throw Errors.Create(ErrorCode.Code);
+            _execution = execution;
+            _geometry = geometry;
+            _missing = missingEntry;
+            _empty = new nint[geometry.Levels];
+            try
+            {
+                _empty[0] = AllocateTable(_missing, false);
+                for (int level = 1; level < _empty.Length; level++)
+                    _empty[level] = AllocateTable(_empty[level - 1], false);
+                _root = AllocateTable(_empty.Length == 1 ? _missing : _empty[^2],
+                    _empty.Length == 1);
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        // Domain selection fixes mode, variant, memory view and continuation.
+        // The native path indexes this root using only the guest PC.
+        internal nint SlotAddress(ulong pc)
+        {
+            EnsureOwner();
+            return (nint)Slot(pc, true);
+        }
+
+        internal void Publish(ulong pc, nint entry)
+        {
+            EnsureOwner();
+            if (entry == 0) throw Errors.Create(ErrorCode.Code);
+            Volatile.Write(ref *Slot(pc, true), entry);
+        }
+
+        internal void Revoke(ulong pc)
+        {
+            EnsureOwner();
+            nint* slot = Slot(pc, false);
+            if (Volatile.Read(ref *slot) == _missing) return;
+            if (_execution.IsExecuting) _execution.Signal(Pending.Invalidated);
+            Volatile.Write(ref *slot, _missing);
+        }
+
+        internal void Clear()
+        {
+            EnsureOwner();
+            if (_execution.IsExecuting) _execution.Signal(Pending.Invalidated);
+            foreach (nint leaf in _leaves)
+                for (int i = 0; i < Limits.DispatchEntries; i++)
+                    Volatile.Write(ref ((nint*)leaf)[i], _missing);
+        }
+
+        private nint* Slot(ulong pc, bool create)
+        {
+            if ((_geometry.AddressBits < Limits.AddressBits &&
+                    (pc >> _geometry.AddressBits) != 0) ||
+                (pc & ((1UL << _geometry.AlignmentShift) - 1)) != 0)
+                throw Errors.Create(ErrorCode.Code);
+            ulong index = pc >> _geometry.AlignmentShift;
+            nint table = _root;
+            for (int level = _geometry.Levels - 1; level > 0; level--)
+            {
+                int part = (int)((index >> (level * Limits.DispatchIndexBits)) & Limits.DispatchMask);
+                ref nint cell = ref ((nint*)table)[part];
+                nint child = Volatile.Read(ref cell);
+                if (create && child == _empty[level - 1])
+                {
+                    child = AllocateTable(level == 1 ? _missing : _empty[level - 2], level == 1);
+                    Volatile.Write(ref cell, child);
+                }
+                table = child;
+            }
+            return &((nint*)table)[(int)(index & Limits.DispatchMask)];
+        }
+
+        private nint AllocateTable(nint fill, bool leaf)
+        {
+            _allocations.EnsureCapacity(checked(_allocations.Count + 1));
+            if (leaf) _leaves.EnsureCapacity(checked(_leaves.Count + 1));
+            nuint bytes = checked((nuint)Limits.DispatchEntries * (nuint)sizeof(nint));
+            nint table = (nint)NativeMemory.Alloc(bytes);
+            if (table == 0) throw new OutOfMemoryException();
+            _allocations.Add(table);
+            new Span<nint>((void*)table, Limits.DispatchEntries).Fill(fill);
+            if (leaf) _leaves.Add(table);
+            return table;
+        }
+
+        private void EnsureOwner()
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (Environment.CurrentManagedThreadId != _thread)
+                throw Errors.Create(ErrorCode.Session);
+        }
+
+        ~NativeAddressTable() { ReleaseAllocations(); }
+        public void Dispose()
+        {
+            if (_disposed) return;
+            EnsureOwner();
+            if (_execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            ReleaseAllocations();
+            GC.SuppressFinalize(this);
+        }
+        internal void ReleaseAllocations()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            try
+            {
+                foreach (nint allocation in _allocations)
+                    NativeMemory.Free((void*)allocation);
+            }
+            finally
+            {
+                _allocations.Clear();
+                _leaves.Clear();
+                _root = 0;
+            }
+        }
+    }
+
+}
+
+```
+
+### Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Cache.cs`
+
+#### Code remplacé complet
+```csharp
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.Threading;
+using System.Security.Cryptography;
+
+namespace RetroMediaLab.Chips.Common.Dynarec;
+
+internal static partial class Dynarec
+{
+    internal readonly record struct CodeFingerprint(ulong A, ulong B, ulong C, ulong D);
+
+    internal sealed class FingerprintWriter : IDisposable
+    {
+        private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        private readonly byte[] _scratch = new byte[sizeof(ulong)];
+        internal void Number(ulong value)
+        {
+            BinaryPrimitives.WriteUInt64LittleEndian(_scratch, value);
+            _hash.AppendData(_scratch);
+        }
+        internal void Integer(int value) => Number(unchecked((ulong)(long)value));
+        internal void Flag(bool value) => Number(value ? 1UL : 0);
+        internal void Guid(Guid value)
+        {
+            Span<byte> bytes = stackalloc byte[Limits.GuidBytes];
+            if (!value.TryWriteBytes(bytes)) throw Errors.Create(ErrorCode.Code);
+            _hash.AppendData(bytes);
+        }
+        internal CodeFingerprint Finish()
+        {
+            Span<byte> bytes = stackalloc byte[Limits.FingerprintBytes];
+            if (_hash.GetHashAndReset(bytes) != bytes.Length) throw Errors.Create(ErrorCode.Code);
+            return new(BinaryPrimitives.ReadUInt64LittleEndian(bytes),
+                BinaryPrimitives.ReadUInt64LittleEndian(bytes[sizeof(ulong)..]),
+                BinaryPrimitives.ReadUInt64LittleEndian(bytes[(sizeof(ulong) * 2)..]),
+                BinaryPrimitives.ReadUInt64LittleEndian(bytes[(sizeof(ulong) * 3)..]));
+        }
+        public void Dispose() => _hash.Dispose();
+    }
+
+    internal static CodeFingerprint Fingerprint(CacheImageKind kind, HostLayout layout)
+    {
+        if (kind is not (CacheImageKind.Entry or CacheImageKind.MissingCode))
+            throw Errors.Create(ErrorCode.Code);
+        using var writer = new FingerprintWriter();
+        writer.Number((byte)kind);
+        writer.Number(Limits.NativeCodeRevision);
+        writer.Number((byte)layout.Target.Architecture);
+        writer.Number((byte)layout.Target.System);
+        writer.Flag(layout.GuestFloatingEnvironment);
+        writer.Flag(layout.UsesVectorRegisters);
+        writer.Integer(layout.OutgoingBytes);
+        return writer.Finish();
+    }
+
+    internal static CodeFingerprint Fingerprint(IrRegion region, HostLayout layout,
+        GuestMemoryLayout memory, ServiceSet services, DispatchGeometry dispatch)
+    {
+        using var writer = new FingerprintWriter();
+        writer.Number((byte)CacheImageKind.Region);
+        writer.Number(Limits.NativeCodeRevision);
+        writer.Number((byte)layout.Target.Architecture);
+        writer.Number((byte)layout.Target.System);
+        writer.Flag(layout.GuestFloatingEnvironment);
+        writer.Flag(layout.UsesVectorRegisters);
+        writer.Integer(layout.OutgoingBytes);
+        writer.Integer(dispatch.AddressBits); writer.Integer(dispatch.AlignmentShift);
+        writer.Guid(region.Identity.Frontend);
+        writer.Number(region.Identity.Revision);
+        writer.Number(region.Identity.StateLayout);
+        writer.Number(region.Identity.ServiceLayout);
+        Location(region.Location);
+        writer.Integer(region.StateBytes); writer.Integer(region.Entry);
+        writer.Integer(region.Types.Length);
+        foreach (DataType type in region.Types) writer.Number((byte)type);
+        writer.Integer(region.Fields.Length);
+        foreach (StateField field in region.Fields)
+        {
+            writer.Integer(field.Id); writer.Integer(field.Offset); writer.Number((byte)field.Type);
+        }
+        writer.Integer(memory.Count);
+        for (int i = 0; i < memory.Count; i++)
+        {
+            MemorySpaceSpec space = memory.Space(i);
+            writer.Number(space.Id); writer.Integer(space.AddressBits); writer.Integer(space.PageShift);
+        }
+        writer.Integer(region.Accesses.Length);
+        foreach (MemoryAccess access in region.Accesses)
+        {
+            writer.Number(access.Space); writer.Integer(access.Bytes); writer.Integer(access.Alignment);
+            writer.Flag(access.BigEndian); writer.Flag(access.Signed);
+            writer.Integer(access.ReadService); writer.Integer(access.WriteService);
+        }
+        writer.Integer(region.Exits.Length);
+        foreach (ExitMap map in region.Exits)
+        {
+            Location(map.Location); writer.Flag(map.EffectCommitted);
+            writer.Integer(map.Bindings.Length);
+            foreach (StateBinding binding in map.Bindings) { writer.Integer(binding.Field); Value(binding.Value); }
+            writer.Integer(map.LocationValues.Length);
+            foreach (LocationBinding binding in map.LocationValues)
+            { writer.Number((byte)binding.Field); Value(binding.Value); }
+        }
+        writer.Integer(region.Calls.Length);
+        foreach (ServiceCallSite call in region.Calls)
+        {
+            writer.Integer(call.Service); writer.Integer(call.FaultExitMap); writer.Integer(call.SuccessExitMap);
+            writer.Integer(call.Arguments.Length);
+            foreach (Value argument in call.Arguments) Value(argument);
+        }
+        writer.Integer(services.Count);
+        for (int i = 0; i < services.Count; i++)
+        {
+            ServiceDefinition service = services.Get(i);
+            writer.Integer(service.Id); writer.Number(unchecked((ulong)(nuint)service.Address));
+            writer.Flag(service.Result.HasValue);
+            if (service.Result is { } result) writer.Number((byte)result);
+            writer.Flag(service.WithContext); writer.Integer(service.Parameters.Length);
+            foreach (DataType parameter in service.Parameters) writer.Number((byte)parameter);
+            Fields(service.Effects.Reads); Fields(service.Effects.Writes);
+            writer.Number((byte)service.Effects.Memory); writer.Number((byte)service.Effects.Timing);
+            writer.Flag(service.Effects.MayExit); writer.Flag(service.Effects.ChangesFloatingEnvironment);
+        }
+        writer.Integer(region.Blocks.Length);
+        foreach (IrBlock block in region.Blocks)
+        {
+            writer.Integer(block.Id); writer.Integer(block.Phis.Length);
+            foreach (Phi phi in block.Phis)
+            {
+                Value(phi.Result); writer.Integer(phi.Inputs.Length);
+                foreach (PhiInput input in phi.Inputs) { writer.Integer(input.Predecessor); Value(input.Value); }
+            }
+            writer.Integer(block.Instructions.Length);
+            foreach (IrInstruction instruction in block.Instructions)
+            {
+                writer.Number((byte)instruction.Op); Value(instruction.Result);
+                Value(instruction.A); Value(instruction.B); Value(instruction.C);
+                writer.Number(instruction.Immediate); writer.Number(instruction.High); writer.Integer(instruction.Auxiliary);
+            }
+            Terminal end = block.Terminal;
+            writer.Number((byte)end.Kind); writer.Integer(end.Taken); writer.Integer(end.NotTaken);
+            Value(end.Condition); writer.Number((uint)end.Reason); writer.Integer(end.ExitMap);
+        }
+        return writer.Finish();
+
+        void Value(Value value) { writer.Integer(value.Id); writer.Number((byte)value.Type); }
+        void Location(TranslationLocation location)
+        {
+            writer.Number(location.Pc); writer.Number(location.Mode); writer.Number(location.Variant);
+            writer.Number(location.MemoryView); writer.Number(location.Continuation);
+        }
+        void Fields(FieldSet fields)
+        {
+            writer.Flag(fields.All); writer.Integer(fields.Fields.Length);
+            foreach (int field in fields.Fields) writer.Integer(field);
+        }
+    }
+    internal sealed class PublishedImage : IDisposable
+    {
+        private CodeArena.CodeAllocation? _allocation;
+        private readonly nint _address;
+        internal int SpillBytes { get; }
+        internal HostLayoutKey Layout { get; }
+        internal nint Address
+        {
+            get
+            {
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref _allocation) is null, this);
+                return _address;
+            }
+        }
+        internal PublishedImage(CodeArena.CodeAllocation allocation, int spillBytes, HostLayoutKey layout)
+        {
+            _address = allocation.EntryAddress;
+            _allocation = allocation;
+            SpillBytes = spillBytes;
+            Layout = layout;
+        }
+        public void Dispose()
+            => Interlocked.Exchange(ref _allocation, null)?.Retire();
+    }
+
+    internal static PublishedImage PublishImage(CodeArena.ArenaOwner owner,
+        NativeImage image, int spillBytes, ServiceSet? services)
+    {
+        if (image.Layout.Target != HostTarget.Current || spillBytes < 0)
+            throw Errors.Create(ErrorCode.Target);
+        HostTarget target = image.Layout.Target;
+        bool windows = target.System == HostSystem.Windows;
+        bool registrationRequired = !windows || target.Architecture != HostArchitecture.X86;
+        byte[] unwind = !windows ? [] : target.Architecture switch
+        {
+            HostArchitecture.X64 => WindowsUnwind.EncodeX64(image),
+            HostArchitecture.Arm64 => WindowsArmUnwind.Encode(image),
+            HostArchitecture.X86 => [],
+            _ => throw Errors.Create(ErrorCode.Target)
+        };
+        int unwindOffset = HostAbi.Align(image.Bytes, UnwindEncoding.RecordAlignment);
+        int bytes = unwind.Length != 0 ? checked(unwindOffset + unwind.Length) : image.Bytes;
+        CodeArena.CodeAllocation allocation = owner.Allocate(bytes);
+        try
+        {
+            allocation.ReserveResources((services is null ? 0 : 1) + (registrationRequired ? 1 : 0));
+            if (services is not null)
+            {
+                ServiceSet.ServiceLease? lease = services.Retain();
+                try { allocation.AttachResource(lease); lease = null; }
+                finally { lease?.Dispose(); }
+            }
+            byte[] generated = image.Finish(allocation.Address);
+            if (generated.Length != image.Bytes) throw Errors.Create(ErrorCode.Code);
+            byte[] published;
+            if (unwind.Length != 0)
+            {
+                published = new byte[bytes];
+                generated.CopyTo(published, 0);
+                unwind.CopyTo(published, unwindOffset);
+            }
+            else published = generated;
+            allocation.Publish(published);
+            IDisposable? registration = !registrationRequired ? null
+                : !windows ? new DwarfUnwind.Registration(DwarfUnwind.Encode(image, (nuint)allocation.Address))
+                : target.Architecture == HostArchitecture.X64
+                    ? WindowsUnwind.Registration.RegisterX64(allocation.Address, image.Bytes, unwindOffset)
+                    : new WindowsArmUnwind.Registration(allocation.Address, image.Bytes, unwindOffset);
+            try
+            {
+                if (registration is not null) allocation.AttachResource(registration);
+                registration = null;
+            }
+            finally { registration?.Dispose(); }
+            allocation.SealResources();
+            return new PublishedImage(allocation, spillBytes, image.Layout);
+        }
+        catch (Exception error)
+        {
+            try { allocation.Retire(); }
+            catch (Exception cleanup) { throw Errors.Wrap(new AggregateException(error, cleanup)); }
+            throw;
+        }
+    }
+
+    internal static class SharedCodeCache
+    {
+        internal sealed class Entry(CodeFingerprint fingerprint, PublishedImage code)
+        {
+            internal readonly CodeFingerprint Fingerprint = fingerprint;
+            internal readonly PublishedImage Code = code;
+            internal int References = 1;
+        }
+        private static readonly object Gate = new();
+        private static readonly Dictionary<CodeFingerprint, Entry> Entries = [];
+
+        internal static CodeLease Acquire(CodeFingerprint fingerprint, Func<PublishedImage> factory)
+        {
+            ArgumentNullException.ThrowIfNull(factory);
+            lock (Gate)
+                if (Entries.TryGetValue(fingerprint, out Entry? cached)) return Retain(cached);
+
+            // Compilation, platform registration and losing-image disposal run outside Gate.
+            PublishedImage? candidate = factory();
+            CodeLease? result = null;
+            try
+            {
+                lock (Gate)
+                {
+                    if (Entries.TryGetValue(fingerprint, out Entry? cached)) result = Retain(cached);
+                    else
+                    {
+                        var entry = new Entry(fingerprint, candidate);
+                        result = new CodeLease(entry);
+                        Entries.Add(fingerprint, entry);
+                        result.Commit();
+                        candidate = null;
+                    }
+                }
+                candidate?.Dispose(); candidate = null;
+                return result;
+            }
+            catch (Exception error)
+            {
+                Exception failure = error;
+                try { result?.Dispose(); }
+                catch (Exception cleanup) { failure = new AggregateException(failure, cleanup); }
+                try { candidate?.Dispose(); }
+                catch (Exception cleanup) { failure = new AggregateException(failure, cleanup); }
+                throw Errors.Wrap(failure);
+            }
+        }
+        private static CodeLease Retain(Entry entry)
+        {
+            int references = checked(entry.References + 1);
+            var lease = new CodeLease(entry);
+            entry.References = references;
+            lease.Commit();
+            return lease;
+        }
+
+        private static void Release(Entry entry)
+        {
+            lock (Gate)
+            {
+                if (!Entries.TryGetValue(entry.Fingerprint, out Entry? current) || !ReferenceEquals(current, entry))
+                    throw Errors.Create(ErrorCode.Code);
+                if (--entry.References != 0) return;
+                Entries.Remove(entry.Fingerprint);
+            }
+            entry.Code.Dispose();
+        }
+
+        internal sealed class CodeLease : IDisposable
+        {
+            private Entry? _entry;
+            private bool _committed;
+            internal CodeLease(Entry entry) => _entry = entry;
+            internal void Commit() => _committed = true;
+            internal PublishedImage Code => Volatile.Read(ref _entry)?.Code
+                ?? throw new ObjectDisposedException(nameof(CodeLease));
+            ~CodeLease() { try { ReleaseOnce(); } catch { } }
+            public void Dispose()
+            {
+                ReleaseOnce();
+                GC.SuppressFinalize(this);
+            }
+            private void ReleaseOnce()
+            {
+                Entry? entry = Interlocked.Exchange(ref _entry, null);
+                if (entry is not null && _committed) Release(entry);
+            }
+        }
+    }
+
+}
+
+```
+
+#### Nouveau code complet
+```csharp
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.Threading;
+using System.Security.Cryptography;
+
+namespace RetroMediaLab.Chips.Common.Dynarec;
+
+internal static partial class Dynarec
+{
+    internal readonly record struct CodeFingerprint(ulong A, ulong B, ulong C, ulong D);
+
+    internal sealed class FingerprintWriter : IDisposable
+    {
+        private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        private readonly byte[] _scratch = new byte[sizeof(ulong)];
+        internal void Number(ulong value)
+        {
+            BinaryPrimitives.WriteUInt64LittleEndian(_scratch, value);
+            _hash.AppendData(_scratch);
+        }
+        internal void Integer(int value) => Number(unchecked((ulong)(long)value));
+        internal void Flag(bool value) => Number(value ? 1UL : 0);
+        internal void Guid(Guid value)
+        {
+            Span<byte> bytes = stackalloc byte[Limits.GuidBytes];
+            if (!value.TryWriteBytes(bytes)) throw Errors.Create(ErrorCode.Code);
+            _hash.AppendData(bytes);
+        }
+        internal CodeFingerprint Finish()
+        {
+            Span<byte> bytes = stackalloc byte[Limits.FingerprintBytes];
+            if (_hash.GetHashAndReset(bytes) != bytes.Length) throw Errors.Create(ErrorCode.Code);
+            return new(BinaryPrimitives.ReadUInt64LittleEndian(bytes),
+                BinaryPrimitives.ReadUInt64LittleEndian(bytes[sizeof(ulong)..]),
+                BinaryPrimitives.ReadUInt64LittleEndian(bytes[(sizeof(ulong) * 2)..]),
+                BinaryPrimitives.ReadUInt64LittleEndian(bytes[(sizeof(ulong) * 3)..]));
+        }
+        public void Dispose() => _hash.Dispose();
+    }
+
+    internal static CodeFingerprint Fingerprint(CacheImageKind kind, HostLayout layout)
+    {
+        if (kind is not (CacheImageKind.Entry or CacheImageKind.MissingCode))
+            throw Errors.Create(ErrorCode.Code);
+        using var writer = new FingerprintWriter();
+        writer.Number((byte)kind);
+        writer.Number(Limits.NativeCodeRevision);
+        writer.Number((byte)layout.Target.Architecture);
+        writer.Number((byte)layout.Target.System);
+        writer.Flag(layout.GuestFloatingEnvironment);
+        writer.Flag(layout.UsesVectorRegisters);
+        writer.Integer(layout.OutgoingBytes);
+        return writer.Finish();
+    }
+
+    internal static CodeFingerprint Fingerprint(IrRegion region, HostLayout layout,
+        GuestMemoryLayout memory, ServiceSet services, DispatchGeometry dispatch)
+    {
+        using var writer = new FingerprintWriter();
+        writer.Number((byte)CacheImageKind.Region);
+        writer.Number(Limits.NativeCodeRevision);
+        writer.Number((byte)layout.Target.Architecture);
+        writer.Number((byte)layout.Target.System);
+        writer.Flag(layout.GuestFloatingEnvironment);
+        writer.Flag(layout.UsesVectorRegisters);
+        writer.Integer(layout.OutgoingBytes);
+        writer.Integer(dispatch.AddressBits); writer.Integer(dispatch.AlignmentShift);
+        writer.Guid(region.Identity.Frontend);
+        writer.Number(region.Identity.Revision);
+        writer.Number(region.Identity.StateLayout);
+        writer.Number(region.Identity.ServiceLayout);
+        Location(region.Location);
+        writer.Integer(region.StateBytes); writer.Integer(region.Entry);
+        writer.Integer(region.Types.Length);
+        foreach (DataType type in region.Types) writer.Number((byte)type);
+        writer.Integer(region.Fields.Length);
+        foreach (StateField field in region.Fields)
+        {
+            writer.Integer(field.Id); writer.Integer(field.Offset); writer.Number((byte)field.Type);
+        }
+        writer.Integer(memory.Count);
+        for (int i = 0; i < memory.Count; i++)
+        {
+            MemorySpaceSpec space = memory.Space(i);
+            writer.Number(space.Id); writer.Integer(space.AddressBits); writer.Integer(space.PageShift);
+        }
+        writer.Integer(region.Accesses.Length);
+        foreach (MemoryAccess access in region.Accesses)
+        {
+            writer.Number(access.Space); writer.Integer(access.Bytes); writer.Integer(access.Alignment);
+            writer.Flag(access.BigEndian); writer.Flag(access.Signed);
+            writer.Integer(access.ReadService); writer.Integer(access.WriteService);
+        }
+        writer.Integer(region.Exits.Length);
+        foreach (ExitMap map in region.Exits)
+        {
+            Location(map.Location); writer.Flag(map.EffectCommitted);
+            writer.Integer(map.Bindings.Length);
+            foreach (StateBinding binding in map.Bindings) { writer.Integer(binding.Field); Value(binding.Value); }
+            writer.Integer(map.LocationValues.Length);
+            foreach (LocationBinding binding in map.LocationValues)
+            { writer.Number((byte)binding.Field); Value(binding.Value); }
+        }
+        writer.Integer(region.Calls.Length);
+        foreach (ServiceCallSite call in region.Calls)
+        {
+            writer.Integer(call.Service); writer.Integer(call.FaultExitMap); writer.Integer(call.SuccessExitMap);
+            writer.Integer(call.Arguments.Length);
+            foreach (Value argument in call.Arguments) Value(argument);
+        }
+        writer.Integer(services.Count);
+        for (int i = 0; i < services.Count; i++)
+        {
+            ServiceDefinition service = services.Get(i);
+            writer.Integer(service.Id); writer.Number(unchecked((ulong)(nuint)service.Address));
+            writer.Flag(service.Result.HasValue);
+            if (service.Result is { } result) writer.Number((byte)result);
+            writer.Flag(service.WithContext); writer.Integer(service.Parameters.Length);
+            foreach (DataType parameter in service.Parameters) writer.Number((byte)parameter);
+            Fields(service.Effects.Reads); Fields(service.Effects.Writes);
+            writer.Number((byte)service.Effects.Memory); writer.Number((byte)service.Effects.Timing);
+            writer.Flag(service.Effects.MayExit); writer.Flag(service.Effects.ChangesFloatingEnvironment);
+        }
+        writer.Integer(region.Blocks.Length);
+        foreach (IrBlock block in region.Blocks)
+        {
+            writer.Integer(block.Id); writer.Integer(block.Phis.Length);
+            foreach (Phi phi in block.Phis)
+            {
+                Value(phi.Result); writer.Integer(phi.Inputs.Length);
+                foreach (PhiInput input in phi.Inputs) { writer.Integer(input.Predecessor); Value(input.Value); }
+            }
+            writer.Integer(block.Instructions.Length);
+            foreach (IrInstruction instruction in block.Instructions)
+            {
+                writer.Number((byte)instruction.Op); Value(instruction.Result);
+                Value(instruction.A); Value(instruction.B); Value(instruction.C);
+                writer.Number(instruction.Immediate); writer.Number(instruction.High); writer.Integer(instruction.Auxiliary);
+            }
+            Terminal end = block.Terminal;
+            writer.Number((byte)end.Kind); writer.Integer(end.Taken); writer.Integer(end.NotTaken);
+            Value(end.Condition); writer.Number((uint)end.Reason); writer.Integer(end.ExitMap);
+        }
+        return writer.Finish();
+
+        void Value(Value value) { writer.Integer(value.Id); writer.Number((byte)value.Type); }
+        void Location(TranslationLocation location)
+        {
+            writer.Number(location.Pc); writer.Number(location.Mode); writer.Number(location.Variant);
+            writer.Number(location.MemoryView); writer.Number(location.Continuation);
+        }
+        void Fields(FieldSet fields)
+        {
+            writer.Flag(fields.All); writer.Integer(fields.Fields.Length);
+            foreach (int field in fields.Fields) writer.Integer(field);
+        }
+    }
+    internal sealed class PublishedImage : IDisposable
+    {
+        private CodeArena.CodeAllocation? _allocation;
+        private readonly nint _address;
+        internal int SpillBytes { get; }
+        internal HostLayoutKey Layout { get; }
+        internal nint Address
+        {
+            get
+            {
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref _allocation) is null, this);
+                return _address;
+            }
+        }
+        internal PublishedImage(CodeArena.CodeAllocation allocation, int spillBytes, HostLayoutKey layout)
+        {
+            _address = allocation.EntryAddress;
+            _allocation = allocation;
+            SpillBytes = spillBytes;
+            Layout = layout;
+        }
+        public void Dispose()
+            => Interlocked.Exchange(ref _allocation, null)?.Retire();
+    }
+
+    internal static PublishedImage PublishImage(CodeArena.ArenaOwner owner,
+        NativeImage image, int spillBytes, ServiceSet? services)
+    {
+        if (image.Layout.Target != HostTarget.Current || spillBytes < 0)
+            throw Errors.Create(ErrorCode.Target);
+        HostTarget target = image.Layout.Target;
+        bool windows = target.System == HostSystem.Windows;
+        bool registrationRequired = !windows || target.Architecture != HostArchitecture.X86;
+        byte[] unwind = !windows ? [] : target.Architecture switch
+        {
+            HostArchitecture.X64 => WindowsUnwind.EncodeX64(image),
+            HostArchitecture.Arm64 => WindowsArmUnwind.Encode(image),
+            HostArchitecture.X86 => [],
+            _ => throw Errors.Create(ErrorCode.Target)
+        };
+        int unwindOffset = HostAbi.Align(image.Bytes, UnwindEncoding.RecordAlignment);
+        int bytes = unwind.Length != 0 ? checked(unwindOffset + unwind.Length) : image.Bytes;
+        CodeArena.CodeAllocation allocation = owner.Allocate(bytes);
+        try
+        {
+            allocation.ReserveResources((services is null ? 0 : 1) + (registrationRequired ? 1 : 0));
+            if (services is not null)
+            {
+                ServiceSet.ServiceLease? lease = services.Retain();
+                try { allocation.AttachResource(lease); lease = null; }
+                finally { lease?.Dispose(); }
+            }
+            byte[] generated = image.Finish(allocation.Address);
+            if (generated.Length != image.Bytes) throw Errors.Create(ErrorCode.Code);
+            byte[] published;
+            if (unwind.Length != 0)
+            {
+                published = new byte[bytes];
+                generated.CopyTo(published, 0);
+                unwind.CopyTo(published, unwindOffset);
+            }
+            else published = generated;
+            allocation.Publish(published);
+            IDisposable? registration = !registrationRequired ? null
+                : !windows ? new DwarfUnwind.Registration(DwarfUnwind.Encode(image, (nuint)allocation.Address))
+                : target.Architecture == HostArchitecture.X64
+                    ? WindowsUnwind.Registration.RegisterX64(allocation.Address, image.Bytes, unwindOffset)
+                    : new WindowsArmUnwind.Registration(allocation.Address, image.Bytes, unwindOffset);
+            try
+            {
+                if (registration is not null) allocation.AttachResource(registration);
+                registration = null;
+            }
+            finally { registration?.Dispose(); }
+            allocation.SealResources();
+            return new PublishedImage(allocation, spillBytes, image.Layout);
+        }
+        catch (Exception error)
+        {
+            try { allocation.Retire(); }
+            catch (Exception cleanup) { throw Errors.Wrap(new AggregateException(error, cleanup)); }
+            throw;
+        }
+    }
+
+    internal sealed class SharedCodeCache
+    {
+        internal sealed class Entry(CodeFingerprint fingerprint, PublishedImage code)
+        {
+            internal readonly CodeFingerprint Fingerprint = fingerprint;
+            internal readonly PublishedImage Code = code;
+            internal int References = 1;
+        }
+        private readonly object Gate = new();
+        private readonly Dictionary<CodeFingerprint, Entry> Entries = [];
+
+        internal CodeLease Acquire(CodeFingerprint fingerprint, Func<PublishedImage> factory)
+        {
+            ArgumentNullException.ThrowIfNull(factory);
+            lock (Gate)
+                if (Entries.TryGetValue(fingerprint, out Entry? cached)) return Retain(cached);
+
+            // Compilation, platform registration and losing-image disposal run outside Gate.
+            PublishedImage? candidate = factory();
+            CodeLease? result = null;
+            try
+            {
+                lock (Gate)
+                {
+                    if (Entries.TryGetValue(fingerprint, out Entry? cached)) result = Retain(cached);
+                    else
+                    {
+                        var entry = new Entry(fingerprint, candidate);
+                        result = new CodeLease(this, entry);
+                        Entries.Add(fingerprint, entry);
+                        result.Commit();
+                        candidate = null;
+                    }
+                }
+                candidate?.Dispose(); candidate = null;
+                return result;
+            }
+            catch (Exception error)
+            {
+                Exception failure = error;
+                try { result?.Dispose(); }
+                catch (Exception cleanup) { failure = new AggregateException(failure, cleanup); }
+                try { candidate?.Dispose(); }
+                catch (Exception cleanup) { failure = new AggregateException(failure, cleanup); }
+                throw Errors.Wrap(failure);
+            }
+        }
+        private CodeLease Retain(Entry entry)
+        {
+            int references = checked(entry.References + 1);
+            var lease = new CodeLease(this, entry);
+            entry.References = references;
+            lease.Commit();
+            return lease;
+        }
+
+        private void Release(Entry entry)
+        {
+            lock (Gate)
+            {
+                if (!Entries.TryGetValue(entry.Fingerprint, out Entry? current) || !ReferenceEquals(current, entry))
+                    throw Errors.Create(ErrorCode.Code);
+                if (--entry.References != 0) return;
+                Entries.Remove(entry.Fingerprint);
+            }
+            entry.Code.Dispose();
+        }
+
+        internal sealed class CodeLease : IDisposable
+        {
+            private Entry? _entry;
+            private bool _committed;
+            private readonly SharedCodeCache _cache;
+            internal CodeLease(SharedCodeCache cache, Entry entry)
+            {
+                _cache = cache;
+                _entry = entry;
+            }
+            internal void Commit() => _committed = true;
+            internal PublishedImage Code => Volatile.Read(ref _entry)?.Code
+                ?? throw new ObjectDisposedException(nameof(CodeLease));
+            ~CodeLease() { try { ReleaseOnce(); } catch { } }
+            public void Dispose()
+            {
+                ReleaseOnce();
+                GC.SuppressFinalize(this);
+            }
+            private void ReleaseOnce()
+            {
+                Entry? entry = Interlocked.Exchange(ref _entry, null);
+                if (entry is not null && _committed) _cache.Release(entry);
+            }
+        }
+    }
+
+}
+
+```
+
+### Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Execution.cs`
+
+#### Code remplacé complet
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading;
+using RetroMediaLab.Chips.Common.Multithreading;
+
+namespace RetroMediaLab.Chips.Common.Dynarec;
+
+internal static unsafe partial class Dynarec
+{
+    internal sealed class NativeRuntime : ICodeInvalidationTarget, IExecutionParticipant, IDisposable
+    {
+        private readonly int _thread = Environment.CurrentManagedThreadId;
+        private readonly ExecutionStorage _execution;
+        private readonly GuestMemory _memory;
+        private readonly ServiceSet _services;
+        private readonly IRegionFrontend _frontend;
+        private readonly TranslationIdentity _identity;
+        private readonly int _stateBytes;
+        private readonly INativeBackend _backend;
+        private readonly HostLayout _layout;
+        private readonly DispatchGeometry _dispatch;
+        private readonly Dictionary<TranslationDomainKey, BindingDomain> _domains = [];
+        private readonly NativeImage _entryFrame;
+        private CodeArena.ArenaOwner? _arena;
+        private SharedCodeCache.CodeLease? _entry;
+        private SharedCodeCache.CodeLease? _missing;
+        private ServiceSet.ServiceLease? _serviceLease;
+        private GuestMemory.ExecutionLease? _memoryLease;
+        private readonly InvalidationInbox _invalidationInbox;
+        private ExecutionGroup.Registration? _groupRegistration;
+        private bool _running;
+        private bool _disposed;
+
+        internal NativeRuntime(ExecutionStorage execution, GuestMemory memory,
+            ServiceSet services, IRegionFrontend frontend, INativeBackend backend,
+            DispatchGeometry dispatch, int arenaBytes,
+            bool guestFloatingEnvironment, bool usesVectorRegisters, ExecutionGroup? group = null)
+        {
+            ArgumentNullException.ThrowIfNull(execution);
+            ArgumentNullException.ThrowIfNull(memory);
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(frontend);
+            ArgumentNullException.ThrowIfNull(backend);
+            if (execution.IsExecuting || backend.Target != HostTarget.Current || frontend.StateBytes <= 0)
+                throw Errors.Create(ErrorCode.Session);
+            dispatch.Validate();
+            _execution = execution; _memory = memory; _services = services;
+            _frontend = frontend; _identity = frontend.Identity; _stateBytes = frontend.StateBytes;
+            _backend = backend; _dispatch = dispatch;
+            _invalidationInbox = new(this, execution);
+            _ = _domains.Values;
+            var abi = new HostAbi(backend.Target);
+            _layout = new HostLayout(backend.Target, guestFloatingEnvironment,
+                usesVectorRegisters, services.MaximumOutgoingBytes(abi));
+            _entryFrame = backend.CreateEntry(_layout);
+            try
+            {
+                _groupRegistration = group?.Register(this);
+                _serviceLease = services.Retain();
+                _memoryLease = memory.RegisterExecution(execution);
+                CodeArena.ArenaOwner arena = _arena = CodeArena.Acquire(arenaBytes);
+                _entry = SharedCodeCache.Acquire(Fingerprint(CacheImageKind.Entry, _layout),
+                    () => backend.Publish(arena, _entryFrame, 0, null));
+                _missing = SharedCodeCache.Acquire(Fingerprint(CacheImageKind.MissingCode, _layout),
+                    () => backend.Publish(arena, backend.CreateMissing(_layout, _entryFrame), 0, null));
+            }
+            catch (Exception error)
+            {
+                try { Dispose(); }
+                catch (Exception cleanup) { throw Errors.Wrap(new AggregateException(error, cleanup)); }
+                throw;
+            }
+        }
+
+        // The CPU owns the borrowed state and service-owner handles.
+        // Their storage remains pinned/alive for the entire call, including cold compilation.
+        internal NativeExecutionResult Run(SafeHandle state, int stateBytes,
+            SafeHandle? serviceOwner, TranslationLocation location,
+            ulong budget, ulong cyclesUntilEvent, FloatingEnvironment floating,
+            CancellationToken cancellationToken = default)
+        {
+            EnsureOwner();
+            ArgumentNullException.ThrowIfNull(state);
+            if (_running || _execution.IsExecuting || stateBytes != _stateBytes ||
+                budget > long.MaxValue || _frontend.Identity != _identity || _frontend.StateBytes != _stateBytes)
+                throw Errors.Create(ErrorCode.Session);
+            if (_layout.GuestFloatingEnvironment) floating.Validate(_layout.Target);
+            OwnerCommandScope.RejectExecution();
+            if (!TryEnterGroup(cancellationToken, out ExecutionGroup.Session entered))
+                return new(location, ExitReason.Pending, 0, 0,
+                    Math.Min(budget, cyclesUntilEvent), 0, Pending.None, floating);
+            using ExecutionGroup.Session groupSession = entered;
+            bool stateReference = false, serviceReference = false;
+            _running = true;
+            try
+            {
+                state.DangerousAddRef(ref stateReference);
+                if (state.IsInvalid) throw Errors.Create(ErrorCode.State);
+                nint stateAddress = state.DangerousGetHandle();
+                nint serviceAddress = 0;
+                if (serviceOwner is not null)
+                {
+                    serviceOwner.DangerousAddRef(ref serviceReference);
+                    if (serviceOwner.IsInvalid) throw Errors.Create(ErrorCode.Service);
+                    serviceAddress = serviceOwner.DangerousGetHandle();
+                }
+                ulong executed = 0, committed = 0;
+                ulong remaining = Math.Min(budget, cyclesUntilEvent);
+                uint exitMap = 0;
+                while (true)
+                {
+                    _invalidationInbox.Drain();
+                    Pending pending = _execution.TakePending();
+                    if (pending != Pending.None || remaining == 0)
+                        return new(location, pending == Pending.None ? ExitReason.Budget : Reason(pending),
+                            executed, committed, remaining, exitMap, pending, floating);
+
+                    BindingDomain domain = Domain(location);
+                    if (!domain.TryGet(location.Pc, out nint address))
+                    {
+                        Install(domain, location);
+                        if (!domain.TryGet(location.Pc, out address)) throw Errors.Create(ErrorCode.Code);
+                    }
+                    _execution.EnsureSpillCapacity(checked((nuint)domain.SpillBytes));
+                    NativeExecutionResult result = Invoke(domain, address, stateAddress,
+                        serviceAddress, location, budget, executed, committed, remaining, floating);
+                    location = result.Location; executed = result.Executed;
+                    committed = result.Committed; remaining = result.Remaining;
+                    floating = result.Floating; exitMap = result.ExitMap;
+                    if (result.Reason == ExitReason.CodeMissing && result.Pending == Pending.None)
+                        continue;
+                    return result;
+                }
+            }
+            finally
+            {
+                try
+                {
+                    if (serviceReference) serviceOwner!.DangerousRelease();
+                }
+                finally
+                {
+                    try { if (stateReference) state.DangerousRelease(); }
+                    finally { _running = false; }
+                }
+            }
+        }
+
+        private NativeExecutionResult Invoke(BindingDomain domain, nint address,
+            nint state, nint serviceOwner, TranslationLocation location, ulong limit,
+            ulong executed, ulong committed, ulong remaining, FloatingEnvironment floating)
+        {
+            CodeArena.ArenaOwner arena = _arena ?? throw Errors.Create(ErrorCode.Session);
+            NativeExecutionResult result = default;
+            Exception? failure = null;
+            bool entered = false, memoryEntered = false;
+            try
+            {
+                _memoryLease!.Enter(); memoryEntered = true;
+                arena.Enter(); entered = true;
+                using ExecutionStorage.Session session = _execution.Enter(state, _memory.Address,
+                    domain.Address, serviceOwner, location, limit);
+                NativeContext* context = session.Pointer;
+                context->Executed = executed; context->Committed = committed;
+                context->Budget = remaining;
+                context->GuestMxcsr = floating.Mxcsr;
+                context->GuestFpcr = floating.Fpcr;
+                context->GuestFpsr = floating.Fpsr;
+                context->DispatchAddress = address;
+                nint root = _entry!.Code.Address;
+                ((delegate* unmanaged[Cdecl]<NativeContext*, void>)root)(context);
+                Exception? fault = _execution.TakeFault();
+                if (fault is not null) throw Errors.Wrap(fault);
+                if (!Enum.IsDefined(context->Reason) || context->Reason is ExitReason.None or ExitReason.Fault ||
+                    context->Executed < executed || context->Committed < committed ||
+                    context->Committed > context->Executed)
+                    throw Errors.Create(ErrorCode.State);
+                Pending pending = _execution.TakePending();
+                ExitReason reason = pending != Pending.None &&
+                    context->Reason is ExitReason.Pending or ExitReason.CodeMissing or ExitReason.Budget
+                    ? Reason(pending) : context->Reason;
+                result = new(context->Location, reason, context->Executed, context->Committed,
+                    context->Budget, context->ExitMap, pending,
+                    new(context->GuestMxcsr, context->GuestFpcr, context->GuestFpsr));
+            }
+            catch (Exception error) { failure = error; }
+            finally
+            {
+                if (entered)
+                    try { arena.Leave(); }
+                    catch (Exception error)
+                    { failure = failure is null ? error : new AggregateException(failure, error); }
+                if (memoryEntered)
+                    try { _memoryLease!.Leave(); }
+                    catch (Exception error)
+                    { failure = failure is null ? error : new AggregateException(failure, error); }
+                try { _memory.CollectRetired(); }
+                catch (Exception error)
+                { failure = failure is null ? error : new AggregateException(failure, error); }
+            }
+            if (failure is not null) throw Errors.Wrap(failure);
+            return result;
+        }
+
+        private BindingDomain Domain(TranslationLocation location)
+        {
+            TranslationDomainKey key = TranslationDomainKey.From(location);
+            if (_domains.TryGetValue(key, out BindingDomain? domain)) return domain;
+            domain = new BindingDomain(_execution, _memory, _frontend.IsCurrent,
+                _dispatch, key, _layout.Key, _missing!.Code.Address);
+            try { _domains.Add(key, domain); }
+            catch { domain.Dispose(); throw; }
+            return domain;
+        }
+
+        private void Install(BindingDomain domain, TranslationLocation location)
+        {
+            if (_execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            IrRegion region = _frontend.Translate(location, _memory);
+            if (region.Identity != _identity || region.StateBytes != _stateBytes || region.Location != location)
+                throw Errors.Create(ErrorCode.Graph);
+            CodeFingerprint key = Fingerprint(region, _layout, _memory.Layout, _services, _dispatch);
+            SharedCodeCache.CodeLease? lease = SharedCodeCache.Acquire(key, () =>
+            {
+                CompiledRegionImage compiled = _backend.Compile(region, _layout, _memory.Layout,
+                    _services, _dispatch, _entryFrame);
+                return PublishWithCapacityRecovery(compiled);
+            });
+            try { domain.Install(location, lease, region.Dependencies); lease = null; }
+            finally { lease?.Dispose(); }
+        }
+
+        private PublishedImage PublishWithCapacityRecovery(CompiledRegionImage compiled)
+        {
+            if (_execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            CodeArena.ArenaOwner arena = _arena ?? throw Errors.Create(ErrorCode.Session);
+            while (true)
+            {
+                try
+                {
+                    return _backend.Publish(arena, compiled.Image, compiled.SpillBytes, _services);
+                }
+                catch (DynarecException error) when (error.Code == ErrorCode.Capacity)
+                {
+                    if (!TryRetireForCapacity()) throw;
+                }
+            }
+        }
+
+        private bool TryRetireForCapacity()
+        {
+            EnsureOwner();
+            if (_execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            BindingDomain? oldest = null;
+            long sequence = long.MaxValue;
+            foreach (BindingDomain domain in _domains.Values)
+            {
+                long candidate = domain.OldestSequence;
+                if (candidate < sequence) { sequence = candidate; oldest = domain; }
+            }
+            return oldest?.TryRetireForCapacity() ?? false;
+        }
+
+        public void Invalidate(ulong space, ulong address, ulong bytes)
+        {
+            EnsureOwner();
+            Exception? first = null;
+            foreach (BindingDomain domain in _domains.Values)
+                try { domain.Invalidate(space, address, bytes); }
+                catch (Exception error) { first ??= error; }
+            if (first is not null) throw Errors.Wrap(first);
+        }
+
+        internal void PostInvalidation(ulong space, ulong address, ulong bytes)
+            => _invalidationInbox.Post(space, address, bytes);
+
+        void IExecutionParticipant.RequestExit() => _execution.Signal(Pending.Invalidated);
+
+        internal void Signal(Pending pending) => _execution.Signal(pending);
+
+        private bool TryEnterGroup(CancellationToken cancellationToken,
+            out ExecutionGroup.Session session)
+        {
+            session = default;
+            if (cancellationToken.IsCancellationRequested) return false;
+            try
+            {
+                if (_groupRegistration is { } registration)
+                    session = registration.Enter(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+            if (!cancellationToken.IsCancellationRequested) return true;
+            session.Dispose();
+            session = default;
+            return false;
+        }
+
+        private static ExitReason Reason(Pending pending)
+            => (pending & Pending.Stop) != 0 ? ExitReason.Stop
+                : (pending & Pending.Interrupt) != 0 ? ExitReason.Interrupt
+                : (pending & Pending.Invalidated) != 0 ? ExitReason.Invalidated
+                : (pending & Pending.Deadline) != 0 ? ExitReason.Budget : ExitReason.Pending;
+
+        private void EnsureOwner()
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_thread != Environment.CurrentManagedThreadId) throw Errors.Create(ErrorCode.Session);
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            EnsureOwner();
+            if (_running || _execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            Exception? first = null;
+            try
+            {
+                _invalidationInbox.Close();
+                Release(_groupRegistration); _groupRegistration = null;
+                foreach (BindingDomain domain in _domains.Values) Release(domain);
+                _domains.Clear();
+            }
+            finally
+            {
+                try { Release(_missing); _missing = null; }
+                finally
+                {
+                    try { Release(_entry); _entry = null; }
+                    finally
+                    {
+                        try { Release(_serviceLease); _serviceLease = null; }
+                        finally
+                        {
+                            try { Release(_memoryLease); _memoryLease = null; }
+                            finally { Release(_arena); _arena = null; _disposed = true; }
+                        }
+                    }
+                }
+            }
+            if (first is not null) throw Errors.Wrap(first);
+            void Release(IDisposable? resource)
+            {
+                try { resource?.Dispose(); }
+                catch (Exception error) { first = first is null ? error : new AggregateException(first, error); }
+            }
+        }
+    }
+}
+
+```
+
+#### Nouveau code complet
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading;
+using RetroMediaLab.Chips.Common.Multithreading;
+
+namespace RetroMediaLab.Chips.Common.Dynarec;
+
+internal static unsafe partial class Dynarec
+{
+    internal sealed class NativeRuntime : ICodeInvalidationTarget, IExecutionParticipant, IDisposable
+    {
+        private readonly int _thread = Environment.CurrentManagedThreadId;
+        private readonly ExecutionStorage _execution;
+        private readonly GuestMemory _memory;
+        private readonly ServiceSet _services;
+        private readonly IRegionFrontend _frontend;
+        private readonly TranslationIdentity _identity;
+        private readonly int _stateBytes;
+        private readonly INativeBackend _backend;
+        private readonly HostLayout _layout;
+        private readonly DispatchGeometry _dispatch;
+        private readonly Dictionary<TranslationDomainKey, BindingDomain> _domains = [];
+        private readonly NativeImage _entryFrame;
+        private readonly SharedCodeCache _codeCache = new();
+        private CodeArena.ArenaOwner? _arena;
+        private SharedCodeCache.CodeLease? _entry;
+        private SharedCodeCache.CodeLease? _missing;
+        private ServiceSet.ServiceLease? _serviceLease;
+        private GuestMemory.ExecutionLease? _memoryLease;
+        private readonly InvalidationInbox _invalidationInbox;
+        private ExecutionGroup.Registration? _groupRegistration;
+        private bool _running;
+        private bool _disposed;
+
+        internal NativeRuntime(ExecutionStorage execution, GuestMemory memory,
+            ServiceSet services, IRegionFrontend frontend, INativeBackend backend,
+            DispatchGeometry dispatch, int arenaBytes,
+            bool guestFloatingEnvironment, bool usesVectorRegisters, ExecutionGroup? group = null)
+        {
+            ArgumentNullException.ThrowIfNull(execution);
+            ArgumentNullException.ThrowIfNull(memory);
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(frontend);
+            ArgumentNullException.ThrowIfNull(backend);
+            if (execution.IsExecuting || backend.Target != HostTarget.Current || frontend.StateBytes <= 0)
+                throw Errors.Create(ErrorCode.Session);
+            dispatch.Validate();
+            _execution = execution; _memory = memory; _services = services;
+            _frontend = frontend; _identity = frontend.Identity; _stateBytes = frontend.StateBytes;
+            _backend = backend; _dispatch = dispatch;
+            _invalidationInbox = new(this, execution);
+            _ = _domains.Values;
+            var abi = new HostAbi(backend.Target);
+            _layout = new HostLayout(backend.Target, guestFloatingEnvironment,
+                usesVectorRegisters, services.MaximumOutgoingBytes(abi));
+            _entryFrame = backend.CreateEntry(_layout);
+            try
+            {
+                _groupRegistration = group?.Register(this);
+                _serviceLease = services.Retain();
+                _memoryLease = memory.RegisterExecution(execution);
+                CodeArena.ArenaOwner arena = _arena = CodeArena.Acquire(arenaBytes);
+                _entry = _codeCache.Acquire(Fingerprint(CacheImageKind.Entry, _layout),
+                    () => backend.Publish(arena, _entryFrame, 0, null));
+                _missing = _codeCache.Acquire(Fingerprint(CacheImageKind.MissingCode, _layout),
+                    () => backend.Publish(arena, backend.CreateMissing(_layout, _entryFrame), 0, null));
+            }
+            catch (Exception error)
+            {
+                try { Dispose(); }
+                catch (Exception cleanup) { throw Errors.Wrap(new AggregateException(error, cleanup)); }
+                throw;
+            }
+        }
+
+        // The CPU owns the borrowed state and service-owner handles.
+        // Their storage remains pinned/alive for the entire call, including cold compilation.
+        internal NativeExecutionResult Run(SafeHandle state, int stateBytes,
+            SafeHandle? serviceOwner, TranslationLocation location,
+            ulong budget, ulong cyclesUntilEvent, FloatingEnvironment floating,
+            CancellationToken cancellationToken = default)
+        {
+            EnsureOwner();
+            ArgumentNullException.ThrowIfNull(state);
+            if (_running || _execution.IsExecuting || stateBytes != _stateBytes ||
+                budget > long.MaxValue || _frontend.Identity != _identity || _frontend.StateBytes != _stateBytes)
+                throw Errors.Create(ErrorCode.Session);
+            if (_layout.GuestFloatingEnvironment) floating.Validate(_layout.Target);
+            OwnerCommandScope.RejectExecution();
+            if (!TryEnterGroup(cancellationToken, out ExecutionGroup.Session entered))
+                return new(location, ExitReason.Pending, 0, 0,
+                    Math.Min(budget, cyclesUntilEvent), 0, Pending.None, floating);
+            using ExecutionGroup.Session groupSession = entered;
+            bool stateReference = false, serviceReference = false;
+            _running = true;
+            try
+            {
+                state.DangerousAddRef(ref stateReference);
+                if (state.IsInvalid) throw Errors.Create(ErrorCode.State);
+                nint stateAddress = state.DangerousGetHandle();
+                nint serviceAddress = 0;
+                if (serviceOwner is not null)
+                {
+                    serviceOwner.DangerousAddRef(ref serviceReference);
+                    if (serviceOwner.IsInvalid) throw Errors.Create(ErrorCode.Service);
+                    serviceAddress = serviceOwner.DangerousGetHandle();
+                }
+                ulong executed = 0, committed = 0;
+                ulong remaining = Math.Min(budget, cyclesUntilEvent);
+                uint exitMap = 0;
+                while (true)
+                {
+                    _invalidationInbox.Drain();
+                    Pending pending = _execution.TakePending();
+                    if (pending != Pending.None || remaining == 0)
+                        return new(location, pending == Pending.None ? ExitReason.Budget : Reason(pending),
+                            executed, committed, remaining, exitMap, pending, floating);
+
+                    BindingDomain domain = Domain(location);
+                    if (!domain.TryGet(location.Pc, out nint address))
+                    {
+                        Install(domain, location);
+                        if (!domain.TryGet(location.Pc, out address)) throw Errors.Create(ErrorCode.Code);
+                    }
+                    _execution.EnsureSpillCapacity(checked((nuint)domain.SpillBytes));
+                    NativeExecutionResult result = Invoke(domain, address, stateAddress,
+                        serviceAddress, location, budget, executed, committed, remaining, floating);
+                    location = result.Location; executed = result.Executed;
+                    committed = result.Committed; remaining = result.Remaining;
+                    floating = result.Floating; exitMap = result.ExitMap;
+                    if (result.Reason == ExitReason.CodeMissing && result.Pending == Pending.None)
+                        continue;
+                    return result;
+                }
+            }
+            finally
+            {
+                try
+                {
+                    if (serviceReference) serviceOwner!.DangerousRelease();
+                }
+                finally
+                {
+                    try { if (stateReference) state.DangerousRelease(); }
+                    finally { _running = false; }
+                }
+            }
+        }
+
+        private NativeExecutionResult Invoke(BindingDomain domain, nint address,
+            nint state, nint serviceOwner, TranslationLocation location, ulong limit,
+            ulong executed, ulong committed, ulong remaining, FloatingEnvironment floating)
+        {
+            CodeArena.ArenaOwner arena = _arena ?? throw Errors.Create(ErrorCode.Session);
+            NativeExecutionResult result = default;
+            Exception? failure = null;
+            bool entered = false, memoryEntered = false;
+            try
+            {
+                _memoryLease!.Enter(); memoryEntered = true;
+                arena.Enter(); entered = true;
+                using ExecutionStorage.Session session = _execution.Enter(state, _memory.Address,
+                    domain.Address, serviceOwner, location, limit);
+                NativeContext* context = session.Pointer;
+                context->Executed = executed; context->Committed = committed;
+                context->Budget = remaining;
+                context->GuestMxcsr = floating.Mxcsr;
+                context->GuestFpcr = floating.Fpcr;
+                context->GuestFpsr = floating.Fpsr;
+                context->DispatchAddress = address;
+                nint root = _entry!.Code.Address;
+                ((delegate* unmanaged[Cdecl]<NativeContext*, void>)root)(context);
+                Exception? fault = _execution.TakeFault();
+                if (fault is not null) throw Errors.Wrap(fault);
+                if (!Enum.IsDefined(context->Reason) || context->Reason is ExitReason.None or ExitReason.Fault ||
+                    context->Executed < executed || context->Committed < committed ||
+                    context->Committed > context->Executed)
+                    throw Errors.Create(ErrorCode.State);
+                Pending pending = _execution.TakePending();
+                ExitReason reason = pending != Pending.None &&
+                    context->Reason is ExitReason.Pending or ExitReason.CodeMissing or ExitReason.Budget
+                    ? Reason(pending) : context->Reason;
+                result = new(context->Location, reason, context->Executed, context->Committed,
+                    context->Budget, context->ExitMap, pending,
+                    new(context->GuestMxcsr, context->GuestFpcr, context->GuestFpsr));
+            }
+            catch (Exception error) { failure = error; }
+            finally
+            {
+                if (entered)
+                    try { arena.Leave(); }
+                    catch (Exception error)
+                    { failure = failure is null ? error : new AggregateException(failure, error); }
+                if (memoryEntered)
+                    try { _memoryLease!.Leave(); }
+                    catch (Exception error)
+                    { failure = failure is null ? error : new AggregateException(failure, error); }
+                try { _memory.CollectRetired(); }
+                catch (Exception error)
+                { failure = failure is null ? error : new AggregateException(failure, error); }
+            }
+            if (failure is not null) throw Errors.Wrap(failure);
+            return result;
+        }
+
+        private BindingDomain Domain(TranslationLocation location)
+        {
+            TranslationDomainKey key = TranslationDomainKey.From(location);
+            if (_domains.TryGetValue(key, out BindingDomain? domain)) return domain;
+            domain = new BindingDomain(_execution, _memory, _frontend.IsCurrent,
+                _dispatch, key, _layout.Key, _missing!.Code.Address);
+            try { _domains.Add(key, domain); }
+            catch { domain.Dispose(); throw; }
+            return domain;
+        }
+
+        private void Install(BindingDomain domain, TranslationLocation location)
+        {
+            if (_execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            IrRegion region = _frontend.Translate(location, _memory);
+            if (region.Identity != _identity || region.StateBytes != _stateBytes || region.Location != location)
+                throw Errors.Create(ErrorCode.Graph);
+            CodeFingerprint key = Fingerprint(region, _layout, _memory.Layout, _services, _dispatch);
+            SharedCodeCache.CodeLease? lease = _codeCache.Acquire(key, () =>
+            {
+                CompiledRegionImage compiled = _backend.Compile(region, _layout, _memory.Layout,
+                    _services, _dispatch, _entryFrame);
+                return PublishWithCapacityRecovery(compiled);
+            });
+            try { domain.Install(location, lease, region.Dependencies); lease = null; }
+            finally { lease?.Dispose(); }
+        }
+
+        private PublishedImage PublishWithCapacityRecovery(CompiledRegionImage compiled)
+        {
+            if (_execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            CodeArena.ArenaOwner arena = _arena ?? throw Errors.Create(ErrorCode.Session);
+            while (true)
+            {
+                try
+                {
+                    return _backend.Publish(arena, compiled.Image, compiled.SpillBytes, _services);
+                }
+                catch (DynarecException error) when (error.Code == ErrorCode.Capacity)
+                {
+                    if (!TryRetireForCapacity()) throw;
+                }
+            }
+        }
+
+        private bool TryRetireForCapacity()
+        {
+            EnsureOwner();
+            if (_execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            BindingDomain? oldest = null;
+            long sequence = long.MaxValue;
+            foreach (BindingDomain domain in _domains.Values)
+            {
+                long candidate = domain.OldestSequence;
+                if (candidate < sequence) { sequence = candidate; oldest = domain; }
+            }
+            return oldest?.TryRetireForCapacity() ?? false;
+        }
+
+        public void Invalidate(ulong space, ulong address, ulong bytes)
+        {
+            EnsureOwner();
+            Exception? first = null;
+            foreach (BindingDomain domain in _domains.Values)
+                try { domain.Invalidate(space, address, bytes); }
+                catch (Exception error) { first ??= error; }
+            if (first is not null) throw Errors.Wrap(first);
+        }
+
+        internal void PostInvalidation(ulong space, ulong address, ulong bytes)
+            => _invalidationInbox.Post(space, address, bytes);
+
+        void IExecutionParticipant.RequestExit() => _execution.Signal(Pending.Invalidated);
+
+        internal void Signal(Pending pending) => _execution.Signal(pending);
+
+        private bool TryEnterGroup(CancellationToken cancellationToken,
+            out ExecutionGroup.Session session)
+        {
+            session = default;
+            if (cancellationToken.IsCancellationRequested) return false;
+            try
+            {
+                if (_groupRegistration is { } registration)
+                    session = registration.Enter(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+            if (!cancellationToken.IsCancellationRequested) return true;
+            session.Dispose();
+            session = default;
+            return false;
+        }
+
+        private static ExitReason Reason(Pending pending)
+            => (pending & Pending.Stop) != 0 ? ExitReason.Stop
+                : (pending & Pending.Interrupt) != 0 ? ExitReason.Interrupt
+                : (pending & Pending.Invalidated) != 0 ? ExitReason.Invalidated
+                : (pending & Pending.Deadline) != 0 ? ExitReason.Budget : ExitReason.Pending;
+
+        private void EnsureOwner()
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_thread != Environment.CurrentManagedThreadId) throw Errors.Create(ErrorCode.Session);
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            EnsureOwner();
+            if (_running || _execution.IsExecuting) throw Errors.Create(ErrorCode.Session);
+            Exception? first = null;
+            try
+            {
+                _invalidationInbox.Close();
+                Release(_groupRegistration); _groupRegistration = null;
+                foreach (BindingDomain domain in _domains.Values) Release(domain);
+                _domains.Clear();
+            }
+            finally
+            {
+                try { Release(_missing); _missing = null; }
+                finally
+                {
+                    try { Release(_entry); _entry = null; }
+                    finally
+                    {
+                        try { Release(_serviceLease); _serviceLease = null; }
+                        finally
+                        {
+                            try { Release(_memoryLease); _memoryLease = null; }
+                            finally { Release(_arena); _arena = null; _disposed = true; }
+                        }
+                    }
+                }
+            }
+            if (first is not null) throw Errors.Wrap(first);
+            void Release(IDisposable? resource)
+            {
+                try { resource?.Dispose(); }
+                catch (Exception error) { first = first is null ? error : new AggregateException(first, error); }
+            }
+        }
+    }
+}
+
+```
+
+
+### Validation simultanée de la correction 16/32 Mio
+
+Test Debug dynarec réussi dans un seul build et un seul processus (PID 53880), avec une seule DLL Chips corrigée. Chevauchement mesuré : 30.001 secondes. Les objets arènes et caches sont distincts par référence. Les deux états de jeu existants sont restaurés et les deux machines produisent des trames et exécutent du code natif.
+
+BBC : thread 4, arène 33554432 octets, 1246 trames terminées, activité native 16182941
+SMS : thread 5, arène 16777216 octets, 1270 trames terminées, activité native 21765804
+
+Résultats autonomes avant/après : artifacts/Tests_Machines/Concurrent/Results/Concurrent.Debug.Dynarec.Before.json et Concurrent.Debug.Dynarec.After.json. Builds Chips et banc commun sans erreur ni avertissement. Cette validation porte sur le conflit 16/32 Mio ; elle ne valide pas encore l’isolation de toutes les autres machines.

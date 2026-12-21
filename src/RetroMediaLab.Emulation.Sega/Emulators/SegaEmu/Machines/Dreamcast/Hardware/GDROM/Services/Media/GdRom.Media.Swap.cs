@@ -11,28 +11,28 @@ public sealed unsafe partial class GdRomMedia
     {
         CancelDiscSwap();
         Volatile.Write(ref _nullDriveDiscType, (int)(open ? GdRomDiscType.Open : GdRomDiscType.NoDisk));
-        GdRom.SetDisc();
+        _drive.SetDisc();
     }
 
-    public void Init() => _swapSchedulerId = GdRom.Bus.RegisterEvent(() => FinishDiscSwap(0, 0, 0, 0));
+    public void Init() => _swapSchedulerId = _drive.Bus.RegisterEvent(() => FinishDiscSwap(0, 0, 0, 0));
     public void BeginDiscSwap()
     {
-        GdRom.SetDiscSwapBusy();
-        GdRom.Bus.RequestEvent(_swapSchedulerId, GdRom.Bus.ClockFrequency);
+        _drive.SetDiscSwapBusy();
+        _drive.Bus.RequestEvent(_swapSchedulerId, _drive.Bus.ClockFrequency);
     }
 
     private void CancelDiscSwap()
     {
         if (_swapSchedulerId >= 0)
-            GdRom.Bus.RequestEvent(_swapSchedulerId, -1);
+            _drive.Bus.RequestEvent(_swapSchedulerId, -1);
     }
 
     private int FinishDiscSwap(int tag, int cycles, int jitter, nint argument)
     {
-        GdRom.SenseAsc = IsLoaded() ? 0x28 : 0x29;
-        GdRom.SenseAscq = 0;
-        GdRom.SenseKey = 6;
-        GdRom.SetDisc();
+        _drive.SenseAsc = IsLoaded() ? 0x28 : 0x29;
+        _drive.SenseAscq = 0;
+        _drive.SenseKey = 6;
+        _drive.SetDisc();
         return 0;
     }
 }

@@ -7,6 +7,8 @@ using System.Buffers;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 public sealed unsafe partial class GdRomMedia
 {
+    private readonly GdRom _drive;
+    internal GdRomMedia(GdRom drive) => _drive = drive;
     internal sealed record MountedDisc(object Owner, GdRomMediaTrack[] Tracks, Func<int, Memory<byte>, bool> ReadData, Func<int, Memory<byte>, bool> ReadAudio, Func<int, Memory<byte>, bool> ReadRaw, Func<int, byte[]?>? ReadSubchannel, GdRomDiscType DiscType, uint LeadOutFad, int SessionCount);
     private MountedDisc? _disc;
     private int _nullDriveDiscType = (int)GdRomDiscType.NoDisk;
@@ -42,7 +44,7 @@ public sealed unsafe partial class GdRomMedia
     public GdRomDiscType GetDiscType()
     {
         MountedDisc? disc = CurrentDisc;
-        if (disc is not null && (_swapSchedulerId < 0 || !GdRom.Bus.IsEventScheduled(_swapSchedulerId)))
+        if (disc is not null && (_swapSchedulerId < 0 || !_drive.Bus.IsEventScheduled(_swapSchedulerId)))
         {
             return disc.DiscType;
         }

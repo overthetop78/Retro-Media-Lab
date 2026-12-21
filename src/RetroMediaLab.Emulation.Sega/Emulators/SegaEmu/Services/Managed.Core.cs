@@ -65,7 +65,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
     public IReadOnlySet<string> SupportedContentExtensions { get; } = CoreConstants.Definition.Extensions.ToHashSet(StringComparer.OrdinalIgnoreCase);
     public bool SupportsPointerCapture => true;
     public bool SupportsSaveStates => _dreamcast is not null
-        ? DreamcastStateFiles.CanSave()
+        ? _dreamcast!.StateFiles.CanSave()
         : _system is not null
             && _sc3000Tape is null;
     internal EmulationTapeState TapeState => (_system as ISegaComputer)?.TapeState ?? EmulationTapeState.Empty;
@@ -249,7 +249,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
             cartridgeType, disc is null ? SaturnCdInterface.Dummy : SaturnCdInterface.Iso, disc,
             File.Exists(mpegPath) ? mpegPath : null, null, null,
             static _ => throw new InvalidDataException(ErrorMessages.ContentRefused()),
-            static (_, _) => -1, static () => { }, static (_, _) => -1, static () => { },
+            static (_, _) => -1, () => { }, static (_, _) => -1, () => { },
             static _ => { }, static _ => { });
         SaturnScspHost.Connections audio = new(
             Random.Shared.Next,
@@ -260,13 +260,13 @@ internal sealed partial class ManagedCore : IEmulatorCore
             MpegCard: new SaturnMpegCard(),
             Scsp: audio,
             Peripheral: _saturnPeripheral,
-            MarkFramePolled: static () => { },
-            DoMovie: static () => { },
+            MarkFramePolled: () => { },
+            DoMovie: () => { },
             FrameCounter: () => unchecked((int)_sequence),
-            MovieActive: static () => false,
-            ApplyCheats: static () => { },
+            MovieActive: () => false,
+            ApplyCheats: () => { },
             FlushBackups: SavePersistent,
-            FlushTsunami: static () => { });
+            FlushTsunami: () => { });
 
         ScspEngine scspEngine = GetOption("scsp_engine") switch
         {
@@ -603,7 +603,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
     {
         if (!SupportsSaveStates) throw new NotSupportedException();
         if (_dreamcast is not null)
-            return DreamcastStateFiles.Capture();
+            return _dreamcast!.StateFiles.Capture();
         byte[] bytes = new byte[_system!.StateSize];
         int length = _system.SaveState(bytes);
         if (length != bytes.Length) Array.Resize(ref bytes, length);
@@ -614,10 +614,10 @@ internal sealed partial class ManagedCore : IEmulatorCore
         if (!SupportsSaveStates) throw new NotSupportedException();
         if (_dreamcast is { } dreamcast)
         {
-            if (DreamcastSettings.RaHardcoreMode)
+            if (_dreamcast!.Settings.RaHardcoreMode)
                 throw new NotSupportedException();
             _dreamcastVideo?.InvalidateFrameReadbacks();
-            DreamcastStateFiles.Restore(dreamcast, state.ToArray());
+            dreamcast.StateFiles.Restore(state.ToArray());
         }
         else if (_system!.LoadState(state.ToArray()) == 0)
             throw MachineExceptions.SavedStateIncompatible();

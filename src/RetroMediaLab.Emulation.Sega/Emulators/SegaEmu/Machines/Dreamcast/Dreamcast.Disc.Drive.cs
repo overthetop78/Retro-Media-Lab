@@ -4,19 +4,21 @@ using GdRomDisc = RetroMediaLab.Emulation.Interfaces.IEmulationGdRomDisc;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal static class DreamcastDiscDrive
+internal sealed class DreamcastDiscDrive
 {
-    private static GdRomDisc? _disc;
-    internal static Func<bool>? PrecacheEnabled { private get; set; }
+    private readonly GdRomMedia _media;
+    internal DreamcastDiscDrive(GdRomMedia media) => _media = media;
+    private GdRomDisc? _disc;
+    internal Func<bool>? PrecacheEnabled { private get; set; }
 
-    internal static void Init() => GdRom.Media.Init();
+    internal void Init() => _media.Init();
 
-    internal static bool InitDrive(string path)
+    internal bool InitDrive(string path)
     {
         if (path.Length == 0)
         {
             DetachDisc(false);
-            GdRom.Media.BeginDiscSwap();
+            _media.BeginDiscSwap();
             return true;
         }
 
@@ -32,13 +34,13 @@ internal static class DreamcastDiscDrive
         }
     }
 
-    internal static void InsertDisk(string path)
+    internal void InsertDisk(string path)
     {
         MountDisk(path);
-        GdRom.Media.BeginDiscSwap();
+        _media.BeginDiscSwap();
     }
 
-    private static void MountDisk(string path)
+    private void MountDisk(string path)
     {
         GdRomDisc disc = EmulationSdk.MediaProcessing.OpenGdRomDiscAsync(path).GetAwaiter().GetResult();
         GdRomDisc? previous = _disc;
@@ -54,7 +56,7 @@ internal static class DreamcastDiscDrive
             Func<int, Memory<byte>, CancellationToken, ValueTask> data = disc.ReadDataSectorAsync;
             Func<int, Memory<byte>, CancellationToken, ValueTask> audio = disc.ReadAudioSectorAsync;
             Func<int, Memory<byte>, CancellationToken, ValueTask> raw = disc.ReadRawSectorAsync;
-            GdRom.Media.Mount(disc, tracks,
+            _media.Mount(disc, tracks,
                 (frame, destination) => ReadSector(data, frame, destination),
                 (frame, destination) => ReadSector(audio, frame, destination),
                 (frame, destination) => ReadSector(raw, frame, destination),
@@ -69,7 +71,7 @@ internal static class DreamcastDiscDrive
                 previous?.Dispose();
             else
             {
-                GdRom.Media.Unmount(disc);
+                _media.Unmount(disc);
                 disc.Dispose();
             }
         }
@@ -89,9 +91,9 @@ internal static class DreamcastDiscDrive
         return GdRomDiscType.CdRom;
     }
 
-    internal static void OpenLid() => DetachDisc(true);
+    internal void OpenLid() => DetachDisc(true);
 
-    internal static void Term()
+    internal void Term()
     {
         try
         {
@@ -99,19 +101,19 @@ internal static class DreamcastDiscDrive
         }
         finally
         {
-            GdRom.Media.Term();
+            _media.Term();
         }
     }
 
-    private static void DetachDisc(bool open)
+    private void DetachDisc(bool open)
     {
         GdRomDisc? disc = _disc;
         _disc = null;
         try
         {
             if (disc is not null)
-                GdRom.Media.Unmount(disc);
-            GdRom.Media.SetLidOpen(open);
+                _media.Unmount(disc);
+            _media.SetLidOpen(open);
         }
         finally
         {

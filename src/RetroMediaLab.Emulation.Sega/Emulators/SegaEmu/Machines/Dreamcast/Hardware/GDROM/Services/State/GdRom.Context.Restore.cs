@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    internal static void DeserializeAudioSamples(BinaryReader reader)
+    internal void DeserializeAudioSamples(BinaryReader reader)
     {
         reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(CddaSector.AsSpan()));
         uint cddaIndex = reader.ReadUInt32();
@@ -15,7 +15,7 @@ internal static unsafe partial class GdRom
         _cddaIndex = cddaIndex;
     }
 
-    internal static void Deserialize(BinaryReader reader, int version)
+    internal void Deserialize(BinaryReader reader, int version)
     {
         reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref _hardware, 1)));
         SenseAsc = reader.ReadInt32();

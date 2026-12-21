@@ -10,19 +10,19 @@ internal sealed partial class ManagedCore
 {
     private (NetworkMode? Mode, IPAddress? LocalAddress, string Gateway, bool HasExternalUplink) ConfigureDreamcastNetwork(DreamcastEmulator machine)
     {
-        DreamcastNetwork.ConfigureModemRevision(
+        _dreamcast!.Network.ConfigureModemRevision(
             Machines.Dreamcast.Hardware.Modem.DreamcastModemRevisions.Resolve(GetOption(OptionConstants.DreamcastModemRevision)));
-        DreamcastOptions.DCNetServer.Configure(GetOption(OptionConstants.DcNetServer));
+        _dreamcast!.Options.DCNetServer.Configure(GetOption(OptionConstants.DcNetServer));
         string bba = GetOption(OptionConstants.EmulateBba);
-        DreamcastOptions.EmulateBba.Configure(bba == EmulationSettingConstants.Enabled || bool.TryParse(bba, out bool enabled) && enabled);
-        DreamcastOptions.UseDCNet.Configure(GetOption(OptionConstants.UseDcNet) != EmulationSettingConstants.Disabled);
+        _dreamcast!.Options.EmulateBba.Configure(bba == EmulationSettingConstants.Enabled || bool.TryParse(bba, out bool enabled) && enabled);
+        _dreamcast!.Options.UseDCNet.Configure(GetOption(OptionConstants.UseDcNet) != EmulationSettingConstants.Disabled);
         IPAddress.TryParse(GetOption(OptionConstants.DcNetInterface), out var localAddress);
         string modeValue = GetOption(OptionConstants.DreamcastNetworkMode);
-        bool tunnelsUdp = DreamcastOptions.EmulateBba.Value && modeValue == OptionConstants.UdpTunnelMode;
+        bool tunnelsUdp = _dreamcast!.Options.EmulateBba.Value && modeValue == OptionConstants.UdpTunnelMode;
         NetworkMode? mode = null;
         if (tunnelsUdp)
             mode = NetworkMode.Tunnel;
-        else if (DreamcastOptions.EmulateBba.Value && !string.IsNullOrWhiteSpace(modeValue))
+        else if (_dreamcast!.Options.EmulateBba.Value && !string.IsNullOrWhiteSpace(modeValue))
         {
             if (!Enum.TryParse(modeValue, out NetworkMode selectedMode) || !Enum.IsDefined(selectedMode))
                 throw new ArgumentException("Invalid Dreamcast Ethernet mode.", nameof(modeValue));
@@ -31,10 +31,10 @@ internal sealed partial class ManagedCore
         string ethernetSwitch = GetOption(OptionConstants.DreamcastEthernetSwitch);
         if (mode is not (null or NetworkMode.Disconnected) && string.IsNullOrWhiteSpace(ethernetSwitch))
             throw new InvalidOperationException("The selected Ethernet mode requires a switch.");
-        DreamcastNetwork.ConfigureDcNet(machine.SetNetworkState, () => DreamcastOptions.DCNetServer.Value,
+        _dreamcast!.Network.ConfigureDcNet(machine.SetNetworkState, () => _dreamcast!.Options.DCNetServer.Value,
             localAddress,
             GetOption(OptionConstants.DreamcastMacAddress), ethernetSwitch,
-            DreamcastOptions.EmulateBba.Value, mode);
+            _dreamcast!.Options.EmulateBba.Value, mode);
         string bridgeAdapter = GetOption(OptionConstants.DreamcastBridgeAdapter);
         string tcpPeer = GetOption(OptionConstants.DreamcastTcpPeer);
         string tcpListen = GetOption(OptionConstants.DreamcastTcpListen);
@@ -47,19 +47,19 @@ internal sealed partial class ManagedCore
         if (mode == NetworkMode.Nat && string.IsNullOrWhiteSpace(gateway))
             throw new InvalidOperationException("NAT requires an IPv4 gateway.");
         if (tunnelsUdp)
-            DreamcastNetwork.ConfigureUdpTunnel(GetOption(OptionConstants.DreamcastUdpLocal),
+            _dreamcast!.Network.ConfigureUdpTunnel(GetOption(OptionConstants.DreamcastUdpLocal),
                 GetOption(OptionConstants.DreamcastUdpPeer), _lifetime.Token);
-        else if (DreamcastOptions.EmulateBba.Value && (connectsTcp || listensTcp))
+        else if (_dreamcast!.Options.EmulateBba.Value && (connectsTcp || listensTcp))
         {
             if (bridgesLan || connectsTcp && listensTcp)
                 throw new InvalidOperationException("Choose one Ethernet uplink per switch.");
             if (connectsTcp)
-                DreamcastNetwork.ConfigureTcpTunnel(tcpPeer, _lifetime.Token);
+                _dreamcast!.Network.ConfigureTcpTunnel(tcpPeer, _lifetime.Token);
             else
-                DreamcastNetwork.ConfigureTcpListener(tcpListen, _lifetime.Token);
+                _dreamcast!.Network.ConfigureTcpListener(tcpListen, _lifetime.Token);
         }
-        else if (DreamcastOptions.EmulateBba.Value && bridgesLan)
-            DreamcastNetwork.ConfigureBridge(bridgeAdapter, GetOption(OptionConstants.DreamcastBridgeIpv4),
+        else if (_dreamcast!.Options.EmulateBba.Value && bridgesLan)
+            _dreamcast!.Network.ConfigureBridge(bridgeAdapter, GetOption(OptionConstants.DreamcastBridgeIpv4),
                 GetOption(OptionConstants.DreamcastBridgeGateway),
                 GetOption(OptionConstants.DreamcastBridgeDhcp) == EmulationSettingConstants.Enabled);
         return (mode, localAddress, gateway, connectsTcp || listensTcp || bridgesLan || tunnelsUdp);
@@ -67,11 +67,11 @@ internal sealed partial class ManagedCore
 
     private void CompleteDreamcastNetwork((NetworkMode? Mode, IPAddress? LocalAddress, string Gateway, bool HasExternalUplink) network)
     {
-        DreamcastNetwork.WriteBridgeIpv4();
-        if (DreamcastOptions.EmulateBba.Value && network.Mode != NetworkMode.Disconnected && !network.HasExternalUplink)
-            DreamcastNetwork.ConfigureIpv4(GetOption(OptionConstants.DreamcastDhcpServer), GetOption(OptionConstants.DreamcastDhcpFirst),
+        _dreamcast!.Network.WriteBridgeIpv4();
+        if (_dreamcast!.Options.EmulateBba.Value && network.Mode != NetworkMode.Disconnected && !network.HasExternalUplink)
+            _dreamcast!.Network.ConfigureIpv4(GetOption(OptionConstants.DreamcastDhcpServer), GetOption(OptionConstants.DreamcastDhcpFirst),
                 GetOption(OptionConstants.DreamcastDhcpLast), GetOption(OptionConstants.DreamcastDnsServer), network.Mode == NetworkMode.Internal ? string.Empty : network.Gateway,
                 network.Mode == NetworkMode.Internal ? string.Empty : GetOption(OptionConstants.DreamcastNatForwards), network.LocalAddress,
-                DreamcastDiscPath is null ? null : DreamcastSettings.Content.GameId, GetOption(OptionConstants.DreamcastDhcpReservations));
+                DreamcastDiscPath is null ? null : _dreamcast!.Settings.Content.GameId, GetOption(OptionConstants.DreamcastDhcpReservations));
     }
 }

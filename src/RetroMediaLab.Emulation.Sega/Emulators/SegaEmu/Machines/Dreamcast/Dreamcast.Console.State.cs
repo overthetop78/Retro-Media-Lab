@@ -2,21 +2,21 @@ using System.IO;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal static class DreamcastConsoleState
+internal sealed class DreamcastConsoleState
 {
-    private static byte _atomiswaveMapleDevices;
-    private static readonly ulong[] CoinChuteTimes = new ulong[4];
-    private static bool _atomiswaveRamTestSkipped;
-    private static int _dmaTag;
-    private static int _dmaStart = -1;
+    private byte _atomiswaveMapleDevices;
+    private readonly ulong[] CoinChuteTimes = new ulong[4];
+    private bool _atomiswaveRamTestSkipped;
+    private int _dmaTag;
+    private int _dmaStart = -1;
 
-    internal static void ResetDma()
+    internal void ResetDma()
     {
         _dmaTag = 0;
         _dmaStart = -1;
     }
 
-    internal static void SerializeSystemPeripherals(BinaryWriter writer)
+    internal void SerializeSystemPeripherals(BinaryWriter writer)
     {
         writer.Write(_atomiswaveMapleDevices);
         foreach (ulong time in CoinChuteTimes)
@@ -27,7 +27,7 @@ internal static class DreamcastConsoleState
         writer.Write(-1);
     }
 
-    internal static void DeserializeSystemPeripherals(DreamcastStateDeserializer deserializer)
+    internal void DeserializeSystemPeripherals(DreamcastStateDeserializer deserializer)
     {
         BinaryReader reader = deserializer.Reader;
         DreamcastStateVersion version = deserializer.Version;

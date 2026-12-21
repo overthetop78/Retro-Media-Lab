@@ -21,7 +21,7 @@ internal abstract unsafe partial class JvsIoBoard
         Array.Clear(_p2Mapping);
         for (int i = 0; i < _currentMapping.Length; i++)
             _currentMapping[i] = 1u << i;
-        if (MapleArcadeDevices.Devices?.Inputs is not { } game)
+        if (Parent.Machine.Arcade.Devices?.Inputs is not { } game)
             return;
         for (int i = 0; i < game.Buttons.Length && game.Buttons[i].Source != 0; i++)
         {

@@ -9,7 +9,7 @@ internal sealed partial class DreamcastEmulator
 
     internal partial void Start()
     {
-        if (!DreamcastOptions.ThreadedRendering.Value || !DreamcastOptions.VblankPacing.Value)
+        if (!Options.ThreadedRendering.Value || !Options.VblankPacing.Value)
             StopVblankProducer();
         if (_state == State.Running)
             return;
@@ -25,7 +25,7 @@ internal sealed partial class DreamcastEmulator
         Sh4.SetUpSerialPort();
         Sh4.ProtectWatchedMemory();
 
-        if (DreamcastOptions.ThreadedRendering.Value && !DreamcastOptions.VblankPacing.Value)
+        if (Options.ThreadedRendering.Value && !Options.VblankPacing.Value)
         {
             lock (_mutex)
             {
@@ -46,10 +46,10 @@ internal sealed partial class DreamcastEmulator
         else
         {
             _stopRequested = false;
-            DreamcastAudioOutput.Reset();
+            AudioOutput.Reset();
         }
 
-        DreamcastEvents.Broadcast(DreamcastEvent.Resume);
+        Events.Broadcast(DreamcastEvent.Resume);
     }
 
     internal partial void Stop()
@@ -60,8 +60,8 @@ internal sealed partial class DreamcastEmulator
             finally { StopContinuousProducer(); }
             return;
         }
-        if (DreamcastOptions.GGPOEnable.Value)
-            DreamcastHost.EndNetworkHandshake?.Invoke();
+        if (Options.GGPOEnable.Value)
+            Host.EndNetworkHandshake?.Invoke();
 
         try
         {
@@ -76,7 +76,7 @@ internal sealed partial class DreamcastEmulator
             try { StopVblankProducer(); }
             finally { StopContinuousProducer(); }
         }
-        if (DreamcastOptions.ThreadedRendering.Value && !DreamcastOptions.VblankPacing.Value)
+        if (Options.ThreadedRendering.Value && !Options.VblankPacing.Value)
         {
             if (_continuousProducer?.IsWorkerThread == true)
             {
@@ -99,17 +99,17 @@ internal sealed partial class DreamcastEmulator
                     throw;
                 }
             }
-            DreamcastFirmwareStorage.SaveFiles();
-            DreamcastEvents.Broadcast(DreamcastEvent.Pause);
+            FirmwareStorage.SaveFiles();
+            Events.Broadcast(DreamcastEvent.Pause);
         }
         else
         {
 #if ANDROID
             _stopRequested = true;
 #else
-            DreamcastAudioOutput.Reset();
-            DreamcastFirmwareStorage.SaveFiles();
-            DreamcastEvents.Broadcast(DreamcastEvent.Pause);
+            AudioOutput.Reset();
+            FirmwareStorage.SaveFiles();
+            Events.Broadcast(DreamcastEvent.Pause);
 #endif
         }
     }
@@ -117,7 +117,7 @@ internal sealed partial class DreamcastEmulator
     private void RunThread()
     {
         Thread.CurrentThread.Name ??= "SegaEmu-emu";
-        DreamcastAudioOutput.Reset();
+        AudioOutput.Reset();
         try
         {
             while ((_state == State.Running || _singleStep || _stepRangeTo != 0)
@@ -125,7 +125,7 @@ internal sealed partial class DreamcastEmulator
             {
                 _startTime = Sh4.GetClockCycles();
                 RunInternal();
-                if (!Ggpo.NextFrame())
+                if (!Netplay.NextFrame())
                     break;
             }
         }
@@ -137,7 +137,7 @@ internal sealed partial class DreamcastEmulator
         }
         finally
         {
-            DreamcastAudioOutput.Reset();
+            AudioOutput.Reset();
         }
     }
 
@@ -163,7 +163,7 @@ internal sealed partial class DreamcastEmulator
         }
         catch
         {
-            DreamcastEvents.Broadcast(DreamcastEvent.Pause);
+            Events.Broadcast(DreamcastEvent.Pause);
             _state = State.Error;
             throw;
         }

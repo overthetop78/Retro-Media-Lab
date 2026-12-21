@@ -6,14 +6,14 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal sealed class DreamcastGdRomBus : IGdRomBus
+internal sealed class DreamcastGdRomBus(Sh4Machine sh4, Action<bool> setCommandInterrupt) : IGdRomBus
 {
     public int ClockFrequency => Sh4Machine.MainClock;
-    public int RegisterEvent(Func<int> callback) => DreamcastBoard.Instance.Sh4.RegisterPeripheralEvent(callback);
-    public void RequestEvent(int id, int cycles) => DreamcastBoard.Instance.Sh4.RequestPeripheralEvent(id, cycles);
-    public void UnregisterEvent(int id) => DreamcastBoard.Instance.Sh4.UnregisterPeripheralEvent(id);
-    public bool IsEventScheduled(int id) => DreamcastBoard.Instance.Sh4.IsPeripheralEventScheduled(id);
-    public void CaptureEvent(BinaryWriter writer, int id) => DreamcastBoard.Instance.Sh4.CapturePeripheralEvent(writer, id);
-    public void RestoreEvent(BinaryReader reader, int id) => DreamcastBoard.Instance.Sh4.RestorePeripheralEvent(reader, id);
-    public void SetCommandInterrupt(bool asserted) => DreamcastEmulator.Instance.Holly.SetGdRomCommandInterrupt(asserted);
+    public int RegisterEvent(Func<int> callback) => sh4.RegisterPeripheralEvent(callback);
+    public void RequestEvent(int id, int cycles) => sh4.RequestPeripheralEvent(id, cycles);
+    public void UnregisterEvent(int id) => sh4.UnregisterPeripheralEvent(id);
+    public bool IsEventScheduled(int id) => sh4.IsPeripheralEventScheduled(id);
+    public void CaptureEvent(BinaryWriter writer, int id) => sh4.CapturePeripheralEvent(writer, id);
+    public void RestoreEvent(BinaryReader reader, int id) => sh4.RestorePeripheralEvent(reader, id);
+    public void SetCommandInterrupt(bool asserted) => setCommandInterrupt(asserted);
 }

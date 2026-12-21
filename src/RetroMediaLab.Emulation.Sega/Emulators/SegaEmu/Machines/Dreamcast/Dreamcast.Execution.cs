@@ -34,7 +34,7 @@ internal sealed partial class DreamcastEmulator
                     GetSh4Executor().Run();
                     if (_resetRequested)
                     {
-                        DreamcastFirmwareStorage.SaveFiles();
+                        FirmwareStorage.SaveFiles();
                         Reset(false);
                         if (!RestartCpu())
                             _resetRequested = false;
@@ -59,8 +59,8 @@ internal sealed partial class DreamcastEmulator
         try
         {
             RunInternal();
-            if (Ggpo.Active())
-                Ggpo.NextFrame();
+            if (Netplay.Active())
+                Netplay.NextFrame();
         }
         catch (Exception error)
         {
@@ -68,7 +68,7 @@ internal sealed partial class DreamcastEmulator
             SetNetworkState(false);
             _state = State.Error;
             GetSh4Executor().Stop();
-            DreamcastEvents.Broadcast(DreamcastEvent.Pause);
+            Events.Broadcast(DreamcastEvent.Pause);
             throw;
         }
     }
@@ -102,7 +102,7 @@ internal sealed partial class DreamcastEmulator
     internal partial Sh4Execution GetSh4Executor()
     {
 #if !SH4_DYNAREC_NONE
-        if (DreamcastOptions.DynarecEnabled.Value)
+        if (Options.DynarecEnabled.Value)
             return _recompiler!;
 #endif
         return _interpreter!;

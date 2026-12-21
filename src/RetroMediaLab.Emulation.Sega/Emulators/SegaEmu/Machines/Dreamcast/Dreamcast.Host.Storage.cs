@@ -12,46 +12,50 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 internal sealed class DreamcastStorageException(string path, Exception? inner = null)
     : IOException(path, inner);
 
-internal static class DreamcastHostStorage
+internal sealed class DreamcastHostStorage
 {
-    private static IReadOnlyDictionary<string, string> _firmwarePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-    private static string _systemDirectory = "";
-    private static string _contentDirectory = "";
-    private static string _saveDirectory = "";
+    private readonly DreamcastEmulator _owner;
+    internal DreamcastHostStorage(DreamcastEmulator owner) => _owner = owner;
+    private IReadOnlyDictionary<string, string> _firmwarePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    private string _systemDirectory = "";
+    private string _contentDirectory = "";
+    private string _saveDirectory = "";
 
-    internal static void Configure(string systemDirectory, string contentDirectory, string saveDirectory,
+    internal void Configure(string systemDirectory, string contentDirectory, string saveDirectory,
         IReadOnlyDictionary<string, string>? firmwarePaths = null)
     {
-        _firmwarePaths = firmwarePaths ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        _firmwarePaths = firmwarePaths is null
+            ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(firmwarePaths, StringComparer.OrdinalIgnoreCase);
         _systemDirectory = systemDirectory;
         _contentDirectory = contentDirectory;
         _saveDirectory = saveDirectory;
-        DreamcastBoard.Instance.Sh4.SetUserDataDirectory(saveDirectory);
-        MapleMachine.ConfigureStorage(GetMapleArcadeFlashPath);
-        if (DreamcastBoard.Instance.Holly is { } holly)
+        _owner.Sh4.SetUserDataDirectory(saveDirectory);
+        _owner.Maple.ConfigureStorage(GetMapleArcadeFlashPath);
+        if (_owner.Holly is { } holly)
             BindGraphicsStorage(holly);
     }
 
-    internal static void BindGraphicsStorage(HollyChip holly) =>
+    internal void BindGraphicsStorage(HollyChip holly) =>
         holly.GraphicsConfigureAssetStorage(_systemDirectory, _contentDirectory);
 
     private const string VmuA1Suffix = "_vmu_save_A1.bin";
-    internal static string VmuDirectory { get; set; } = string.Empty;
-    internal static bool PerGameVmu { get; set; }
+    internal string VmuDirectory { get; set; } = string.Empty;
+    internal bool PerGameVmu { get; set; }
 
-    private static string GetMapleArcadeFlashPath() =>
-        DreamcastBoard.Instance.Sh4.GetWritableDataPath(DreamcastSettings.Content.FileName);
+    private string GetMapleArcadeFlashPath() =>
+        _owner.Sh4.GetWritableDataPath(_owner.Settings.Content.FileName);
 
-    internal static string GetVmuPath(string port, bool save)
+    internal string GetVmuPath(string port, bool save)
     {
         string name = "vmu_save_" + port + ".bin";
         bool perGame = port == "A1" && PerGameVmu;
         if (perGame)
         {
-            if (DreamcastBoard.Instance.Sh4.Platform.IsConsole && DreamcastSettings.Content.GameId.Length != 0)
+            if (_owner.Sh4.Platform.IsConsole && _owner.Settings.Content.GameId.Length != 0)
             {
                 const string invalidCharacters = " /\\:*?|<>\"";
-                char[] gameId = DreamcastSettings.Content.GameId.ToCharArray();
+                char[] gameId = _owner.Settings.Content.GameId.ToCharArray();
                 for (int index = 0; index < gameId.Length; index++)
                 {
                     if (invalidCharacters.Contains(gameId[index]))
@@ -59,7 +63,7 @@ internal static class DreamcastHostStorage
                 }
                 name = new string(gameId) + VmuA1Suffix;
             }
-            else if (DreamcastSettings.Content.Path.Length != 0)
+            else if (_owner.Settings.Content.Path.Length != 0)
                 return GetMapleArcadeFlashPath() + VmuA1Suffix;
         }
 
@@ -70,7 +74,7 @@ internal static class DreamcastHostStorage
                 return configured;
         }
 
-        string writable = DreamcastBoard.Instance.Sh4.GetWritableDataPath(name);
+        string writable = _owner.Sh4.GetWritableDataPath(name);
         if (save || File.Exists(writable))
             return writable;
 
@@ -78,7 +82,7 @@ internal static class DreamcastHostStorage
         if (_contentDirectory.Length != 0 && File.Exists(readable))
             return readable;
 
-        if (perGame && DreamcastSettings.Content.Path.Length != 0)
+        if (perGame && _owner.Settings.Content.Path.Length != 0)
         {
             string legacy = GetMapleArcadeFlashPath() + VmuA1Suffix;
             if (File.Exists(legacy))
@@ -89,7 +93,7 @@ internal static class DreamcastHostStorage
         return _systemDirectory.Length != 0 && File.Exists(legacyConfig) ? legacyConfig : writable;
     }
 
-    internal static (FileStream? File, string? PreviousPath) OpenVmu(string port, byte[] contents)
+    internal (FileStream? File, string? PreviousPath) OpenVmu(string port, byte[] contents)
     {
         FileStream? file = null;
         string? previousPath = null;
@@ -138,7 +142,7 @@ internal static class DreamcastHostStorage
         return (file, previousPath);
     }
 
-    private static Stream? OpenVmuReadFile(string path)
+    private Stream? OpenVmuReadFile(string path)
     {
         try
         {
@@ -150,7 +154,7 @@ internal static class DreamcastHostStorage
         }
     }
 
-    internal static void RemoveVmuFile(string path)
+    internal void RemoveVmuFile(string path)
     {
         try
         {
@@ -162,7 +166,7 @@ internal static class DreamcastHostStorage
         }
     }
 
-    internal static FileInfo GetFileInfo(string path)
+    internal FileInfo GetFileInfo(string path)
     {
         try
         {
@@ -177,21 +181,21 @@ internal static class DreamcastHostStorage
         throw new DreamcastStorageException(path);
     }
 
-    internal static string GetFileBasename(string path) => Path.GetFileNameWithoutExtension(path);
+    internal string GetFileBasename(string path) => Path.GetFileNameWithoutExtension(path);
 
-    internal static string GetFileExtension(string path)
+    internal string GetFileExtension(string path)
     {
         string extension = Path.GetExtension(path);
         return extension.Length == 0 ? "" : extension[1..].ToLowerInvariant();
     }
 
-    internal static string GetArcadeFlashPath() =>
-        Path.Combine(_saveDirectory, DreamcastSettings.Content.FileName);
+    internal string GetArcadeFlashPath() =>
+        Path.Combine(_saveDirectory, _owner.Settings.Content.FileName);
 
-    internal static string GetFlashSavePath(string prefix, string name) =>
+    internal string GetFlashSavePath(string prefix, string name) =>
         Path.Combine(_saveDirectory, prefix + name);
 
-    internal static string FindFlash(string prefix, string names)
+    internal string FindFlash(string prefix, string names)
     {
         int start = 0;
         while (start < names.Length)
@@ -220,7 +224,7 @@ internal static class DreamcastHostStorage
                     return firmwarePath;
             }
 
-            string? gameDirectory = Path.GetDirectoryName(DreamcastSettings.Content.Path);
+            string? gameDirectory = Path.GetDirectoryName(_owner.Settings.Content.Path);
             if (!string.IsNullOrEmpty(gameDirectory))
             {
                 string gamePath = Path.Combine(gameDirectory, name);

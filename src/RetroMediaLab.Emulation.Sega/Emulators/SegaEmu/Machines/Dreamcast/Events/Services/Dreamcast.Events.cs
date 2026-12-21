@@ -4,31 +4,31 @@ internal sealed class DreamcastEvents
 {
     internal delegate void Callback(DreamcastEvent kind, nint argument);
 
-    private static readonly DreamcastEvents Instance = new();
+
     private readonly List<(Callback Callback, nint Argument)>[] _callbacks = new List<(Callback, nint)>[(int)DreamcastEvent.Max + 1];
 
-    private DreamcastEvents()
+    internal DreamcastEvents()
     {
         for (int i = 0; i < _callbacks.Length; i++)
             _callbacks[i] = [];
     }
 
-    internal static void Listen(DreamcastEvent kind, Callback callback, nint argument = 0) =>
-        Instance.Register(kind, callback, argument);
+    internal void Listen(DreamcastEvent kind, Callback callback, nint argument = 0) =>
+        Register(kind, callback, argument);
 
-    internal static void Unlisten(DreamcastEvent kind, Callback callback, nint argument = 0) =>
-        Instance.Unregister(kind, callback, argument);
+    internal void Unlisten(DreamcastEvent kind, Callback callback, nint argument = 0) =>
+        Unregister(kind, callback, argument);
 
-    internal static void Broadcast(DreamcastEvent kind) => Instance.BroadcastInternal(kind);
+    internal void Broadcast(DreamcastEvent kind) => BroadcastInternal(kind);
 
     private Action<DreamcastEvent>? _machineReaction;
 
-    internal static void BindMachine(Action<DreamcastEvent> reaction) => Instance._machineReaction = reaction;
+    internal void BindMachine(Action<DreamcastEvent> reaction) => _machineReaction = reaction;
 
-    internal static void UnbindMachine(Action<DreamcastEvent> reaction)
+    internal void UnbindMachine(Action<DreamcastEvent> reaction)
     {
-        if (Instance._machineReaction == reaction)
-            Instance._machineReaction = null;
+        if (_machineReaction == reaction)
+            _machineReaction = null;
     }
 
     private void Register(DreamcastEvent kind, Callback callback, nint argument)

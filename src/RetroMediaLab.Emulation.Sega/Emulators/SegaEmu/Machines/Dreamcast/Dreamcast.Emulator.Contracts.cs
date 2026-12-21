@@ -96,30 +96,30 @@ internal sealed partial class DreamcastEmulator
     internal partial void Reset(bool hard);
     private partial bool CheckStatus(bool wait = false);
     private partial void RunInternal();
-    private static partial void DiscChange();
-    internal static partial void LoadGameSpecificSettings();
-    internal static partial Sh4PlatformSystem GetGamePlatform(string filename);
+    private partial void DiscChange();
+    internal partial void LoadGameSpecificSettings();
+    internal partial Sh4PlatformSystem GetGamePlatform(string filename);
 
     internal bool Running => _state == State.Running;
 
     internal void Run(Action action) => _runner.RunOnThread(action);
 }
 
-internal static class DreamcastHost
+internal sealed class DreamcastHost(DreamcastEmulator owner)
 {
-    internal static Action? RequestShutdown { get; set; }
-    internal static IDreamcastArcadeDevices? ArcadeDevices { get; set; }
-    internal static Func<string, bool>? ResetCheats { get; set; }
-    internal static Action? BeginNetworkHandshake { get; set; }
-    internal static Action? EndNetworkHandshake { get; set; }
-    internal static Action? EndNetworkSession { get; set; }
+    internal Action? RequestShutdown { get; set; }
+    internal IDreamcastArcadeDevices? ArcadeDevices { get; set; }
+    internal Func<string, bool>? ResetCheats { get; set; }
+    internal Action? BeginNetworkHandshake { get; set; }
+    internal Action? EndNetworkHandshake { get; set; }
+    internal Action? EndNetworkSession { get; set; }
 
-    internal static IDreamcastArcadeDevices RequireArcadeDevices() =>
+    internal IDreamcastArcadeDevices RequireArcadeDevices() =>
         ArcadeDevices ?? throw new NotSupportedException("Dreamcast arcade hardware is unavailable.");
 
-    internal static void Exit()
+    internal void Exit()
     {
-        DreamcastEmulator.Instance.GetSh4Executor().Stop();
+        owner.GetSh4Executor().Stop();
         RequestShutdown?.Invoke();
     }
 }
@@ -143,13 +143,13 @@ internal unsafe interface IDreamcastArcadeCartridge
     byte* GetPointer(uint address, ref uint length);
 }
 
-internal static partial class DreamcastStateFiles
+internal sealed partial class DreamcastStateFiles
 {
-    internal static partial void Save(int index = 0, ReadOnlySpan<byte> pngData = default);
-    internal static partial void Load(int index = 0);
-    internal static partial long GetCreationDate(int index);
-    internal static partial void GetScreenshot(int index, List<byte> pngData);
-    internal static partial bool CanSave();
+    internal partial void Save(int index = 0, ReadOnlySpan<byte> pngData = default);
+    internal partial void Load(int index = 0);
+    internal partial long GetCreationDate(int index);
+    internal partial void GetScreenshot(int index, List<byte> pngData);
+    internal partial bool CanSave();
 }
 
 internal sealed class DreamcastException(string message) : Exception(message);

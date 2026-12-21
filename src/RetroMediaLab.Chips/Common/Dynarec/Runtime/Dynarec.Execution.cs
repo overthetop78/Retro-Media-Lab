@@ -22,6 +22,7 @@ internal static unsafe partial class Dynarec
         private readonly DispatchGeometry _dispatch;
         private readonly Dictionary<TranslationDomainKey, BindingDomain> _domains = [];
         private readonly NativeImage _entryFrame;
+        private readonly SharedCodeCache _codeCache = new();
         private CodeArena.ArenaOwner? _arena;
         private SharedCodeCache.CodeLease? _entry;
         private SharedCodeCache.CodeLease? _missing;
@@ -60,9 +61,9 @@ internal static unsafe partial class Dynarec
                 _serviceLease = services.Retain();
                 _memoryLease = memory.RegisterExecution(execution);
                 CodeArena.ArenaOwner arena = _arena = CodeArena.Acquire(arenaBytes);
-                _entry = SharedCodeCache.Acquire(Fingerprint(CacheImageKind.Entry, _layout),
+                _entry = _codeCache.Acquire(Fingerprint(CacheImageKind.Entry, _layout),
                     () => backend.Publish(arena, _entryFrame, 0, null));
-                _missing = SharedCodeCache.Acquire(Fingerprint(CacheImageKind.MissingCode, _layout),
+                _missing = _codeCache.Acquire(Fingerprint(CacheImageKind.MissingCode, _layout),
                     () => backend.Publish(arena, backend.CreateMissing(_layout, _entryFrame), 0, null));
             }
             catch (Exception error)
@@ -221,7 +222,7 @@ internal static unsafe partial class Dynarec
             if (region.Identity != _identity || region.StateBytes != _stateBytes || region.Location != location)
                 throw Errors.Create(ErrorCode.Graph);
             CodeFingerprint key = Fingerprint(region, _layout, _memory.Layout, _services, _dispatch);
-            SharedCodeCache.CodeLease? lease = SharedCodeCache.Acquire(key, () =>
+            SharedCodeCache.CodeLease? lease = _codeCache.Acquire(key, () =>
             {
                 CompiledRegionImage compiled = _backend.Compile(region, _layout, _memory.Layout,
                     _services, _dispatch, _entryFrame);

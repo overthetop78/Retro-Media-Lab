@@ -7,27 +7,29 @@ using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.Maple
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static partial class MapleSettings
+internal sealed partial class MapleSettings
 {
-    internal static void BindGraphicsPointingInput(HollyChip holly) => holly.GraphicsBindPointingInput(
-        static port => MainDevices[port] == MapleDeviceType.LightGun,
-        static port => (MapleConfiguration.InputState[port].AbsolutePosition.X,
-            MapleConfiguration.InputState[port].AbsolutePosition.Y),
-        static () => Input.LightGunGame,
-        static () => Input.FourPlayerGames);
-    internal static Sh4MachinePlatform Platform => DreamcastBoard.Instance.Sh4.Platform;
+    private readonly MapleMachine _owner;
+    internal MapleSettings(MapleMachine owner) => _owner = owner;
+    internal void BindGraphicsPointingInput(HollyChip holly) => holly.GraphicsBindPointingInput(
+        port => MainDevices[port] == MapleDeviceType.LightGun,
+        port => (_owner.Configuration.InputState[port].AbsolutePosition.X,
+            _owner.Configuration.InputState[port].AbsolutePosition.Y),
+        () => Input.LightGunGame,
+        () => Input.FourPlayerGames);
+    internal Sh4MachinePlatform Platform => _owner.Owner.Sh4.Platform;
 
-    internal static (string Path, string GameId, string FileName) Content => DreamcastBoard.Instance.Sh4.Content;
+    internal (string Path, string GameId, string FileName) Content => _owner.Owner.Sh4.Content;
 
-    internal static InputSettings Input { get; } = new();
+    internal InputSettings Input { get; } = new();
 
-    internal static byte[] EepromDigest { get; } = new byte[16];
+    internal byte[] EepromDigest { get; } = new byte[16];
 
-    internal static byte[] VmuDigest { get; } = new byte[16];
+    internal byte[] VmuDigest { get; } = new byte[16];
 
-    internal static Func<(bool Slave, int DrivingSimSlave)>? ReadArcadeSettings { get; set; }
+    internal Func<(bool Slave, int DrivingSimSlave)>? ReadArcadeSettings { get; set; }
 
-    internal static (bool Slave, int DrivingSimSlave) Naomi => ReadArcadeSettings?.Invoke() ?? default;
+    internal (bool Slave, int DrivingSimSlave) Naomi => ReadArcadeSettings?.Invoke() ?? default;
 
 
     internal sealed class InputSettings
@@ -39,17 +41,17 @@ internal static partial class MapleSettings
     }
 
 
-    internal static bool ActAsServer { get; set; }
+    internal bool ActAsServer { get; set; }
 
-    internal static bool GgpoEnabled => DreamcastBoard.Instance.Sh4.RollbackEnabled;
+    internal bool GgpoEnabled => _owner.Owner.Sh4.RollbackEnabled;
 
-    internal static int MultiboardSlaves { get; set; } = 1;
+    internal int MultiboardSlaves { get; set; } = 1;
 
     internal const int ExpansionSlotCount = 5;
 
-    internal static MapleDeviceType[] MainDevices { get; } = [None, None, None, None];
+    internal MapleDeviceType[] MainDevices { get; } = [None, None, None, None];
 
-    internal static MapleDeviceType[,] ExpansionDevices { get; } =
+    internal MapleDeviceType[,] ExpansionDevices { get; } =
     {
         { None, None, None, None, None },
         { None, None, None, None, None },

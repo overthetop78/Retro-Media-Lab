@@ -13,41 +13,50 @@ using RetroMediaLab.Network.Configuration;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal static class DreamcastNetwork
+internal sealed class DreamcastNetwork
 {
-    private static readonly Hardware.Bba.Bba Broadband = new(new Hardware.Bba.BbaHostBinding());
+    private readonly DreamcastEmulator _owner;
+    private readonly DreamcastNetworkSession _session;
+    private readonly Hardware.Bba.Bba Broadband;
+    internal DreamcastNetwork(DreamcastEmulator owner)
+    {
+        _owner = owner;
+        _session = new DreamcastNetworkSession(owner.Settings);
+        Broadband = new(new Hardware.Bba.BbaHostBinding(owner, this));
+        Modem = new(new Hardware.Modem.DreamcastModemHost(owner, this));
+    }
 
-    internal static Hardware.Modem.DreamcastModem Modem { get; private set; } = new(new Hardware.Modem.DreamcastModemHost());
-    internal static void ConfigureModemRevision(RetroMediaLab.Chips.Network.Rockwell.R6785.R6785Revision revision)
+    internal Hardware.Modem.DreamcastModem Modem { get; private set; }
+    internal void ConfigureModemRevision(RetroMediaLab.Chips.Network.Rockwell.R6785.R6785Revision revision)
     {
         if (Modem.Chip.Revision == revision)
             return;
         Modem.Dispose();
-        Modem = new(new Hardware.Modem.DreamcastModemHost(), revision);
+        Modem = new(new Hardware.Modem.DreamcastModemHost(_owner, this), revision);
     }
-    internal static INetworkSession? Transport { get; private set; }
-    internal static Action<bool>? PciInterruptChanged { get; set; }
-    internal static Action<bool>? ExpansionInterruptChanged { get; set; }
-    internal static bool BroadbandAdapterEnabled { get; set; }
-    private static void BindTransport(INetworkSession? transport) => Transport = transport;
-    internal static void ConfigureBroadbandMacAddress(ReadOnlySpan<byte> address) => Broadband.ConfigureMacAddress(address);
-    internal static int TryReceiveBroadbandFrame(ReadOnlySpan<byte> frame) => Broadband.ReceiveFrame(frame);
-    internal static void ReceiveBroadbandFrame(ReadOnlySpan<byte> frame) => Broadband.ReceiveFrame(frame);
-    internal static uint ReadBroadbandMemory(uint address, uint size) => Broadband.ReadMem(address, size);
-    internal static void WriteBroadbandMemory(uint address, uint data, uint size) => Broadband.WriteMem(address, data, size);
-    internal static void TerminateBroadbandAdapter() => Broadband.Term();
+    internal INetworkSession? Transport { get; private set; }
+    internal Action<bool>? PciInterruptChanged { get; set; }
+    internal Action<bool>? ExpansionInterruptChanged { get; set; }
+    internal bool BroadbandAdapterEnabled { get; set; }
+    private void BindTransport(INetworkSession? transport) => Transport = transport;
+    internal void ConfigureBroadbandMacAddress(ReadOnlySpan<byte> address) => Broadband.ConfigureMacAddress(address);
+    internal int TryReceiveBroadbandFrame(ReadOnlySpan<byte> frame) => Broadband.ReceiveFrame(frame);
+    internal void ReceiveBroadbandFrame(ReadOnlySpan<byte> frame) => Broadband.ReceiveFrame(frame);
+    internal uint ReadBroadbandMemory(uint address, uint size) => Broadband.ReadMem(address, size);
+    internal void WriteBroadbandMemory(uint address, uint data, uint size) => Broadband.WriteMem(address, data, size);
+    internal void TerminateBroadbandAdapter() => Broadband.Term();
 
-    private static DreamcastSwitchTransport? _switchTransport;
-    private static string? _switchName;
-    private static EmulationNetworks.ServicesConnection? _switchServices;
-    private static string? _forwardProfiles;
-    private static IAsyncDisposable? _switchBridge;
-    private static (uint Address, uint Mask, uint Broadcast, uint Gateway)? _bridgeIpv4;
-    private static bool _bridgeDhcp;
-    public static void SetBroadbandAdapterEnabled(bool enabled) => DreamcastNetwork.BroadbandAdapterEnabled = enabled;
-    public static void SetDcNetEnabled(bool enabled) => DreamcastNetworkSession.UseDcNet = enabled;
+    private DreamcastSwitchTransport? _switchTransport;
+    private string? _switchName;
+    private EmulationNetworks.ServicesConnection? _switchServices;
+    private string? _forwardProfiles;
+    private IAsyncDisposable? _switchBridge;
+    private (uint Address, uint Mask, uint Broadcast, uint Gateway)? _bridgeIpv4;
+    private bool _bridgeDhcp;
+    public void SetBroadbandAdapterEnabled(bool enabled) => BroadbandAdapterEnabled = enabled;
+    public void SetDcNetEnabled(bool enabled) => _session.UseDcNet = enabled;
 
-    public static void ConfigureDcNet(Action<bool> setNetworkState, Func<string> readServer, IPAddress? localAddress,
+    public void ConfigureDcNet(Action<bool> setNetworkState, Func<string> readServer, IPAddress? localAddress,
         string macAddress, string switchName, bool useBba, EmulationNetworks.ConnectionMode? mode = null)
     {
         PhysicalAddress? address = null;
@@ -55,7 +64,7 @@ internal static class DreamcastNetwork
             throw new ArgumentException(DreamcastNetworkDiagnostics.ConfigureDcNetMessage21, nameof(macAddress));
         if (mode == EmulationNetworks.ConnectionMode.Disconnected)
         {
-            DreamcastNetwork.ConfigureBroadbandMacAddress(address?.GetAddressBytes() ?? []);
+            ConfigureBroadbandMacAddress(address?.GetAddressBytes() ?? []);
             setNetworkState(false);
             return;
         }
@@ -65,22 +74,22 @@ internal static class DreamcastNetwork
             if (mode == EmulationNetworks.ConnectionMode.Internal)
                 EmulationNetworks.Shared.OpenConnectionAsync(mode.Value, name).GetAwaiter().GetResult();
             address ??= EthernetSwitch.CreateMacAddress();
-            DreamcastNetwork.ConfigureBroadbandMacAddress(address.GetAddressBytes());
+            ConfigureBroadbandMacAddress(address.GetAddressBytes());
             _switchName = name;
             var ethernetSwitch = EmulationNetworks.Shared.GetOrCreateSwitch(name);
-            _switchTransport = new DreamcastSwitchTransport(ethernetSwitch, address, setNetworkState);
-            DreamcastNetwork.BindTransport(_switchTransport);
+            _switchTransport = new DreamcastSwitchTransport(ethernetSwitch, address, setNetworkState, this);
+            BindTransport(_switchTransport);
             return;
         }
-        DreamcastNetwork.ConfigureBroadbandMacAddress(address?.GetAddressBytes() ?? []);
-        DreamcastNetworkSession.Configure(() => new DcNetService(setNetworkState, readServer(), localAddress),
-            () => PicoTcpBackend.Create(setNetworkState, static () => DreamcastNetworkSession.GameId,
-                static () => DreamcastNetwork.BroadbandAdapterEnabled, localAddress, DreamcastNetwork.TryReceiveBroadbandFrame)
+        ConfigureBroadbandMacAddress(address?.GetAddressBytes() ?? []);
+        _session.Configure(() => new DcNetService(setNetworkState, () => _session.GameId, this, readServer(), localAddress),
+            () => PicoTcpBackend.Create(setNetworkState, () => _session.GameId,
+                () => BroadbandAdapterEnabled, localAddress, TryReceiveBroadbandFrame)
                 ?? throw new InvalidOperationException(DreamcastNetworkDiagnostics.ConfigureDcNetMessage22));
-        DreamcastNetwork.BindTransport(new SelectedNetworkSession());
+        BindTransport(new SelectedNetworkSession(_session, Release));
     }
 
-    public static void Release()
+    public void Release()
     {
         try { _switchTransport?.Dispose(); }
         finally
@@ -105,17 +114,17 @@ internal static class DreamcastNetwork
             }
             finally
             {
-                try { DreamcastNetworkSession.Configure(null, null); }
+                try { _session.Configure(null, null); }
                 finally
                 {
-                    DreamcastNetwork.BindTransport(null);
-                    DreamcastNetwork.ConfigureBroadbandMacAddress([]);
+                    BindTransport(null);
+                    ConfigureBroadbandMacAddress([]);
                 }
             }
         }
     }
 
-    public static void Poll()
+    public void Poll()
     {
         if (_switchName is not { } name)
             return;
@@ -123,7 +132,7 @@ internal static class DreamcastNetwork
         _switchTransport?.Poll();
     }
 
-    public static void ConfigureIpv4(string serverCidr, string firstAddress, string lastAddress, string dnsAddress, string gatewayCidr, string forwards,
+    public void ConfigureIpv4(string serverCidr, string firstAddress, string lastAddress, string dnsAddress, string gatewayCidr, string forwards,
         IPAddress? hostAddress, string? gameId, string reservationText)
     {
         if (_switchName is not { } name)
@@ -151,13 +160,13 @@ internal static class DreamcastNetwork
         _forwardProfiles = forwards;
     }
 
-    public static void UpdateForwardProfile(string? gameId)
+    public void UpdateForwardProfile(string? gameId)
     {
         if (_switchServices is { } services && !string.IsNullOrWhiteSpace(_forwardProfiles))
             services.ReplaceForwards(NatPortForwardParser.Parse(_forwardProfiles, gameId));
     }
 
-    public static void ConfigureBridge(string adapterId, string ipv4, string gateway, bool useDhcp)
+    public void ConfigureBridge(string adapterId, string ipv4, string gateway, bool useDhcp)
     {
         if (_switchName is not { } name)
             throw new InvalidOperationException(DreamcastNetworkDiagnostics.ConfigureBridgeMessage28);
@@ -186,15 +195,15 @@ internal static class DreamcastNetwork
 
     private static uint ReadIpv4(IPAddress address) => BinaryPrimitives.ReadUInt32BigEndian(address.GetAddressBytes());
 
-    public static void WriteBridgeIpv4()
+    public void WriteBridgeIpv4()
     {
-        bool stored = _bridgeDhcp ? DreamcastReios.WriteBroadbandDhcp() :
-            _bridgeIpv4 is not { } config || DreamcastReios.WriteBroadbandIpv4(config.Address, config.Mask, config.Broadcast, config.Gateway);
+        bool stored = _bridgeDhcp ? _owner.Reios.WriteBroadbandDhcp() :
+            _bridgeIpv4 is not { } config || _owner.Reios.WriteBroadbandIpv4(config.Address, config.Mask, config.Broadcast, config.Gateway);
         if (!stored)
             throw new InvalidOperationException(DreamcastNetworkDiagnostics.WriteBridgeIpv4Message31);
     }
 
-    public static void ConfigureTcpTunnel(string peer, CancellationToken cancellationToken)
+    public void ConfigureTcpTunnel(string peer, CancellationToken cancellationToken)
     {
         if (_switchName is not { } name)
             throw new InvalidOperationException(DreamcastNetworkDiagnostics.ConfigureTcpTunnelMessage32);
@@ -205,7 +214,7 @@ internal static class DreamcastNetwork
             .AsTask().GetAwaiter().GetResult();
     }
 
-    public static void ConfigureUdpTunnel(string local, string peer, CancellationToken cancellationToken)
+    public void ConfigureUdpTunnel(string local, string peer, CancellationToken cancellationToken)
     {
         if (_switchName is not { } name)
             throw new InvalidOperationException(DreamcastNetworkDiagnostics.ConfigureUdpTunnelMessage34);
@@ -218,7 +227,7 @@ internal static class DreamcastNetwork
             .AsTask().GetAwaiter().GetResult();
     }
 
-    public static void ConfigureTcpListener(string address, CancellationToken cancellationToken)
+    public void ConfigureTcpListener(string address, CancellationToken cancellationToken)
     {
         if (_switchName is not { } name)
             throw new InvalidOperationException(DreamcastNetworkDiagnostics.ConfigureTcpTunnelMessage32);
@@ -244,7 +253,7 @@ internal static class DreamcastNetwork
         }
     }
 
-    private static async Task<IAsyncDisposable> AcceptConnectionAsync(string name, TcpListener listener, CancellationToken token)
+    private async Task<IAsyncDisposable> AcceptConnectionAsync(string name, TcpListener listener, CancellationToken token)
     {
         try
         {
@@ -287,21 +296,21 @@ internal static class DreamcastNetwork
         return (address, prefix);
     }
 
-    public static void ResetBroadbandAdapter(bool hard) => Broadband.Reset(hard);
-    public static void SerializeBroadbandAdapter(BinaryWriter writer) => Broadband.Serialize(writer);
-    public static void DeserializeBroadbandAdapter(BinaryReader reader, int version) => Broadband.Deserialize(reader, version);
-    public static void SerializeModem(BinaryWriter writer) => Modem.CaptureContext(writer);
-    public static void DeserializeModem(BinaryReader reader) => Modem.RestoreContext(reader);
+    public void ResetBroadbandAdapter(bool hard) => Broadband.Reset(hard);
+    public void SerializeBroadbandAdapter(BinaryWriter writer) => Broadband.Serialize(writer);
+    public void DeserializeBroadbandAdapter(BinaryReader reader, int version) => Broadband.Deserialize(reader, version);
+    public void SerializeModem(BinaryWriter writer) => Modem.CaptureContext(writer);
+    public void DeserializeModem(BinaryReader reader) => Modem.RestoreContext(reader);
 
-    private sealed class SelectedNetworkSession : INetworkSession
+    private sealed class SelectedNetworkSession(DreamcastNetworkSession session, Action dispose) : INetworkSession
     {
-        public bool Start() => DreamcastNetworkSession.Start();
-        public void Stop() => DreamcastNetworkSession.Stop();
-        public void WriteModem(byte value) => DreamcastNetworkSession.WriteModem(value);
-        public int ReadModem() => DreamcastNetworkSession.ReadModem();
-        public int ModemAvailable() => DreamcastNetworkSession.ModemAvailable();
-        public void ReceiveEthernetFrame(ReadOnlySpan<byte> frame) => DreamcastNetworkSession.ReceiveEthernetFrame(frame);
-        public void Dispose() => Release();
+        public bool Start() => session.Start();
+        public void Stop() => session.Stop();
+        public void WriteModem(byte value) => session.WriteModem(value);
+        public int ReadModem() => session.ReadModem();
+        public int ModemAvailable() => session.ModemAvailable();
+        public void ReceiveEthernetFrame(ReadOnlySpan<byte> frame) => session.ReceiveEthernetFrame(frame);
+        public void Dispose() => dispose();
     }
 }
 
@@ -310,13 +319,13 @@ internal sealed partial class DreamcastEmulator
     internal partial void SetNetworkState(bool online)
     {
         if (TryRunOnExecutionOwner(() => SetNetworkState(online))) return;
-        if (DreamcastSettings.Network.Online != online)
+        if (Settings.Network.Online != online)
         {
-            DreamcastSettings.Network.Online = online;
+            Settings.Network.Online = online;
             Debug.WriteLine($"Network state {(online ? 1 : 0)}");
             ConfigureOnlineSession(online);
-            DreamcastEvents.Broadcast(DreamcastEvent.Network);
+            Events.Broadcast(DreamcastEvent.Network);
         }
-        DreamcastSettings.Input.FastForwardMode &= !online;
+        Settings.Input.FastForwardMode &= !online;
     }
 }

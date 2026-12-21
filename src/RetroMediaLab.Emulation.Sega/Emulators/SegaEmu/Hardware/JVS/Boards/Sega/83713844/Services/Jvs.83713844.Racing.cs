@@ -63,13 +63,13 @@ internal class Jvs83713844Racing(byte nodeId, MapleMieImpl parent, int firstPlay
         base.Deserialize(reader, version);
         if (_active)
         {
-            MapleHaptics.SetSpring(0, _springSat, _springSpeed);
-            MapleHaptics.SetTorque(0, _torque);
-            MapleHaptics.SetDamper(0, _damper, _damper / 2f);
+            Parent.Machine.Haptics.SetSpring(0, _springSat, _springSpeed);
+            Parent.Machine.Haptics.SetTorque(0, _torque);
+            Parent.Machine.Haptics.SetDamper(0, _damper, _damper / 2f);
         }
         else
         {
-            MapleHaptics.StopAll(0);
+            Parent.Machine.Haptics.StopAll(0);
         }
     }
 
@@ -78,7 +78,7 @@ internal class Jvs83713844Racing(byte nodeId, MapleMieImpl parent, int firstPlay
     protected override byte Process(byte input)
     {
         input = (byte)~input;
-        MapleNetworkOutput.Output("m3ffb", input);
+        Parent.Machine.NetworkOutput.Output("m3ffb", input);
         int output = 0;
         switch (input)
         {
@@ -97,7 +97,7 @@ internal class Jvs83713844Racing(byte nodeId, MapleMieImpl parent, int firstPlay
             case 0xff:
                 _testMode = false;
                 _active = false;
-                MapleHaptics.StopAll(0);
+                Parent.Machine.Haptics.StopAll(0);
                 break;
             case 0xf1: output = 0x10; break;
             case 0xfa: _motorPower = 1f; break;
@@ -119,24 +119,24 @@ internal class Jvs83713844Racing(byte nodeId, MapleMieImpl parent, int firstPlay
                             _springSat = (input & 0xf) / 15f * _motorPower;
                             int speed = (input >> 4) & 3;
                             _springSpeed = speed == 3 ? 1f : speed == 2 ? 0.67f : speed == 1 ? 0.33f : 0.67f;
-                            MapleHaptics.SetSpring(0, _springSat, _springSpeed);
+                            Parent.Machine.Haptics.SetSpring(0, _springSat, _springSpeed);
                         }
                     }
                     else if (input is >= 0x80 and <= 0xbf)
                     {
                         float value = (input & 0x3f) / 63f * _motorPower / 2f;
-                        MapleHaptics.SetSine(0, value, 25f, 650);
+                        Parent.Machine.Haptics.SetSine(0, value, 25f, 650);
                     }
                     else if (input is >= 0xe0 and <= 0xef)
                     {
                         _torque = (input < 0xe8 ? 0xe0 - input : input - 0xe8) / 7f;
-                        MapleHaptics.SetTorque(0, _torque);
+                        Parent.Machine.Haptics.SetTorque(0, _torque);
                     }
                     else if ((input & 0xf0) == 0xc0)
                     {
                         byte value = (byte)((_damperHigh << 4) | (input & 0xf));
                         _damper = Math.Abs(value - 0x80) / 128f * _motorPower;
-                        MapleHaptics.SetDamper(0, _damper, _damper / 2f);
+                        Parent.Machine.Haptics.SetDamper(0, _damper, _damper / 2f);
                     }
                     else if ((input & 0xf0) == 0xd0)
                     {

@@ -6,23 +6,23 @@ using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.Maple
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static partial class MapleConfiguration
+internal sealed partial class MapleConfiguration
 {
 
-    internal static void SerializeDevices(BinaryWriter writer, Action<BinaryWriter>? captureController)
+    internal void SerializeDevices(BinaryWriter writer, Action<BinaryWriter>? captureController)
     {
         captureController?.Invoke(writer);
         for (int bus = 0; bus < MapleBusConstants.PortCount; bus++)
         for (int port = 0; port < 6; port++)
         {
-            MapleDevice? device = MapleInterface.Devices[bus, port];
+            MapleDevice? device = _owner.Interface.Devices[bus, port];
             writer.Write((byte)(device?.DeviceType ?? None));
             device?.Serialize(writer);
         }
     }
 
 
-    internal static void DeserializeDevices(BinaryReader reader, int version, bool rollback, Action<BinaryReader, int>? restoreController)
+    internal void DeserializeDevices(BinaryReader reader, int version, bool rollback, Action<BinaryReader, int>? restoreController)
     {
         if (!rollback)
             DestroyDevices(false);
@@ -42,10 +42,10 @@ internal static partial class MapleConfiguration
             {
                 if (!rollback && type != NaomiJamma)
                     Create(type, bus, port);
-                MapleInterface.Devices[bus, port]!.Deserialize(reader, version);
+                _owner.Interface.Devices[bus, port]!.Deserialize(reader, version);
             }
         }
-        if (version < 818 && MapleDevices.Eeprom is { } destination)
+        if (version < 818 && _owner.Arcade.Eeprom is { } destination)
             eeprom.CopyTo(destination);
     }
 

@@ -4,20 +4,20 @@ using System.Runtime.InteropServices;
 using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-internal static unsafe partial class GdRom
+internal sealed unsafe partial class GdRom
 {
-    internal static void InvalidateCddaSector() => _cddaIndex = CddaSize;
-    internal static void ResetAudioSamples()
+    internal void InvalidateCddaSector() => _cddaIndex = CddaSize;
+    internal void ResetAudioSamples()
     {
         Array.Clear(CddaSector);
         InvalidateCddaSector();
     }
 
-    internal static bool CddaPaused => _cdda.Status == CddaStatus.Paused;
-    internal static bool CddaPlaying => _cdda.Status == CddaStatus.Playing;
-    internal static bool CddaNoInfo => _cdda.Status == CddaStatus.NoInfo;
+    internal bool CddaPaused => _cdda.Status == CddaStatus.Paused;
+    internal bool CddaPlaying => _cdda.Status == CddaStatus.Playing;
+    internal bool CddaNoInfo => _cdda.Status == CddaStatus.NoInfo;
 
-    internal static void CompleteCddaSector()
+    internal void CompleteCddaSector()
     {
         if (CddaPlaying && _scanStep != 0)
         {

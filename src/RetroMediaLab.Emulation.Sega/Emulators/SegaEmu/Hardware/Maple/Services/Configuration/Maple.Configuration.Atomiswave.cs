@@ -6,10 +6,10 @@ using System.Diagnostics;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-internal static partial class MapleConfiguration
+internal sealed partial class MapleConfiguration
 {
 
-    internal static bool AtomiswaveCoinChute(int slot)
+    internal bool AtomiswaveCoinChute(int slot)
     {
 #if LIBRETRO
         return (InputState[slot].Keys & (uint)Coin) != 0;
@@ -24,12 +24,12 @@ internal static partial class MapleConfiguration
     }
 
 
-    private static void CreateAtomiswaveDevices()
+    private void CreateAtomiswaveDevices()
     {
-        string gameId = MapleSettings.Content.GameId;
+        string gameId = _owner.Settings.Content.GameId;
         Create(SegaController, 0, 5);
         Create(SegaController, 1, 5);
-        if (MapleArcadeDevices.Devices?.Inputs is { } game && game.Axes[0].Name is not null)
+        if (_owner.Arcade.Devices?.Inputs is { } game && game.Axes[0].Name is not null)
         {
             Create(SegaController, 2, 5, 0);
             Create(SegaController, 3, 5, 1);
@@ -39,14 +39,14 @@ internal static partial class MapleConfiguration
             Debug.WriteLine($"Enabling 4-player setup for game {gameId}");
             Create(SegaController, 2, 5);
             Create(SegaController, 3, 5);
-            MapleSettings.Input.FourPlayerGames = true;
+            _owner.Settings.Input.FourPlayerGames = true;
         }
         else if (gameId is "Sports Shooting USA" or "SEGA CLAY CHALLENGE" or "RANGER MISSION" or "EXTREME HUNTING" or "Fixed BOOT strapper")
         {
             Debug.WriteLine($"Enabling lightgun setup for game {gameId}");
             Create(LightGun, 2, 5, 0);
             Create(LightGun, 3, 5, 1);
-            MapleSettings.Input.LightGunGame = true;
+            _owner.Settings.Input.LightGunGame = true;
         }
         else if (gameId is "BASS FISHING SIMULATOR VER.A" or "DRIVE")
         {
@@ -54,10 +54,10 @@ internal static partial class MapleConfiguration
             Create(Mouse, 3, 5, 1);
             if (gameId == "DRIVE")
             {
-                ((MaplePeripheralBase)MapleInterface.Devices[2, 5]!).Config.InvertMouseY = true;
-                ((MaplePeripheralBase)MapleInterface.Devices[3, 5]!).Config.InvertMouseY = true;
+                ((MaplePeripheralBase)_owner.Interface.Devices[2, 5]!).Config.InvertMouseY = true;
+                ((MaplePeripheralBase)_owner.Interface.Devices[3, 5]!).Config.InvertMouseY = true;
             }
-            MapleSettings.Input.MouseGame = true;
+            _owner.Settings.Input.MouseGame = true;
         }
     }
 

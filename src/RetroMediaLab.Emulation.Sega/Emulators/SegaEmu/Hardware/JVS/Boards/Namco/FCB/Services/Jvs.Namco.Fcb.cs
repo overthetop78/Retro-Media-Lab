@@ -31,7 +31,7 @@ internal sealed class JvsNamcoFcb : JvsIoBoard
     {
         if (InitInProgress)
             return 0;
-        var position = MapleConfiguration.InputState[Math.Min(player, MapleConfiguration.InputState.Length - 1)].AbsolutePosition;
+        var position = Parent.Machine.Configuration.InputState[Math.Min(player, Parent.Machine.Configuration.InputState.Length - 1)].AbsolutePosition;
         return position.X < 0 || position.X > 639 || position.Y < 0 || position.Y > 479 ? (ushort)0 : (ushort)0x8000;
     }
 }

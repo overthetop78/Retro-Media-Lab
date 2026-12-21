@@ -24,7 +24,7 @@ internal abstract unsafe partial class JvsIoBoard
         }
         else
         {
-            var position = MapleConfiguration.InputState[player].AbsolutePosition;
+            var position = Parent.Machine.Configuration.InputState[player].AbsolutePosition;
             x = (ushort)position.X;
             y = (ushort)position.Y;
         }

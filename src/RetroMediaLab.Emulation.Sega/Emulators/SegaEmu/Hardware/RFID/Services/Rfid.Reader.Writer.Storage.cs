@@ -17,8 +17,8 @@ internal sealed unsafe partial class MapleRfidReaderWriterImpl
 
     private string GetCardPath()
     {
-        int player = MapleSettings.GgpoEnabled && !MapleSettings.ActAsServer ? 1 : PlayerNumber + 1;
-        return MapleHostStorage.GetArcadeFlashPath() + "-p" + player + ".card";
+        int player = Machine.Settings.GgpoEnabled && !Machine.Settings.ActAsServer ? 1 : PlayerNumber + 1;
+        return Machine.Storage.GetArcadeFlashPath() + "-p" + player + ".card";
     }
 
 
@@ -42,7 +42,7 @@ internal sealed unsafe partial class MapleRfidReaderWriterImpl
 
         if (stream is null)
         {
-            string game = MapleSettings.Content.GameId;
+            string game = Machine.Settings.Content.GameId;
             if (game.StartsWith("MKG TKOB", StringComparison.Ordinal))
             {
                 MushikingChipData.CopyTo(_cardData, 0);

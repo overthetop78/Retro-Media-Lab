@@ -24,9 +24,9 @@ internal abstract partial class BaseMapleLink
             RunOnEmulationThread(() =>
             {
                 if (bus != -1 && (ports & 1) != 0)
-                    MapleInterface.ReconnectDevice(bus, 0);
+                    Machine.Interface.ReconnectDevice(bus, 0);
                 if (bus != -1 && (ports & 2) != 0)
-                    MapleInterface.ReconnectDevice(bus, 1);
+                    Machine.Interface.ReconnectDevice(bus, 1);
             });
         }
     }

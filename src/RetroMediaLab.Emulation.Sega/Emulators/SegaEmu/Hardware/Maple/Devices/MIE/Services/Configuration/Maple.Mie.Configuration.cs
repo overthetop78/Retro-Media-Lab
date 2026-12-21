@@ -13,14 +13,14 @@ internal sealed unsafe partial class MapleMieImpl
 
     internal MapleMieImpl()
     {
-        if (MapleSettings.Naomi.DrivingSimSlave == 0 && !MapleSettings.Naomi.Slave)
+        if (Machine.Settings.Naomi.DrivingSimSlave == 0 && !Machine.Settings.Naomi.Slave)
         {
-            string gameId = MapleSettings.Content.GameId;
+            string gameId = Machine.Settings.Content.GameId;
             if (gameId == "POWER STONE 2 JAPAN")
             {
                 Debug.WriteLine($"Enabling 4-player setup for game {gameId}");
                 IoBoards.Add(new Jvs83713551FourPlayer(1, this));
-                MapleSettings.Input.FourPlayerGames = true;
+                Machine.Settings.Input.FourPlayerGames = true;
             }
             else if (gameId is "DYNAMIC GOLF" or "KICK '4' CASH"
                 || gameId.StartsWith("SHOOTOUT POOL", StringComparison.Ordinal)
@@ -36,7 +36,7 @@ internal sealed unsafe partial class MapleMieImpl
                 else
                     IoBoards.Add(new Jvs83713938(1, this));
                 IoBoards.Add(new Jvs83713551(2, this));
-                MapleSettings.Input.MouseGame = true;
+                Machine.Settings.Input.MouseGame = true;
             }
             else if (gameId == "OUTTRIGGER     JAPAN")
             {
@@ -54,20 +54,20 @@ internal sealed unsafe partial class MapleMieImpl
                 Debug.WriteLine($"Enabling specific JVS setup for game {gameId}");
                 IoBoards.Add(new Jvs83713551(1, this));
                 IoBoards.Add(new Jvs83713551(2, this, 2));
-                MapleSettings.Input.FourPlayerGames = true;
+                Machine.Settings.Input.FourPlayerGames = true;
             }
             else if (gameId is "VIRTUA ATHLETE" or "ROYAL RUMBLE" or "BEACH SPIKERS JAPAN" or "MJ JAPAN")
             {
                 Debug.WriteLine($"Enabling specific JVS setup for game {gameId}");
                 IoBoards.Add(new Jvs83713551(1, this, 2));
                 IoBoards.Add(new Jvs83713551(2, this, 0));
-                MapleSettings.Input.FourPlayerGames = true;
+                Machine.Settings.Input.FourPlayerGames = true;
             }
             else if (gameId == "NINJA ASSAULT")
             {
                 Debug.WriteLine($"Enabling lightgun setup for game {gameId}");
                 IoBoards.Add(new JvsNamcoJyu(1, this));
-                MapleSettings.Input.LightGunGame = true;
+                Machine.Settings.Input.LightGunGame = true;
             }
             else if (gameId is "THE MAZE OF THE KINGS" or " CONFIDENTIAL MISSION ---------"
                 or "DEATH CRIMSON OX" or "LUPIN THE THIRD  -THE SHOOTING-"
@@ -75,14 +75,14 @@ internal sealed unsafe partial class MapleMieImpl
             {
                 Debug.WriteLine($"Enabling lightgun as analog setup for game {gameId}");
                 IoBoards.Add(new Jvs83713551(1, this) { LightGunAsAnalog = true });
-                MapleSettings.Input.LightGunGame = true;
+                Machine.Settings.Input.LightGunGame = true;
             }
             else if (gameId == "MAZAN")
             {
                 Debug.WriteLine($"Enabling specific JVS setup for game {gameId}");
                 IoBoards.Add(new JvsNamcoFcb(1, this));
                 IoBoards.Add(new JvsNamcoFcb(2, this));
-                MapleSettings.Input.LightGunGame = true;
+                Machine.Settings.Input.LightGunGame = true;
             }
             else if (gameId == " BIOHAZARD  GUN SURVIVOR2")
             {
@@ -98,20 +98,20 @@ internal sealed unsafe partial class MapleMieImpl
             {
                 Debug.WriteLine($"Enabling specific JVS setup for game {gameId}");
                 IoBoards.Add(new Jvs83713844Touch(1, this));
-                MapleSettings.Input.LightGunGame = true;
+                Machine.Settings.Input.LightGunGame = true;
             }
             else if (gameId == "WORLD KICKS")
             {
                 Debug.WriteLine($"Enabling specific JVS setup for game {gameId}");
                 IoBoards.Add(new JvsNamcoV226(1, this));
-                MapleSettings.Input.FourPlayerGames = true;
+                Machine.Settings.Input.FourPlayerGames = true;
             }
             else if (gameId == "WORLD KICKS PCB")
             {
                 Debug.WriteLine($"Enabling specific JVS setup for game {gameId}");
                 IoBoards.Add(new JvsNamcoV226Pcb(1, this, 2));
                 IoBoards.Add(new JvsNamcoV226Pcb(2, this));
-                MapleSettings.Input.FourPlayerGames = true;
+                Machine.Settings.Input.FourPlayerGames = true;
             }
             else if (gameId == "WAVE RUNNER GP")
             {
@@ -148,10 +148,10 @@ internal sealed unsafe partial class MapleMieImpl
             else
             {
                 if (gameId is "POKASUKA GHOST (JAPANESE)" or "TOUCH DE ZUNO (JAPAN)")
-                    MapleSettings.Input.LightGunGame = true;
+                    Machine.Settings.Input.LightGunGame = true;
                 IoBoards.Add(new Jvs83713551(1, this));
             }
-            _derby = gameId.StartsWith(" DERBY", StringComparison.Ordinal) && MapleSettings.MultiboardSlaves >= 2;
+            _derby = gameId.StartsWith(" DERBY", StringComparison.Ordinal) && Machine.Settings.MultiboardSlaves >= 2;
         }
 
         string path = GetEepromPath();
@@ -179,7 +179,7 @@ internal sealed unsafe partial class MapleMieImpl
             }
             Debug.WriteLine($"Loaded EEPROM from {path}");
         }
-        else if (MapleArcadeDevices.Devices?.DefaultEeprom is { } defaults)
+        else if (Machine.Arcade.Devices?.DefaultEeprom is { } defaults)
         {
             Debug.WriteLine("Using default EEPROM file");
             defaults.AsSpan(0, _eeprom.Length).CopyTo(_eeprom);
@@ -189,9 +189,9 @@ internal sealed unsafe partial class MapleMieImpl
             Debug.WriteLine($"EEPROM file not found at {path} and no default found");
             Array.Clear(_eeprom);
         }
-        if (MapleSettings.GgpoEnabled)
-            System.Security.Cryptography.MD5.HashData(_eeprom, MapleSettings.EepromDigest);
-        Eeprom = _eeprom;
+        if (Machine.Settings.GgpoEnabled)
+            System.Security.Cryptography.MD5.HashData(_eeprom, Machine.Settings.EepromDigest);
+        Machine.Arcade.Eeprom = _eeprom;
     }
 
 }
