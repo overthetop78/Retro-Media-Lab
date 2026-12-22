@@ -5,6 +5,10 @@ namespace RetroMediaLab.Chips.Common.Dynarec;
 
 internal static partial class Dynarec
 {
+    private static bool BitcastTypes(DataType first, DataType second)
+        => (first, second) is (DataType.I32, DataType.F32) or (DataType.F32, DataType.I32)
+            or (DataType.I64, DataType.F64) or (DataType.F64, DataType.I64);
+
     internal sealed class CompiledRegionImage
     {
         internal IrRegion Region { get; }
@@ -57,6 +61,10 @@ internal static partial class Dynarec
     internal sealed class ControlFlow
     {
         internal int[][] Predecessors { get; }
+        private readonly int[] _reversePostorder;
+        private readonly HashSet<int> _externalEntries;
+        internal ReadOnlySpan<int> ReversePostorder => _reversePostorder.AsSpan(1);
+        internal bool IsExternalEntry(int block) => _externalEntries.Contains(block);
         private readonly int[] _dominatorStart;
         private readonly int[] _dominatorEnd;
 
@@ -70,6 +78,7 @@ internal static partial class Dynarec
             var incoming = new List<int>[nodes];
             for (int i = 0; i < nodes; i++) incoming[i] = [];
             var roots = new HashSet<int>();
+            _externalEntries = roots;
             AddRoot(region.Entry);
             var locations = new HashSet<TranslationLocation> { region.Location };
             foreach (RegionEntry entry in region.Entries)
@@ -124,6 +133,7 @@ internal static partial class Dynarec
                 if (!visited[successor]) { visited[successor] = true; path.Push(successor); }
             }
             if (orderStart != 0) throw Errors.Create(ErrorCode.Graph);
+            _reversePostorder = reversePostorder;
 
             Predecessors = new int[count][];
             for (int i = 0; i < count; i++)
@@ -200,6 +210,15 @@ internal static partial class Dynarec
 
         private static void VerifyOperations(IrRegion region)
         {
+            AddressBits? stateBits = null;
+            void StateIndex(Value index, StateField field, ulong span)
+            {
+                Require(!index.IsNone && index.Type == DataType.I32 &&
+                    (uint)index.Id < (uint)region.Types.Length && region.Types[index.Id] == index.Type);
+                Require(span >= (ulong)Bytes(field.Type) &&
+                    span <= (ulong)(region.StateBytes - field.Offset) &&
+                    (stateBits ??= new AddressBits(region)).Maximum(index) <= span - (ulong)Bytes(field.Type));
+            }
             for (int field = 0; field < region.Fields.Length; field++)
             {
                 Require(region.Fields[field].Id == field);
@@ -222,6 +241,10 @@ internal static partial class Dynarec
                             break;
                         case IrOp.Copy:
                             Require(!r.IsNone && !a.IsNone && r.Type == a.Type && b.IsNone && c.IsNone);
+                            break;
+                        case IrOp.Bitcast:
+                            Require(!r.IsNone && !a.IsNone && b.IsNone && c.IsNone &&
+                                BitcastTypes(r.Type, a.Type));
                             break;
                         case IrOp.Not:
                         case IrOp.Negate:
@@ -263,12 +286,14 @@ internal static partial class Dynarec
                         case IrOp.LoadState:
                             Require((uint)instruction.Auxiliary < (uint)region.Fields.Length);
                             Require(!r.IsNone && r.Type == region.Fields[instruction.Auxiliary].Type &&
-                                a.IsNone && b.IsNone && c.IsNone);
+                                b.IsNone && c.IsNone);
+                            if (!a.IsNone) StateIndex(a, region.Fields[instruction.Auxiliary], instruction.Immediate);
                             break;
                         case IrOp.StoreState:
                             Require((uint)instruction.Auxiliary < (uint)region.Fields.Length);
                             Require(r.IsNone && !a.IsNone && a.Type == region.Fields[instruction.Auxiliary].Type &&
-                                b.IsNone && c.IsNone);
+                                c.IsNone);
+                            if (!b.IsNone) StateIndex(b, region.Fields[instruction.Auxiliary], instruction.Immediate);
                             break;
                         case IrOp.LoadMemory:
                         case IrOp.StoreMemory:

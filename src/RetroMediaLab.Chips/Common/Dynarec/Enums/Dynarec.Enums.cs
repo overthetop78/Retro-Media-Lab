@@ -51,7 +51,9 @@ internal static partial class Dynarec
         Service, BudgetGuard, ChargeCycles, Guard,
         // A * B + C with one rounding in the active floating environment.
         FloatMultiplyAdd,
-        ReadFloatingStatus, ClearFloatingStatus
+        ReadFloatingStatus, ClearFloatingStatus,
+        // Preserve the bit pattern; no arithmetic or floating status changes.
+        Bitcast
     }
 
     [Flags]

@@ -29,6 +29,7 @@ internal static partial class Dynarec
         internal const byte Rex = 0x40;
         internal const byte RexW = 0x08;
         internal const byte RexR = 0x04;
+        internal const byte RexX = 0x02;
         internal const byte RexB = 0x01;
         internal const byte Escape = 0x0F;
         internal const byte Operand16 = 0x66;

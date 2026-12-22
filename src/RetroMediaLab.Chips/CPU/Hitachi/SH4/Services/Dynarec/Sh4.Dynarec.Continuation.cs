@@ -40,7 +40,8 @@ internal sealed unsafe partial class Sh4PortableFrontend
     private Dynarec.IrRegion TranslateContinuation(Dynarec.TranslationLocation location)
     {
         if (!_resumeSources.TryGetValue(location.MemoryView, out ResumeSource? source) ||
-            source.Root.Pc != location.Pc)
+            source.Root.Pc != location.Pc || source.Root.Mode != location.Mode ||
+            source.Root.Variant != location.Variant)
             throw new InvalidOperationException(Sh4CompilationConstants.StateError);
         return new Sh4PortableEmitter(location, source.Block, location.MemoryView, source.Root)
             .Compile(source.Snapshot, source.Dependencies, source.Block.Address, source.Code);

@@ -12,7 +12,7 @@ internal sealed unsafe partial class AicaDsp
     {
         private readonly AicaDsp _owner;
         internal static readonly Dynarec.TranslationIdentity FrontendIdentity =
-            new(new Guid(PortableFrontendId), 5, 3, 1);
+            new(new Guid(PortableFrontendId), 6, 3, 1);
         private readonly record struct View(BorrowedMemory Storage, bool Word);
         private readonly Dictionary<PortableSpace, View> _views = [];
         private readonly int _thread = Environment.CurrentManagedThreadId;
@@ -39,23 +39,32 @@ internal sealed unsafe partial class AicaDsp
                 AddView(PortableSpace.State, (nint)_owner.StateAddress, sizeof(DspState), false);
                 AddView(PortableSpace.Data, (nint)_owner._aica.Memory.DspData, sizeof(AicaDspData), false);
                 AddView(PortableSpace.Ram, (nint)_owner._aica.Port.Ram, checked((int)(_ramMask + 1)), true);
+                AddView(PortableSpace.SampleUnpack, SampleUnpackTable.Address,
+                    (ushort.MaxValue + 1) * sizeof(int), false);
                 _execution = new();
                 _memory = new(_execution,
                 [
                     new((ulong)PortableSpace.State, PortablePageShift, PortablePageShift),
                     new((ulong)PortableSpace.Data, PortableDataAddressBits, PortableDataAddressBits),
                     new((ulong)PortableSpace.Ram, ramBits, PortablePageShift),
-                    new((ulong)PortableSpace.Program, PortablePageShift, PortablePageShift)
+                    new((ulong)PortableSpace.Program, PortablePageShift, PortablePageShift),
+                    new((ulong)PortableSpace.SampleUnpack, PortableSampleTableBits, PortableSampleTableBits)
                 ]);
                 foreach (var pair in _views)
                 {
-                    int pageShift = pair.Key == PortableSpace.Data
-                        ? PortableDataAddressBits : PortablePageShift;
+                    int pageShift = pair.Key == PortableSpace.SampleUnpack
+                        ? PortableSampleTableBits : pair.Key == PortableSpace.Data
+                            ? PortableDataAddressBits : PortablePageShift;
                     int pageBytes = 1 << pageShift;
                     Memory<byte> memory = pair.Value.Storage.Memory;
                     for (int offset = 0; offset < memory.Length; offset += pageBytes)
-                        _memory.MapRam((ulong)pair.Key, (ulong)offset,
-                            memory.Slice(offset, Math.Min(pageBytes, memory.Length - offset)));
+                    {
+                        Memory<byte> page = memory.Slice(offset, Math.Min(pageBytes, memory.Length - offset));
+                        if (pair.Key == PortableSpace.SampleUnpack)
+                            _memory.MapRom((ulong)pair.Key, (ulong)offset, page);
+                        else
+                            _memory.MapRam((ulong)pair.Key, (ulong)offset, page);
+                    }
                 }
                 _services = CreateServices();
                 _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),

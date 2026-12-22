@@ -149,14 +149,12 @@ internal sealed unsafe partial class AicaDsp
         }
         private Dynarec.Value UnpackSample(Dynarec.Value value)
         {
-            Dynarec.Value sign = And(Shr(value, 15), 1);
-            Dynarec.Value exponent = And(Shr(value, 11), 15);
-            Dynarec.Value result = Or(Shl(And(value, 0x7FF), 11), Shl(sign, 22));
-            Dynarec.Value large = B(Dynarec.IrOp.LessUnsigned, U(11), exponent);
-            result = Choose(large, result, Xor(result, U(1u << 22)));
-            exponent = Choose(large, U(11), exponent);
-            result = Sign(Or(result, Shl(sign, 23)), 24);
-            return B(Dynarec.IrOp.ShiftArithmetic, result, exponent);
+            Dynarec.Value index = Shl(And(value, ushort.MaxValue), 2);
+            Dynarec.Value address = Unary(Dynarec.IrOp.ZeroExtend, index, Dynarec.DataType.I64);
+            return _builder.Emit(Dynarec.IrOp.LoadMemory, Dynarec.DataType.I32, address,
+                immediate: (ulong)Snapshot(false), high: (ulong)Snapshot(true),
+                auxiliary: _builder.AddMemoryAccess(new(
+                    (ulong)PortableSpace.SampleUnpack, sizeof(int), sizeof(int), false, false)));
         }
 
         internal Dynarec.IrRegion Compile(ReadOnlySpan<Instruction> program, ReadOnlySpan<byte> snapshot)

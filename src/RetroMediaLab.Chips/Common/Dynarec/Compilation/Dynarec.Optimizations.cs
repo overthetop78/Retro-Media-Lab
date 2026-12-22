@@ -5,7 +5,7 @@ namespace RetroMediaLab.Chips.Common.Dynarec;
 
 internal static partial class Dynarec
 {
-    internal static class RegionOptimizer
+    internal static partial class RegionOptimizer
     {
         private readonly record struct Fact(bool Known, ulong Low, ulong High);
         private readonly record struct Definition(bool Valid, int Block, int Position,
@@ -14,20 +14,43 @@ internal static partial class Dynarec
         private readonly record struct Expression(IrOp Op, DataType Type,
             Value A, Value B, Value C, ulong Immediate, ulong High, int Auxiliary);
 
-        private static IrRegion ForwardLocals(IrRegion source, ServiceSet? services)
+        private static IrRegion ForwardLocals(IrRegion source, ServiceSet? services, ControlFlow flow)
         {
+            var bitcasts = new Value[source.Types.Length];
+            Array.Fill(bitcasts, Value.None);
             var aliases = new Value[source.Types.Length];
             for (int i = 0; i < aliases.Length; i++) aliases[i] = new(i, source.Types[i]);
             var fieldOverlaps = new int[source.Fields.Length][];
+            var spanOverlaps = new Dictionary<(int Field, int Bytes), int[]>();
             var rewritten = new IrInstruction[source.Blocks.Length][];
             var removed = new bool[source.Blocks.Length][];
-            for (int b = 0; b < source.Blocks.Length; b++)
+            var exitStates = new Value[source.Blocks.Length][];
+            foreach (int b in flow.ReversePostorder)
             {
                 IrBlock block = source.Blocks[b];
                 IrInstruction[] instructions = block.Instructions.ToArray();
                 var dropped = new bool[instructions.Length];
                 var state = new Value[source.Fields.Length];
                 Array.Fill(state, Value.None);
+                int[] predecessors = flow.Predecessors[b];
+                if (!flow.IsExternalEntry(b) && predecessors.Length != 0)
+                {
+                    bool complete = true;
+                    foreach (int predecessor in predecessors)
+                        if (exitStates[predecessor] is null) { complete = false; break; }
+                    // An unprocessed predecessor is a backedge. Do not infer a fact
+                    // across it; the loop body can still forward facts from its header.
+                    if (complete)
+                    {
+                        exitStates[predecessors[0]].CopyTo(state, 0);
+                        for (int predecessor = 1; predecessor < predecessors.Length; predecessor++)
+                            for (int field = 0; field < state.Length; field++)
+                                if (Resolve(state[field]) != Resolve(exitStates[predecessors[predecessor]][field]))
+                                    state[field] = Value.None;
+                    }
+                }
+                // Only values cross CFG edges. Store elimination remains local,
+                // so externally visible physical state is still published.
                 var stores = new int[source.Fields.Length];
                 Array.Fill(stores, Limits.NoIndex);
                 var expressions = new Dictionary<Expression, Value>();
@@ -36,22 +59,45 @@ internal static partial class Dynarec
                     IrInstruction instruction = instructions[i];
                     instruction = instruction with
                     { A = Resolve(instruction.A), B = Resolve(instruction.B), C = Resolve(instruction.C) };
-                    if (instruction.Op == IrOp.LoadState)
+                    if (instruction.Op == IrOp.LoadState && instruction.A.IsNone)
                     {
                         int field = instruction.Auxiliary;
                         if (!state[field].IsNone) Alias(state[field]);
                         else
                         {
-                            Observe(field);
+                            Value bits = Value.None;
+                            foreach (int candidate in OverlappingFields(field))
+                            {
+                                if (state[candidate].IsNone ||
+                                    source.Fields[candidate].Offset != source.Fields[field].Offset ||
+                                    !BitcastTypes(source.Fields[candidate].Type, instruction.Result.Type))
+                                    continue;
+                                bits = Resolve(state[candidate]);
+                                break;
+                            }
+                            if (bits.IsNone) Observe(field);
+                            else
+                                instruction = new IrInstruction(IrOp.Bitcast, instruction.Result,
+                                    bits, Value.None, Value.None);
                             state[field] = instruction.Result;
                         }
                     }
-                    else if (instruction.Op == IrOp.StoreState)
+                    else if (instruction.Op == IrOp.LoadState)
+                    {
+                        foreach (int field in SpanFields(instruction.Auxiliary, checked((int)instruction.Immediate)))
+                            stores[field] = Limits.NoIndex;
+                    }
+                    else if (instruction.Op == IrOp.StoreState && instruction.B.IsNone)
                     {
                         int field = instruction.Auxiliary;
                         if (stores[field] >= 0) dropped[stores[field]] = true;
                         Invalidate(field);
                         state[field] = instruction.A; stores[field] = i;
+                    }
+                    else if (instruction.Op == IrOp.StoreState)
+                    {
+                        foreach (int field in SpanFields(instruction.Auxiliary, checked((int)instruction.Immediate)))
+                        { state[field] = Value.None; stores[field] = Limits.NoIndex; }
                     }
                     else if (instruction.Op is IrOp.Service or IrOp.LoadMemory or IrOp.StoreMemory)
                     {
@@ -95,6 +141,14 @@ internal static partial class Dynarec
                         if (expressions.TryGetValue(key, out Value previous)) Alias(Resolve(previous));
                         else expressions.Add(key, instruction.Result);
                     }
+                    if (instruction.Op == IrOp.Bitcast)
+                    {
+                        Value first = Resolve(instruction.A);
+                        Value original = bitcasts[first.Id];
+                        if (!original.IsNone && Resolve(original).Type == instruction.Result.Type)
+                            Alias(Resolve(original));
+                        else bitcasts[instruction.Result.Id] = first;
+                    }
                     instructions[i] = instruction;
 
                     void Alias(Value previous)
@@ -107,6 +161,7 @@ internal static partial class Dynarec
                     }
                 }
                 rewritten[b] = instructions; removed[b] = dropped;
+                exitStates[b] = state;
 
                 void Observe(int field)
                 {
@@ -170,6 +225,20 @@ internal static partial class Dynarec
                 return value;
             }
 
+            int[] SpanFields(int field, int bytes)
+            {
+                if (spanOverlaps.TryGetValue((field, bytes), out int[]? cached)) return cached;
+                var matches = new List<int>();
+                int start = source.Fields[field].Offset;
+                for (int candidate = 0; candidate < source.Fields.Length; candidate++)
+                {
+                    StateField other = source.Fields[candidate];
+                    if (other.Offset < (long)start + bytes && start < (long)other.Offset + Bytes(other.Type))
+                        matches.Add(candidate);
+                }
+                return spanOverlaps[(field, bytes)] = matches.ToArray();
+            }
+
             int[] OverlappingFields(int field)
             {
                 if (fieldOverlaps[field] is { } cached) return cached;
@@ -190,14 +259,14 @@ internal static partial class Dynarec
             => operation is IrOp.Add or IrOp.Subtract or IrOp.Multiply or IrOp.And or IrOp.Or or IrOp.Xor
                 or IrOp.Not or IrOp.Negate or IrOp.ShiftLeft or IrOp.ShiftRight or IrOp.ShiftArithmetic
                 or IrOp.RotateRight or IrOp.Equal or IrOp.LessSigned or IrOp.LessUnsigned or IrOp.Select
-                or IrOp.ZeroExtend or IrOp.SignExtend or IrOp.Truncate
+                or IrOp.ZeroExtend or IrOp.SignExtend or IrOp.Truncate or IrOp.Bitcast
                 or IrOp.VectorAnd or IrOp.VectorOr or IrOp.VectorXor;
 
         internal static IrRegion Optimize(IrRegion source, ServiceSet? services, out ControlFlow flow)
         {
             flow = new ControlFlow(source);
             flow.VerifyValues(source);
-            source = ForwardLocals(source, services);
+            source = ForwardLocals(source, services, flow);
             var facts = new Fact[source.Types.Length];
             bool changed;
             do
@@ -256,9 +325,14 @@ internal static partial class Dynarec
             IrRegion folded = Rebuild(source, blocks);
             if (controlChanged) folded = RemoveUnreachableBlocks(folded);
             IrRegion resultRegion = RemoveDeadValues(folded);
-            if (controlChanged) flow = new ControlFlow(resultRegion);
+            IrRegion predicates = LowerBooleanPredicates(resultRegion);
+            if (controlChanged || !ReferenceEquals(predicates, resultRegion))
+                flow = new ControlFlow(predicates);
+            resultRegion = predicates;
             flow.VerifyValues(resultRegion);
-            return resultRegion;
+            IrRegion snapshots = SinkExitExpressions(resultRegion);
+            if (!ReferenceEquals(snapshots, resultRegion)) flow.VerifyValues(snapshots);
+            return snapshots;
         }
 
         private static IrRegion RemoveUnreachableBlocks(IrRegion region)
@@ -488,7 +562,7 @@ internal static partial class Dynarec
             IrOp.And or IrOp.Or or IrOp.Xor or IrOp.Not or IrOp.Negate or
             IrOp.ShiftLeft or IrOp.ShiftRight or IrOp.ShiftArithmetic or IrOp.RotateRight or
             IrOp.Equal or IrOp.LessSigned or IrOp.LessUnsigned or IrOp.Select or
-            IrOp.ZeroExtend or IrOp.SignExtend or IrOp.Truncate or IrOp.LoadState or
+            IrOp.ZeroExtend or IrOp.SignExtend or IrOp.Truncate or IrOp.Bitcast or IrOp.LoadState or
             IrOp.VectorAnd or IrOp.VectorOr or IrOp.VectorXor;
 
         private static int IntegerBits(DataType type) => type switch

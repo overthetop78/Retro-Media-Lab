@@ -42,6 +42,7 @@ internal sealed partial class Sh4PortableEmitter
             _hasCheckpoint = true;
             _checkpointPc = unchecked(_block.VirtualAddress + (uint)(completed.DelaySlot
                 ? completed.GuestOffset - sizeof(ushort) : completed.GuestOffset));
+            _operationIndex = index;
             if (CompleteResumedOperation(completed, kind)) return FinishRegion();
             firstOperation = index + 1;
         }
@@ -89,7 +90,7 @@ internal sealed partial class Sh4PortableEmitter
                     ContextWord(Sh4ContextLayout.Pc, U(op.Source2.Immediate));
                 Dynarec.Value failed = CallValue(Sh4CompilationConstants.Helper.Fallback, Dynarec.DataType.I32,
                     U(op.Source3.Immediate), U(unchecked(pc - (op.DelaySlot ? 1u : 0u))));
-                Guard(NonZero(failed), Destination(ContextWord(Sh4ContextLayout.Pc)), Dynarec.ExitReason.Stop, _instructionCycles);
+                Guard(NonZero(failed), ContextWord(Sh4ContextLayout.Pc), Dynarec.ExitReason.Stop, _instructionCycles);
                 continue;
             }
             if (!(TryEmitInteger(op) || TryEmitCarry(op) || TryEmitComparison(op) ||

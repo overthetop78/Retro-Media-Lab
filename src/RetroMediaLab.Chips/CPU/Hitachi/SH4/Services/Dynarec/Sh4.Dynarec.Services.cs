@@ -30,37 +30,47 @@ internal sealed unsafe partial class Sh4PortableFrontend
         var effects = new Dynarec.ServiceEffects(Dynarec.FieldSet.Every, writtenFields,
             Dynarec.MemoryEffects.Read | Dynarec.MemoryEffects.Write | Dynarec.MemoryEffects.Observable,
             Dynarec.TimingEffects.None, false, true);
+        var memoryEffects = new Dynarec.ServiceEffects(Dynarec.FieldSet.Every,
+            Sh4PortableEmitter.HelperWrittenFields(preservesRegisterFiles: true),
+            Dynarec.MemoryEffects.Read | Dynarec.MemoryEffects.Write | Dynarec.MemoryEffects.Observable,
+            Dynarec.TimingEffects.None, false, true);
         // Both publication helpers may execute the protected instruction path.
         // Its exception entry can change the entire CPU state, not only FPSCR.
         var protectedFloatingEffects = new Dynarec.ServiceEffects(
             Dynarec.FieldSet.Every, writtenFields,
             Dynarec.MemoryEffects.Read | Dynarec.MemoryEffects.Write | Dynarec.MemoryEffects.Observable,
             Dynarec.TimingEffects.None, true, true);
+        Dynarec.FieldSet floatingFields = Sh4PortableEmitter.FloatingHelperFields(true);
+        var innerProductEffects = new Dynarec.ServiceEffects(floatingFields,
+            Sh4PortableEmitter.FloatingHelperFields(false),
+            Dynarec.MemoryEffects.None, Dynarec.TimingEffects.None, false, true);
+        var transformEffects = new Dynarec.ServiceEffects(floatingFields, floatingFields,
+            Dynarec.MemoryEffects.None, Dynarec.TimingEffects.None, false, true);
         return new([
             new((int)Sh4CompilationConstants.Helper.Read8,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&Read8Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
+                Dynarec.DataType.I32, [Dynarec.DataType.I64], memoryEffects, true),
             new((int)Sh4CompilationConstants.Helper.Read16,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&Read16Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
+                Dynarec.DataType.I32, [Dynarec.DataType.I64], memoryEffects, true),
             new((int)Sh4CompilationConstants.Helper.Read32,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&Read32Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
+                Dynarec.DataType.I32, [Dynarec.DataType.I64], memoryEffects, true),
             new((int)Sh4CompilationConstants.Helper.Read64,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, ulong>)&Read64Service,
-                Dynarec.DataType.I64, [Dynarec.DataType.I64], effects, true),
+                Dynarec.DataType.I64, [Dynarec.DataType.I64], memoryEffects, true),
             new((int)Sh4CompilationConstants.Helper.Write8,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&Write8Service,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], effects, true),
+                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], memoryEffects, true),
             new((int)Sh4CompilationConstants.Helper.Write16,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&Write16Service,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], effects, true),
+                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], memoryEffects, true),
             new((int)Sh4CompilationConstants.Helper.Write32,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&Write32Service,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], effects, true),
+                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], memoryEffects, true),
             new((int)Sh4CompilationConstants.Helper.Write64,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, ulong, void>)&Write64Service,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I64], effects, true),
+                null, [Dynarec.DataType.I64, Dynarec.DataType.I64], memoryEffects, true),
             new((int)Sh4CompilationConstants.Helper.SyncSr,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&SyncSrService,
                 null, [], effects, true),
@@ -87,10 +97,10 @@ internal sealed unsafe partial class Sh4PortableFrontend
                 Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
             new((int)Sh4CompilationConstants.Helper.FloatInnerProduct,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint>)&FloatInnerProductService,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], protectedFloatingEffects, true),
+                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32], innerProductEffects, true),
             new((int)Sh4CompilationConstants.Helper.FloatTransform,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, void>)&FloatTransformService,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], protectedFloatingEffects, true),
+                null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], transformEffects, true),
             new((int)Sh4CompilationConstants.Helper.FloatFusedMultiplyAdd,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, uint>)&FloatFusedMultiplyAddService,
                 Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
@@ -700,26 +710,13 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
-            return owner.FloatInnerProduct(context, first, second);
+            return owner.InnerProduct(first, second);
         }
         catch (Exception error)
         {
             if (owner is not null) owner.HandleServiceException(context, error);
             else Dynarec.ReportFault(context, error);
             return 0;
-        }
-    }
-
-    private uint FloatInnerProduct(Dynarec.NativeContext* context, uint first, uint second)
-    {
-        PrepareService(Sh4CompilationConstants.Helper.FloatInnerProduct);
-        try
-        {
-            return InnerProduct(first, second);
-        }
-        finally
-        {
-            CompleteService(context);
         }
     }
 
@@ -730,26 +727,13 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
-            owner.FloatTransform(context, first, second, third);
+            owner.Transform(first, second, third);
         }
         catch (Exception error)
         {
             if (owner is not null) owner.HandleServiceException(context, error);
             else Dynarec.ReportFault(context, error);
             
-        }
-    }
-
-    private void FloatTransform(Dynarec.NativeContext* context, uint first, uint second, uint third)
-    {
-        PrepareService(Sh4CompilationConstants.Helper.FloatTransform);
-        try
-        {
-            Transform(first, second, third);
-        }
-        finally
-        {
-            CompleteService(context);
         }
     }
 

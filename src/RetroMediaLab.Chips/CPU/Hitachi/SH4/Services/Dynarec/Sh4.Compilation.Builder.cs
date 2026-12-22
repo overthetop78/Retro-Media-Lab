@@ -12,11 +12,12 @@ internal sealed partial class Sh4PortableEmitter
     private readonly int _entry;
     private readonly Stack<int> _joins = [];
     private uint _chargedCycles;
-    private bool _hasCheckpoint, _controlCheckRequired;
+    private bool _hasCheckpoint, _controlCheckRequired, _directControlWrite;
     private ulong _checkpointPc;
 
     private void BeginIf(Dynarec.Value condition)
     {
+        ForgetOrdinary();
         int taken = _b.CreateBlock(), next = _b.CreateBlock();
         _b.Branch(condition, taken, next);
         _joins.Push(next);
@@ -25,6 +26,7 @@ internal sealed partial class Sh4PortableEmitter
 
     private void EndIf()
     {
+        ForgetOrdinary();
         int next = _joins.Pop();
         _b.Jump(next);
         _b.SelectBlock(next);
@@ -45,47 +47,53 @@ internal sealed partial class Sh4PortableEmitter
         _chargedCycles = cycles;
         if (_controlCheckRequired)
         {
+            Dynarec.Value mode = LoadState(Sh4CompilationConstants.KeyModeOffset, Dynarec.DataType.I64);
+            Dynarec.Value variant = LoadState(Sh4CompilationConstants.KeyVariantOffset, Dynarec.DataType.I64);
+            Dynarec.Value sameMode = EmitBinary(Dynarec.IrOp.Equal, mode, Constant(_key.Mode), Dynarec.DataType.I32);
+            Dynarec.Value sameVariant = EmitBinary(Dynarec.IrOp.Equal, variant, Constant(_key.Variant), Dynarec.DataType.I32);
             int exit = Destination(U(checked((uint)pc)));
-            if (_controlCheckRequired)
-            {
-                Dynarec.Value sameMode = EmitBinary(Dynarec.IrOp.Equal,
-                    LoadState(Sh4CompilationConstants.KeyModeOffset, Dynarec.DataType.I64), Constant(_key.Mode), Dynarec.DataType.I32);
-                Dynarec.Value sameVariant = EmitBinary(Dynarec.IrOp.Equal,
-                    LoadState(Sh4CompilationConstants.KeyVariantOffset, Dynarec.DataType.I64), Constant(_key.Variant), Dynarec.DataType.I32);
-                Guard(Zero(Binary(Dynarec.IrOp.And, sameMode, sameVariant)), exit, Dynarec.ExitReason.Stop, cycles);
-                _controlCheckRequired = false;
-            }
+            _b.Effect(Dynarec.IrOp.Guard, Binary(Dynarec.IrOp.And, sameMode, sameVariant),
+                Dynarec.Value.None, Dynarec.Value.None,
+                immediate: (ulong)Dynarec.ExitReason.Stop, auxiliary: exit);
+            _controlCheckRequired = false;
         }
         _hasCheckpoint = true;
         _checkpointPc = pc;
     }
 
-    private void Guard(Dynarec.Value condition, int snapshot, Dynarec.ExitReason reason, uint cycles)
+    private void Guard(Dynarec.Value condition, Dynarec.Value pc, Dynarec.ExitReason reason, uint cycles)
     {
         int leave = _b.CreateBlock(), next = _b.CreateBlock();
         _b.Branch(condition, leave, next);
         _b.SelectBlock(leave);
         Charge(cycles);
-        _b.Exit(reason, snapshot);
+        _b.Exit(reason, Destination(pc));
         _b.SelectBlock(next);
     }
 
     private Dynarec.Value CallService(Sh4CompilationConstants.Helper helper,
         Dynarec.DataType? type, ReadOnlySpan<Dynarec.Value> arguments)
     {
+        ForgetOrdinary();
         if (helper is Sh4CompilationConstants.Helper.SyncSr or Sh4CompilationConstants.Helper.SyncFpscr or
             Sh4CompilationConstants.Helper.Prefetch or Sh4CompilationConstants.Helper.Illegal or
             Sh4CompilationConstants.Helper.RaiseException or Sh4CompilationConstants.Helper.Fallback or
-            Sh4CompilationConstants.Helper.FloatProtected or Sh4CompilationConstants.Helper.UpdateInterrupts or
+            Sh4CompilationConstants.Helper.UpdateInterrupts or
             Sh4CompilationConstants.Helper.SynchronizeTime or
             Sh4CompilationConstants.Helper.FloatCommit32 or Sh4CompilationConstants.Helper.FloatCommit64)
             _controlCheckRequired = true;
-        int before = _b.AddExit(_key, [], false);
+        bool vectorMath = helper is Sh4CompilationConstants.Helper.FloatInnerProduct
+            or Sh4CompilationConstants.Helper.FloatTransform;
+        Dynarec.StateBinding[] beforeBindings = vectorMath
+            ? [new(Field((int)Sh4ContextLayout.Pc, Dynarec.DataType.I32),
+                U(unchecked(_block.VirtualAddress + (uint)_block.Opcodes[_operationIndex].GuestOffset + sizeof(ushort))))]
+            : [];
+        int before = _b.AddExit(_key, beforeBindings, false);
         Dynarec.Value result = _b.Call((int)helper, arguments, type, before, out int site);
         int after = helper is Sh4CompilationConstants.Helper.UpdateInterrupts or Sh4CompilationConstants.Helper.SynchronizeTime
             ? _b.AddExit(new Dynarec.TranslationLocation(_root.Pc, _key.Mode, _key.Variant, 0), [], true,
                 [new(Dynarec.LocationField.Pc, result)])
-            : ResumeExit((int)helper, result);
+            : ResumeExit((int)helper, result, vectorMath ? beforeBindings[0].Value : null);
         _b.SetCallSuccessExit(site, after);
         return result;
     }
@@ -111,9 +119,16 @@ internal sealed partial class Sh4PortableEmitter
     }
     private static readonly Dynarec.StateField[] Fields = CreateFields();
 
-    internal static Dynarec.FieldSet HelperWrittenFields()
+    internal static Dynarec.FieldSet HelperWrittenFields(bool preservesRegisterFiles = false)
         => new(false, Fields.Where(field => field.Offset != Sh4CompilationConstants.ResumeWordOffset &&
-            field.Offset != Sh4CompilationConstants.ResumeWideOffset).Select(field => field.Id).ToArray());
+            field.Offset != Sh4CompilationConstants.ResumeWideOffset &&
+            (!preservesRegisterFiles || field.Offset < Sh4ContextLayout.ExtendedFloatingRegisters ||
+                field.Offset >= Sh4ContextLayout.Macl)).Select(field => field.Id).ToArray());
+    internal static Dynarec.FieldSet FloatingHelperFields(bool includeRegisters)
+        => new(false, Fields.Where(field => field.Offset == Sh4ContextLayout.Fpscr ||
+            includeRegisters && field.Offset >= Sh4ContextLayout.ExtendedFloatingRegisters &&
+            field.Offset < Sh4ContextLayout.GeneralRegisters).Select(field => field.Id).ToArray());
+
     private static Dynarec.StateField[] CreateFields()
     {
         var fields = new List<Dynarec.StateField>();
@@ -140,9 +155,13 @@ internal sealed partial class Sh4PortableEmitter
     }
     private Dynarec.Value LoadState(int offset, Dynarec.DataType type)
         => _b.Emit(Dynarec.IrOp.LoadState, type, auxiliary: Field(offset, type));
-    private void StoreState(int offset, Dynarec.Value value)
-        => _b.Effect(Dynarec.IrOp.StoreState, value, Dynarec.Value.None, Dynarec.Value.None,
-            auxiliary: Field(offset, value.Type));
+    private void StoreState(int offset, Dynarec.Value value,
+        Dynarec.Value? byteIndex = null, int spanBytes = 0)
+    {
+        ForgetOrdinary(offset, byteIndex is null ? Dynarec.Bytes(value.Type) : spanBytes);
+        _b.Effect(Dynarec.IrOp.StoreState, value, byteIndex ?? Dynarec.Value.None, Dynarec.Value.None,
+            immediate: checked((ulong)spanBytes), auxiliary: Field(offset, value.Type));
+    }
     private Dynarec.Value Constant(uint value) => _b.Constant(Dynarec.DataType.I32, value);
     private Dynarec.Value Constant(ulong value) => _b.Constant(Dynarec.DataType.I64, value);
     private Dynarec.Value EmitUnary(Dynarec.IrOp operation, Dynarec.Value value, Dynarec.DataType type)
@@ -198,6 +217,9 @@ internal sealed partial class Sh4PortableEmitter
             throw new InvalidOperationException(Sh4CompilationConstants.ParameterError);
         int offset = checked((int)parameter.GetRegisterOffset() + lane * sizeof(uint));
         StoreState(offset, value);
+        // SHIL control writes can precede their cached-key refresh (FRCHG/FSCHG).
+        if (offset == Sh4ContextLayout.Fpscr || offset == Sh4ContextLayout.SrStatus)
+            _directControlWrite = true;
     }
 
     private Dynarec.Value Extend(Dynarec.Value value, bool signed)

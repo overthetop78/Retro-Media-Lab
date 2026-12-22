@@ -904,6 +904,12 @@ internal partial class Sh4Interpreter
         double sum = products[0] + products[1];
         sum += products[2];
         sum += products[3];
+        return FinishInnerProduct(context, sum, out causes);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static uint FinishInnerProduct(Sh4Context context, double sum, out Sh4FpuCause causes)
+    {
         uint bits = BitConverter.SingleToUInt32Bits((float)sum);
         uint magnitude = bits & 0x7fffffffu;
         causes = Sh4FpuCause.Inexact;
@@ -1150,12 +1156,15 @@ internal partial class Sh4Interpreter
             Execute_iNotImplemented(context, opcode);
         int n = GetN(opcode) & 0xC;
         Span<uint> results = stackalloc uint[4];
-        Sh4FpuCause causes = Sh4FpuCause.None;
-        for (int row = 0; row < 4; row++)
+        if (!TryCalculateTransform(context, context.FloatingRegisters.Slice(n, 4),
+            context.ExtendedFloatingRegisters, results, out Sh4FpuCause causes))
         {
-            results[row] = CalculateInnerProduct(context, context.FloatingRegisters.Slice(n, 4),
-                context.ExtendedFloatingRegisters[row..], 4, out Sh4FpuCause rowCauses);
-            causes |= rowCauses;
+            for (int row = 0; row < 4; row++)
+            {
+                results[row] = CalculateInnerProduct(context, context.FloatingRegisters.Slice(n, 4),
+                    context.ExtendedFloatingRegisters[row..], 4, out Sh4FpuCause rowCauses);
+                causes |= rowCauses;
+            }
         }
         PublishFpuCauses(context, causes, context.Fpscr.EnableInvalidOperation || context.Fpscr.EnableOverflow
             || context.Fpscr.EnableUnderflow || context.Fpscr.EnableInexact);

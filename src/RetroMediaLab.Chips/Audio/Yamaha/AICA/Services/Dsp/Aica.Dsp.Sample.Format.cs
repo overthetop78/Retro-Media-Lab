@@ -16,7 +16,26 @@ internal sealed unsafe partial class AicaDsp
         return (ushort)value;
     }
 
-    internal static int Unpack(ushort value)
+    internal static int Unpack(ushort value) => SampleUnpackTable.Values[value];
+
+    private static class SampleUnpackTable
+    {
+        internal static readonly int[] Values = Create();
+        internal static nint Address
+        {
+            get { fixed (int* values = Values) return (nint)values; }
+        }
+
+        private static int[] Create()
+        {
+            var values = GC.AllocateArray<int>(ushort.MaxValue + 1, pinned: true);
+            for (int value = 0; value < values.Length; value++)
+                values[value] = UnpackValue((ushort)value);
+            return values;
+        }
+    }
+
+    private static int UnpackValue(ushort value)
     {
         int sign = (value >> 15) & 1;
         int exponent = (value >> 11) & 0xf;

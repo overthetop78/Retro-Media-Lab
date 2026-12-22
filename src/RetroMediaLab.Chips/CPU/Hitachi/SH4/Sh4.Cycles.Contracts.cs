@@ -3,11 +3,6 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed partial class Sh4Cycles
 {
-    internal Sh4Cycles(int cpuRatio = 1)
-    {
-        _cpuRatio = cpuRatio;
-    }
-
     internal void Initialize(Sh4Context context)
     {
         _context = context;
@@ -46,16 +41,15 @@ internal sealed partial class Sh4Cycles
 
     internal int ReadAccessCycles(uint address, uint size)
     {
-        return ReadExternalAccessCycles(address, size) * 2 * _cpuRatio;
+        return ReadExternalAccessCycles(address, size) * 2;
     }
 
     internal int WriteAccessCycles(uint address, uint size)
     {
-        return WriteExternalAccessCycles(address, size) * 2 * _cpuRatio;
+        return WriteExternalAccessCycles(address, size) * 2;
     }
 
     private Sh4ExecutionUnit _lastUnit = Sh4ExecutionUnit.CO;
-    private readonly int _cpuRatio;
     private int _memoryOperations;
     private Sh4Context _context = null!;
 }

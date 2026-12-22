@@ -97,6 +97,7 @@ internal static partial class Dynarec
         private readonly HostLayout _layout;
         private readonly RegisterAllocation _allocation;
         private readonly IntelAssembler _assembler;
+        private readonly ComparisonBranches _branchComparisons;
         private readonly bool[] _constant;
         private readonly ulong[] _low;
         private readonly ulong[] _high;
@@ -111,6 +112,7 @@ internal static partial class Dynarec
             if ((allocation.UsedGeneral & layout.ReservedGeneral) != 0)
                 throw Errors.Create(ErrorCode.Layout);
             _region = region; _layout = layout; _allocation = allocation; _assembler = assembler;
+            _branchComparisons = new(region, layout.Abi.PointerBytes);
             _constant = new bool[region.Types.Length];
             _low = new ulong[region.Types.Length];
             _high = new ulong[region.Types.Length];
@@ -183,6 +185,7 @@ internal static partial class Dynarec
 
         internal bool TryEmit(IrInstruction instruction)
         {
+            if (_branchComparisons.Folded(instruction.Result)) return true;
             Value result = instruction.Result;
             if (instruction.Op == IrOp.ClearFloatingStatus)
             {
@@ -196,7 +199,8 @@ internal static partial class Dynarec
                 if (!Integer(instruction.A.Type)) return false;
                 StateField field = _region.Fields[instruction.Auxiliary];
                 int source = ReadInteger(instruction.A, IntelRegisters.Accumulator);
-                _assembler.Store(source, _layout.State, field.Offset, Bytes(field.Type));
+                int index = instruction.B.IsNone ? Limits.NoIndex : ReadInteger(instruction.B, IntelRegisters.Count);
+                _assembler.Store(source, _layout.State, field.Offset, Bytes(field.Type), index);
                 return true;
             }
             if (result.IsNone || !Integer(result.Type)) return false;
@@ -211,7 +215,8 @@ internal static partial class Dynarec
                 case IrOp.LoadState:
                     StateField field = _region.Fields[instruction.Auxiliary];
                     _assembler.Load(target, _layout.State, field.Offset,
-                        Bytes(field.Type), false, Wide(result));
+                        Bytes(field.Type), false, Wide(result),
+                        instruction.A.IsNone ? Limits.NoIndex : ReadInteger(instruction.A, IntelRegisters.Count));
                     WriteInteger(result, target, false);
                     return true;
                 case IrOp.Copy:
@@ -315,7 +320,7 @@ internal static partial class Dynarec
             WriteInteger(instruction.Result, destination);
         }
 
-        private void Compare(IrInstruction instruction)
+        private byte EmitComparisonFlags(IrInstruction instruction)
         {
             bool signed = instruction.Op == IrOp.LessSigned;
             bool wide = Wide(instruction.A);
@@ -329,15 +334,33 @@ internal static partial class Dynarec
                 right = IntelRegisters.Count;
             }
             _assembler.Compare(left, right, wide);
-            byte condition = instruction.Op switch
+            return instruction.Op switch
             {
                 IrOp.Equal => IntelEncoding.EqualCondition,
                 IrOp.LessSigned => IntelEncoding.LessCondition,
                 _ => IntelEncoding.BelowCondition
             };
+        }
+
+        private void Compare(IrInstruction instruction)
+        {
+            byte condition = EmitComparisonFlags(instruction);
             int destination = Target(instruction.Result);
             _assembler.SetCondition(condition, destination);
             WriteInteger(instruction.Result, destination, false);
+        }
+
+        internal void JumpIf(Value condition, bool whenTrue, int label)
+        {
+            if (_branchComparisons.TryGet(condition, out IrInstruction comparison))
+            {
+                byte flags = EmitComparisonFlags(comparison);
+                _assembler.JumpCondition(whenTrue ? flags : (byte)(flags ^ 1), label);
+                return;
+            }
+            int value = ReadInteger(condition, IntelRegisters.Accumulator);
+            _assembler.Test(value, value, false);
+            _assembler.JumpCondition(whenTrue ? IntelEncoding.NotEqualCondition : IntelEncoding.EqualCondition, label);
         }
 
         private void Select(IrInstruction instruction)
@@ -407,9 +430,7 @@ internal static partial class Dynarec
                 }
                 else
                 {
-                    int condition = _values.ReadInteger(instruction.A, IntelRegisters.Accumulator);
-                    _assembler.Test(condition, condition, false);
-                    _assembler.JumpCondition(IntelEncoding.EqualCondition, ExitLabel(reason, instruction.Auxiliary));
+                    _values.JumpIf(instruction.A, false, ExitLabel(reason, instruction.Auxiliary));
                 }
                 return true;
             }
@@ -449,20 +470,30 @@ internal static partial class Dynarec
             return false;
         }
 
-        internal void EndBlock(IrBlock block)
+        internal void EndBlock(IrBlock block, int nextBlock)
         {
             Terminal end = block.Terminal;
             switch (end.Kind)
             {
                 case TerminalKind.Jump:
                     _phiEdge(block.Id, end.Taken);
-                    _assembler.Jump(_blocks[end.Taken]);
+                    if (end.Taken != nextBlock) _assembler.Jump(_blocks[end.Taken]);
                     break;
                 case TerminalKind.Branch:
-                    int condition = _values.ReadInteger(end.Condition, IntelRegisters.Accumulator);
+                    if (nextBlock == end.Taken && _region.Blocks[end.NotTaken].Phis.IsEmpty)
+                    {
+                        _values.JumpIf(end.Condition, false, _blocks[end.NotTaken]);
+                        _phiEdge(block.Id, end.Taken);
+                        break;
+                    }
+                    if (nextBlock == end.NotTaken && _region.Blocks[end.Taken].Phis.IsEmpty)
+                    {
+                        _values.JumpIf(end.Condition, true, _blocks[end.Taken]);
+                        _phiEdge(block.Id, end.NotTaken);
+                        break;
+                    }
                     int otherwise = _assembler.Code.Label();
-                    _assembler.Test(condition, condition, false);
-                    _assembler.JumpCondition(IntelEncoding.EqualCondition, otherwise);
+                    _values.JumpIf(end.Condition, false, otherwise);
                     _phiEdge(block.Id, end.Taken);
                     _assembler.Jump(_blocks[end.Taken]);
                     _assembler.Code.Bind(otherwise);
@@ -725,6 +756,7 @@ internal static partial class Dynarec
         private readonly X64ValueEmitter _values;
         private readonly IntelAssembler _assembler;
         private readonly GuestMemoryLayout _memory;
+        private readonly AddressBits _addressBits;
         private readonly X64FloatingEmitter _floating;
         private readonly Action<int, int, IrInstruction> _slow;
         private readonly List<SlowPath> _paths = [];
@@ -734,6 +766,7 @@ internal static partial class Dynarec
             GuestMemoryLayout memory, Action<int, int, IrInstruction> slow)
         {
             _region = region; _layout = layout; _values = values;
+            _addressBits = new(region);
             _assembler = values.Assembler; _memory = memory; _floating = floating; _slow = slow;
         }
 
@@ -776,14 +809,15 @@ internal static partial class Dynarec
             MemorySpaceSpec space, bool write, int slow)
         {
             Address(guest);
-            if (space.AddressBits < Limits.AddressBits)
+            if (space.AddressBits < Limits.AddressBits &&
+                !_addressBits.Zero(guest, ulong.MaxValue << space.AddressBits))
             {
                 _assembler.Move(IntelRegisters.Count, IntelRegisters.Accumulator, true);
                 _assembler.ShiftImmediate(IrOp.ShiftRight, IntelRegisters.Count, (byte)space.AddressBits, true);
                 _assembler.Test(IntelRegisters.Count, IntelRegisters.Count, true);
                 _assembler.JumpCondition(IntelEncoding.NotEqualCondition, slow);
             }
-            if (access.Alignment != 1)
+            if (access.Alignment != 1 && !_addressBits.Zero(guest, (ulong)(access.Alignment - 1)))
             {
                 _assembler.Move(IntelRegisters.Count, IntelRegisters.Accumulator, true);
                 _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Count, access.Alignment - 1, true);
@@ -796,8 +830,14 @@ internal static partial class Dynarec
             int levels = new DispatchGeometry(space.AddressBits, space.PageShift).Levels;
             for (int level = levels - 1; level >= 0; level--)
             {
-                Address(guest);
                 int shift = checked(space.PageShift + level * Limits.DispatchIndexBits);
+                if (_addressBits.Slice(guest, shift, out int part))
+                {
+                    _assembler.Load(IntelRegisters.Count, IntelRegisters.Count,
+                        checked(part * sizeof(ulong)), sizeof(ulong), false, true);
+                    continue;
+                }
+                Address(guest);
                 if (shift != 0)
                     _assembler.ShiftImmediate(IrOp.ShiftRight, IntelRegisters.Accumulator, checked((byte)shift), true);
                 _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator, (int)Limits.DispatchMask, true);
@@ -929,11 +969,30 @@ internal static partial class Dynarec
 
         internal bool TryEmit(IrInstruction instruction)
         {
+            if (instruction.Op == IrOp.Bitcast)
+            {
+                if (Vector(instruction.Result.Type))
+                {
+                    int general = _values.ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                    _assembler.VectorBits(true, IntelEncoding.VectorScratch, general,
+                        instruction.Result.Type == DataType.F64);
+                    Write(instruction.Result, IntelEncoding.VectorScratch);
+                }
+                else
+                {
+                    int vector = Read(instruction.A, IntelEncoding.VectorScratch);
+                    _assembler.VectorBits(false, vector, IntelRegisters.Accumulator,
+                        instruction.A.Type == DataType.F64);
+                    _values.WriteInteger(instruction.Result, IntelRegisters.Accumulator);
+                }
+                return true;
+            }
             if (instruction.Op == IrOp.StoreState && Vector(instruction.A.Type))
             {
                 int source = Read(instruction.A, IntelEncoding.VectorScratch);
                 _assembler.SseMemory(instruction.A.Type, false, source, _layout.State,
-                    _region.Fields[instruction.Auxiliary].Offset);
+                    _region.Fields[instruction.Auxiliary].Offset,
+                    instruction.B.IsNone ? Limits.NoIndex : _values.ReadInteger(instruction.B, IntelRegisters.Count));
                 return true;
             }
             Value result = instruction.Result;
@@ -947,7 +1006,8 @@ internal static partial class Dynarec
                     return true;
                 case IrOp.LoadState:
                     _assembler.SseMemory(result.Type, true, destination, _layout.State,
-                        _region.Fields[instruction.Auxiliary].Offset);
+                        _region.Fields[instruction.Auxiliary].Offset,
+                        instruction.A.IsNone ? Limits.NoIndex : _values.ReadInteger(instruction.A, IntelRegisters.Count));
                     Write(result, destination);
                     return true;
                 case IrOp.Select:
@@ -1385,9 +1445,10 @@ internal static partial class Dynarec
         var memory = new X64MemoryEmitter(region, layout, values, floating, guestMemory, calls.EmitMemory);
         // Emit the declared entry first without adding a dispatch jump.
         var entryOffsets = new int[region.Blocks.Length];
-        for (int ordinal = 0; ordinal < region.Blocks.Length; ordinal++)
+        int[] blockOrder = NativeBlockOrder(region);
+        for (int ordinal = 0; ordinal < blockOrder.Length; ordinal++)
         {
-            int id = ordinal == 0 ? region.Entry : ordinal <= region.Entry ? ordinal - 1 : ordinal;
+            int id = blockOrder[ordinal];
             IrBlock block = region.Blocks[id];
             entryOffsets[id] = assembler.Code.Position;
             control.BeginBlock(id);
@@ -1399,7 +1460,7 @@ internal static partial class Dynarec
                     memory.TryEmit(id, i, instruction)) continue;
                 throw Errors.Create(ErrorCode.Graph);
             }
-            control.EndBlock(block);
+            control.EndBlock(block, ordinal + 1 < blockOrder.Length ? blockOrder[ordinal + 1] : Limits.NoIndex);
         }
         memory.EmitColdPaths();
         control.EmitColdExits();

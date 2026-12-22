@@ -8,8 +8,10 @@ internal sealed unsafe partial class Sh4PortableFrontend
     private ReadOnlySpan<float> FloatingView(uint offset, int count)
     {
         uint bytes = checked((uint)count * sizeof(float));
-        if ((offset & (sizeof(float) - 1)) != 0 || offset > Sh4ContextLayout.Size ||
-            bytes > Sh4ContextLayout.Size - offset)
+        uint relative = unchecked(offset - Sh4ContextLayout.ExtendedFloatingRegisters);
+        const uint bankBytes = Sh4ContextLayout.GeneralRegisters - Sh4ContextLayout.ExtendedFloatingRegisters;
+        if ((offset & (sizeof(float) - 1)) != 0 || relative > bankBytes ||
+            bytes > bankBytes - relative)
             throw new InvalidOperationException(Sh4CompilationConstants.ParameterError);
         return new ReadOnlySpan<float>((void*)(_context.NativeAddress + offset), count);
     }
@@ -50,12 +52,14 @@ internal sealed unsafe partial class Sh4PortableFrontend
         ReadOnlySpan<float> transform = FloatingView(matrix, 16);
         FloatingView(destination, 4);
         Span<uint> results = stackalloc uint[4];
-        Sh4FpuCause causes = Sh4FpuCause.None;
-        for (int row = 0; row < results.Length; row++)
+        if (!Sh4Interpreter.TryCalculateTransform(_context, source, transform, results, out Sh4FpuCause causes))
         {
-            results[row] = Sh4Interpreter.CalculateInnerProduct(_context, source, transform[row..],
-                4, out Sh4FpuCause rowCauses);
-            causes |= rowCauses;
+            for (int row = 0; row < results.Length; row++)
+            {
+                results[row] = Sh4Interpreter.CalculateInnerProduct(_context, source, transform[row..],
+                    4, out Sh4FpuCause rowCauses);
+                causes |= rowCauses;
+            }
         }
         _context.Fpscr.PublishCauses(causes);
         for (int row = 0; row < results.Length; row++)

@@ -56,11 +56,18 @@ internal sealed partial class Sh4PortableEmitter
                 Dynarec.Value queue = Binary(Dynarec.IrOp.Equal,
                     Binary(Dynarec.IrOp.ShiftRight, address, U(Sh4CompilationConstants.StoreQueueRegionShift)),
                     U(Sh4CompilationConstants.StoreQueueRegion));
+                // Store queues are CPU-owned state, not an external memory mapping.
+                // Keep unaligned accesses on the established memory path.
+                queue = Binary(Dynarec.IrOp.And, queue, Zero(And(address, sizeof(uint) - 1)));
                 BeginIf(queue);
-                Dynarec.Value queueAddress = Or(And(address, Sh4CompilationConstants.StoreQueueOffsetMask),
-                    U(Sh4CompilationConstants.StoreQueueBase));
-                WriteNativeMemory(Extend(queueAddress, false), value,
-                    access with { Space = Sh4CompilationConstants.StoreQueueSpace });
+                const uint wordMask = Sh4CompilationConstants.StoreQueueOffsetMask & ~(sizeof(uint) - 1u);
+                Dynarec.Value queueOffset = And(address, wordMask);
+                StoreState((int)Sh4ContextLayout.StoreQueueBuffer,
+                    bytes == sizeof(ulong) ? Low(value) : value,
+                    queueOffset, Sh4ContextLayout.StoreQueueSize * 2);
+                if (bytes == sizeof(ulong))
+                    StoreState((int)Sh4ContextLayout.StoreQueueBuffer, High(value),
+                        And(Add(queueOffset, U(sizeof(uint))), wordMask), Sh4ContextLayout.StoreQueueSize * 2);
                 EndIf();
                 BeginIf(Zero(queue));
                 WriteNativeMemory(wideAddress, value, access);

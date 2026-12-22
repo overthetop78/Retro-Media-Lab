@@ -10,7 +10,7 @@ internal sealed unsafe partial class Sh4RecompilerDriver : Sh4Interpreter
     private readonly Sh4AddressSpace _addressSpace;
     private readonly Sh4BlockManager _blocks;
     private readonly Sh4Decoder _decoder;
-    private readonly Sh4Cycles _portableColdCycles = new(Sh4CompilationConstants.NativeCycleRatio);
+    private readonly Sh4Cycles _portableColdCycles = new();
     private Sh4PortableFrontend? _portableFrontend;
     private int _portableOwner;
     private int _portableInvalidationPending;

@@ -75,7 +75,7 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
     {
         EnsureOwner();
         if (!ReferenceEquals(memory, _memory) ||
-            location != (location.Continuation == 0 ? GetInstructionKey() : GetKey()))
+            (location.Continuation == 0 && location != GetInstructionKey()))
             throw new InvalidOperationException(Sh4CompilationConstants.StateError);
         Dynarec.IrRegion? region = location.Continuation != 0
             ? TranslateContinuation(location) : _driver.CapturePortableIR(location);

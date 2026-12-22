@@ -1261,3 +1261,200 @@ Les constantes restent dans `Constants/`. Les sorties audio et vidéo restent da
 
 Les deux déplacements sont effectués dans les sources. Les remplacements FSCA, blocs et effets ARM7, rétention Common/DSP, accès DSP à indices constants, réutilisation du calcul scheduler et parcours des voix actives sont appliqués. La suppression de l'ancien service FSCA comprend sa définition, ses méthodes et le corps de son ancien cas de continuation ; les autres continuations sont conservées. Le rendu différé, les masques de sources RAM et les helpers de timers retirés du lot ne sont pas introduits.
 
+## Optimisation 2 — adresses mémoire constantes dans Common x64
+
+
+
+
+Statut : remplacement appliqué ; build Chips DebugOptimized réussi avec zéro erreur et zéro avertissement (18,94 s). Vingt cas mémoire passent sur la DLL précédente puis sur la DLL modifiée : adresses constantes/variables, espaces 16/32/64 bits, pages 4 Kio et 16 Mio, lecture, écriture, ROM, absence de mapping, alignement, fin de page, backing court et remapping. Les résultats et nombres de callbacks sont identiques. Les images des cas à adresse variable ont une taille inchangée. Lecture constante sur espace 32 bits : 444 → 328 octets ; espace 64 bits : 552 → 356 ; écriture constante 32 bits : 464 → 344. Ce sont des tailles d'image native, pas des durées ni un gain FPS annoncé. Résultats autonomes : `artifacts/Tests_Chips/Common/Dynarec/Results/ConstantAddress.{Before,After}.json`.
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs`, méthode `X64MemoryEmitter.ResolveAddress`.
+
+Le backend émettait le recalcul des indices de chaque niveau de table même lorsque l’adresse IR est constante. Les contrôles de code SH-4 utilisent ces lectures. La réduction est générique : calculer les indices et les bornes fixes à la compilation, tout en relisant les pointeurs de tables, permissions, longueur et drapeau de code observé à chaque accès. Aucun pointeur de RAM n’est figé ; remapping, mémoire périphérique et services de repli restent applicables. Le chemin des adresses variables conserve ses contrôles. Le bénéfice global reste à mesurer avant toute conclusion.
+
+Remplacement complet :
+
+```csharp
+        private void ResolveAddress(Value guest, MemoryAccess access, int spaceIndex,
+            MemorySpaceSpec space, bool write, int slow)
+        {
+            bool constant = _values.IsConstant(guest, out ulong address, out _);
+            if (constant)
+            {
+                if (guest.Type != DataType.I64) address = (uint)address;
+                if ((space.AddressBits < Limits.AddressBits && (address >> space.AddressBits) != 0) ||
+                    (address & (ulong)(access.Alignment - 1)) != 0)
+                {
+                    _assembler.Jump(slow);
+                    return;
+                }
+            }
+            else
+            {
+                Address(guest);
+                if (space.AddressBits < Limits.AddressBits)
+                {
+                    _assembler.Move(IntelRegisters.Count, IntelRegisters.Accumulator, true);
+                    _assembler.ShiftImmediate(IrOp.ShiftRight, IntelRegisters.Count, (byte)space.AddressBits, true);
+                    _assembler.Test(IntelRegisters.Count, IntelRegisters.Count, true);
+                    _assembler.JumpCondition(IntelEncoding.NotEqualCondition, slow);
+                }
+                if (access.Alignment != 1)
+                {
+                    _assembler.Move(IntelRegisters.Count, IntelRegisters.Accumulator, true);
+                    _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Count, access.Alignment - 1, true);
+                    _assembler.Test(IntelRegisters.Count, IntelRegisters.Count, true);
+                    _assembler.JumpCondition(IntelEncoding.NotEqualCondition, slow);
+                }
+            }
+            _assembler.Load(IntelRegisters.Count, _layout.Memory,
+                checked(spaceIndex * MemoryOffsets.SpaceBytes + MemoryOffsets.Root),
+                sizeof(ulong), false, true);
+            int levels = new DispatchGeometry(space.AddressBits, space.PageShift).Levels;
+            for (int level = levels - 1; level >= 0; level--)
+            {
+                int shift = checked(space.PageShift + level * Limits.DispatchIndexBits);
+                if (constant)
+                {
+                    int offset = checked((int)((address >> shift) & Limits.DispatchMask) * sizeof(ulong));
+                    _assembler.Load(IntelRegisters.Count, IntelRegisters.Count, offset, sizeof(ulong), false, true);
+                }
+                else
+                {
+                    Address(guest);
+                    if (shift != 0)
+                        _assembler.ShiftImmediate(IrOp.ShiftRight, IntelRegisters.Accumulator, checked((byte)shift), true);
+                    _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator, (int)Limits.DispatchMask, true);
+                    _assembler.ShiftImmediate(IrOp.ShiftLeft, IntelRegisters.Accumulator, Limits.Pointer64Shift, true);
+                    _assembler.Arithmetic(IrOp.Add, IntelRegisters.Count, IntelRegisters.Accumulator, true);
+                    _assembler.Load(IntelRegisters.Count, IntelRegisters.Count, 0, sizeof(ulong), false, true);
+                }
+            }
+            PageAccess required = write ? PageAccess.Write : PageAccess.Read;
+            _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Count,
+                MemoryOffsets.Permissions, sizeof(uint), false, false);
+            _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator,
+                (int)(required | PageAccess.Device), false);
+            _assembler.CompareImmediate(IntelRegisters.Accumulator, (int)required, false);
+            _assembler.JumpCondition(IntelEncoding.NotEqualCondition, slow);
+            _assembler.Load(IntelRegisters.Count, IntelRegisters.Count,
+                MemoryOffsets.Backing, sizeof(ulong), false, true);
+            if (constant)
+                _assembler.MoveImmediate(IntelRegisters.Accumulator,
+                    checked((address & space.PageMask) + (ulong)access.Bytes), false);
+            else
+            {
+                Address(guest);
+                if (space.PageMask == 0) _assembler.MoveImmediate(IntelRegisters.Accumulator, 0, false);
+                else _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator, (int)space.PageMask, false);
+                _assembler.ArithmeticImmediate(IrOp.Add, IntelRegisters.Accumulator, access.Bytes, false);
+            }
+            _assembler.CompareMemory(IntelRegisters.Accumulator, IntelRegisters.Count, MemoryOffsets.Length, false);
+            _assembler.JumpCondition(IntelEncoding.AboveCondition, slow);
+            if (write)
+            {
+                _assembler.TestMemory(IntelRegisters.Count, MemoryOffsets.Flags, (uint)BackingFlags.ObservedCode);
+                _assembler.JumpCondition(IntelEncoding.NotEqualCondition, slow);
+            }
+            if (constant)
+            {
+                _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Count,
+                    MemoryOffsets.Host, sizeof(ulong), false, true);
+                int offset = checked((int)(address & space.PageMask));
+                if (offset != 0)
+                    _assembler.ArithmeticImmediate(IrOp.Add, IntelRegisters.Accumulator, offset, true);
+            }
+            else
+            {
+                _assembler.ArithmeticImmediate(IrOp.Subtract, IntelRegisters.Accumulator, access.Bytes, false);
+                _assembler.Load(IntelRegisters.Count, IntelRegisters.Count, MemoryOffsets.Host, sizeof(ulong), false, true);
+                _assembler.Arithmetic(IrOp.Add, IntelRegisters.Accumulator, IntelRegisters.Count, true);
+            }
+        }
+```
+
+## Optimisation 3 — revalidation différée après repli flottant SH-4
+
+Fichiers : `Sh4.Compilation.Builder.cs` et `Constants/Sh4.Compilation.Constants.cs`.
+
+`FloatProtected` n’exécute ici que les opérations flottantes marquées par le décodeur : leur succès ne change pas les bits de contrôle de traduction. La branche d’exception quitte déjà le bloc. Retirer ce service de la liste de revalidation différée évite de faire hériter le chemin natif normal d’une garde créée pour un repli non exécuté. Les effets écrits du service restent complets, y compris les exceptions ; les vraies modifications SR/FPSCR de contrôle gardent leur revalidation. Révision frontend : 9 → 10 ; formats d’état et de services inchangés.
+
+Méthode remplacée entièrement :
+
+```csharp
+    private Dynarec.Value CallService(Sh4CompilationConstants.Helper helper,
+        Dynarec.DataType? type, ReadOnlySpan<Dynarec.Value> arguments)
+    {
+        if (helper is Sh4CompilationConstants.Helper.SyncSr or Sh4CompilationConstants.Helper.SyncFpscr or
+            Sh4CompilationConstants.Helper.Prefetch or Sh4CompilationConstants.Helper.Illegal or
+            Sh4CompilationConstants.Helper.RaiseException or Sh4CompilationConstants.Helper.Fallback or
+            Sh4CompilationConstants.Helper.UpdateInterrupts or
+            Sh4CompilationConstants.Helper.SynchronizeTime or
+            Sh4CompilationConstants.Helper.FloatCommit32 or Sh4CompilationConstants.Helper.FloatCommit64)
+            _controlCheckRequired = true;
+        int before = _b.AddExit(_key, [], false);
+        Dynarec.Value result = _b.Call((int)helper, arguments, type, before, out int site);
+        int after = helper is Sh4CompilationConstants.Helper.UpdateInterrupts or Sh4CompilationConstants.Helper.SynchronizeTime
+            ? _b.AddExit(new Dynarec.TranslationLocation(_root.Pc, _key.Mode, _key.Variant, 0), [], true,
+                [new(Dynarec.LocationField.Pc, result)])
+            : ResumeExit((int)helper, result);
+        _b.SetCallSuccessExit(site, after);
+        return result;
+    }
+```
+
+Dans les constantes :
+
+```csharp
+    internal const ulong FrontendRevision = 10, StateRevision = 3, HelperRevision = 7;
+```
+
+Validation prévue : passage fonctionnel de 400 images depuis le même état, sans chauffe variable, comparaison de l’état invité et de l’image finaux ; puis FPS avec le protocole habituel de 10 s + 30 s. La cadence du passage fonctionnel n’est pas une référence FPS.
+
+## Optimisation 4 — effacement du statut Intel sans sauvegarde redondante
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Intel.cs`.
+
+Les appelants x64 et x86 refusent déjà `ClearFloatingStatus` lorsque `GuestFloatingEnvironment` est faux (`ErrorCode.Layout`). Il n’est donc pas nécessaire d’ajouter un paramètre ni une autre API. Le mot `GuestMxcsr` conserve les contrôles chargés à l’entrée et ceux publiés par les services ; l’arithmétique ne change que les drapeaux. Le `stmxcsr` préalable peut être supprimé pendant l’effacement. Le masquage des six drapeaux et le rechargement du MXCSR sont conservés.
+
+Remplacement complet :
+
+```csharp
+        internal void ClearFloatingStatus(int context)
+        {
+            // Callers require GuestFloatingEnvironment; its saved controls remain authoritative.
+            Load(IntelRegisters.Accumulator, context, ContextOffsets.GuestMxcsr, sizeof(uint), false, false);
+            ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator, unchecked((int)~FloatingEncoding.MxcsrStatusMask), false);
+            Store(IntelRegisters.Accumulator, context, ContextOffsets.GuestMxcsr, sizeof(uint));
+            FloatingControl(true, context, ContextOffsets.GuestMxcsr);
+        }
+```
+
+Avant modification : vingt cas mémoire et dix cas de contrat flottant passent, dont les quatre arrondis avec/sans FTZ, le changement de contrôle par service et le rejet sans environnement flottant invité. L’essai initial du banc supposait à tort que le mode sans environnement pouvait accepter ces opérations ; le banc vérifie désormais le rejet imposé par les deux backends, sans changement de production sur ce contrat. Les résultats avant/après resteront dans `artifacts/Tests_Chips/Common/Dynarec/Results/FloatingStatus.*.Floating.json`.
+
+## Optimisation 5 — publication du statut flottant normal
+
+Fichiers : `Sh4.Compilation.Floating.Status.cs` et `Constants/Sh4.Compilation.Constants.cs`.
+
+La branche native autorise seulement le statut 0/Inexact avant cet appel ; tous les autres bits déclenchent déjà le traitement protégé. L’autre appel fournit zéro. La conversion générale de cinq causes est donc remplacée par les deux positions du bit Inexact : bit 4 du statut commun vers cause FPSCR bit 12 (décalage gauche 8), et drapeau collant bit 2 (droite 2). Les anciennes causes sont effacées et les anciens drapeaux conservés comme auparavant. Les services protégés et leurs publications générales restent inchangés.
+
+Remplacer `PublishFloatingStatus` par :
+
+```csharp
+    // Called only for status 0/Inexact; all other causes take the protected path.
+    private void PublishOrdinaryFloatingStatus(Dynarec.Value status)
+    {
+        Dynarec.Value inexact = And(status, (uint)Dynarec.FloatingStatus.Inexact);
+        Dynarec.Value previous = ContextWord(Sh4ContextLayout.Fpscr);
+        ContextWord(Sh4ContextLayout.Fpscr,
+            Or(And(previous, ~(0x3Fu << 12)), Or(
+                Binary(Dynarec.IrOp.ShiftLeft, inexact, U(8)),
+                Binary(Dynarec.IrOp.ShiftRight, inexact, U(2)))));
+    }
+```
+
+Renommer les deux appels en `PublishOrdinaryFloatingStatus(status)` et `PublishOrdinaryFloatingStatus(U(0))`. Révision frontend : 10 → 11 ; formats d’état et de services inchangés.
+
+Avant remplacement, le banc compile et exécute la méthode privée réellement utilisée par le frontend pour 4 096 combinaisons (deux statuts autorisés × 64 causes antérieures × 32 drapeaux antérieurs), en vérifiant aussi les autres bits conservés. Toutes passent ; image native du contrôle : 180 octets. La comparaison après portera sur les mêmes résultats, puis sur l’état et l’image machine après 400 images.
+
+

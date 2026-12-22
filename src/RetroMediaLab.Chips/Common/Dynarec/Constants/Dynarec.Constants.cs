@@ -7,7 +7,7 @@ internal static partial class Dynarec
     internal static class Limits
     {
         internal const int NoIndex = -1;
-        internal const uint NativeCodeRevision = 1;
+        internal const uint NativeCodeRevision = 3;
         internal const int GuidBytes = 16;
         internal const int FingerprintBytes = 32;
         internal const int AddressBits = 64;

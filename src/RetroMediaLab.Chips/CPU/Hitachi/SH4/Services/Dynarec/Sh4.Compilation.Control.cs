@@ -60,13 +60,13 @@ internal sealed partial class Sh4PortableEmitter
                 BeginIf(invalid);
                 Call(Sh4CompilationConstants.Helper.RaiseException, U(op.Source1.Immediate), U(op.Source2.Immediate));
                 Dynarec.Value pc = ContextWord(Sh4ContextLayout.Pc);
-                Guard(U(1), Destination(pc), Dynarec.ExitReason.Stop, _instructionCycles);
+                Guard(U(1), pc, Dynarec.ExitReason.Stop, _instructionCycles);
                 EndIf();
                 return true;
             }
             case shop_illegal:
                 Call(Sh4CompilationConstants.Helper.Illegal, Read(op.Source1), Read(op.Source2));
-                Guard(U(1), Destination(ContextWord(Sh4ContextLayout.Pc)), Dynarec.ExitReason.Stop, _instructionCycles);
+                Guard(U(1), ContextWord(Sh4ContextLayout.Pc), Dynarec.ExitReason.Stop, _instructionCycles);
                 return true;
             case shop_debug_1:
                 Call(Sh4CompilationConstants.Helper.Debug1, Read(op.Source1));
@@ -81,6 +81,7 @@ internal sealed partial class Sh4PortableEmitter
 
     private void FinishGuestBlock()
     {
+        bool controlMayChange = _controlCheckRequired || _directControlWrite;
         Dynarec.Value pc;
         switch (_block.BlockType)
         {
@@ -98,9 +99,9 @@ internal sealed partial class Sh4PortableEmitter
                 int taken = _b.CreateBlock(), notTaken = _b.CreateBlock();
                 _b.Branch(condition, taken, notTaken);
                 _b.SelectBlock(taken);
-                FinishGuestDestination(U(_block.BranchAddress), false);
+                FinishGuestDestination(U(_block.BranchAddress), false, controlMayChange);
                 _b.SelectBlock(notTaken);
-                FinishGuestDestination(U(_block.NextAddress), false);
+                FinishGuestDestination(U(_block.NextAddress), false, controlMayChange);
                 return;
             }
             case BET_DynamicJump:
@@ -115,14 +116,15 @@ internal sealed partial class Sh4PortableEmitter
             default:
                 throw new InvalidOperationException(Sh4CompilationConstants.StateError);
         }
-        FinishGuestDestination(pc, _block.BlockType is BET_StaticIntr or BET_DynamicIntr);
+        FinishGuestDestination(pc, _block.BlockType is BET_StaticIntr or BET_DynamicIntr, controlMayChange);
     }
 
-    private void FinishGuestDestination(Dynarec.Value pc, bool updateInterrupts)
+    private void FinishGuestDestination(Dynarec.Value pc, bool updateInterrupts, bool controlMayChange)
     {
         ContextWord(Sh4ContextLayout.Pc, pc);
         if (updateInterrupts)
         {
+            controlMayChange = true;
             CallValue(Sh4CompilationConstants.Helper.UpdateInterrupts, Dynarec.DataType.I64);
             pc = ContextWord(Sh4ContextLayout.Pc);
         }
@@ -150,19 +152,30 @@ internal sealed partial class Sh4PortableEmitter
 
         _b.SelectBlock(synchronize);
         CallValue(Sh4CompilationConstants.Helper.SynchronizeTime, Dynarec.DataType.I64);
-        FinishNativeDestination(ContextWord(Sh4ContextLayout.Pc));
+        FinishNativeDestination(ContextWord(Sh4ContextLayout.Pc), true);
 
         _b.SelectBlock(dispatch);
-        FinishNativeDestination(pc);
+        FinishNativeDestination(pc, controlMayChange);
     }
 
-    private void FinishNativeDestination(Dynarec.Value pc)
+    private void FinishNativeDestination(Dynarec.Value pc, bool controlMayChange)
     {
-        int next = Destination(pc);
+        // A normal entry has a fixed domain unless an instruction or helper changed it.
+        // Resumed entries and directly written controls retain their full publication.
+        if (!controlMayChange && _key.Continuation == 0 &&
+            (_key.Mode & Sh4CompilationConstants.MmuMode) == 0)
+        {
+            int destination = _b.AddExit(
+                new Dynarec.TranslationLocation(_root.Pc, _key.Mode, _key.Variant, 0), [], true,
+                [new(Dynarec.LocationField.Pc, Extend(pc, false))]);
+            _b.Exit(Dynarec.ExitReason.None, destination);
+            return;
+        }
+
         Dynarec.Value mmu = EmitBinary(Dynarec.IrOp.And,
             LoadState(Sh4CompilationConstants.KeyModeOffset, Dynarec.DataType.I64), Constant(Sh4CompilationConstants.MmuMode), Dynarec.DataType.I64);
         Dynarec.Value translated = EmitBinary(Dynarec.IrOp.LessUnsigned, Constant(0UL), mmu, Dynarec.DataType.I32);
-        Guard(translated, next, Dynarec.ExitReason.Stop, _block.GuestCycles);
-        _b.Exit(Dynarec.ExitReason.None, next);
+        Guard(translated, pc, Dynarec.ExitReason.Stop, _block.GuestCycles);
+        _b.Exit(Dynarec.ExitReason.None, Destination(pc));
     }
 }

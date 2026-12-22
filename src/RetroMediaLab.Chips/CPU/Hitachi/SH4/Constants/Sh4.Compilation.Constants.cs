@@ -26,7 +26,7 @@ internal static class Sh4CompilationConstants
     internal const int DirectReadRegionShift = 24;
     internal const int KeyModeOffset = 384, KeyVariantOffset = 392;
     internal const int CapturedInstructionBytes = sizeof(uint) + sizeof(ushort);
-    internal const int NativeCycleRatio = 1, ColdExceptionCycles = 5, NativeExceptionRefund = 4;
+    internal const int ColdExceptionCycles = 5, NativeExceptionRefund = 4;
     internal const uint MainRamBase = 0x0C000000, MainRamWindowEnd = 0x20000000;
     internal const uint FirstRamWindowMask = 0x1FFF0000, PhysicalAddressMask = 0x1FFFFFFF;
     internal const uint RamMirrorBytes = 64 * 1024 * 1024;
@@ -48,7 +48,8 @@ internal static class Sh4CompilationConstants
     internal const int ResumeWordOffset = 416, ResumeWideOffset = 424;
     internal const int ResumeReadWord = (int)Helper.SynchronizeTime + 1;
     internal const int ResumeReadWide = ResumeReadWord + 1, ResumeWrite = ResumeReadWord + 2;
-    internal const int ResumeKinds = ResumeWrite + 1;
+    internal const int ResumeProtectedFloating = ResumeWrite + 1;
+    internal const int ResumeKinds = ResumeProtectedFloating + 1;
     internal const ulong ContinuationCodeSpace = 3;
     internal const ulong RecipeHashBasis = 14695981039346656037UL, RecipeHashPrime = 1099511628211UL;
     internal const float NominalClockMegahertz = 200f;
@@ -64,7 +65,7 @@ internal static class Sh4CompilationConstants
     internal const string ContextCommitError = "SH-4 context reservation was not committed at its requested address.";
     internal const string ContextAlreadyBound = "SH-4 context storage is already bound.";
     internal const string FrontendId = "1d14acc1-d365-4453-8772-ce69863d71e2";
-    internal const ulong FrontendRevision = 9, StateRevision = 3, HelperRevision = 7;
+    internal const ulong FrontendRevision = 19, StateRevision = 3, HelperRevision = 9;
     internal const int HostMxcsrRoundingShift = 13, HostFpcrRoundingShift = 22;
     internal const uint HostRoundingMask = 3, HostRoundTowardZero = 3;
     internal const uint HostMxcsrFlushOutput = 1u << 15;

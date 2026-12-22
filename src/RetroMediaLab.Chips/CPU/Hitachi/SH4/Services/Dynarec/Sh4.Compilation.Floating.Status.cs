@@ -6,32 +6,89 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed partial class Sh4PortableEmitter
 {
-    private Dynarec.Value OrdinaryFloatingOperand(Sh4ShilParameter parameter, bool wide, bool allowZero)
+    private uint _ordinarySingles, _ordinaryDoubles;
+
+    private static uint OrdinaryRegisterBit(Sh4ShilParameter parameter, bool wide)
     {
-        Dynarec.Value bits = FloatingBits(parameter, wide);
-        Dynarec.DataType integer = wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32;
-        Dynarec.Value mask = wide ? Constant(0x7FFFFFFFFFFFFFFFUL) : U(Sh4CompilationConstants.FloatMagnitude);
-        Dynarec.Value exponentMask = wide ? Constant(0x7FF0000000000000UL) : U(Sh4CompilationConstants.FloatInfinity);
-        Dynarec.Value zero = wide ? Constant(0UL) : U(0);
-        Dynarec.Value magnitude = EmitBinary(Dynarec.IrOp.And, bits, mask, integer);
-        Dynarec.Value exponent = EmitBinary(Dynarec.IrOp.And, magnitude, exponentMask, integer);
-        Dynarec.Value nonzeroExponent = Zero(EmitBinary(Dynarec.IrOp.Equal, exponent, zero, Dynarec.DataType.I32));
-        Dynarec.Value finite = Zero(EmitBinary(Dynarec.IrOp.Equal, exponent, exponentMask, Dynarec.DataType.I32));
-        Dynarec.Value ordinary = Binary(Dynarec.IrOp.And, nonzeroExponent, finite);
-        return allowZero ? Or(ordinary, EmitBinary(Dynarec.IrOp.Equal, magnitude, zero, Dynarec.DataType.I32)) : ordinary;
+        if (!parameter.IsRegister) return 0;
+        int offset = checked((int)parameter.GetRegisterOffset());
+        int bytes = wide ? sizeof(ulong) : sizeof(uint);
+        if (offset < Sh4ContextLayout.ExtendedFloatingRegisters ||
+            offset + bytes > Sh4ContextLayout.GeneralRegisters ||
+            (offset & (bytes - 1)) != 0) return 0;
+        return 1u << ((offset - (int)Sh4ContextLayout.ExtendedFloatingRegisters) / bytes);
     }
 
-    private void PublishFloatingStatus(Dynarec.Value status)
+    private void RememberOrdinaryOperand(Sh4ShilParameter parameter, bool wide)
     {
-        Dynarec.Value causes = Or(Binary(Dynarec.IrOp.ShiftRight, And(status, 16), U(4)),
-            Or(Binary(Dynarec.IrOp.ShiftRight, And(status, 8), U(2)),
-                Or(And(status, 4), Or(Binary(Dynarec.IrOp.ShiftLeft, And(status, 2), U(2)),
-                    Binary(Dynarec.IrOp.ShiftLeft, And(status, 1), U(4))))));
+        uint bit = OrdinaryRegisterBit(parameter, wide);
+        if (wide) _ordinaryDoubles |= bit;
+        else _ordinarySingles |= bit;
+    }
+
+    private void ForgetOrdinary(int offset, int bytes)
+    {
+        long end = (long)offset + bytes;
+        int start = (int)Sh4ContextLayout.ExtendedFloatingRegisters;
+        int limit = (int)Sh4ContextLayout.GeneralRegisters;
+        if (end <= start || offset >= limit) return;
+        int first = Math.Max(offset, start) - start;
+        int last = checked((int)Math.Min(end, limit)) - start;
+        int singleFirst = first / sizeof(uint), singleLast = (last + sizeof(uint) - 1) / sizeof(uint);
+        int doubleFirst = first / sizeof(ulong), doubleLast = (last + sizeof(ulong) - 1) / sizeof(ulong);
+        _ordinarySingles &= ~(uint)(((1UL << (singleLast - singleFirst)) - 1) << singleFirst);
+        _ordinaryDoubles &= ~(uint)(((1UL << (doubleLast - doubleFirst)) - 1) << doubleFirst);
+    }
+
+    private void ForgetOrdinary()
+        => _ordinarySingles = _ordinaryDoubles = 0;
+
+    private Dynarec.Value OrdinaryFloatingBits(Dynarec.Value bits, bool wide, bool allowZero)
+    {
+        Dynarec.DataType integer = wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32;
+        Dynarec.Value magnitude = EmitBinary(Dynarec.IrOp.And, bits,
+            wide ? Constant(Sh4CompilationConstants.DoubleMagnitude) : U(Sh4CompilationConstants.FloatMagnitude), integer);
+        ulong minimum = 1UL << (wide ? Sh4CompilationConstants.DoubleFractionBits : Sh4CompilationConstants.FloatFractionBits);
+        ulong infinity = wide ? Sh4CompilationConstants.DoubleInfinity : Sh4CompilationConstants.FloatInfinity;
+        Dynarec.Value lower = wide ? Constant(minimum) : U((uint)minimum);
+        Dynarec.Value length = wide ? Constant(infinity - minimum) : U((uint)(infinity - minimum));
+        Dynarec.Value ordinary = EmitBinary(Dynarec.IrOp.LessUnsigned,
+            EmitBinary(Dynarec.IrOp.Subtract, magnitude, lower, integer), length, Dynarec.DataType.I32);
+        return allowZero ? Or(ordinary, EmitBinary(Dynarec.IrOp.Equal, magnitude,
+            wide ? Constant(0UL) : U(0), Dynarec.DataType.I32)) : ordinary;
+    }
+
+    private Dynarec.Value OrdinaryFloatingOperand(Sh4ShilParameter parameter, bool wide, bool allowZero)
+    {
+        uint bit = OrdinaryRegisterBit(parameter, wide);
+        if (((wide ? _ordinaryDoubles : _ordinarySingles) & bit) != 0)
+        {
+            if (allowZero) return U(1);
+            Dynarec.Value magnitude = EmitBinary(Dynarec.IrOp.And, FloatingBits(parameter, wide),
+                wide ? Constant(Sh4CompilationConstants.DoubleMagnitude) : U(Sh4CompilationConstants.FloatMagnitude),
+                wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32);
+            return EmitBinary(Dynarec.IrOp.LessUnsigned, wide ? Constant(0UL) : U(0),
+                magnitude, Dynarec.DataType.I32);
+        }
+        return OrdinaryFloatingBits(FloatingBits(parameter, wide), wide, allowZero);
+    }
+
+    // Called only for status 0/Inexact; all other causes take the protected path.
+    private void PublishOrdinaryFloatingStatus(Dynarec.Value status)
+    {
+        Dynarec.Value inexact = And(status, (uint)Dynarec.FloatingStatus.Inexact);
         Dynarec.Value previous = ContextWord(Sh4ContextLayout.Fpscr);
         ContextWord(Sh4ContextLayout.Fpscr,
             Or(And(previous, ~(0x3Fu << 12)), Or(
-                Binary(Dynarec.IrOp.ShiftLeft, causes, U(12)),
-                Binary(Dynarec.IrOp.ShiftLeft, causes, U(2)))));
+                Binary(Dynarec.IrOp.ShiftLeft, inexact, U(8)),
+                Binary(Dynarec.IrOp.ShiftRight, inexact, U(2)))));
+    }
+
+    private void RequireOrdinaryFloating(Dynarec.Value ordinary)
+    {
+        _b.Effect(Dynarec.IrOp.Guard, ordinary, Dynarec.Value.None, Dynarec.Value.None,
+            immediate: (ulong)Dynarec.ExitReason.CodeMissing,
+            auxiliary: ResumeExit(Sh4CompilationConstants.ResumeProtectedFloating, Dynarec.Value.None));
     }
 
     private void EmitProtectedFloating(Sh4ShilOpcode op)
@@ -40,7 +97,7 @@ internal sealed partial class Sh4PortableEmitter
         ContextWord(Sh4ContextLayout.Pc, U(unchecked(pc + sizeof(ushort))));
         Dynarec.Value failed = CallValue(Sh4CompilationConstants.Helper.FloatProtected, Dynarec.DataType.I32,
             U(op.GuestOpcode), U(unchecked(pc - (op.DelaySlot ? 1u : 0u))));
-        Guard(NonZero(failed), Destination(ContextWord(Sh4ContextLayout.Pc)), Dynarec.ExitReason.Stop, _instructionCycles);
+        Guard(NonZero(failed), ContextWord(Sh4ContextLayout.Pc), Dynarec.ExitReason.Stop, _instructionCycles);
     }
 
     private Dynarec.Value NativeFloatingOperand(Sh4ShilParameter parameter, bool wide)
@@ -92,26 +149,15 @@ internal sealed partial class Sh4PortableEmitter
         StoreState(scratch, result);
         Dynarec.DataType integer = wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32;
         Dynarec.Value bits = LoadState(scratch, integer);
-        Dynarec.Value mask = wide ? Constant(Sh4CompilationConstants.DoubleMagnitude) : U(Sh4CompilationConstants.FloatMagnitude);
-        Dynarec.Value exponentMask = wide ? Constant(Sh4CompilationConstants.DoubleInfinity) : U(Sh4CompilationConstants.FloatExponent);
-        Dynarec.Value zero = wide ? Constant(0UL) : U(0);
-        Dynarec.Value magnitude = EmitBinary(Dynarec.IrOp.And, bits, mask, integer);
-        Dynarec.Value exponent = EmitBinary(Dynarec.IrOp.And, magnitude, exponentMask, integer);
-        Dynarec.Value ordinary = Or(EmitBinary(Dynarec.IrOp.Equal, magnitude, zero, Dynarec.DataType.I32),
-            Binary(Dynarec.IrOp.And,
-                Zero(EmitBinary(Dynarec.IrOp.Equal, exponent, zero, Dynarec.DataType.I32)),
-                Zero(EmitBinary(Dynarec.IrOp.Equal, exponent, exponentMask, Dynarec.DataType.I32))));
+        Dynarec.Value ordinary = OrdinaryFloatingBits(bits, wide, true);
         Dynarec.Value precision = NonZero(And(status, (uint)Dynarec.FloatingStatus.Inexact));
         Dynarec.Value protectedPath = Or(Zero(ordinary), Or(
             NonZero(And(status, ~(uint)Dynarec.FloatingStatus.Inexact)),
             Binary(Dynarec.IrOp.And, precision, NonZero(And(ContextWord(Sh4ContextLayout.Fpscr), 1u << 7)))));
-        BeginIf(Zero(protectedPath));
-        PublishFloatingStatus(status);
+        RequireOrdinaryFloating(Zero(protectedPath));
+        PublishOrdinaryFloatingStatus(status);
         WriteFloatingBits(op.Destination, bits, wide);
-        EndIf();
-        BeginIf(protectedPath);
-        EmitProtectedFloating(op);
-        EndIf();
+        RememberOrdinaryOperand(op.Destination, wide);
     }
 
     private bool TryEmitTypedFloating(Sh4ShilOpcode op)
@@ -131,24 +177,19 @@ internal sealed partial class Sh4PortableEmitter
                 Binary(Dynarec.IrOp.And,
                     OrdinaryFloatingOperand(op.Source2, false, true),
                     OrdinaryFloatingOperand(op.Source3, false, true)));
-            BeginIf(ordinary);
+            RequireOrdinaryFloating(ordinary);
+            RememberOrdinaryOperand(op.Source1, false);
+            RememberOrdinaryOperand(op.Source2, false);
+            RememberOrdinaryOperand(op.Source3, false);
             EmitNativeFloating(op);
-            EndIf();
-            BeginIf(Zero(ordinary));
-            EmitProtectedFloating(op);
-            EndIf();
             return true;
         }
         if (op.Operation is shop_fipr or shop_ftrv)
         {
             Dynarec.Value ordinary = Zero(And(ContextWord(Sh4ContextLayout.Fpscr),
                 Sh4CompilationConstants.VectorFloatingExceptionEnables));
-            BeginIf(ordinary);
+            RequireOrdinaryFloating(ordinary);
             if (!TryEmitSpecialFloating(op)) throw new InvalidOperationException(Sh4CompilationConstants.StateError);
-            EndIf();
-            BeginIf(Zero(ordinary));
-            EmitProtectedFloating(op);
-            EndIf();
             return true;
         }
         if (op.Operation == shop_fsrra && !op.DoublePrecision)
@@ -157,12 +198,9 @@ internal sealed partial class Sh4PortableEmitter
             Dynarec.Value ordinary = Binary(Dynarec.IrOp.And,
                 OrdinaryFloatingOperand(op.Source1, false, false),
                 Zero(And(bits, Sh4CompilationConstants.FloatSign)));
-            BeginIf(ordinary);
+            RequireOrdinaryFloating(ordinary);
+            RememberOrdinaryOperand(op.Source1, false);
             EmitNativeFloating(op);
-            EndIf();
-            BeginIf(Zero(ordinary));
-            EmitProtectedFloating(op);
-            EndIf();
             return true;
         }
         if (op.Operation is shop_fadd or shop_fsub or shop_fmul or shop_fdiv or shop_fsqrt)
@@ -172,12 +210,10 @@ internal sealed partial class Sh4PortableEmitter
             if (op.Operation != shop_fsqrt)
                 ordinary = Binary(Dynarec.IrOp.And, ordinary,
                     OrdinaryFloatingOperand(op.Source2, wideArithmetic, true));
-            BeginIf(ordinary);
+            RequireOrdinaryFloating(ordinary);
+            RememberOrdinaryOperand(op.Source1, wideArithmetic);
+            if (op.Operation != shop_fsqrt) RememberOrdinaryOperand(op.Source2, wideArithmetic);
             EmitNativeFloating(op);
-            EndIf();
-            BeginIf(Zero(ordinary));
-            EmitProtectedFloating(op);
-            EndIf();
             return true;
         }
         if (op.Operation is not (shop_fseteq or shop_fsetgt))
@@ -190,13 +226,11 @@ internal sealed partial class Sh4PortableEmitter
         Dynarec.Value safe = Binary(Dynarec.IrOp.And,
             OrdinaryFloatingOperand(op.Source1, wide, true),
             OrdinaryFloatingOperand(op.Source2, wide, true));
-        BeginIf(safe);
+        RequireOrdinaryFloating(safe);
+        RememberOrdinaryOperand(op.Source1, wide);
+        RememberOrdinaryOperand(op.Source2, wide);
         if (!TryEmitFloating(op)) throw new InvalidOperationException(Sh4CompilationConstants.StateError);
-        PublishFloatingStatus(U(0));
-        EndIf();
-        BeginIf(Zero(safe));
-        EmitProtectedFloating(op);
-        EndIf();
+        PublishOrdinaryFloatingStatus(U(0));
         return true;
     }
 }

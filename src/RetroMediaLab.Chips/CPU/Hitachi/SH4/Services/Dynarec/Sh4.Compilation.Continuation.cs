@@ -7,14 +7,17 @@ internal sealed partial class Sh4PortableEmitter
     private int _operationIndex = -1;
     private readonly Dictionary<int, int> _memorySuccessExits = [];
 
-    private int ResumeExit(int kind, Dynarec.Value result)
+    private int ResumeExit(int kind, Dynarec.Value result, Dynarec.Value? publishedPc = null)
     {
         if (_operationIndex < 0) return _b.AddExit(_root, [], true);
         uint token = checked((uint)(_operationIndex * Sh4CompilationConstants.ResumeKinds + kind + 1));
-        Dynarec.StateBinding[] saved = result.IsNone ? [] :
-        [new(Field(result.Type == Dynarec.DataType.I64 ? Sh4CompilationConstants.ResumeWideOffset
-            : Sh4CompilationConstants.ResumeWordOffset, result.Type), result)];
-        return _b.AddExit(new(_root.Pc, _key.Mode, _key.Variant, _recipe, token), saved, true);
+        var saved = new List<Dynarec.StateBinding>();
+        if (!result.IsNone)
+            saved.Add(new(Field(result.Type == Dynarec.DataType.I64 ? Sh4CompilationConstants.ResumeWideOffset
+                : Sh4CompilationConstants.ResumeWordOffset, result.Type), result));
+        if (publishedPc is { } pc)
+            saved.Add(new(Field((int)Sh4ContextLayout.Pc, Dynarec.DataType.I32), pc));
+        return _b.AddExit(new(_root.Pc, _key.Mode, _key.Variant, _recipe, token), saved.ToArray(), true);
     }
 
     private Dynarec.IrRegion FinishRegion()
@@ -41,6 +44,11 @@ internal sealed partial class Sh4PortableEmitter
 
     private bool CompleteResumedOperation(Sh4ShilOpcode op, int kind)
     {
+        if (kind == Sh4CompilationConstants.ResumeProtectedFloating)
+        {
+            EmitProtectedFloating(op);
+            return false;
+        }
         if (kind == Sh4CompilationConstants.ResumeWrite) return false;
         if (kind == Sh4CompilationConstants.ResumeReadWord)
         {
@@ -61,7 +69,7 @@ internal sealed partial class Sh4PortableEmitter
             case Sh4CompilationConstants.Helper.FloatCommit64:
             case Sh4CompilationConstants.Helper.Fallback:
                 Guard(NonZero(LoadState(Sh4CompilationConstants.ResumeWordOffset, Dynarec.DataType.I32)),
-                    Destination(ContextWord(Sh4ContextLayout.Pc)), Dynarec.ExitReason.Stop, _instructionCycles);
+                    ContextWord(Sh4ContextLayout.Pc), Dynarec.ExitReason.Stop, _instructionCycles);
                 break;
             case Sh4CompilationConstants.Helper.FloatConvert:
             case Sh4CompilationConstants.Helper.FloatInnerProduct:

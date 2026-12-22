@@ -78,13 +78,9 @@ internal sealed partial class Sh4PortableEmitter
         Dynarec.Value precise = NonZero(lost);
         Dynarec.Value protectedPath = Binary(Dynarec.IrOp.And, precise,
             NonZero(And(ContextWord(Sh4ContextLayout.Fpscr), 1u << 7)));
-        BeginIf(Zero(protectedPath));
+        RequireOrdinaryFloating(Zero(protectedPath));
         PublishNativeFloatingCauses(Choose(precise, U((uint)Sh4FpuCause.Inexact), U(0)));
         WriteFloatingBits(op.Destination, result, false);
-        EndIf();
-        BeginIf(protectedPath);
-        EmitProtectedFloating(op);
-        EndIf();
         return true;
     }
 
@@ -123,12 +119,8 @@ internal sealed partial class Sh4PortableEmitter
         result = Choose(valid, result, Choose(Binary(Dynarec.IrOp.And, Zero(negative), Zero(nan)), U(0x7FFFFFFF), U(0x80000000)));
         Dynarec.Value protectedPath = Binary(Dynarec.IrOp.And, Zero(valid),
             NonZero(And(ContextWord(Sh4ContextLayout.Fpscr), 1u << 11)));
-        BeginIf(Zero(protectedPath));
+        RequireOrdinaryFloating(Zero(protectedPath));
         PublishNativeFloatingCauses(Choose(valid, U(0), U((uint)Sh4FpuCause.Invalid)));
         Write(op.Destination, result);
-        EndIf();
-        BeginIf(protectedPath);
-        EmitProtectedFloating(op);
-        EndIf();
     }
 }

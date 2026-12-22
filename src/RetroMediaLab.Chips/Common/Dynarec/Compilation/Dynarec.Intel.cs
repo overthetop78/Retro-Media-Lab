@@ -44,16 +44,16 @@ internal static partial class Dynarec
             => SseRegister(SsePrefix(type), type == DataType.V128
                 ? IntelEncoding.VectorLoad : IntelEncoding.ScalarLoad, destination, source);
 
-        internal void SseMemory(DataType type, bool load, int vector, int address, int displacement)
+        internal void SseMemory(DataType type, bool load, int vector, int address, int displacement, int index = Limits.NoIndex)
         {
             Register(vector); Register(address);
             Code.Byte(type == DataType.V128 ? IntelEncoding.SseUnalignedPrefix : SsePrefix(type));
-            Prefix(false, vector, address);
+            Prefix(false, vector, address, index: index);
             Code.Byte(IntelEncoding.Escape);
             Code.Byte(type == DataType.V128
                 ? (load ? IntelEncoding.VectorLoad : IntelEncoding.VectorStore)
                 : (load ? IntelEncoding.ScalarLoad : IntelEncoding.ScalarStore));
-            MemoryOperand(vector, address, displacement);
+            MemoryOperand(vector, address, displacement, index);
         }
 
         internal void SseLiteral(DataType type, int vector, int label)
@@ -294,7 +294,7 @@ internal static partial class Dynarec
             => RegisterInstruction(IntelEncoding.Test, right, left, wide);
 
         internal void Load(int destination, int address, int displacement,
-            int bytes, bool signed, bool wide)
+            int bytes, bool signed, bool wide, int index = Limits.NoIndex)
         {
             Register(destination);
             Register(address);
@@ -305,7 +305,7 @@ internal static partial class Dynarec
             // A 32-bit MOV zero-extends its result on x64. REX.W here would
             // incorrectly turn an unsigned dword load into an eight-byte read.
             bool rexWide = wide && (bytes != sizeof(int) || signed);
-            Prefix(rexWide, destination, address);
+            Prefix(rexWide, destination, address, index: index);
             if (extend)
             {
                 Code.Byte(IntelEncoding.Escape);
@@ -318,10 +318,10 @@ internal static partial class Dynarec
                 Code.Byte(bytes == sizeof(int) && signed && wide
                     ? IntelEncoding.SignExtendDword : IntelEncoding.Load);
             }
-            MemoryOperand(destination, address, displacement);
+            MemoryOperand(destination, address, displacement, index);
         }
 
-        internal void Store(int source, int address, int displacement, int bytes)
+        internal void Store(int source, int address, int displacement, int bytes, int index = Limits.NoIndex)
         {
             Register(source);
             Register(address);
@@ -331,9 +331,9 @@ internal static partial class Dynarec
             if (!_x64 && bytes == 1 && source >= IntelEncoding.StackAddress)
                 throw Errors.Create(ErrorCode.Code);
             if (bytes == sizeof(short)) Code.Byte(IntelEncoding.Operand16);
-            Prefix(wide, source, address, bytes == 1 && source >= IntelEncoding.StackAddress);
+            Prefix(wide, source, address, bytes == 1 && source >= IntelEncoding.StackAddress, index);
             Code.Byte(bytes == 1 ? IntelEncoding.StoreByte : IntelEncoding.Store);
-            MemoryOperand(source, address, displacement);
+            MemoryOperand(source, address, displacement, index);
         }
 
         internal void ArithmeticImmediate(IrOp operation, int destination,
@@ -518,24 +518,34 @@ internal static partial class Dynarec
                 (Low(reg) << IntelEncoding.RegFieldShift) | Low(rm)));
         }
 
-        private void MemoryOperand(int reg, int address, int displacement)
+        private void MemoryOperand(int reg, int address, int displacement, int index = Limits.NoIndex)
         {
+            if (index >= 0)
+            {
+                Register(index);
+                if (index == IntelEncoding.StackAddress) throw Errors.Create(ErrorCode.Code);
+            }
             int rm = Low(address);
             byte mode = displacement == 0 && rm != IntelEncoding.FrameAddress
                 ? (byte)0 : displacement >= sbyte.MinValue && displacement <= sbyte.MaxValue
                     ? IntelEncoding.ModDisp8 : IntelEncoding.ModDisp32;
-            Code.Byte((byte)(mode | (Low(reg) << IntelEncoding.RegFieldShift) | rm));
-            if (rm == IntelEncoding.StackAddress) Code.Byte(IntelEncoding.StackIndex);
+            bool indexed = index >= 0 || rm == IntelEncoding.StackAddress;
+            Code.Byte((byte)(mode | (Low(reg) << IntelEncoding.RegFieldShift) |
+                (indexed ? IntelEncoding.StackAddress : rm)));
+            if (indexed)
+                Code.Byte((byte)(((index >= 0 ? Low(index) : IntelEncoding.StackAddress) <<
+                    IntelEncoding.RegFieldShift) | rm));
             if (mode == IntelEncoding.ModDisp8) Code.Byte(unchecked((byte)displacement));
             else if (mode == IntelEncoding.ModDisp32) Code.UInt32(unchecked((uint)displacement));
         }
 
-        private void Prefix(bool wide, int reg, int rm, bool force = false)
+        private void Prefix(bool wide, int reg, int rm, bool force = false, int index = Limits.NoIndex)
         {
             if (!_x64) return;
             byte rex = (byte)(IntelEncoding.Rex |
                 (wide ? IntelEncoding.RexW : 0) |
                 (reg >= IntelEncoding.ExtendedRegister ? IntelEncoding.RexR : 0) |
+                (index >= IntelEncoding.ExtendedRegister ? IntelEncoding.RexX : 0) |
                 (rm >= IntelEncoding.ExtendedRegister ? IntelEncoding.RexB : 0));
             if (force || rex != IntelEncoding.Rex) Code.Byte(rex);
         }

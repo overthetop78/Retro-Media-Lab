@@ -44,7 +44,7 @@ internal sealed partial class Sh4Cycles
 
             _lastUnit = Sh4ExecutionUnit.CO;
         }
-        return cycles * _cpuRatio;
+        return cycles;
     }
 
     private int ReadExternalAccessCycles(uint addr, uint size)

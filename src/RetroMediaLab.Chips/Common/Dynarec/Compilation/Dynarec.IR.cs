@@ -20,6 +20,8 @@ internal static unsafe partial class Dynarec
     // Every cycle in the IR control-flow graph must cross a BudgetGuard.
     // Memory operations use Immediate as the fault-map index and High as
     // the success-map index. The latter can contain the load result.
+    // LoadState.A / StoreState.B may be a byte index into a bounded state span.
+    // Immediate is then the span length; the verifier proves every access in bounds.
     internal readonly record struct IrInstruction(
         IrOp Op, Value Result, Value A, Value B, Value C,
         ulong Immediate = 0, ulong High = 0, int Auxiliary = 0);

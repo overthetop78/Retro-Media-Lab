@@ -59,48 +59,12 @@ internal sealed unsafe partial class AicaSoundGenerator
         internal void SetStartValue(uint value) => StartValue = value;
 
         internal void CalcAlfo(LfoType type)
-        {
-            uint value = 0;
-            switch (type)
-            {
-                case LfoType.Sawtooth:
-                    value = State;
-                    break;
-                case LfoType.Square:
-                    value = (State & 0x80) != 0 ? 255u : 0u;
-                    break;
-                case LfoType.Triangle:
-                    value = (uint)((State & 0x7f) ^ ((State & 0x80) != 0 ? 0x7f : 0));
-                    value <<= 1;
-                    break;
-                case LfoType.Random:
-                    value = (State * RandomFactor + RandomTerm) & 0xff;
-                    break;
-            }
-            Alfo = (byte)(value >> AlfoShift);
-        }
+            => Alfo = (byte)(LfoWaveforms[((int)type << 8) | State] >> AlfoShift);
 
         internal void CalcPlfo(LfoType type)
-        {
-            uint value = 0;
-            switch (type)
-            {
-                case LfoType.Sawtooth:
-                    value = State;
-                    break;
-                case LfoType.Square:
-                    value = (State & 0x80) != 0 ? 0xffu : 0u;
-                    break;
-                case LfoType.Triangle:
-                    value = (uint)((State & 0x7f) ^ ((State & 0x80) != 0 ? 0x7f : 0));
-                    value <<= 1;
-                    break;
-                case LfoType.Random:
-                    value = (State * RandomFactor + RandomTerm) & 0xff;
-                    break;
-            }
-            PlfoStep.Full = (uint)PlfoScales[(int)PlfoScale, (byte)value];
-        }
+            => PlfoStep.Full = (uint)PlfoScales[(int)PlfoScale,
+                LfoWaveforms[((int)type << 8) | State]];
+
     }
 }
 

@@ -42,7 +42,7 @@ internal sealed partial class Sh4PortableEmitter
         }
         BeginIf(changed);
         Call(Sh4CompilationConstants.Helper.InvalidateCode);
-        Guard(U(1), Destination(U(unchecked((uint)_key.Pc))), Dynarec.ExitReason.Invalidated, 0);
+        Guard(U(1), U(unchecked((uint)_key.Pc)), Dynarec.ExitReason.Invalidated, 0);
         EndIf();
     }
 }
