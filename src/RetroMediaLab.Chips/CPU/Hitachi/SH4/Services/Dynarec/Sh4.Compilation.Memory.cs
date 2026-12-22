@@ -29,7 +29,8 @@ internal sealed partial class Sh4PortableEmitter
             4 => Sh4CompilationConstants.Helper.Write32,
             _ => Sh4CompilationConstants.Helper.Write64
         };
-        Dynarec.MemoryAccess access = new(Sh4CompilationConstants.VirtualSpace, bytes, 1, false,
+        Dynarec.MemoryAccess access = new(op.Operation == shop_readm
+            ? Sh4CompilationConstants.RamReadSpace : Sh4CompilationConstants.VirtualSpace, bytes, 1, false,
             op.Operation == shop_readm && bytes < sizeof(uint), (int)read, (int)write);
         if (op.Operation == shop_readm)
         {
@@ -50,7 +51,22 @@ internal sealed partial class Sh4PortableEmitter
                 value = EmitBinary(Dynarec.IrOp.Or, Extend(value, false),
                     EmitBinary(Dynarec.IrOp.ShiftLeft, Extend(Read(op.Source2, lane: 1), false),
                         U(Sh4CompilationConstants.RegisterBits), Dynarec.DataType.I64), Dynarec.DataType.I64);
-            WriteNativeMemory(wideAddress, value, access);
+            if (bytes >= sizeof(uint) && (_key.Mode & Sh4CompilationConstants.MmuMode) == 0)
+            {
+                Dynarec.Value queue = Binary(Dynarec.IrOp.Equal,
+                    Binary(Dynarec.IrOp.ShiftRight, address, U(Sh4CompilationConstants.StoreQueueRegionShift)),
+                    U(Sh4CompilationConstants.StoreQueueRegion));
+                BeginIf(queue);
+                Dynarec.Value queueAddress = Or(And(address, Sh4CompilationConstants.StoreQueueOffsetMask),
+                    U(Sh4CompilationConstants.StoreQueueBase));
+                WriteNativeMemory(Extend(queueAddress, false), value,
+                    access with { Space = Sh4CompilationConstants.StoreQueueSpace });
+                EndIf();
+                BeginIf(Zero(queue));
+                WriteNativeMemory(wideAddress, value, access);
+                EndIf();
+            }
+            else WriteNativeMemory(wideAddress, value, access);
         }
         return true;
     }

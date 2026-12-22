@@ -43,19 +43,19 @@ internal sealed partial class Sh4PortableEmitter
         if (_hasCheckpoint && pc == _checkpointPc && cycles == _chargedCycles) return;
         Charge(cycles);
         _chargedCycles = cycles;
-        int exit = Destination(U(checked((uint)pc)));
         if (_controlCheckRequired)
         {
-            Dynarec.Value sameMode = EmitBinary(Dynarec.IrOp.Equal,
-                LoadState(Sh4CompilationConstants.KeyModeOffset, Dynarec.DataType.I64), Constant(_key.Mode), Dynarec.DataType.I32);
-            Dynarec.Value sameVariant = EmitBinary(Dynarec.IrOp.Equal,
-                LoadState(Sh4CompilationConstants.KeyVariantOffset, Dynarec.DataType.I64), Constant(_key.Variant), Dynarec.DataType.I32);
-            Guard(Zero(Binary(Dynarec.IrOp.And, sameMode, sameVariant)), exit, Dynarec.ExitReason.Stop, cycles);
-            _controlCheckRequired = false;
+            int exit = Destination(U(checked((uint)pc)));
+            if (_controlCheckRequired)
+            {
+                Dynarec.Value sameMode = EmitBinary(Dynarec.IrOp.Equal,
+                    LoadState(Sh4CompilationConstants.KeyModeOffset, Dynarec.DataType.I64), Constant(_key.Mode), Dynarec.DataType.I32);
+                Dynarec.Value sameVariant = EmitBinary(Dynarec.IrOp.Equal,
+                    LoadState(Sh4CompilationConstants.KeyVariantOffset, Dynarec.DataType.I64), Constant(_key.Variant), Dynarec.DataType.I32);
+                Guard(Zero(Binary(Dynarec.IrOp.And, sameMode, sameVariant)), exit, Dynarec.ExitReason.Stop, cycles);
+                _controlCheckRequired = false;
+            }
         }
-        _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None,
-            Dynarec.Value.None, Dynarec.Value.None,
-            immediate: checked(_block.GuestCycles - cycles), auxiliary: exit);
         _hasCheckpoint = true;
         _checkpointPc = pc;
     }
@@ -77,11 +77,12 @@ internal sealed partial class Sh4PortableEmitter
             Sh4CompilationConstants.Helper.Prefetch or Sh4CompilationConstants.Helper.Illegal or
             Sh4CompilationConstants.Helper.RaiseException or Sh4CompilationConstants.Helper.Fallback or
             Sh4CompilationConstants.Helper.FloatProtected or Sh4CompilationConstants.Helper.UpdateInterrupts or
+            Sh4CompilationConstants.Helper.SynchronizeTime or
             Sh4CompilationConstants.Helper.FloatCommit32 or Sh4CompilationConstants.Helper.FloatCommit64)
             _controlCheckRequired = true;
         int before = _b.AddExit(_key, [], false);
         Dynarec.Value result = _b.Call((int)helper, arguments, type, before, out int site);
-        int after = helper == Sh4CompilationConstants.Helper.UpdateInterrupts
+        int after = helper is Sh4CompilationConstants.Helper.UpdateInterrupts or Sh4CompilationConstants.Helper.SynchronizeTime
             ? _b.AddExit(new Dynarec.TranslationLocation(_root.Pc, _key.Mode, _key.Variant, 0), [], true,
                 [new(Dynarec.LocationField.Pc, result)])
             : ResumeExit((int)helper, result);
@@ -109,6 +110,10 @@ internal sealed partial class Sh4PortableEmitter
             immediate: (ulong)before, high: (ulong)after, auxiliary: _b.AddMemoryAccess(access));
     }
     private static readonly Dynarec.StateField[] Fields = CreateFields();
+
+    internal static Dynarec.FieldSet HelperWrittenFields()
+        => new(false, Fields.Where(field => field.Offset != Sh4CompilationConstants.ResumeWordOffset &&
+            field.Offset != Sh4CompilationConstants.ResumeWideOffset).Select(field => field.Id).ToArray());
     private static Dynarec.StateField[] CreateFields()
     {
         var fields = new List<Dynarec.StateField>();
@@ -120,6 +125,9 @@ internal sealed partial class Sh4PortableEmitter
             fields.Add(new(fields.Count, offset, wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32));
             if (wide) offset += sizeof(uint);
         }
+        for (int offset = (int)Sh4ContextLayout.ExtendedFloatingRegisters;
+             offset < (int)Sh4ContextLayout.GeneralRegisters; offset += sizeof(float))
+            fields.Add(new(fields.Count, offset, Dynarec.DataType.F32));
         fields.Add(new(fields.Count, Sh4CompilationConstants.ResumeWordOffset, Dynarec.DataType.F32));
         fields.Add(new(fields.Count, Sh4CompilationConstants.ResumeWideOffset, Dynarec.DataType.F64));
         return fields.ToArray();

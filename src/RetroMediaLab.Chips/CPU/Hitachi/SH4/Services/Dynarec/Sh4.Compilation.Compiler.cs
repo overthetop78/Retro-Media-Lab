@@ -39,8 +39,9 @@ internal sealed partial class Sh4PortableEmitter
                 ? completed.GuestOffset - sizeof(ushort) : completed.GuestOffset);
             _chargedCycles = checkpointCycles;
             _b.AddDependency(new(Sh4CompilationConstants.ContinuationCodeSpace, _recipe, 1, _recipe));
-            _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None,
-                immediate: checked(_block.GuestCycles - _chargedCycles), auxiliary: _b.AddExit(_key, [], true));
+            _hasCheckpoint = true;
+            _checkpointPc = unchecked(_block.VirtualAddress + (uint)(completed.DelaySlot
+                ? completed.GuestOffset - sizeof(ushort) : completed.GuestOffset));
             if (CompleteResumedOperation(completed, kind)) return FinishRegion();
             firstOperation = index + 1;
         }
@@ -49,7 +50,7 @@ internal sealed partial class Sh4PortableEmitter
             foreach (var dependency in dependencies) _b.AddDependency(dependency);
             Checkpoint(_key.Pc, 0);
             StoreState(Sh4CompilationConstants.InstructionPointOffset, Constant(_key.Pc));
-            if (!rawCode.IsEmpty) CheckCapturedCode(codeAddress, rawCode);
+            if (!_block.ReadOnly && !rawCode.IsEmpty) CheckCapturedCode(codeAddress, rawCode);
             ContextWord(Sh4ContextLayout.CycleCounter,
                 Sub(ContextWord(Sh4ContextLayout.CycleCounter), U(_block.GuestCycles)));
             StoreState(Sh4CompilationConstants.PrepaidCyclesOffset, U(_block.GuestCycles));
@@ -61,14 +62,6 @@ internal sealed partial class Sh4PortableEmitter
             uint pc = unchecked(_block.VirtualAddress + (uint)op.GuestOffset);
             if (previousOffset != op.GuestOffset)
             {
-                if (resumed && !op.DelaySlot)
-                {
-                    uint resumeCyclesBefore = InstructionCyclesBefore(op.GuestOffset);
-                    StoreState(Sh4CompilationConstants.PrepaidCyclesOffset, U(_block.GuestCycles - resumeCyclesBefore));
-                    Charge(resumeCyclesBefore);
-                    _b.Exit(Dynarec.ExitReason.Stop, Destination(U(pc)));
-                    return FinishRegion();
-                }
                 if (op.DelaySlot && previousOffset != op.GuestOffset - sizeof(ushort))
                 {
                     int branchOffset = op.GuestOffset - sizeof(ushort);
@@ -107,12 +100,7 @@ internal sealed partial class Sh4PortableEmitter
         StoreState(Sh4CompilationConstants.PrepaidCyclesOffset, U(0));
         Charge(_block.GuestCycles);
         _chargedCycles = _block.GuestCycles;
-        int next = FinishGuestBlock();
-        Dynarec.Value mmu = EmitBinary(Dynarec.IrOp.And,
-            LoadState(Sh4CompilationConstants.KeyModeOffset, Dynarec.DataType.I64), Constant(Sh4CompilationConstants.MmuMode), Dynarec.DataType.I64);
-        Dynarec.Value translated = EmitBinary(Dynarec.IrOp.LessUnsigned, Constant(0UL), mmu, Dynarec.DataType.I32);
-        Guard(translated, next, Dynarec.ExitReason.Stop, _block.GuestCycles);
-        _b.Exit(Dynarec.ExitReason.None, next);
+        FinishGuestBlock();
         return FinishRegion();
     }
 }

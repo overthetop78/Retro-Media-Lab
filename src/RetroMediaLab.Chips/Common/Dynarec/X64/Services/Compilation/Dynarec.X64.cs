@@ -184,6 +184,12 @@ internal static partial class Dynarec
         internal bool TryEmit(IrInstruction instruction)
         {
             Value result = instruction.Result;
+            if (instruction.Op == IrOp.ClearFloatingStatus)
+            {
+                if (!_layout.GuestFloatingEnvironment) throw Errors.Create(ErrorCode.Layout);
+                _assembler.ClearFloatingStatus(_layout.Context);
+                return true;
+            }
             if (instruction.Op == IrOp.Constant) return true;
             if (instruction.Op == IrOp.StoreState)
             {
@@ -197,6 +203,11 @@ internal static partial class Dynarec
             int target = Target(result);
             switch (instruction.Op)
             {
+                case IrOp.ReadFloatingStatus:
+                    if (!_layout.GuestFloatingEnvironment) throw Errors.Create(ErrorCode.Layout);
+                    _assembler.ReadFloatingStatus(_layout.Context, IntelRegisters.Accumulator);
+                    WriteInteger(result, IntelRegisters.Accumulator, false);
+                    return true;
                 case IrOp.LoadState:
                     StateField field = _region.Fields[instruction.Auxiliary];
                     _assembler.Load(target, _layout.State, field.Offset,
@@ -421,14 +432,16 @@ internal static partial class Dynarec
                     int cycles = (int)instruction.Immediate;
                     if (cycles != 0)
                     {
-                        _assembler.ArithmeticImmediate(IrOp.Subtract, _layout.Budget, cycles, true);
+                        if (_layout.TimingModel == ExecutionTimingModel.RuntimeBudget)
+                            _assembler.ArithmeticImmediate(IrOp.Subtract, _layout.Budget, cycles, true);
                         _assembler.ArithmeticImmediate(IrOp.Add, _layout.Executed, cycles, true);
                     }
                 }
                 else
                 {
                     _assembler.MoveImmediate(IntelRegisters.Accumulator, instruction.Immediate, true);
-                    _assembler.Arithmetic(IrOp.Subtract, _layout.Budget, IntelRegisters.Accumulator, true);
+                    if (_layout.TimingModel == ExecutionTimingModel.RuntimeBudget)
+                        _assembler.Arithmetic(IrOp.Subtract, _layout.Budget, IntelRegisters.Accumulator, true);
                     _assembler.Arithmetic(IrOp.Add, _layout.Executed, IntelRegisters.Accumulator, true);
                 }
                 return true;
@@ -457,6 +470,15 @@ internal static partial class Dynarec
                     _assembler.Jump(_blocks[end.NotTaken]);
                     break;
                 case TerminalKind.Exit:
+                    if (end.Reason == ExitReason.None &&
+                        _layout.TimingModel == ExecutionTimingModel.GuestCounter)
+                    {
+                        _assembler.Load(IntelRegisters.Accumulator, _layout.Context,
+                            ContextOffsets.Pending, sizeof(uint), false, false);
+                        _assembler.Test(IntelRegisters.Accumulator, IntelRegisters.Accumulator, false);
+                        _assembler.JumpCondition(IntelEncoding.NotEqualCondition,
+                            ExitLabel(ExitReason.Pending, end.ExitMap));
+                    }
                     EmitExit(end.Reason, end.ExitMap);
                     break;
                 default:
@@ -1347,7 +1369,7 @@ internal static partial class Dynarec
             throw Errors.Create(ErrorCode.Layout);
         IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
         services.Verify(region, layout.Abi);
-        var budget = new RegionBudgetPlan(region);
+        var budget = new RegionBudgetPlan(region, layout.TimingModel);
         var allocation = new RegisterAllocation(region, flow,
             AbiRegisters.X64Values, AbiRegisters.X64Vectors,
             layout.ReservedGeneral, layout.ReservedVector);

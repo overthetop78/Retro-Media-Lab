@@ -11,7 +11,8 @@ internal static partial class Dynarec
         private readonly ulong[] _credits;
         internal ulong At(int block, int instruction) => _credits[checked(_offsets[block] + instruction)];
 
-        internal RegionBudgetPlan(IrRegion region)
+        internal RegionBudgetPlan(IrRegion region,
+            ExecutionTimingModel timingModel = ExecutionTimingModel.RuntimeBudget)
         {
             _offsets = new int[region.Blocks.Length];
             int count = 0;
@@ -42,8 +43,10 @@ internal static partial class Dynarec
                         _credits[node + 1] = instruction.Immediate;
                     }
                 }
-            _credits[_offsets[region.Entry]] = 0;
-            foreach (RegionEntry entry in region.Entries) _credits[_offsets[entry.Block]] = 0;
+            ulong entryCredit = timingModel == ExecutionTimingModel.GuestCounter
+                ? (ulong)long.MaxValue : 0;
+            _credits[_offsets[region.Entry]] = entryCredit;
+            foreach (RegionEntry entry in region.Entries) _credits[_offsets[entry.Block]] = entryCredit;
             for (int b = 0; b < region.Blocks.Length; b++)
             {
                 IrBlock block = region.Blocks[b];

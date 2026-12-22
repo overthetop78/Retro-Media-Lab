@@ -15,6 +15,9 @@ internal sealed unsafe partial class Sh4PortableFrontend
         internal bool Writable = writable;
         internal bool Installed;
     }
+    private readonly Dictionary<uint, NativeMemoryView> _ramReadViews = [];
+    private int RamReadPageShift => Math.Min(Sh4CompilationConstants.DirectReadRegionShift,
+        System.Numerics.BitOperations.Log2(_driver.AddressSpace.RamSize));
     private readonly Dictionary<uint, RamPage> _ramPages = [];
     private readonly Dictionary<uint, HashSet<uint>> _ramAliases = [];
     private readonly HashSet<uint> _pendingRamPages = [];
@@ -49,6 +52,23 @@ internal sealed unsafe partial class Sh4PortableFrontend
         uint pageBytes = 1u << Sh4CompilationConstants.DependencyPageShift;
         foreach (uint guest in _pendingRamPages)
         {
+            uint readBytes = 1u << RamReadPageShift;
+            uint readGuest = guest & ~(readBytes - 1);
+            if (!_ramReadViews.ContainsKey(readGuest) &&
+                _driver.AddressSpace.TryGetDirectCodeView(readGuest, readBytes, out nint readHost))
+            {
+                var view = new NativeMemoryView(readHost, checked((int)readBytes));
+                try
+                {
+                    memory.MapRom(Sh4CompilationConstants.RamReadSpace, readGuest, view.Memory);
+                    _ramReadViews.Add(readGuest, view);
+                }
+                catch
+                {
+                    ((IDisposable)view).Dispose();
+                    throw;
+                }
+            }
             if (!_driver.AddressSpace.TryGetDirectCodeView(guest, pageBytes, out nint host)) continue;
             uint physical = _driver.CanonicalCodeAddress(guest);
             bool writable = !_driver.BlockManager.IsRamPageLocked(physical);
@@ -112,6 +132,17 @@ internal sealed unsafe partial class Sh4PortableFrontend
     internal void ReleaseRamViews(bool unmap)
     {
         ExceptionDispatchInfo? failure = null;
+        foreach (KeyValuePair<uint, NativeMemoryView> pair in _ramReadViews)
+        {
+            try
+            {
+                if (unmap && _memory is { } memory)
+                    memory.Unmap(Sh4CompilationConstants.RamReadSpace, pair.Key);
+                ((IDisposable)pair.Value).Dispose();
+                _ramReadViews.Remove(pair.Key);
+            }
+            catch (Exception exception) { failure ??= ExceptionDispatchInfo.Capture(exception); }
+        }
         foreach (KeyValuePair<uint, RamPage> pair in _ramPages)
         {
             try

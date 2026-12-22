@@ -9,15 +9,18 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
         new Guid(Sh4CompilationConstants.FrontendId), Sh4CompilationConstants.FrontendRevision,
         Sh4CompilationConstants.StateRevision, Sh4CompilationConstants.HelperRevision);
     private readonly Sh4RecompilerDriver _driver;
+    private NativeMemoryView? _fscaView;
     private readonly Sh4Context _context;
     private readonly int _ownerThread = Environment.CurrentManagedThreadId;
     private BorrowedState? _state;
     private ServiceOwner? _serviceOwner;
     private Dynarec.ExecutionStorage? _execution;
+    private NativeMemoryView? _storeQueueView;
     private Dynarec.ServiceSet? _services;
     private Dynarec.NativeRuntime? _runtime;
     private readonly Dictionary<Dynarec.TranslationLocation, Dynarec.CodeDependency[]> _compiled = [];
     private readonly Queue<Dynarec.TranslationLocation> _compileOrder = [];
+    private int _capturesSinceMetadataSweep;
     private bool _running;
     private bool _disposed;
 
@@ -33,9 +36,22 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
             AttachMemory(new(_execution,
             [
                 new(Sh4CompilationConstants.VirtualSpace, 32, Sh4CompilationConstants.DependencyPageShift),
+                new(Sh4CompilationConstants.RamReadSpace, 32, RamReadPageShift),
+                new(Sh4CompilationConstants.StoreQueueSpace, 32, Sh4CompilationConstants.StoreQueuePageShift),
                 new(Sh4CompilationConstants.CodeSpace, 32, Sh4CompilationConstants.DependencyPageShift),
-                new(Sh4CompilationConstants.ContinuationCodeSpace, 64, Sh4CompilationConstants.DependencyPageShift)
+                new(Sh4CompilationConstants.ContinuationCodeSpace, 64, Sh4CompilationConstants.DependencyPageShift),
+                new(Sh4CompilationConstants.FscaSpace,
+                    Sh4CompilationConstants.FscaAddressBits,
+                    Sh4CompilationConstants.FscaAddressBits)
             ]));
+            _storeQueueView = new((nint)(_context.NativeAddress + Sh4ContextLayout.StoreQueueBuffer),
+                Sh4ContextLayout.StoreQueueSize * 2);
+            _memory!.MapRam(Sh4CompilationConstants.StoreQueueSpace,
+                Sh4CompilationConstants.StoreQueueBase, _storeQueueView.Memory);
+            _fscaView = new NativeMemoryView(
+                (nint)Sh4FscaTable.NativeAddress,
+                Sh4CompilationConstants.FscaTableBytes);
+            _memory!.MapRom(Sh4CompilationConstants.FscaSpace, 0, _fscaView.Memory);
             _services = CreateServices();
             _runtime = new(_execution, _memory!, _services, this, Dynarec.CreateBackend(),
                 new(32, 1), Sh4CompilationConstants.ArenaBytes, true, true);
@@ -44,6 +60,7 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
         catch { Dispose(); throw; }
     }
 
+    public Dynarec.ExecutionTimingModel TimingModel => Dynarec.ExecutionTimingModel.GuestCounter;
     public Dynarec.TranslationIdentity Identity => FrontendIdentity;
     public int StateBytes => checked((int)Sh4ContextLayout.Size);
 
@@ -57,7 +74,8 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
     public Dynarec.IrRegion Translate(Dynarec.TranslationLocation location, Dynarec.GuestMemory memory)
     {
         EnsureOwner();
-        if (!ReferenceEquals(memory, _memory) || location != GetKey())
+        if (!ReferenceEquals(memory, _memory) ||
+            location != (location.Continuation == 0 ? GetInstructionKey() : GetKey()))
             throw new InvalidOperationException(Sh4CompilationConstants.StateError);
         Dynarec.IrRegion? region = location.Continuation != 0
             ? TranslateContinuation(location) : _driver.CapturePortableIR(location);
@@ -87,22 +105,26 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
 
     private void Remember(Dynarec.TranslationLocation location, ReadOnlySpan<Dynarec.CodeDependency> dependencies)
     {
-        if (_compiled.ContainsKey(location))
-        {
-            _compiled[location] = dependencies.ToArray();
+        if (!_compiled.ContainsKey(location))
+            _compileOrder.Enqueue(location);
+        _compiled[location] = dependencies.ToArray();
+        if (++_capturesSinceMetadataSweep < Sh4CompilationConstants.MetadataSweepInterval)
             return;
-        }
-        while (_compiled.Count >= Sh4CompilationConstants.MaximumBindings)
+
+        _capturesSinceMetadataSweep = 0;
+        int remaining = _compileOrder.Count;
+        while (remaining-- > 0)
         {
-            if (!_compileOrder.TryDequeue(out var oldest))
-                throw new InvalidOperationException(Sh4CompilationConstants.StateError);
-            if (!_compiled.Remove(oldest, out var previous)) continue;
+            var previous = _compileOrder.Dequeue();
+            if (!_compiled.ContainsKey(previous)) continue;
+            if (previous == location || _runtime!.HasEntry(previous))
+            {
+                _compileOrder.Enqueue(previous);
+                continue;
+            }
+            _compiled.Remove(previous);
             _resumeSourcesDirty = true;
-            foreach (var dependency in previous)
-                _runtime!.Invalidate(dependency.Space, dependency.Address, dependency.Length);
         }
-        _compiled.Add(location, dependencies.ToArray());
-        _compileOrder.Enqueue(location);
     }
 
     internal void RunSlice()
@@ -115,13 +137,11 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
         _running = true;
         try
         {
-            uint budget = (uint)_context.CycleCounter;
-            ulong remaining = budget;
             Dynarec.NativeExecutionResult result;
             do
             {
                 result = _runtime!.Run(_state!, StateBytes, _serviceOwner,
-                    GetKey(), remaining, remaining, GetFloatingEnvironment());
+                    GetKey(), GetFloatingEnvironment());
                 _floatingEnvironment = result.Floating;
                 var failure = _serviceException;
                 _serviceException = null;
@@ -131,17 +151,10 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
                     failure.Throw();
                 }
                 CommitKey(result.Location);
-                remaining = result.Remaining;
-                if (_continuationKey is not null && remaining == 0)
-                    throw new InvalidOperationException(Sh4CompilationConstants.StateError);
             } while (_continuationKey is not null);
             ReleaseRetiredResumeSources();
 
-            // A whole block must fit its reservation. Complete the remaining slice
-            // with the existing cold instruction path when the next block cannot fit.
-            if (_context.CpuRunning &&
-                (result.Reason == Dynarec.ExitReason.Unsupported ||
-                 result.Reason == Dynarec.ExitReason.Budget && _context.CycleCounter > 0))
+            if (_context.CpuRunning && result.Reason == Dynarec.ExitReason.Unsupported)
             {
                 _driver.ExecutePortableColdStep();
                 RefreshControlKey();
@@ -166,6 +179,7 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
         if (_continuationKey is null) _resumeSources.Clear();
         _resumeSourcesDirty = true;
         _compileOrder.Clear();
+        _capturesSinceMetadataSweep = 0;
         ReleaseRamViews(unmap: true);
         ReleaseCodePages(unmap: true);
     }
@@ -193,6 +207,9 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
                 catch (Exception error) { Record(error); }
                 finally
                 {
+                    Release(_fscaView);
+                    _fscaView = null;
+                    Release(_storeQueueView); _storeQueueView = null;
                     Release(_serviceOwner); _serviceOwner = null;
                     Release(_state); _state = null;
                     _compiled.Clear(); _compileOrder.Clear(); _codeGenerations.Clear();

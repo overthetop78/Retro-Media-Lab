@@ -308,6 +308,13 @@ internal static partial class Dynarec
                         case IrOp.VectorXor:
                             Require(Binary(r, a, b, c) && r.Type == DataType.V128);
                             break;
+                        case IrOp.ReadFloatingStatus:
+                            Require(!r.IsNone && r.Type == DataType.I32 &&
+                                a.IsNone && b.IsNone && c.IsNone);
+                            break;
+                        case IrOp.ClearFloatingStatus:
+                            Require(r.IsNone && a.IsNone && b.IsNone && c.IsNone);
+                            break;
                         case IrOp.Service:
                             Require(a.IsNone && b.IsNone && c.IsNone);
                             Require((uint)instruction.Auxiliary < (uint)region.Calls.Length);

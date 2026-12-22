@@ -352,6 +352,30 @@ internal static partial class Dynarec
                 ? (write ? ArmEncoding.WriteFpsr : ArmEncoding.ReadFpsr)
                 : (write ? ArmEncoding.WriteFpcr : ArmEncoding.ReadFpcr)) | Register(register));
 
+        internal void ReadFloatingStatus(int context, int destination)
+        {
+            FloatingControl(false, true, ArmEncoding.Scratch);
+            Store(ArmEncoding.Scratch, context, ContextOffsets.GuestFpsr, sizeof(ulong));
+            Move(ArmEncoding.SecondScratch, ArmEncoding.Scratch, false);
+            MoveImmediate(ArmEncoding.ThirdScratch, FloatingEncoding.ArmPrimaryStatusMask, false);
+            Arithmetic(IrOp.And, ArmEncoding.Scratch, ArmEncoding.Scratch, ArmEncoding.ThirdScratch, false);
+            MoveImmediate(ArmEncoding.ThirdScratch, FloatingEncoding.ArmInputDenormal, false);
+            Arithmetic(IrOp.And, ArmEncoding.SecondScratch, ArmEncoding.SecondScratch, ArmEncoding.ThirdScratch, false);
+            ShiftImmediate(IrOp.ShiftRight, ArmEncoding.SecondScratch, ArmEncoding.SecondScratch, FloatingEncoding.ArmDenormalStatusShift, false);
+            Arithmetic(IrOp.Or, ArmEncoding.Scratch, ArmEncoding.Scratch, ArmEncoding.SecondScratch, false);
+            if (destination != ArmEncoding.Scratch)
+                Move(destination, ArmEncoding.Scratch, false);
+        }
+
+        internal void ClearFloatingStatus(int context)
+        {
+            FloatingControl(false, true, ArmEncoding.Scratch);
+            MoveImmediate(ArmEncoding.SecondScratch, ~FloatingEncoding.ArmStatusMask, false);
+            Arithmetic(IrOp.And, ArmEncoding.Scratch, ArmEncoding.Scratch, ArmEncoding.SecondScratch, false);
+            Store(ArmEncoding.Scratch, context, ContextOffsets.GuestFpsr, sizeof(ulong));
+            FloatingControl(true, true, ArmEncoding.Scratch);
+        }
+
         private void Pair(uint opcode, int first, int second, int address, int offset)
         {
             int scaled = offset / ArmEncoding.PairScale;
@@ -574,6 +598,12 @@ internal static partial class Dynarec
 
         internal bool TryEmit(IrInstruction instruction)
         {
+            if (instruction.Op == IrOp.ClearFloatingStatus)
+            {
+                if (!_layout.GuestFloatingEnvironment) throw Errors.Create(ErrorCode.Layout);
+                _assembler.ClearFloatingStatus(_layout.Context);
+                return true;
+            }
             if (instruction.Op == IrOp.Constant) return true;
             if (instruction.Op == IrOp.StoreState)
             {
@@ -587,6 +617,13 @@ internal static partial class Dynarec
             Value result = instruction.Result;
             ValueLocation destination = _allocation[result];
             int target = destination.IsSpilled ? ArmEncoding.Scratch : destination.Register;
+            if (instruction.Op == IrOp.ReadFloatingStatus)
+            {
+                if (!_layout.GuestFloatingEnvironment) throw Errors.Create(ErrorCode.Layout);
+                _assembler.ReadFloatingStatus(_layout.Context, ArmEncoding.Scratch);
+                WriteInteger(result, ArmEncoding.Scratch);
+                return true;
+            }
             if (instruction.Op == IrOp.LoadState)
             {
                 StateField field = _region.Fields[instruction.Auxiliary];
@@ -755,8 +792,9 @@ internal static partial class Dynarec
                 if (instruction.Immediate != 0)
                 {
                     _assembler.MoveImmediate(ArmEncoding.Scratch, instruction.Immediate, true);
-                    _assembler.Arithmetic(IrOp.Subtract, _layout.Budget,
-                        _layout.Budget, ArmEncoding.Scratch, true);
+                    if (_layout.TimingModel == ExecutionTimingModel.RuntimeBudget)
+                        _assembler.Arithmetic(IrOp.Subtract, _layout.Budget,
+                            _layout.Budget, ArmEncoding.Scratch, true);
                     _assembler.Arithmetic(IrOp.Add, _layout.Executed,
                         _layout.Executed, ArmEncoding.Scratch, true);
                 }
@@ -783,6 +821,9 @@ internal static partial class Dynarec
                     _phiEdge(block.Id, end.NotTaken); _assembler.Jump(_blocks[end.NotTaken]);
                     break;
                 case TerminalKind.Exit:
+                    if (end.Reason == ExitReason.None &&
+                        _layout.TimingModel == ExecutionTimingModel.GuestCounter)
+                        CheckPending(end.ExitMap);
                     EmitExit(end.Reason, end.ExitMap);
                     break;
                 default: throw Errors.Create(ErrorCode.Graph);
@@ -1580,7 +1621,7 @@ internal static partial class Dynarec
             throw Errors.Create(ErrorCode.Layout);
         IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
         services.Verify(region, layout.Abi);
-        var budget = new RegionBudgetPlan(region);
+        var budget = new RegionBudgetPlan(region, layout.TimingModel);
         var allocation = new RegisterAllocation(region, flow,
             AbiRegisters.Arm64Values, AbiRegisters.Arm64Vectors,
             layout.ReservedGeneral, layout.ReservedVector);

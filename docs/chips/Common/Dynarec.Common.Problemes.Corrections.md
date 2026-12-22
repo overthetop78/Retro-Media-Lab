@@ -5321,3 +5321,2427 @@ BBC : thread 4, arène 33554432 octets, 1246 trames terminées, activité native
 SMS : thread 5, arène 16777216 octets, 1270 trames terminées, activité native 21765804
 
 Résultats autonomes avant/après : artifacts/Tests_Machines/Concurrent/Results/Concurrent.Debug.Dynarec.Before.json et Concurrent.Debug.Dynarec.After.json. Builds Chips et banc commun sans erreur ni avertissement. Cette validation porte sur le conflit 16/32 Mio ; elle ne valide pas encore l’isolation de toutes les autres machines.
+
+### Pourquoi ForwardLocals répète-t-il les mêmes comparaisons de champs ?
+
+Relevé EventPipe de 15 s, Debug dynarec Dreamcast, thread d’émulation : installation 88,99 % inclusifs ; ForwardLocals 58,24 % inclusifs. Ce sont des temps échantillonnés de pile, non des comptes exacts d’appels. Observe et Invalidate parcourent tous les champs à chaque champ lu/écrit ; les effets explicites des services relancent ce parcours pour chaque champ déclaré. Les intersections de champs sont immuables pendant la passe. Elles sont désormais mémorisées à leur première utilisation pour la région, puis réutilisées. Les alias I32/F32/I64/F64 qui se chevauchent restent invalidés exactement comme avant. Aucun choix de puce ou de machine n’est ajouté à Common.
+
+### Mémoriser les intersections de champs pendant ForwardLocals
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`
+
+Code remplacé :
+~~~csharp
+            var rewritten = new IrInstruction[source.Blocks.Length][];
+~~~
+
+Nouveau code :
+~~~csharp
+            var fieldOverlaps = new int[source.Fields.Length][];
+            var rewritten = new IrInstruction[source.Blocks.Length][];
+~~~
+
+### Réutiliser les intersections pour Observe
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`
+
+Code remplacé :
+~~~csharp
+                    StateField observed = source.Fields[field];
+                    for (int f = 0; f < stores.Length; f++)
+                        if (Overlap(observed, source.Fields[f])) stores[f] = Limits.NoIndex;
+~~~
+
+Nouveau code :
+~~~csharp
+                    foreach (int f in OverlappingFields(field))
+                        stores[f] = Limits.NoIndex;
+~~~
+
+### Réutiliser les intersections pour Invalidate
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`
+
+Code remplacé :
+~~~csharp
+                    StateField written = source.Fields[field];
+                    for (int f = 0; f < state.Length; f++)
+                        if (Overlap(written, source.Fields[f]))
+                        { state[f] = Value.None; stores[f] = Limits.NoIndex; }
+~~~
+
+Nouveau code :
+~~~csharp
+                    foreach (int f in OverlappingFields(field))
+                    { state[f] = Value.None; stores[f] = Limits.NoIndex; }
+~~~
+
+### Calculer chaque liste d’intersections une seule fois par région
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Optimizations.cs`
+
+Code remplacé :
+~~~csharp
+            Value Resolve(Value value)
+            {
+                if (value.IsNone) return value;
+                while (aliases[value.Id] != value) value = aliases[value.Id];
+                return value;
+            }
+
+~~~
+
+Nouveau code :
+~~~csharp
+            Value Resolve(Value value)
+            {
+                if (value.IsNone) return value;
+                while (aliases[value.Id] != value) value = aliases[value.Id];
+                return value;
+            }
+
+            int[] OverlappingFields(int field)
+            {
+                if (fieldOverlaps[field] is { } cached) return cached;
+                var matches = new List<int>();
+                StateField selected = source.Fields[field];
+                for (int candidate = 0; candidate < source.Fields.Length; candidate++)
+                    if (Overlap(selected, source.Fields[candidate])) matches.Add(candidate);
+                return fieldOverlaps[field] = matches.ToArray();
+            }
+
+~~~
+
+### Lire et effacer le statut flottant sans service géré
+
+Ajout générique autorisé explicitement par l’utilisateur. ReadFloatingStatus retourne I32 : Invalid=1, DivideByZero=2, Overflow=4, Underflow=8, Inexact=16, InputDenormal=32. ClearFloatingStatus efface uniquement ces drapeaux dans l’environnement flottant invité actif. Les masques d’exceptions, arrondis, DAZ/FTZ, FPCR et les autres bits de FPSR restent conservés. Les deux opérations requièrent un runtime configuré pour un environnement flottant invité. Elles ne sont ni fusionnées, ni propagées comme des expressions pures ; l’ordre avec les opérations flottantes reste celui de l’IR. Aucun callback et aucune règle SH-4 dans Common.
+
+### Ajouter les opérations et les bits portables du statut flottant
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Enums/Dynarec.Enums.cs`
+
+Code remplacé :
+~~~csharp
+        FloatMultiplyAdd
+    }
+~~~
+
+Nouveau code :
+~~~csharp
+        FloatMultiplyAdd,
+        ReadFloatingStatus, ClearFloatingStatus
+    }
+
+    [Flags]
+    internal enum FloatingStatus : uint
+    {
+        None = 0, Invalid = 1, DivideByZero = 2, Overflow = 4,
+        Underflow = 8, Inexact = 16, InputDenormal = 32
+    }
+~~~
+
+### Séparer les masques de statut des paramètres de contrôle flottant
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Constants/Dynarec.Floating.Constants.cs`
+
+Code remplacé :
+~~~csharp
+        internal const uint MxcsrDefault = 0x1F80;
+~~~
+
+Nouveau code :
+~~~csharp
+        internal const uint MxcsrDefault = 0x1F80;
+        internal const uint MxcsrStatusMask = 0x3F;
+        internal const int MxcsrPrimaryStatusMask = 0x3C;
+        internal const int MxcsrInputDenormal = 0x02;
+        internal const byte MxcsrPrimaryStatusShift = 1, MxcsrDenormalStatusShift = 4;
+        internal const uint ArmStatusMask = 0x9F, ArmPrimaryStatusMask = 0x1F;
+        internal const uint ArmInputDenormal = 0x80;
+        internal const int ArmDenormalStatusShift = 2;
+~~~
+
+### Vérifier les opérandes des opérations de statut flottant
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Compiler.cs`
+
+Code remplacé :
+~~~csharp
+                        case IrOp.Service:
+                            Require(a.IsNone && b.IsNone && c.IsNone);
+~~~
+
+Nouveau code :
+~~~csharp
+                        case IrOp.ReadFloatingStatus:
+                            Require(!r.IsNone && r.Type == DataType.I32 &&
+                                a.IsNone && b.IsNone && c.IsNone);
+                            break;
+                        case IrOp.ClearFloatingStatus:
+                            Require(r.IsNone && a.IsNone && b.IsNone && c.IsNone);
+                            break;
+                        case IrOp.Service:
+                            Require(a.IsNone && b.IsNone && c.IsNone);
+~~~
+
+### Émettre STMXCSR/AND/LDMXCSR et normaliser les drapeaux pour x64 et x86
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Intel.cs`
+
+Code remplacé :
+~~~csharp
+        internal void FloatingControl(bool load, int address, int displacement)
+        {
+            Register(address);
+            int group = load ? IntelEncoding.LoadMxcsrGroup : IntelEncoding.StoreMxcsrGroup;
+            Prefix(false, group, address);
+            Code.Byte(IntelEncoding.Escape);
+            Code.Byte(IntelEncoding.FloatingControl);
+            MemoryOperand(group, address, displacement);
+        }
+
+~~~
+
+Nouveau code :
+~~~csharp
+        internal void FloatingControl(bool load, int address, int displacement)
+        {
+            Register(address);
+            int group = load ? IntelEncoding.LoadMxcsrGroup : IntelEncoding.StoreMxcsrGroup;
+            Prefix(false, group, address);
+            Code.Byte(IntelEncoding.Escape);
+            Code.Byte(IntelEncoding.FloatingControl);
+            MemoryOperand(group, address, displacement);
+        }
+
+        internal void ReadFloatingStatus(int context, int destination)
+        {
+            FloatingControl(false, context, ContextOffsets.GuestMxcsr);
+            Load(IntelRegisters.Accumulator, context, ContextOffsets.GuestMxcsr, sizeof(uint), false, false);
+            Move(IntelRegisters.Count, IntelRegisters.Accumulator, false);
+            ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator, FloatingEncoding.MxcsrPrimaryStatusMask, false);
+            ShiftImmediate(IrOp.ShiftRight, IntelRegisters.Accumulator, FloatingEncoding.MxcsrPrimaryStatusShift, false);
+            ArithmeticImmediate(IrOp.And, IntelRegisters.Count, (int)FloatingStatus.Invalid, false);
+            Arithmetic(IrOp.Or, IntelRegisters.Accumulator, IntelRegisters.Count, false);
+            Load(IntelRegisters.Count, context, ContextOffsets.GuestMxcsr, sizeof(uint), false, false);
+            ArithmeticImmediate(IrOp.And, IntelRegisters.Count, FloatingEncoding.MxcsrInputDenormal, false);
+            ShiftImmediate(IrOp.ShiftLeft, IntelRegisters.Count, FloatingEncoding.MxcsrDenormalStatusShift, false);
+            Arithmetic(IrOp.Or, IntelRegisters.Accumulator, IntelRegisters.Count, false);
+            if (destination != IntelRegisters.Accumulator)
+                Move(destination, IntelRegisters.Accumulator, false);
+        }
+
+        internal void ClearFloatingStatus(int context)
+        {
+            FloatingControl(false, context, ContextOffsets.GuestMxcsr);
+            Load(IntelRegisters.Accumulator, context, ContextOffsets.GuestMxcsr, sizeof(uint), false, false);
+            ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator, unchecked((int)~FloatingEncoding.MxcsrStatusMask), false);
+            Store(IntelRegisters.Accumulator, context, ContextOffsets.GuestMxcsr, sizeof(uint));
+            FloatingControl(true, context, ContextOffsets.GuestMxcsr);
+        }
+
+~~~
+
+### Raccorder les opérations de statut au backend X64
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs`
+
+Code remplacé :
+~~~csharp
+    internal sealed class X64ValueEmitter
+    {
+        private readonly IrRegion _region;
+        private readonly HostLayout _layout;
+        private readonly RegisterAllocation _allocation;
+        private readonly IntelAssembler _assembler;
+        private readonly bool[] _constant;
+        private readonly ulong[] _low;
+        private readonly ulong[] _high;
+        internal IntelAssembler Assembler => _assembler;
+        internal RegisterAllocation Allocation => _allocation;
+
+        internal X64ValueEmitter(IrRegion region, HostLayout layout,
+            RegisterAllocation allocation, IntelAssembler assembler)
+        {
+            if (layout.Target.Architecture != HostArchitecture.X64)
+                throw Errors.Create(ErrorCode.Target);
+            if ((allocation.UsedGeneral & layout.ReservedGeneral) != 0)
+                throw Errors.Create(ErrorCode.Layout);
+            _region = region; _layout = layout; _allocation = allocation; _assembler = assembler;
+            _constant = new bool[region.Types.Length];
+            _low = new ulong[region.Types.Length];
+            _high = new ulong[region.Types.Length];
+            foreach (IrBlock block in region.Blocks)
+                foreach (IrInstruction instruction in block.Instructions)
+                    if (instruction.Op == IrOp.Constant)
+                    {
+                        _constant[instruction.Result.Id] = true;
+                        _low[instruction.Result.Id] = instruction.Immediate;
+                        _high[instruction.Result.Id] = instruction.High;
+                    }
+        }
+
+        internal bool IsConstant(Value value, out ulong low, out ulong high)
+        {
+            low = _low[value.Id]; high = _high[value.Id];
+            return _constant[value.Id];
+        }
+
+        internal int ReadInteger(Value value, int scratch)
+        {
+            if (!Integer(value.Type)) throw Errors.Create(ErrorCode.Graph);
+            if (_constant[value.Id])
+            {
+                _assembler.MoveImmediate(scratch, _low[value.Id], Wide(value));
+                return scratch;
+            }
+            ValueLocation location = _allocation[value];
+            if (!location.IsSpilled) return location.Register;
+            _assembler.Load(scratch, _layout.Spills, location.SpillOffset,
+                Bytes(value.Type), false, Wide(value));
+            return scratch;
+        }
+
+        internal void WriteInteger(Value result, int source, bool normalize = true)
+        {
+            ValueLocation destination = _allocation[result];
+            if (destination.IsSpilled)
+            {
+                // A narrow store performs truncation without changing a live source.
+                _assembler.Store(source, _layout.Spills, destination.SpillOffset, Bytes(result.Type));
+                return;
+            }
+            if (destination.Register != source)
+                _assembler.Move(destination.Register, source, Wide(result));
+            if (normalize && Bytes(result.Type) < sizeof(uint))
+                _assembler.ArithmeticImmediate(IrOp.And, destination.Register,
+                    checked((1 << (Bytes(result.Type) * Limits.ByteBits)) - 1), false);
+        }
+
+        internal void CopyInteger(PhysicalCopy copy)
+        {
+            if (!Integer(copy.Type)) throw Errors.Create(ErrorCode.Graph);
+            int source;
+            int scratch = copy.Destination.IsSpilled ? IntelRegisters.Accumulator : copy.Destination.Register;
+            if (!copy.Constant.IsNone)
+                source = ReadInteger(copy.Constant, scratch);
+            else if (copy.Source.IsSpilled)
+            {
+                _assembler.Load(scratch, _layout.Spills,
+                    copy.Source.SpillOffset, Bytes(copy.Type), false, copy.Type == DataType.I64);
+                source = scratch;
+            }
+            else source = copy.Source.Register;
+            if (copy.Destination.IsSpilled)
+                _assembler.Store(source, _layout.Spills, copy.Destination.SpillOffset, Bytes(copy.Type));
+            else if (copy.Destination.Register != source)
+                _assembler.Move(copy.Destination.Register, source, copy.Type == DataType.I64);
+        }
+
+        internal bool TryEmit(IrInstruction instruction)
+        {
+            Value result = instruction.Result;
+            if (instruction.Op == IrOp.Constant) return true;
+            if (instruction.Op == IrOp.StoreState)
+            {
+                if (!Integer(instruction.A.Type)) return false;
+                StateField field = _region.Fields[instruction.Auxiliary];
+                int source = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                _assembler.Store(source, _layout.State, field.Offset, Bytes(field.Type));
+                return true;
+            }
+            if (result.IsNone || !Integer(result.Type)) return false;
+            int target = Target(result);
+            switch (instruction.Op)
+            {
+                case IrOp.LoadState:
+                    StateField field = _region.Fields[instruction.Auxiliary];
+                    _assembler.Load(target, _layout.State, field.Offset,
+                        Bytes(field.Type), false, Wide(result));
+                    WriteInteger(result, target, false);
+                    return true;
+                case IrOp.Copy:
+                    WriteInteger(result, ReadInteger(instruction.A, IntelRegisters.Accumulator));
+                    return true;
+                case IrOp.Add:
+                case IrOp.Subtract:
+                case IrOp.Multiply:
+                case IrOp.And:
+                case IrOp.Or:
+                case IrOp.Xor:
+                    Binary(instruction);
+                    return true;
+                case IrOp.Not:
+                case IrOp.Negate:
+                    int unary = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                    if (unary != target) _assembler.Move(target, unary, Wide(result));
+                    _assembler.Unary(instruction.Op, target, Wide(result));
+                    WriteInteger(result, target);
+                    return true;
+                case IrOp.ShiftLeft:
+                case IrOp.ShiftRight:
+                case IrOp.ShiftArithmetic:
+                case IrOp.RotateRight:
+                    Shift(instruction);
+                    return true;
+                case IrOp.Equal:
+                case IrOp.LessSigned:
+                case IrOp.LessUnsigned:
+                    Compare(instruction);
+                    return true;
+                case IrOp.ZeroExtend:
+                case IrOp.SignExtend:
+                case IrOp.Truncate:
+                    int extended = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                    if (instruction.Op == IrOp.Truncate)
+                    {
+                        if (result.Type == DataType.I32)
+                        {
+                            // Also clear the high half when source and destination
+                            // share a physical register after an I64-to-I32 truncate.
+                            _assembler.Move(target, extended, false);
+                            WriteInteger(result, target, false);
+                        }
+                        else WriteInteger(result, extended);
+                    }
+                    else
+                    {
+                        _assembler.ExtendRegister(target, extended, Bytes(instruction.A.Type),
+                            instruction.Op == IrOp.SignExtend, Wide(result));
+                        WriteInteger(result, target);
+                    }
+                    return true;
+                case IrOp.Select:
+                    Select(instruction);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void Binary(IrInstruction instruction)
+        {
+            Value result = instruction.Result;
+            bool wide = Wide(result);
+            int left = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            int right = ReadInteger(instruction.B, IntelRegisters.Count);
+            int destination = Target(result);
+            bool commutative = instruction.Op != IrOp.Subtract;
+            if (destination == right && destination != left)
+            {
+                if (commutative) (left, right) = (right, left);
+                else destination = IntelRegisters.Accumulator;
+            }
+            if (destination != left) _assembler.Move(destination, left, wide);
+            if (instruction.Op == IrOp.Multiply) _assembler.Multiply(destination, right, wide);
+            else _assembler.Arithmetic(instruction.Op, destination, right, wide);
+            WriteInteger(result, destination);
+        }
+
+        private void Shift(IrInstruction instruction)
+        {
+            int bytes = Bytes(instruction.Result.Type);
+            int mask = checked(bytes * Limits.ByteBits - 1);
+            byte? immediate = null;
+            if (_constant[instruction.B.Id]) immediate = (byte)(_low[instruction.B.Id] & (uint)mask);
+            else
+            {
+                int count = ReadInteger(instruction.B, IntelRegisters.Count);
+                if (count != IntelRegisters.Count) _assembler.Move(IntelRegisters.Count, count, false);
+                _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Count, mask, false);
+            }
+            int source = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            int destination = Target(instruction.Result);
+            if (source != destination) _assembler.Move(destination, source, Wide(instruction.Result));
+            if (bytes < sizeof(uint))
+                _assembler.ShiftNarrow(instruction.Op, destination, bytes, immediate);
+            else if (immediate is { } count)
+                _assembler.ShiftImmediate(instruction.Op, destination, count, Wide(instruction.Result));
+            else _assembler.ShiftCl(instruction.Op, destination, Wide(instruction.Result));
+            WriteInteger(instruction.Result, destination);
+        }
+
+        private void Compare(IrInstruction instruction)
+        {
+            bool signed = instruction.Op == IrOp.LessSigned;
+            bool wide = Wide(instruction.A);
+            int left = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            int right = ReadInteger(instruction.B, IntelRegisters.Count);
+            if (signed && Bytes(instruction.A.Type) < sizeof(uint))
+            {
+                _assembler.ExtendRegister(IntelRegisters.Accumulator, left, Bytes(instruction.A.Type), true, false);
+                left = IntelRegisters.Accumulator;
+                _assembler.ExtendRegister(IntelRegisters.Count, right, Bytes(instruction.B.Type), true, false);
+                right = IntelRegisters.Count;
+            }
+            _assembler.Compare(left, right, wide);
+            byte condition = instruction.Op switch
+            {
+                IrOp.Equal => IntelEncoding.EqualCondition,
+                IrOp.LessSigned => IntelEncoding.LessCondition,
+                _ => IntelEncoding.BelowCondition
+            };
+            int destination = Target(instruction.Result);
+            _assembler.SetCondition(condition, destination);
+            WriteInteger(instruction.Result, destination, false);
+        }
+
+        private void Select(IrInstruction instruction)
+        {
+            int destination = Target(instruction.Result);
+            int condition = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            _assembler.Test(condition, condition, false);
+            int whenTrue = ReadInteger(instruction.B, IntelRegisters.Count);
+            if (whenTrue == destination)
+            {
+                _assembler.Move(IntelRegisters.Count, whenTrue, Wide(instruction.Result));
+                whenTrue = IntelRegisters.Count;
+            }
+            int whenFalse = ReadInteger(instruction.C, IntelRegisters.Accumulator);
+            if (destination != whenFalse) _assembler.Move(destination, whenFalse, Wide(instruction.Result));
+            _assembler.ConditionalMove(IntelEncoding.NotEqualCondition, destination, whenTrue, Wide(instruction.Result));
+            WriteInteger(instruction.Result, destination);
+        }
+
+        private int Target(Value value)
+        {
+            ValueLocation location = _allocation[value];
+            return location.IsSpilled ? IntelRegisters.Accumulator : location.Register;
+        }
+        private static bool Wide(Value value) => value.Type == DataType.I64;
+        private static bool Integer(DataType type)
+            => type is DataType.I8 or DataType.I16 or DataType.I32 or DataType.I64;
+    }
+
+
+~~~
+
+Nouveau code :
+~~~csharp
+    internal sealed class X64ValueEmitter
+    {
+        private readonly IrRegion _region;
+        private readonly HostLayout _layout;
+        private readonly RegisterAllocation _allocation;
+        private readonly IntelAssembler _assembler;
+        private readonly bool[] _constant;
+        private readonly ulong[] _low;
+        private readonly ulong[] _high;
+        internal IntelAssembler Assembler => _assembler;
+        internal RegisterAllocation Allocation => _allocation;
+
+        internal X64ValueEmitter(IrRegion region, HostLayout layout,
+            RegisterAllocation allocation, IntelAssembler assembler)
+        {
+            if (layout.Target.Architecture != HostArchitecture.X64)
+                throw Errors.Create(ErrorCode.Target);
+            if ((allocation.UsedGeneral & layout.ReservedGeneral) != 0)
+                throw Errors.Create(ErrorCode.Layout);
+            _region = region; _layout = layout; _allocation = allocation; _assembler = assembler;
+            _constant = new bool[region.Types.Length];
+            _low = new ulong[region.Types.Length];
+            _high = new ulong[region.Types.Length];
+            foreach (IrBlock block in region.Blocks)
+                foreach (IrInstruction instruction in block.Instructions)
+                    if (instruction.Op == IrOp.Constant)
+                    {
+                        _constant[instruction.Result.Id] = true;
+                        _low[instruction.Result.Id] = instruction.Immediate;
+                        _high[instruction.Result.Id] = instruction.High;
+                    }
+        }
+
+        internal bool IsConstant(Value value, out ulong low, out ulong high)
+        {
+            low = _low[value.Id]; high = _high[value.Id];
+            return _constant[value.Id];
+        }
+
+        internal int ReadInteger(Value value, int scratch)
+        {
+            if (!Integer(value.Type)) throw Errors.Create(ErrorCode.Graph);
+            if (_constant[value.Id])
+            {
+                _assembler.MoveImmediate(scratch, _low[value.Id], Wide(value));
+                return scratch;
+            }
+            ValueLocation location = _allocation[value];
+            if (!location.IsSpilled) return location.Register;
+            _assembler.Load(scratch, _layout.Spills, location.SpillOffset,
+                Bytes(value.Type), false, Wide(value));
+            return scratch;
+        }
+
+        internal void WriteInteger(Value result, int source, bool normalize = true)
+        {
+            ValueLocation destination = _allocation[result];
+            if (destination.IsSpilled)
+            {
+                // A narrow store performs truncation without changing a live source.
+                _assembler.Store(source, _layout.Spills, destination.SpillOffset, Bytes(result.Type));
+                return;
+            }
+            if (destination.Register != source)
+                _assembler.Move(destination.Register, source, Wide(result));
+            if (normalize && Bytes(result.Type) < sizeof(uint))
+                _assembler.ArithmeticImmediate(IrOp.And, destination.Register,
+                    checked((1 << (Bytes(result.Type) * Limits.ByteBits)) - 1), false);
+        }
+
+        internal void CopyInteger(PhysicalCopy copy)
+        {
+            if (!Integer(copy.Type)) throw Errors.Create(ErrorCode.Graph);
+            int source;
+            int scratch = copy.Destination.IsSpilled ? IntelRegisters.Accumulator : copy.Destination.Register;
+            if (!copy.Constant.IsNone)
+                source = ReadInteger(copy.Constant, scratch);
+            else if (copy.Source.IsSpilled)
+            {
+                _assembler.Load(scratch, _layout.Spills,
+                    copy.Source.SpillOffset, Bytes(copy.Type), false, copy.Type == DataType.I64);
+                source = scratch;
+            }
+            else source = copy.Source.Register;
+            if (copy.Destination.IsSpilled)
+                _assembler.Store(source, _layout.Spills, copy.Destination.SpillOffset, Bytes(copy.Type));
+            else if (copy.Destination.Register != source)
+                _assembler.Move(copy.Destination.Register, source, copy.Type == DataType.I64);
+        }
+
+        internal bool TryEmit(IrInstruction instruction)
+        {
+            Value result = instruction.Result;
+            if (instruction.Op == IrOp.ClearFloatingStatus)
+            {
+                if (!_layout.GuestFloatingEnvironment) throw Errors.Create(ErrorCode.Layout);
+                _assembler.ClearFloatingStatus(_layout.Context);
+                return true;
+            }
+            if (instruction.Op == IrOp.Constant) return true;
+            if (instruction.Op == IrOp.StoreState)
+            {
+                if (!Integer(instruction.A.Type)) return false;
+                StateField field = _region.Fields[instruction.Auxiliary];
+                int source = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                _assembler.Store(source, _layout.State, field.Offset, Bytes(field.Type));
+                return true;
+            }
+            if (result.IsNone || !Integer(result.Type)) return false;
+            int target = Target(result);
+            switch (instruction.Op)
+            {
+                case IrOp.ReadFloatingStatus:
+                    if (!_layout.GuestFloatingEnvironment) throw Errors.Create(ErrorCode.Layout);
+                    _assembler.ReadFloatingStatus(_layout.Context, IntelRegisters.Accumulator);
+                    WriteInteger(result, IntelRegisters.Accumulator, false);
+                    return true;
+                case IrOp.LoadState:
+                    StateField field = _region.Fields[instruction.Auxiliary];
+                    _assembler.Load(target, _layout.State, field.Offset,
+                        Bytes(field.Type), false, Wide(result));
+                    WriteInteger(result, target, false);
+                    return true;
+                case IrOp.Copy:
+                    WriteInteger(result, ReadInteger(instruction.A, IntelRegisters.Accumulator));
+                    return true;
+                case IrOp.Add:
+                case IrOp.Subtract:
+                case IrOp.Multiply:
+                case IrOp.And:
+                case IrOp.Or:
+                case IrOp.Xor:
+                    Binary(instruction);
+                    return true;
+                case IrOp.Not:
+                case IrOp.Negate:
+                    int unary = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                    if (unary != target) _assembler.Move(target, unary, Wide(result));
+                    _assembler.Unary(instruction.Op, target, Wide(result));
+                    WriteInteger(result, target);
+                    return true;
+                case IrOp.ShiftLeft:
+                case IrOp.ShiftRight:
+                case IrOp.ShiftArithmetic:
+                case IrOp.RotateRight:
+                    Shift(instruction);
+                    return true;
+                case IrOp.Equal:
+                case IrOp.LessSigned:
+                case IrOp.LessUnsigned:
+                    Compare(instruction);
+                    return true;
+                case IrOp.ZeroExtend:
+                case IrOp.SignExtend:
+                case IrOp.Truncate:
+                    int extended = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                    if (instruction.Op == IrOp.Truncate)
+                    {
+                        if (result.Type == DataType.I32)
+                        {
+                            // Also clear the high half when source and destination
+                            // share a physical register after an I64-to-I32 truncate.
+                            _assembler.Move(target, extended, false);
+                            WriteInteger(result, target, false);
+                        }
+                        else WriteInteger(result, extended);
+                    }
+                    else
+                    {
+                        _assembler.ExtendRegister(target, extended, Bytes(instruction.A.Type),
+                            instruction.Op == IrOp.SignExtend, Wide(result));
+                        WriteInteger(result, target);
+                    }
+                    return true;
+                case IrOp.Select:
+                    Select(instruction);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void Binary(IrInstruction instruction)
+        {
+            Value result = instruction.Result;
+            bool wide = Wide(result);
+            int left = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            int right = ReadInteger(instruction.B, IntelRegisters.Count);
+            int destination = Target(result);
+            bool commutative = instruction.Op != IrOp.Subtract;
+            if (destination == right && destination != left)
+            {
+                if (commutative) (left, right) = (right, left);
+                else destination = IntelRegisters.Accumulator;
+            }
+            if (destination != left) _assembler.Move(destination, left, wide);
+            if (instruction.Op == IrOp.Multiply) _assembler.Multiply(destination, right, wide);
+            else _assembler.Arithmetic(instruction.Op, destination, right, wide);
+            WriteInteger(result, destination);
+        }
+
+        private void Shift(IrInstruction instruction)
+        {
+            int bytes = Bytes(instruction.Result.Type);
+            int mask = checked(bytes * Limits.ByteBits - 1);
+            byte? immediate = null;
+            if (_constant[instruction.B.Id]) immediate = (byte)(_low[instruction.B.Id] & (uint)mask);
+            else
+            {
+                int count = ReadInteger(instruction.B, IntelRegisters.Count);
+                if (count != IntelRegisters.Count) _assembler.Move(IntelRegisters.Count, count, false);
+                _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Count, mask, false);
+            }
+            int source = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            int destination = Target(instruction.Result);
+            if (source != destination) _assembler.Move(destination, source, Wide(instruction.Result));
+            if (bytes < sizeof(uint))
+                _assembler.ShiftNarrow(instruction.Op, destination, bytes, immediate);
+            else if (immediate is { } count)
+                _assembler.ShiftImmediate(instruction.Op, destination, count, Wide(instruction.Result));
+            else _assembler.ShiftCl(instruction.Op, destination, Wide(instruction.Result));
+            WriteInteger(instruction.Result, destination);
+        }
+
+        private void Compare(IrInstruction instruction)
+        {
+            bool signed = instruction.Op == IrOp.LessSigned;
+            bool wide = Wide(instruction.A);
+            int left = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            int right = ReadInteger(instruction.B, IntelRegisters.Count);
+            if (signed && Bytes(instruction.A.Type) < sizeof(uint))
+            {
+                _assembler.ExtendRegister(IntelRegisters.Accumulator, left, Bytes(instruction.A.Type), true, false);
+                left = IntelRegisters.Accumulator;
+                _assembler.ExtendRegister(IntelRegisters.Count, right, Bytes(instruction.B.Type), true, false);
+                right = IntelRegisters.Count;
+            }
+            _assembler.Compare(left, right, wide);
+            byte condition = instruction.Op switch
+            {
+                IrOp.Equal => IntelEncoding.EqualCondition,
+                IrOp.LessSigned => IntelEncoding.LessCondition,
+                _ => IntelEncoding.BelowCondition
+            };
+            int destination = Target(instruction.Result);
+            _assembler.SetCondition(condition, destination);
+            WriteInteger(instruction.Result, destination, false);
+        }
+
+        private void Select(IrInstruction instruction)
+        {
+            int destination = Target(instruction.Result);
+            int condition = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            _assembler.Test(condition, condition, false);
+            int whenTrue = ReadInteger(instruction.B, IntelRegisters.Count);
+            if (whenTrue == destination)
+            {
+                _assembler.Move(IntelRegisters.Count, whenTrue, Wide(instruction.Result));
+                whenTrue = IntelRegisters.Count;
+            }
+            int whenFalse = ReadInteger(instruction.C, IntelRegisters.Accumulator);
+            if (destination != whenFalse) _assembler.Move(destination, whenFalse, Wide(instruction.Result));
+            _assembler.ConditionalMove(IntelEncoding.NotEqualCondition, destination, whenTrue, Wide(instruction.Result));
+            WriteInteger(instruction.Result, destination);
+        }
+
+        private int Target(Value value)
+        {
+            ValueLocation location = _allocation[value];
+            return location.IsSpilled ? IntelRegisters.Accumulator : location.Register;
+        }
+        private static bool Wide(Value value) => value.Type == DataType.I64;
+        private static bool Integer(DataType type)
+            => type is DataType.I8 or DataType.I16 or DataType.I32 or DataType.I64;
+    }
+
+
+~~~
+
+### Raccorder les opérations de statut au backend X86
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Dynarec.X86.cs`
+
+Code remplacé :
+~~~csharp
+    internal sealed class X86ValueEmitter
+    {
+        private readonly IrRegion _region;
+        private readonly HostLayout _layout;
+        private readonly RegisterAllocation _allocation;
+        private readonly IntelAssembler _assembler;
+        private readonly bool[] _constant;
+        private readonly ulong[] _low;
+        private readonly ulong[] _high;
+        internal IntelAssembler Assembler => _assembler;
+        internal RegisterAllocation Allocation => _allocation;
+        internal X86WideEmitter WideValues { get; }
+
+        internal X86ValueEmitter(IrRegion region, HostLayout layout,
+            RegisterAllocation allocation, IntelAssembler assembler, int temporary)
+        {
+            if (layout.Target.Architecture != HostArchitecture.X86)
+                throw Errors.Create(ErrorCode.Target);
+            if ((allocation.UsedGeneral & layout.ReservedGeneral) != 0)
+                throw Errors.Create(ErrorCode.Layout);
+            _region = region; _layout = layout; _allocation = allocation; _assembler = assembler;
+            _constant = new bool[region.Types.Length];
+            _low = new ulong[region.Types.Length];
+            _high = new ulong[region.Types.Length];
+            foreach (IrBlock block in region.Blocks)
+                foreach (IrInstruction instruction in block.Instructions)
+                    if (instruction.Op == IrOp.Constant)
+                    {
+                        _constant[instruction.Result.Id] = true;
+                        _low[instruction.Result.Id] = instruction.Immediate;
+                        _high[instruction.Result.Id] = instruction.High;
+                    }
+            WideValues = new X86WideEmitter(region, layout, allocation, assembler,
+                ReadInteger, (result, register) => WriteInteger(result, register), temporary);
+        }
+
+        internal bool IsConstant(Value value, out ulong low, out ulong high)
+        {
+            low = _low[value.Id]; high = _high[value.Id];
+            return _constant[value.Id];
+        }
+
+        internal int ReadInteger(Value value, int scratch)
+        {
+            if (!Integer(value.Type)) throw Errors.Create(ErrorCode.Graph);
+            if (_constant[value.Id])
+            {
+                _assembler.MoveImmediate(scratch, _low[value.Id], Wide(value));
+                return scratch;
+            }
+            ValueLocation location = _allocation[value];
+            if (!location.IsSpilled) return location.Register;
+            _assembler.Load(scratch, _layout.Spills, location.SpillOffset,
+                Bytes(value.Type), false, Wide(value));
+            return scratch;
+        }
+
+        internal void WriteInteger(Value result, int source, bool normalize = true)
+        {
+            ValueLocation destination = _allocation[result];
+            if (destination.IsSpilled)
+            {
+                // A narrow store performs truncation without changing a live source.
+                _assembler.Store(source, _layout.Spills, destination.SpillOffset, Bytes(result.Type));
+                return;
+            }
+            if (destination.Register != source)
+                _assembler.Move(destination.Register, source, Wide(result));
+            if (normalize && Bytes(result.Type) < sizeof(uint))
+                _assembler.ArithmeticImmediate(IrOp.And, destination.Register,
+                    checked((1 << (Bytes(result.Type) * Limits.ByteBits)) - 1), false);
+        }
+
+        internal void CopyInteger(PhysicalCopy copy)
+        {
+            if (copy.Type == DataType.I64) { WideValues.Copy(copy); return; }
+            if (!Integer(copy.Type)) throw Errors.Create(ErrorCode.Graph);
+            int source;
+            int scratch = copy.Destination.IsSpilled ? IntelRegisters.Accumulator : copy.Destination.Register;
+            if (!copy.Constant.IsNone)
+                source = ReadInteger(copy.Constant, scratch);
+            else if (copy.Source.IsSpilled)
+            {
+                _assembler.Load(scratch, _layout.Spills,
+                    copy.Source.SpillOffset, Bytes(copy.Type), false, copy.Type == DataType.I64);
+                source = scratch;
+            }
+            else source = copy.Source.Register;
+            if (copy.Destination.IsSpilled)
+                _assembler.Store(source, _layout.Spills, copy.Destination.SpillOffset, Bytes(copy.Type));
+            else if (copy.Destination.Register != source)
+                _assembler.Move(copy.Destination.Register, source, copy.Type == DataType.I64);
+        }
+
+        internal bool TryEmit(IrInstruction instruction)
+        {
+            if (WideValues.TryEmit(instruction)) return true;
+            Value result = instruction.Result;
+            if (instruction.Op == IrOp.Constant) return true;
+            if (instruction.Op == IrOp.StoreState)
+            {
+                if (!Integer(instruction.A.Type)) return false;
+                StateField field = _region.Fields[instruction.Auxiliary];
+                int source = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                _assembler.Store(source, _layout.State, field.Offset, Bytes(field.Type));
+                return true;
+            }
+            if (result.IsNone || !Integer(result.Type)) return false;
+            int target = Target(result);
+            switch (instruction.Op)
+            {
+                case IrOp.LoadState:
+                    StateField field = _region.Fields[instruction.Auxiliary];
+                    _assembler.Load(target, _layout.State, field.Offset,
+                        Bytes(field.Type), false, Wide(result));
+                    WriteInteger(result, target, false);
+                    return true;
+                case IrOp.Copy:
+                    WriteInteger(result, ReadInteger(instruction.A, IntelRegisters.Accumulator));
+                    return true;
+                case IrOp.Add:
+                case IrOp.Subtract:
+                case IrOp.Multiply:
+                case IrOp.And:
+                case IrOp.Or:
+                case IrOp.Xor:
+                    Binary(instruction);
+                    return true;
+                case IrOp.Not:
+                case IrOp.Negate:
+                    int unary = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                    if (unary != target) _assembler.Move(target, unary, Wide(result));
+                    _assembler.Unary(instruction.Op, target, Wide(result));
+                    WriteInteger(result, target);
+                    return true;
+                case IrOp.ShiftLeft:
+                case IrOp.ShiftRight:
+                case IrOp.ShiftArithmetic:
+                case IrOp.RotateRight:
+                    Shift(instruction);
+                    return true;
+                case IrOp.Equal:
+                case IrOp.LessSigned:
+                case IrOp.LessUnsigned:
+                    Compare(instruction);
+                    return true;
+                case IrOp.ZeroExtend:
+                case IrOp.SignExtend:
+                case IrOp.Truncate:
+                    int extended = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                    if (instruction.Op == IrOp.Truncate)
+                    {
+                        if (result.Type == DataType.I32)
+                        {
+                            // Also clear the high half when source and destination
+                            // share a physical register after an I64-to-I32 truncate.
+                            _assembler.Move(target, extended, false);
+                            WriteInteger(result, target, false);
+                        }
+                        else WriteInteger(result, extended);
+                    }
+                    else
+                    {
+                        _assembler.ExtendRegister(target, extended, Bytes(instruction.A.Type),
+                            instruction.Op == IrOp.SignExtend, Wide(result));
+                        WriteInteger(result, target);
+                    }
+                    return true;
+                case IrOp.Select:
+                    Select(instruction);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void Binary(IrInstruction instruction)
+        {
+            Value result = instruction.Result;
+            bool wide = Wide(result);
+            int left = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            int right = ReadInteger(instruction.B, IntelRegisters.Count);
+            int destination = Target(result);
+            bool commutative = instruction.Op != IrOp.Subtract;
+            if (destination == right && destination != left)
+            {
+                if (commutative) (left, right) = (right, left);
+                else destination = IntelRegisters.Accumulator;
+            }
+            if (destination != left) _assembler.Move(destination, left, wide);
+            if (instruction.Op == IrOp.Multiply) _assembler.Multiply(destination, right, wide);
+            else _assembler.Arithmetic(instruction.Op, destination, right, wide);
+            WriteInteger(result, destination);
+        }
+
+        private void Shift(IrInstruction instruction)
+        {
+            int bytes = Bytes(instruction.Result.Type);
+            int mask = checked(bytes * Limits.ByteBits - 1);
+            byte? immediate = null;
+            if (_constant[instruction.B.Id]) immediate = (byte)(_low[instruction.B.Id] & (uint)mask);
+            else
+            {
+                if (instruction.B.Type == DataType.I64) WideValues.Part(instruction.B, false, IntelRegisters.Count);
+                else
+                {
+                    int count = ReadInteger(instruction.B, IntelRegisters.Count);
+                    if (count != IntelRegisters.Count) _assembler.Move(IntelRegisters.Count, count, false);
+                }
+                _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Count, mask, false);
+            }
+            int source = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            int destination = Target(instruction.Result);
+            if (source != destination) _assembler.Move(destination, source, Wide(instruction.Result));
+            if (bytes < sizeof(uint))
+                _assembler.ShiftNarrow(instruction.Op, destination, bytes, immediate);
+            else if (immediate is { } count)
+                _assembler.ShiftImmediate(instruction.Op, destination, count, Wide(instruction.Result));
+            else _assembler.ShiftCl(instruction.Op, destination, Wide(instruction.Result));
+            WriteInteger(instruction.Result, destination);
+        }
+
+        private void Compare(IrInstruction instruction)
+        {
+            bool signed = instruction.Op == IrOp.LessSigned;
+            bool wide = Wide(instruction.A);
+            int left = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            int right = ReadInteger(instruction.B, IntelRegisters.Count);
+            if (signed && Bytes(instruction.A.Type) < sizeof(uint))
+            {
+                _assembler.ExtendRegister(IntelRegisters.Accumulator, left, Bytes(instruction.A.Type), true, false);
+                left = IntelRegisters.Accumulator;
+                _assembler.ExtendRegister(IntelRegisters.Count, right, Bytes(instruction.B.Type), true, false);
+                right = IntelRegisters.Count;
+            }
+            _assembler.Compare(left, right, wide);
+            byte condition = instruction.Op switch
+            {
+                IrOp.Equal => IntelEncoding.EqualCondition,
+                IrOp.LessSigned => IntelEncoding.LessCondition,
+                _ => IntelEncoding.BelowCondition
+            };
+            int destination = Target(instruction.Result);
+            _assembler.SetCondition(condition, destination);
+            WriteInteger(instruction.Result, destination, false);
+        }
+
+        private void Select(IrInstruction instruction)
+        {
+            int destination = Target(instruction.Result);
+            int condition = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            _assembler.Test(condition, condition, false);
+            int whenTrue = ReadInteger(instruction.B, IntelRegisters.Count);
+            if (whenTrue == destination)
+            {
+                _assembler.Move(IntelRegisters.Count, whenTrue, Wide(instruction.Result));
+                whenTrue = IntelRegisters.Count;
+            }
+            int whenFalse = ReadInteger(instruction.C, IntelRegisters.Accumulator);
+            if (destination != whenFalse) _assembler.Move(destination, whenFalse, Wide(instruction.Result));
+            _assembler.ConditionalMove(IntelEncoding.NotEqualCondition, destination, whenTrue, Wide(instruction.Result));
+            WriteInteger(instruction.Result, destination);
+        }
+
+        private int Target(Value value)
+        {
+            ValueLocation location = _allocation[value];
+            return location.IsSpilled ? IntelRegisters.Accumulator : location.Register;
+        }
+        private static bool Wide(Value value) => value.Type == DataType.I64;
+        private static bool Integer(DataType type)
+            => type is DataType.I8 or DataType.I16 or DataType.I32;
+    }
+
+
+~~~
+
+Nouveau code :
+~~~csharp
+    internal sealed class X86ValueEmitter
+    {
+        private readonly IrRegion _region;
+        private readonly HostLayout _layout;
+        private readonly RegisterAllocation _allocation;
+        private readonly IntelAssembler _assembler;
+        private readonly bool[] _constant;
+        private readonly ulong[] _low;
+        private readonly ulong[] _high;
+        internal IntelAssembler Assembler => _assembler;
+        internal RegisterAllocation Allocation => _allocation;
+        internal X86WideEmitter WideValues { get; }
+
+        internal X86ValueEmitter(IrRegion region, HostLayout layout,
+            RegisterAllocation allocation, IntelAssembler assembler, int temporary)
+        {
+            if (layout.Target.Architecture != HostArchitecture.X86)
+                throw Errors.Create(ErrorCode.Target);
+            if ((allocation.UsedGeneral & layout.ReservedGeneral) != 0)
+                throw Errors.Create(ErrorCode.Layout);
+            _region = region; _layout = layout; _allocation = allocation; _assembler = assembler;
+            _constant = new bool[region.Types.Length];
+            _low = new ulong[region.Types.Length];
+            _high = new ulong[region.Types.Length];
+            foreach (IrBlock block in region.Blocks)
+                foreach (IrInstruction instruction in block.Instructions)
+                    if (instruction.Op == IrOp.Constant)
+                    {
+                        _constant[instruction.Result.Id] = true;
+                        _low[instruction.Result.Id] = instruction.Immediate;
+                        _high[instruction.Result.Id] = instruction.High;
+                    }
+            WideValues = new X86WideEmitter(region, layout, allocation, assembler,
+                ReadInteger, (result, register) => WriteInteger(result, register), temporary);
+        }
+
+        internal bool IsConstant(Value value, out ulong low, out ulong high)
+        {
+            low = _low[value.Id]; high = _high[value.Id];
+            return _constant[value.Id];
+        }
+
+        internal int ReadInteger(Value value, int scratch)
+        {
+            if (!Integer(value.Type)) throw Errors.Create(ErrorCode.Graph);
+            if (_constant[value.Id])
+            {
+                _assembler.MoveImmediate(scratch, _low[value.Id], Wide(value));
+                return scratch;
+            }
+            ValueLocation location = _allocation[value];
+            if (!location.IsSpilled) return location.Register;
+            _assembler.Load(scratch, _layout.Spills, location.SpillOffset,
+                Bytes(value.Type), false, Wide(value));
+            return scratch;
+        }
+
+        internal void WriteInteger(Value result, int source, bool normalize = true)
+        {
+            ValueLocation destination = _allocation[result];
+            if (destination.IsSpilled)
+            {
+                // A narrow store performs truncation without changing a live source.
+                _assembler.Store(source, _layout.Spills, destination.SpillOffset, Bytes(result.Type));
+                return;
+            }
+            if (destination.Register != source)
+                _assembler.Move(destination.Register, source, Wide(result));
+            if (normalize && Bytes(result.Type) < sizeof(uint))
+                _assembler.ArithmeticImmediate(IrOp.And, destination.Register,
+                    checked((1 << (Bytes(result.Type) * Limits.ByteBits)) - 1), false);
+        }
+
+        internal void CopyInteger(PhysicalCopy copy)
+        {
+            if (copy.Type == DataType.I64) { WideValues.Copy(copy); return; }
+            if (!Integer(copy.Type)) throw Errors.Create(ErrorCode.Graph);
+            int source;
+            int scratch = copy.Destination.IsSpilled ? IntelRegisters.Accumulator : copy.Destination.Register;
+            if (!copy.Constant.IsNone)
+                source = ReadInteger(copy.Constant, scratch);
+            else if (copy.Source.IsSpilled)
+            {
+                _assembler.Load(scratch, _layout.Spills,
+                    copy.Source.SpillOffset, Bytes(copy.Type), false, copy.Type == DataType.I64);
+                source = scratch;
+            }
+            else source = copy.Source.Register;
+            if (copy.Destination.IsSpilled)
+                _assembler.Store(source, _layout.Spills, copy.Destination.SpillOffset, Bytes(copy.Type));
+            else if (copy.Destination.Register != source)
+                _assembler.Move(copy.Destination.Register, source, copy.Type == DataType.I64);
+        }
+
+        internal bool TryEmit(IrInstruction instruction)
+        {
+            if (WideValues.TryEmit(instruction)) return true;
+            Value result = instruction.Result;
+            if (instruction.Op == IrOp.ClearFloatingStatus)
+            {
+                if (!_layout.GuestFloatingEnvironment) throw Errors.Create(ErrorCode.Layout);
+                _assembler.ClearFloatingStatus(_layout.Context);
+                return true;
+            }
+            if (instruction.Op == IrOp.Constant) return true;
+            if (instruction.Op == IrOp.StoreState)
+            {
+                if (!Integer(instruction.A.Type)) return false;
+                StateField field = _region.Fields[instruction.Auxiliary];
+                int source = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                _assembler.Store(source, _layout.State, field.Offset, Bytes(field.Type));
+                return true;
+            }
+            if (result.IsNone || !Integer(result.Type)) return false;
+            int target = Target(result);
+            switch (instruction.Op)
+            {
+                case IrOp.ReadFloatingStatus:
+                    if (!_layout.GuestFloatingEnvironment) throw Errors.Create(ErrorCode.Layout);
+                    _assembler.ReadFloatingStatus(_layout.Context, IntelRegisters.Accumulator);
+                    WriteInteger(result, IntelRegisters.Accumulator, false);
+                    return true;
+                case IrOp.LoadState:
+                    StateField field = _region.Fields[instruction.Auxiliary];
+                    _assembler.Load(target, _layout.State, field.Offset,
+                        Bytes(field.Type), false, Wide(result));
+                    WriteInteger(result, target, false);
+                    return true;
+                case IrOp.Copy:
+                    WriteInteger(result, ReadInteger(instruction.A, IntelRegisters.Accumulator));
+                    return true;
+                case IrOp.Add:
+                case IrOp.Subtract:
+                case IrOp.Multiply:
+                case IrOp.And:
+                case IrOp.Or:
+                case IrOp.Xor:
+                    Binary(instruction);
+                    return true;
+                case IrOp.Not:
+                case IrOp.Negate:
+                    int unary = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                    if (unary != target) _assembler.Move(target, unary, Wide(result));
+                    _assembler.Unary(instruction.Op, target, Wide(result));
+                    WriteInteger(result, target);
+                    return true;
+                case IrOp.ShiftLeft:
+                case IrOp.ShiftRight:
+                case IrOp.ShiftArithmetic:
+                case IrOp.RotateRight:
+                    Shift(instruction);
+                    return true;
+                case IrOp.Equal:
+                case IrOp.LessSigned:
+                case IrOp.LessUnsigned:
+                    Compare(instruction);
+                    return true;
+                case IrOp.ZeroExtend:
+                case IrOp.SignExtend:
+                case IrOp.Truncate:
+                    int extended = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+                    if (instruction.Op == IrOp.Truncate)
+                    {
+                        if (result.Type == DataType.I32)
+                        {
+                            // Also clear the high half when source and destination
+                            // share a physical register after an I64-to-I32 truncate.
+                            _assembler.Move(target, extended, false);
+                            WriteInteger(result, target, false);
+                        }
+                        else WriteInteger(result, extended);
+                    }
+                    else
+                    {
+                        _assembler.ExtendRegister(target, extended, Bytes(instruction.A.Type),
+                            instruction.Op == IrOp.SignExtend, Wide(result));
+                        WriteInteger(result, target);
+                    }
+                    return true;
+                case IrOp.Select:
+                    Select(instruction);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void Binary(IrInstruction instruction)
+        {
+            Value result = instruction.Result;
+            bool wide = Wide(result);
+            int left = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            int right = ReadInteger(instruction.B, IntelRegisters.Count);
+            int destination = Target(result);
+            bool commutative = instruction.Op != IrOp.Subtract;
+            if (destination == right && destination != left)
+            {
+                if (commutative) (left, right) = (right, left);
+                else destination = IntelRegisters.Accumulator;
+            }
+            if (destination != left) _assembler.Move(destination, left, wide);
+            if (instruction.Op == IrOp.Multiply) _assembler.Multiply(destination, right, wide);
+            else _assembler.Arithmetic(instruction.Op, destination, right, wide);
+            WriteInteger(result, destination);
+        }
+
+        private void Shift(IrInstruction instruction)
+        {
+            int bytes = Bytes(instruction.Result.Type);
+            int mask = checked(bytes * Limits.ByteBits - 1);
+            byte? immediate = null;
+            if (_constant[instruction.B.Id]) immediate = (byte)(_low[instruction.B.Id] & (uint)mask);
+            else
+            {
+                if (instruction.B.Type == DataType.I64) WideValues.Part(instruction.B, false, IntelRegisters.Count);
+                else
+                {
+                    int count = ReadInteger(instruction.B, IntelRegisters.Count);
+                    if (count != IntelRegisters.Count) _assembler.Move(IntelRegisters.Count, count, false);
+                }
+                _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Count, mask, false);
+            }
+            int source = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            int destination = Target(instruction.Result);
+            if (source != destination) _assembler.Move(destination, source, Wide(instruction.Result));
+            if (bytes < sizeof(uint))
+                _assembler.ShiftNarrow(instruction.Op, destination, bytes, immediate);
+            else if (immediate is { } count)
+                _assembler.ShiftImmediate(instruction.Op, destination, count, Wide(instruction.Result));
+            else _assembler.ShiftCl(instruction.Op, destination, Wide(instruction.Result));
+            WriteInteger(instruction.Result, destination);
+        }
+
+        private void Compare(IrInstruction instruction)
+        {
+            bool signed = instruction.Op == IrOp.LessSigned;
+            bool wide = Wide(instruction.A);
+            int left = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            int right = ReadInteger(instruction.B, IntelRegisters.Count);
+            if (signed && Bytes(instruction.A.Type) < sizeof(uint))
+            {
+                _assembler.ExtendRegister(IntelRegisters.Accumulator, left, Bytes(instruction.A.Type), true, false);
+                left = IntelRegisters.Accumulator;
+                _assembler.ExtendRegister(IntelRegisters.Count, right, Bytes(instruction.B.Type), true, false);
+                right = IntelRegisters.Count;
+            }
+            _assembler.Compare(left, right, wide);
+            byte condition = instruction.Op switch
+            {
+                IrOp.Equal => IntelEncoding.EqualCondition,
+                IrOp.LessSigned => IntelEncoding.LessCondition,
+                _ => IntelEncoding.BelowCondition
+            };
+            int destination = Target(instruction.Result);
+            _assembler.SetCondition(condition, destination);
+            WriteInteger(instruction.Result, destination, false);
+        }
+
+        private void Select(IrInstruction instruction)
+        {
+            int destination = Target(instruction.Result);
+            int condition = ReadInteger(instruction.A, IntelRegisters.Accumulator);
+            _assembler.Test(condition, condition, false);
+            int whenTrue = ReadInteger(instruction.B, IntelRegisters.Count);
+            if (whenTrue == destination)
+            {
+                _assembler.Move(IntelRegisters.Count, whenTrue, Wide(instruction.Result));
+                whenTrue = IntelRegisters.Count;
+            }
+            int whenFalse = ReadInteger(instruction.C, IntelRegisters.Accumulator);
+            if (destination != whenFalse) _assembler.Move(destination, whenFalse, Wide(instruction.Result));
+            _assembler.ConditionalMove(IntelEncoding.NotEqualCondition, destination, whenTrue, Wide(instruction.Result));
+            WriteInteger(instruction.Result, destination);
+        }
+
+        private int Target(Value value)
+        {
+            ValueLocation location = _allocation[value];
+            return location.IsSpilled ? IntelRegisters.Accumulator : location.Register;
+        }
+        private static bool Wide(Value value) => value.Type == DataType.I64;
+        private static bool Integer(DataType type)
+            => type is DataType.I8 or DataType.I16 or DataType.I32;
+    }
+
+
+~~~
+
+### Émettre MRS/MSR FPSR sans modifier FPCR sur ARM64
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs`
+
+Code remplacé :
+~~~csharp
+        internal void FloatingControl(bool write, bool status, int register)
+            => Code.UInt32((status
+                ? (write ? ArmEncoding.WriteFpsr : ArmEncoding.ReadFpsr)
+                : (write ? ArmEncoding.WriteFpcr : ArmEncoding.ReadFpcr)) | Register(register));
+
+~~~
+
+Nouveau code :
+~~~csharp
+        internal void FloatingControl(bool write, bool status, int register)
+            => Code.UInt32((status
+                ? (write ? ArmEncoding.WriteFpsr : ArmEncoding.ReadFpsr)
+                : (write ? ArmEncoding.WriteFpcr : ArmEncoding.ReadFpcr)) | Register(register));
+
+        internal void ReadFloatingStatus(int context, int destination)
+        {
+            FloatingControl(false, true, ArmEncoding.Scratch);
+            Store(ArmEncoding.Scratch, context, ContextOffsets.GuestFpsr, sizeof(ulong));
+            Move(ArmEncoding.SecondScratch, ArmEncoding.Scratch, false);
+            MoveImmediate(ArmEncoding.ThirdScratch, FloatingEncoding.ArmPrimaryStatusMask, false);
+            Arithmetic(IrOp.And, ArmEncoding.Scratch, ArmEncoding.Scratch, ArmEncoding.ThirdScratch, false);
+            MoveImmediate(ArmEncoding.ThirdScratch, FloatingEncoding.ArmInputDenormal, false);
+            Arithmetic(IrOp.And, ArmEncoding.SecondScratch, ArmEncoding.SecondScratch, ArmEncoding.ThirdScratch, false);
+            ShiftImmediate(IrOp.ShiftRight, ArmEncoding.SecondScratch, ArmEncoding.SecondScratch, FloatingEncoding.ArmDenormalStatusShift, false);
+            Arithmetic(IrOp.Or, ArmEncoding.Scratch, ArmEncoding.Scratch, ArmEncoding.SecondScratch, false);
+            if (destination != ArmEncoding.Scratch)
+                Move(destination, ArmEncoding.Scratch, false);
+        }
+
+        internal void ClearFloatingStatus(int context)
+        {
+            FloatingControl(false, true, ArmEncoding.Scratch);
+            MoveImmediate(ArmEncoding.SecondScratch, ~FloatingEncoding.ArmStatusMask, false);
+            Arithmetic(IrOp.And, ArmEncoding.Scratch, ArmEncoding.Scratch, ArmEncoding.SecondScratch, false);
+            Store(ArmEncoding.Scratch, context, ContextOffsets.GuestFpsr, sizeof(ulong));
+            FloatingControl(true, true, ArmEncoding.Scratch);
+        }
+
+~~~
+
+### Raccorder les opérations de statut au backend ARM64
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs`
+
+Code remplacé :
+~~~csharp
+    internal sealed class ArmValueEmitter
+    {
+        private readonly IrRegion _region;
+        private readonly HostLayout _layout;
+        private readonly RegisterAllocation _allocation;
+        private readonly ArmAssembler _assembler;
+        private readonly bool[] _constant;
+        private readonly ulong[] _low;
+        private readonly ulong[] _high;
+        internal ArmAssembler Assembler => _assembler;
+        internal RegisterAllocation Allocation => _allocation;
+
+        internal ArmValueEmitter(IrRegion region, HostLayout layout,
+            RegisterAllocation allocation, ArmAssembler assembler)
+        {
+            if (layout.Target.Architecture != HostArchitecture.Arm64 ||
+                (allocation.UsedGeneral & layout.ReservedGeneral) != 0)
+                throw Errors.Create(ErrorCode.Layout);
+            _region = region; _layout = layout; _allocation = allocation; _assembler = assembler;
+            _constant = new bool[region.Types.Length];
+            _low = new ulong[region.Types.Length]; _high = new ulong[region.Types.Length];
+            foreach (IrBlock block in region.Blocks)
+                foreach (IrInstruction instruction in block.Instructions)
+                    if (instruction.Op == IrOp.Constant)
+                    {
+                        _constant[instruction.Result.Id] = true;
+                        _low[instruction.Result.Id] = instruction.Immediate;
+                        _high[instruction.Result.Id] = instruction.High;
+                    }
+        }
+
+        internal bool IsConstant(Value value, out ulong low, out ulong high)
+        {
+            low = _low[value.Id]; high = _high[value.Id];
+            return _constant[value.Id];
+        }
+
+        internal int ReadInteger(Value value, int scratch)
+        {
+            if (!Integer(value.Type)) throw Errors.Create(ErrorCode.Graph);
+            if (_constant[value.Id])
+            {
+                _assembler.MoveImmediate(scratch, _low[value.Id] & Mask(value.Type), Wide(value));
+                return scratch;
+            }
+            ValueLocation location = _allocation[value];
+            if (!location.IsSpilled) return location.Register;
+            _assembler.Load(scratch, _layout.Spills, location.SpillOffset,
+                Bytes(value.Type), false, Wide(value));
+            return scratch;
+        }
+
+        internal void WriteInteger(Value value, int source)
+        {
+            if (!Integer(value.Type)) throw Errors.Create(ErrorCode.Graph);
+            ValueLocation location = _allocation[value];
+            if (location.IsSpilled)
+            {
+                _assembler.Store(source, _layout.Spills, location.SpillOffset, Bytes(value.Type));
+                return;
+            }
+            if (Bytes(value.Type) < sizeof(uint))
+                _assembler.Extend(location.Register, source, Bytes(value.Type), false, false);
+            else _assembler.Move(location.Register, source, Wide(value));
+        }
+
+        internal void CopyInteger(PhysicalCopy copy)
+        {
+            if (!Integer(copy.Type)) throw Errors.Create(ErrorCode.Graph);
+            int target = copy.Destination.IsSpilled ? ArmEncoding.Scratch : copy.Destination.Register;
+            if (!copy.Constant.IsNone)
+            {
+                int source = ReadInteger(copy.Constant, target);
+                if (source != target) _assembler.Move(target, source, copy.Type == DataType.I64);
+            }
+            else if (copy.Source.IsSpilled)
+                _assembler.Load(target, _layout.Spills, copy.Source.SpillOffset,
+                    Bytes(copy.Type), false, copy.Type == DataType.I64);
+            else if (target != copy.Source.Register)
+                _assembler.Move(target, copy.Source.Register, copy.Type == DataType.I64);
+            if (copy.Destination.IsSpilled)
+                _assembler.Store(target, _layout.Spills, copy.Destination.SpillOffset, Bytes(copy.Type));
+        }
+
+        internal bool TryEmit(IrInstruction instruction)
+        {
+            if (instruction.Op == IrOp.Constant) return true;
+            if (instruction.Op == IrOp.StoreState)
+            {
+                if (!Integer(instruction.A.Type)) return false;
+                StateField field = _region.Fields[instruction.Auxiliary];
+                int source = ReadInteger(instruction.A, ArmEncoding.Scratch);
+                _assembler.Store(source, _layout.State, field.Offset, Bytes(field.Type));
+                return true;
+            }
+            if (instruction.Result.IsNone || !Integer(instruction.Result.Type)) return false;
+            Value result = instruction.Result;
+            ValueLocation destination = _allocation[result];
+            int target = destination.IsSpilled ? ArmEncoding.Scratch : destination.Register;
+            if (instruction.Op == IrOp.LoadState)
+            {
+                StateField field = _region.Fields[instruction.Auxiliary];
+                _assembler.Load(target, _layout.State, field.Offset, Bytes(field.Type), false, Wide(result));
+                WriteInteger(result, target);
+                return true;
+            }
+            if (instruction.Op is IrOp.Copy or IrOp.ZeroExtend or IrOp.SignExtend or IrOp.Truncate)
+            {
+                int source = ReadInteger(instruction.A, ArmEncoding.Scratch);
+                if (instruction.Op == IrOp.SignExtend)
+                {
+                    _assembler.Extend(target, source, Bytes(instruction.A.Type), true, Wide(result));
+                    WriteInteger(result, target);
+                }
+                else WriteInteger(result, source);
+                return true;
+            }
+            if (instruction.Op is IrOp.ShiftLeft or IrOp.ShiftRight or IrOp.ShiftArithmetic or IrOp.RotateRight)
+            {
+                EmitShift(instruction, target);
+                WriteInteger(result, target);
+                return true;
+            }
+            if (instruction.Op == IrOp.Select)
+            {
+                int condition = ReadInteger(instruction.A, ArmEncoding.Scratch);
+                _assembler.Compare(condition, ArmEncoding.RegisterMask, Wide(instruction.A));
+                int yes = ReadInteger(instruction.B, ArmEncoding.Scratch);
+                int no = ReadInteger(instruction.C, ArmEncoding.SecondScratch);
+                _assembler.Select(target, yes, no, ArmEncoding.NotEqualCondition, Wide(result));
+                WriteInteger(result, target);
+                return true;
+            }
+            if (instruction.Op is IrOp.Not or IrOp.Negate)
+            {
+                int source = ReadInteger(instruction.A, ArmEncoding.Scratch);
+                if (instruction.Op == IrOp.Not)
+                {
+                    _assembler.MoveImmediate(ArmEncoding.SecondScratch, Mask(result.Type), Wide(result));
+                    _assembler.Arithmetic(IrOp.Xor, target, source, ArmEncoding.SecondScratch, Wide(result));
+                }
+                else _assembler.Arithmetic(IrOp.Subtract, target, ArmEncoding.RegisterMask, source, Wide(result));
+                WriteInteger(result, target);
+                return true;
+            }
+            if (instruction.Op is not (IrOp.Add or IrOp.Subtract or IrOp.Multiply or IrOp.And or IrOp.Or or IrOp.Xor
+                or IrOp.Equal or IrOp.LessSigned or IrOp.LessUnsigned)) return false;
+            int left = ReadInteger(instruction.A, ArmEncoding.Scratch);
+            int right = ReadInteger(instruction.B, ArmEncoding.SecondScratch);
+            if (instruction.Op is IrOp.Equal or IrOp.LessSigned or IrOp.LessUnsigned)
+            {
+                bool wide = Wide(instruction.A);
+                if (instruction.Op == IrOp.LessSigned && Bytes(instruction.A.Type) < sizeof(uint))
+                {
+                    _assembler.Extend(ArmEncoding.Scratch, left, Bytes(instruction.A.Type), true, false);
+                    _assembler.Extend(ArmEncoding.SecondScratch, right, Bytes(instruction.B.Type), true, false);
+                    left = ArmEncoding.Scratch; right = ArmEncoding.SecondScratch;
+                }
+                _assembler.Compare(left, right, wide);
+                _assembler.MoveImmediate(target, 1, false);
+                byte condition = instruction.Op == IrOp.Equal ? ArmEncoding.EqualCondition
+                    : instruction.Op == IrOp.LessSigned ? ArmEncoding.SignedLessCondition : ArmEncoding.BelowCondition;
+                _assembler.Select(target, target, ArmEncoding.RegisterMask, condition, false);
+            }
+            else _assembler.Arithmetic(instruction.Op, target, left, right, Wide(result));
+            WriteInteger(result, target);
+            return true;
+        }
+
+        private void EmitShift(IrInstruction instruction, int target)
+        {
+            int bits = Bytes(instruction.Result.Type) * Limits.ByteBits;
+            bool wide = Wide(instruction.Result);
+            bool known = IsConstant(instruction.B, out ulong count, out _);
+            if (!known)
+            {
+                int source = ReadInteger(instruction.B, ArmEncoding.SecondScratch);
+                if (source != ArmEncoding.SecondScratch) _assembler.Move(ArmEncoding.SecondScratch, source, false);
+            }
+            int left = ReadInteger(instruction.A, ArmEncoding.Scratch);
+            if (left != target) _assembler.Move(target, left, wide);
+            if (instruction.Op == IrOp.ShiftArithmetic && bits < sizeof(uint) * Limits.ByteBits)
+                _assembler.Extend(target, target, Bytes(instruction.A.Type), true, false);
+            if (instruction.Op == IrOp.RotateRight && bits < sizeof(uint) * Limits.ByteBits)
+                for (int step = bits; step < sizeof(uint) * Limits.ByteBits; step *= 2)
+                {
+                    _assembler.ShiftImmediate(IrOp.ShiftLeft, ArmEncoding.ThirdScratch, target, step, false);
+                    _assembler.Arithmetic(IrOp.Or, target, target, ArmEncoding.ThirdScratch, false);
+                }
+            if (known)
+                _assembler.ShiftImmediate(instruction.Op, target, target, (int)(count & (ulong)(bits - 1)), wide);
+            else
+            {
+                if (bits < sizeof(uint) * Limits.ByteBits)
+                {
+                    _assembler.MoveImmediate(ArmEncoding.ThirdScratch, (uint)(bits - 1), false);
+                    _assembler.Arithmetic(IrOp.And, ArmEncoding.SecondScratch,
+                        ArmEncoding.SecondScratch, ArmEncoding.ThirdScratch, false);
+                }
+                _assembler.ShiftVariable(instruction.Op, target, target, ArmEncoding.SecondScratch, wide);
+            }
+        }
+
+        private static bool Wide(Value value) => value.Type == DataType.I64;
+        private static bool Integer(DataType type) => type is DataType.I8 or DataType.I16 or DataType.I32 or DataType.I64;
+        private static ulong Mask(DataType type)
+            => type == DataType.I64 ? ulong.MaxValue : (1UL << (Bytes(type) * Limits.ByteBits)) - 1;
+    }
+
+
+~~~
+
+Nouveau code :
+~~~csharp
+    internal sealed class ArmValueEmitter
+    {
+        private readonly IrRegion _region;
+        private readonly HostLayout _layout;
+        private readonly RegisterAllocation _allocation;
+        private readonly ArmAssembler _assembler;
+        private readonly bool[] _constant;
+        private readonly ulong[] _low;
+        private readonly ulong[] _high;
+        internal ArmAssembler Assembler => _assembler;
+        internal RegisterAllocation Allocation => _allocation;
+
+        internal ArmValueEmitter(IrRegion region, HostLayout layout,
+            RegisterAllocation allocation, ArmAssembler assembler)
+        {
+            if (layout.Target.Architecture != HostArchitecture.Arm64 ||
+                (allocation.UsedGeneral & layout.ReservedGeneral) != 0)
+                throw Errors.Create(ErrorCode.Layout);
+            _region = region; _layout = layout; _allocation = allocation; _assembler = assembler;
+            _constant = new bool[region.Types.Length];
+            _low = new ulong[region.Types.Length]; _high = new ulong[region.Types.Length];
+            foreach (IrBlock block in region.Blocks)
+                foreach (IrInstruction instruction in block.Instructions)
+                    if (instruction.Op == IrOp.Constant)
+                    {
+                        _constant[instruction.Result.Id] = true;
+                        _low[instruction.Result.Id] = instruction.Immediate;
+                        _high[instruction.Result.Id] = instruction.High;
+                    }
+        }
+
+        internal bool IsConstant(Value value, out ulong low, out ulong high)
+        {
+            low = _low[value.Id]; high = _high[value.Id];
+            return _constant[value.Id];
+        }
+
+        internal int ReadInteger(Value value, int scratch)
+        {
+            if (!Integer(value.Type)) throw Errors.Create(ErrorCode.Graph);
+            if (_constant[value.Id])
+            {
+                _assembler.MoveImmediate(scratch, _low[value.Id] & Mask(value.Type), Wide(value));
+                return scratch;
+            }
+            ValueLocation location = _allocation[value];
+            if (!location.IsSpilled) return location.Register;
+            _assembler.Load(scratch, _layout.Spills, location.SpillOffset,
+                Bytes(value.Type), false, Wide(value));
+            return scratch;
+        }
+
+        internal void WriteInteger(Value value, int source)
+        {
+            if (!Integer(value.Type)) throw Errors.Create(ErrorCode.Graph);
+            ValueLocation location = _allocation[value];
+            if (location.IsSpilled)
+            {
+                _assembler.Store(source, _layout.Spills, location.SpillOffset, Bytes(value.Type));
+                return;
+            }
+            if (Bytes(value.Type) < sizeof(uint))
+                _assembler.Extend(location.Register, source, Bytes(value.Type), false, false);
+            else _assembler.Move(location.Register, source, Wide(value));
+        }
+
+        internal void CopyInteger(PhysicalCopy copy)
+        {
+            if (!Integer(copy.Type)) throw Errors.Create(ErrorCode.Graph);
+            int target = copy.Destination.IsSpilled ? ArmEncoding.Scratch : copy.Destination.Register;
+            if (!copy.Constant.IsNone)
+            {
+                int source = ReadInteger(copy.Constant, target);
+                if (source != target) _assembler.Move(target, source, copy.Type == DataType.I64);
+            }
+            else if (copy.Source.IsSpilled)
+                _assembler.Load(target, _layout.Spills, copy.Source.SpillOffset,
+                    Bytes(copy.Type), false, copy.Type == DataType.I64);
+            else if (target != copy.Source.Register)
+                _assembler.Move(target, copy.Source.Register, copy.Type == DataType.I64);
+            if (copy.Destination.IsSpilled)
+                _assembler.Store(target, _layout.Spills, copy.Destination.SpillOffset, Bytes(copy.Type));
+        }
+
+        internal bool TryEmit(IrInstruction instruction)
+        {
+            if (instruction.Op == IrOp.ClearFloatingStatus)
+            {
+                if (!_layout.GuestFloatingEnvironment) throw Errors.Create(ErrorCode.Layout);
+                _assembler.ClearFloatingStatus(_layout.Context);
+                return true;
+            }
+            if (instruction.Op == IrOp.Constant) return true;
+            if (instruction.Op == IrOp.StoreState)
+            {
+                if (!Integer(instruction.A.Type)) return false;
+                StateField field = _region.Fields[instruction.Auxiliary];
+                int source = ReadInteger(instruction.A, ArmEncoding.Scratch);
+                _assembler.Store(source, _layout.State, field.Offset, Bytes(field.Type));
+                return true;
+            }
+            if (instruction.Result.IsNone || !Integer(instruction.Result.Type)) return false;
+            Value result = instruction.Result;
+            ValueLocation destination = _allocation[result];
+            int target = destination.IsSpilled ? ArmEncoding.Scratch : destination.Register;
+            if (instruction.Op == IrOp.ReadFloatingStatus)
+            {
+                if (!_layout.GuestFloatingEnvironment) throw Errors.Create(ErrorCode.Layout);
+                _assembler.ReadFloatingStatus(_layout.Context, ArmEncoding.Scratch);
+                WriteInteger(result, ArmEncoding.Scratch);
+                return true;
+            }
+            if (instruction.Op == IrOp.LoadState)
+            {
+                StateField field = _region.Fields[instruction.Auxiliary];
+                _assembler.Load(target, _layout.State, field.Offset, Bytes(field.Type), false, Wide(result));
+                WriteInteger(result, target);
+                return true;
+            }
+            if (instruction.Op is IrOp.Copy or IrOp.ZeroExtend or IrOp.SignExtend or IrOp.Truncate)
+            {
+                int source = ReadInteger(instruction.A, ArmEncoding.Scratch);
+                if (instruction.Op == IrOp.SignExtend)
+                {
+                    _assembler.Extend(target, source, Bytes(instruction.A.Type), true, Wide(result));
+                    WriteInteger(result, target);
+                }
+                else WriteInteger(result, source);
+                return true;
+            }
+            if (instruction.Op is IrOp.ShiftLeft or IrOp.ShiftRight or IrOp.ShiftArithmetic or IrOp.RotateRight)
+            {
+                EmitShift(instruction, target);
+                WriteInteger(result, target);
+                return true;
+            }
+            if (instruction.Op == IrOp.Select)
+            {
+                int condition = ReadInteger(instruction.A, ArmEncoding.Scratch);
+                _assembler.Compare(condition, ArmEncoding.RegisterMask, Wide(instruction.A));
+                int yes = ReadInteger(instruction.B, ArmEncoding.Scratch);
+                int no = ReadInteger(instruction.C, ArmEncoding.SecondScratch);
+                _assembler.Select(target, yes, no, ArmEncoding.NotEqualCondition, Wide(result));
+                WriteInteger(result, target);
+                return true;
+            }
+            if (instruction.Op is IrOp.Not or IrOp.Negate)
+            {
+                int source = ReadInteger(instruction.A, ArmEncoding.Scratch);
+                if (instruction.Op == IrOp.Not)
+                {
+                    _assembler.MoveImmediate(ArmEncoding.SecondScratch, Mask(result.Type), Wide(result));
+                    _assembler.Arithmetic(IrOp.Xor, target, source, ArmEncoding.SecondScratch, Wide(result));
+                }
+                else _assembler.Arithmetic(IrOp.Subtract, target, ArmEncoding.RegisterMask, source, Wide(result));
+                WriteInteger(result, target);
+                return true;
+            }
+            if (instruction.Op is not (IrOp.Add or IrOp.Subtract or IrOp.Multiply or IrOp.And or IrOp.Or or IrOp.Xor
+                or IrOp.Equal or IrOp.LessSigned or IrOp.LessUnsigned)) return false;
+            int left = ReadInteger(instruction.A, ArmEncoding.Scratch);
+            int right = ReadInteger(instruction.B, ArmEncoding.SecondScratch);
+            if (instruction.Op is IrOp.Equal or IrOp.LessSigned or IrOp.LessUnsigned)
+            {
+                bool wide = Wide(instruction.A);
+                if (instruction.Op == IrOp.LessSigned && Bytes(instruction.A.Type) < sizeof(uint))
+                {
+                    _assembler.Extend(ArmEncoding.Scratch, left, Bytes(instruction.A.Type), true, false);
+                    _assembler.Extend(ArmEncoding.SecondScratch, right, Bytes(instruction.B.Type), true, false);
+                    left = ArmEncoding.Scratch; right = ArmEncoding.SecondScratch;
+                }
+                _assembler.Compare(left, right, wide);
+                _assembler.MoveImmediate(target, 1, false);
+                byte condition = instruction.Op == IrOp.Equal ? ArmEncoding.EqualCondition
+                    : instruction.Op == IrOp.LessSigned ? ArmEncoding.SignedLessCondition : ArmEncoding.BelowCondition;
+                _assembler.Select(target, target, ArmEncoding.RegisterMask, condition, false);
+            }
+            else _assembler.Arithmetic(instruction.Op, target, left, right, Wide(result));
+            WriteInteger(result, target);
+            return true;
+        }
+
+        private void EmitShift(IrInstruction instruction, int target)
+        {
+            int bits = Bytes(instruction.Result.Type) * Limits.ByteBits;
+            bool wide = Wide(instruction.Result);
+            bool known = IsConstant(instruction.B, out ulong count, out _);
+            if (!known)
+            {
+                int source = ReadInteger(instruction.B, ArmEncoding.SecondScratch);
+                if (source != ArmEncoding.SecondScratch) _assembler.Move(ArmEncoding.SecondScratch, source, false);
+            }
+            int left = ReadInteger(instruction.A, ArmEncoding.Scratch);
+            if (left != target) _assembler.Move(target, left, wide);
+            if (instruction.Op == IrOp.ShiftArithmetic && bits < sizeof(uint) * Limits.ByteBits)
+                _assembler.Extend(target, target, Bytes(instruction.A.Type), true, false);
+            if (instruction.Op == IrOp.RotateRight && bits < sizeof(uint) * Limits.ByteBits)
+                for (int step = bits; step < sizeof(uint) * Limits.ByteBits; step *= 2)
+                {
+                    _assembler.ShiftImmediate(IrOp.ShiftLeft, ArmEncoding.ThirdScratch, target, step, false);
+                    _assembler.Arithmetic(IrOp.Or, target, target, ArmEncoding.ThirdScratch, false);
+                }
+            if (known)
+                _assembler.ShiftImmediate(instruction.Op, target, target, (int)(count & (ulong)(bits - 1)), wide);
+            else
+            {
+                if (bits < sizeof(uint) * Limits.ByteBits)
+                {
+                    _assembler.MoveImmediate(ArmEncoding.ThirdScratch, (uint)(bits - 1), false);
+                    _assembler.Arithmetic(IrOp.And, ArmEncoding.SecondScratch,
+                        ArmEncoding.SecondScratch, ArmEncoding.ThirdScratch, false);
+                }
+                _assembler.ShiftVariable(instruction.Op, target, target, ArmEncoding.SecondScratch, wide);
+            }
+        }
+
+        private static bool Wide(Value value) => value.Type == DataType.I64;
+        private static bool Integer(DataType type) => type is DataType.I8 or DataType.I16 or DataType.I32 or DataType.I64;
+        private static ulong Mask(DataType type)
+            => type == DataType.I64 ? ulong.MaxValue : (1UL << (Bytes(type) * Limits.ByteBits)) - 1;
+    }
+
+
+~~~
+
+### Vérification native temporaire des deux opérations
+
+Fichier temporaire `artifacts\Tests_Machines\Sega\Dreamcast\Benchmarks\Dreamcast.Floating.Status.Tests.cs`, supprimé après utilisation. Les 64 combinaisons de drapeaux sont injectées dans l’environnement invité ; lecture normalisée, effacement et paramètres de contrôle sont vérifiés. Six calculs supplémentaires couvrent Invalid, DivideByZero, Overflow/Inexact, Underflow/Inexact, Inexact et deux arrondis distincts pour 1/3. Aucun jeu ni fichier de sauvegarde n’est utilisé.
+~~~csharp
+using System;
+using System.Runtime.InteropServices;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
+
+internal static unsafe class FloatingStatusChecks
+{
+    private sealed class State : SafeHandle
+    {
+        internal readonly uint[] Words = GC.AllocateArray<uint>(6, pinned: true);
+        internal State() : base(nint.Zero, true)
+        { fixed (uint* pointer = Words) SetHandle((nint)pointer); }
+        public override bool IsInvalid => handle == 0;
+        protected override bool ReleaseHandle() { handle = 0; return true; }
+    }
+
+    private sealed class Frontend : Dynarec.IRegionFrontend
+    {
+        public Dynarec.TranslationIdentity Identity { get; } =
+            new(new Guid("e7715882-a639-45aa-aa00-99e36f0c3e6e"), 1, 1, 1);
+        public int StateBytes => 6 * sizeof(uint);
+        public Dynarec.TranslationLocation GetKey() => new(0, 0, 0, 0);
+        public void CommitKey(Dynarec.TranslationLocation location) { }
+        public bool IsCurrent(Dynarec.CodeDependency dependency) => true;
+        public Dynarec.IrRegion Translate(Dynarec.TranslationLocation location, Dynarec.GuestMemory memory)
+        {
+            Dynarec.StateField[] fields =
+            [
+                new(0, 0, Dynarec.DataType.F32), new(1, 4, Dynarec.DataType.F32),
+                new(2, 8, Dynarec.DataType.F32), new(3, 12, Dynarec.DataType.I32),
+                new(4, 16, Dynarec.DataType.I32), new(5, 20, Dynarec.DataType.I32)
+            ];
+            var builder = new Dynarec.RegionBuilder(Identity, location, StateBytes, fields);
+            int entry = builder.CreateBlock(); builder.SelectBlock(entry);
+            builder.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None,
+                Dynarec.Value.None, immediate: 1, auxiliary: builder.AddExit(location, [], false));
+            Store(3, builder.Emit(Dynarec.IrOp.ReadFloatingStatus, Dynarec.DataType.I32));
+            builder.Effect(Dynarec.IrOp.ClearFloatingStatus, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None);
+            var first = builder.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.F32, auxiliary: 0);
+            var second = builder.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.F32, auxiliary: 1);
+            Store(2, builder.Emit(Dynarec.IrOp.FloatDivide, Dynarec.DataType.F32, first, second));
+            Store(4, builder.Emit(Dynarec.IrOp.ReadFloatingStatus, Dynarec.DataType.I32));
+            builder.Effect(Dynarec.IrOp.ClearFloatingStatus, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None);
+            Store(5, builder.Emit(Dynarec.IrOp.ReadFloatingStatus, Dynarec.DataType.I32));
+            builder.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None, immediate: 1);
+            builder.Exit(Dynarec.ExitReason.Stop, builder.AddExit(new(1, 0, 0, 0), [], true));
+            return builder.Finish(entry);
+            void Store(int field, Dynarec.Value value)
+                => builder.Effect(Dynarec.IrOp.StoreState, value, Dynarec.Value.None, Dynarec.Value.None, auxiliary: field);
+        }
+    }
+
+    internal static int Run()
+    {
+        using var execution = new Dynarec.ExecutionStorage();
+        using var memory = new Dynarec.GuestMemory(execution, [new(1, 16, 12)]);
+        using var services = new Dynarec.ServiceSet([]);
+        using var state = new State();
+        var frontend = new Frontend();
+        using var runtime = new Dynarec.NativeRuntime(execution, memory, services, frontend,
+            Dynarec.CreateBackend(), new(16, 0), 1024 * 1024, true, true);
+        bool arm = Dynarec.HostTarget.Current.Architecture == Dynarec.HostArchitecture.Arm64;
+        int checks = 0;
+        for (uint flags = 0; flags < 64; flags++)
+            Check(0x3F800000, 0x3F800000, 0, false, flags, 0x3F800000);
+        Check(0, 0, 1);
+        Check(0x3F800000, 0, 2);
+        Check(0x7F7FFFFF, 0x3F000000, 20);
+        Check(0x00800000, 0x40400000, 24);
+        Check(0x3F800000, 0x40400000, 16, false, 0, 0x3EAAAAAB);
+        Check(0x3F800000, 0x40400000, 16, true, 0, 0x3EAAAAAA);
+        Console.WriteLine($"FloatingStatus: {checks} native checks passed on {Dynarec.HostTarget.Current.Architecture}.");
+        return 0;
+
+        void Check(uint first, uint second, uint expected, bool towardZero = false, uint initial = 0, uint? bits = null)
+        {
+            uint intelFlags = (initial & 1) | ((initial & 30) << 1) | ((initial & 32) >> 4);
+            ulong armFlags = (initial & 31) | ((initial & 32) << 2) | (1UL << 27);
+            var environment = new Dynarec.FloatingEnvironment(
+                0x1F80 | (towardZero ? 0x6000u : 0) | intelFlags,
+                towardZero ? 3UL << 22 : 0, armFlags);
+            state.Words[0] = first; state.Words[1] = second;
+            var result = runtime.Run(state, frontend.StateBytes, null, frontend.GetKey(), 1, 1, environment);
+            if (state.Words[3] != initial || state.Words[4] != expected || state.Words[5] != 0 ||
+                bits is { } exact && state.Words[2] != exact)
+                throw new InvalidOperationException($"Floating status mismatch: initial={initial:X}, expected={expected:X}, actual={state.Words[3]:X}/{state.Words[4]:X}/{state.Words[5]:X}, result={state.Words[2]:X8}");
+            if (arm ? result.Floating.Fpcr != environment.Fpcr ||
+                    (result.Floating.Fpsr & ~0x9FUL) != (environment.Fpsr & ~0x9FUL)
+                : (result.Floating.Mxcsr & ~0x3Fu) != (environment.Mxcsr & ~0x3Fu))
+                throw new InvalidOperationException("Floating control changed while clearing status.");
+            checks++;
+        }
+    }
+}
+
+~~~
+
+### Validation du statut flottant natif
+
+Les 70 contrôles natifs passent sur x64 : 64 combinaisons de drapeaux et six cas IEEE/arrondis. Les contrôles confirment la conservation des bits de contrôle lors de l’effacement. Les backends x86 et ARM64 sont compilés, sans exécution sur ces architectures. Après 50 frames dynarec, les empreintes restent identiques au binaire précédent : état architectural `0FCF1292C3DB7257EC3597385C8F9A21F78C7671B802CE6FA507B3E2E50915B0`, image `BCC3FCBAA1838E47EE5921C94DE97FB405C470205584D9C86F36793943350651`. Le fichier temporaire Dreamcast.Floating.Status.Tests.cs, son inclusion dans le projet et les branches FloatingStatus/functional-50 ont été retirés après utilisation ; le code du contrôle reste consigné ci-dessus.
+
+### Contrat générique du propriétaire de la comptabilisation temporelle
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Enums/Dynarec.Enums.cs`
+
+Code remplacé :
+~~~csharp
+    internal enum ExitReason : uint
+
+~~~
+
+Nouveau code :
+~~~csharp
+    internal enum ExecutionTimingModel : byte { RuntimeBudget, GuestCounter }
+
+    internal enum ExitReason : uint
+
+~~~
+
+### Choix déclaré une fois par frontend, mode budget existant conservé par défaut
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Contracts/Dynarec.Execution.Contracts.cs`
+
+Code remplacé :
+~~~csharp
+    internal interface IRegionFrontend
+    {
+
+~~~
+
+Nouveau code :
+~~~csharp
+    internal interface IRegionFrontend
+    {
+        ExecutionTimingModel TimingModel => ExecutionTimingModel.RuntimeBudget;
+
+~~~
+
+### Séparer les images natives selon leur contrat temporel
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Platforms/Dynarec.Abi.cs`
+
+Code remplacé :
+~~~csharp
+        bool GuestFloatingEnvironment, bool UsesVectorRegisters, int OutgoingBytes);
+~~~
+
+Nouveau code :
+~~~csharp
+        bool GuestFloatingEnvironment, bool UsesVectorRegisters, int OutgoingBytes,
+        ExecutionTimingModel TimingModel = ExecutionTimingModel.RuntimeBudget);
+~~~
+
+### Conserver le choix dans le layout immuable
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Platforms/Dynarec.Abi.cs`
+
+Code remplacé :
+~~~csharp
+        internal HostLayoutKey Key => new(Target, GuestFloatingEnvironment, UsesVectorRegisters, OutgoingBytes);
+~~~
+
+Nouveau code :
+~~~csharp
+        internal HostLayoutKey Key => new(Target, GuestFloatingEnvironment, UsesVectorRegisters, OutgoingBytes, TimingModel);
+        internal ExecutionTimingModel TimingModel { get; }
+~~~
+
+### Résoudre le contrat lors de la création du layout, sans branche native par instruction
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Platforms/Dynarec.Abi.cs`
+
+Code remplacé :
+~~~csharp
+            bool usesVectorRegisters, int outgoingBytes = 0)
+        {
+            Target = target;
+~~~
+
+Nouveau code :
+~~~csharp
+            bool usesVectorRegisters, int outgoingBytes = 0,
+            ExecutionTimingModel timingModel = ExecutionTimingModel.RuntimeBudget)
+        {
+            if (!Enum.IsDefined(timingModel)) throw Errors.Create(ErrorCode.Layout);
+            TimingModel = timingModel;
+            Target = target;
+~~~
+
+### Vérifier une fois la cohérence entre horloge invitée et services de l’horloge runtime
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Services.cs`
+
+Code remplacé :
+~~~csharp
+        internal int MaximumOutgoingBytes(HostAbi abi)
+
+~~~
+
+Nouveau code :
+~~~csharp
+        internal bool UsesRuntimeTiming
+        {
+            get
+            {
+                foreach (ServiceDefinition definition in _definitions)
+                    if (definition.Effects.Timing != TimingEffects.None) return true;
+                return false;
+            }
+        }
+
+        internal int MaximumOutgoingBytes(HostAbi abi)
+
+~~~
+
+### Construire un runtime avec un seul propriétaire temporel
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Execution.cs`
+
+Code remplacé :
+~~~csharp
+            _layout = new HostLayout(backend.Target, guestFloatingEnvironment,
+                usesVectorRegisters, services.MaximumOutgoingBytes(abi));
+~~~
+
+Nouveau code :
+~~~csharp
+            ExecutionTimingModel timingModel = frontend.TimingModel;
+            if (timingModel == ExecutionTimingModel.GuestCounter && services.UsesRuntimeTiming)
+                throw Errors.Create(ErrorCode.Service);
+            _layout = new HostLayout(backend.Target, guestFloatingEnvironment,
+                usesVectorRegisters, services.MaximumOutgoingBytes(abi), timingModel);
+~~~
+
+### API GuestCounter sans fausse échéance envoyée par chaque puce
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Runtime/Dynarec.Execution.cs`
+
+Code remplacé :
+~~~csharp
+        internal NativeExecutionResult Run(SafeHandle state, int stateBytes,
+            SafeHandle? serviceOwner, TranslationLocation location,
+            ulong budget, ulong cyclesUntilEvent, FloatingEnvironment floating,
+            CancellationToken cancellationToken = default)
+        {
+            EnsureOwner();
+~~~
+
+Nouveau code :
+~~~csharp
+        internal NativeExecutionResult Run(SafeHandle state, int stateBytes,
+            SafeHandle? serviceOwner, TranslationLocation location,
+            ulong budget, ulong cyclesUntilEvent, FloatingEnvironment floating,
+            CancellationToken cancellationToken = default)
+        {
+            if (_layout.TimingModel != ExecutionTimingModel.RuntimeBudget)
+                throw Errors.Create(ErrorCode.Session);
+            return RunCore(state, stateBytes, serviceOwner, location,
+                budget, cyclesUntilEvent, floating, cancellationToken);
+        }
+
+        internal NativeExecutionResult Run(SafeHandle state, int stateBytes,
+            SafeHandle? serviceOwner, TranslationLocation location,
+            FloatingEnvironment floating, CancellationToken cancellationToken = default)
+        {
+            if (_layout.TimingModel != ExecutionTimingModel.GuestCounter)
+                throw Errors.Create(ErrorCode.Session);
+            return RunCore(state, stateBytes, serviceOwner, location,
+                long.MaxValue, long.MaxValue, floating, cancellationToken);
+        }
+
+        private NativeExecutionResult RunCore(SafeHandle state, int stateBytes,
+            SafeHandle? serviceOwner, TranslationLocation location,
+            ulong budget, ulong cyclesUntilEvent, FloatingEnvironment floating,
+            CancellationToken cancellationToken)
+        {
+            EnsureOwner();
+~~~
+
+### Empreinte incluant le contrat temporel : internal static CodeFingerprint Fingerprint(CacheImageKind kind
+
+Fichier : `src\RetroMediaLab.Chips\Common\Dynarec\Runtime\Dynarec.Cache.cs`
+
+Code remplacé :
+~~~csharp
+internal static CodeFingerprint Fingerprint(CacheImageKind kind, HostLayout layout)
+    {
+        if (kind is not (CacheImageKind.Entry or CacheImageKind.MissingCode))
+            throw Errors.Create(ErrorCode.Code);
+        using var writer = new FingerprintWriter();
+        writer.Number((byte)kind);
+        writer.Number(Limits.NativeCodeRevision);
+        writer.Number((byte)layout.Target.Architecture);
+        writer.Number((byte)layout.Target.System);
+        writer.Flag(layout.GuestFloatingEnvironment);
+        writer.Flag(layout.UsesVectorRegisters);
+        writer.Integer(layout.OutgoingBytes);
+~~~
+
+Nouveau code :
+~~~csharp
+internal static CodeFingerprint Fingerprint(CacheImageKind kind, HostLayout layout)
+    {
+        if (kind is not (CacheImageKind.Entry or CacheImageKind.MissingCode))
+            throw Errors.Create(ErrorCode.Code);
+        using var writer = new FingerprintWriter();
+        writer.Number((byte)kind);
+        writer.Number(Limits.NativeCodeRevision);
+        writer.Number((byte)layout.Target.Architecture);
+        writer.Number((byte)layout.Target.System);
+        writer.Flag(layout.GuestFloatingEnvironment);
+        writer.Flag(layout.UsesVectorRegisters);
+        writer.Number((byte)layout.TimingModel);
+        writer.Integer(layout.OutgoingBytes);
+~~~
+
+### Empreinte incluant le contrat temporel : internal static CodeFingerprint Fingerprint(IrRegion region
+
+Fichier : `src\RetroMediaLab.Chips\Common\Dynarec\Runtime\Dynarec.Cache.cs`
+
+Code remplacé :
+~~~csharp
+internal static CodeFingerprint Fingerprint(IrRegion region, HostLayout layout,
+        GuestMemoryLayout memory, ServiceSet services, DispatchGeometry dispatch)
+    {
+        using var writer = new FingerprintWriter();
+        writer.Number((byte)CacheImageKind.Region);
+        writer.Number(Limits.NativeCodeRevision);
+        writer.Number((byte)layout.Target.Architecture);
+        writer.Number((byte)layout.Target.System);
+        writer.Flag(layout.GuestFloatingEnvironment);
+        writer.Flag(layout.UsesVectorRegisters);
+        writer.Integer(layout.OutgoingBytes);
+~~~
+
+Nouveau code :
+~~~csharp
+internal static CodeFingerprint Fingerprint(IrRegion region, HostLayout layout,
+        GuestMemoryLayout memory, ServiceSet services, DispatchGeometry dispatch)
+    {
+        using var writer = new FingerprintWriter();
+        writer.Number((byte)CacheImageKind.Region);
+        writer.Number(Limits.NativeCodeRevision);
+        writer.Number((byte)layout.Target.Architecture);
+        writer.Number((byte)layout.Target.System);
+        writer.Flag(layout.GuestFloatingEnvironment);
+        writer.Flag(layout.UsesVectorRegisters);
+        writer.Number((byte)layout.TimingModel);
+        writer.Integer(layout.OutgoingBytes);
+~~~
+
+### Valider les régions selon leur contrat temporel
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Budget.cs`
+
+Code remplacé :
+~~~csharp
+        internal RegionBudgetPlan(IrRegion region)
+
+~~~
+
+Nouveau code :
+~~~csharp
+        internal RegionBudgetPlan(IrRegion region,
+            ExecutionTimingModel timingModel = ExecutionTimingModel.RuntimeBudget)
+
+~~~
+
+### Retirer la réservation obligatoire pour GuestCounter sans désactiver la validation des cycles du graphe et du comptage
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Compilation/Dynarec.Budget.cs`
+
+Code remplacé :
+~~~csharp
+            _credits[_offsets[region.Entry]] = 0;
+            foreach (RegionEntry entry in region.Entries) _credits[_offsets[entry.Block]] = 0;
+~~~
+
+Nouveau code :
+~~~csharp
+            ulong entryCredit = timingModel == ExecutionTimingModel.GuestCounter
+                ? (ulong)long.MaxValue : 0;
+            _credits[_offsets[region.Entry]] = entryCredit;
+            foreach (RegionEntry entry in region.Entries) _credits[_offsets[entry.Block]] = entryCredit;
+~~~
+
+### Spécialiser le plan temporel du backend : Dynarec.X64.cs
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs`
+
+Code remplacé :
+~~~csharp
+var budget = new RegionBudgetPlan(region);
+~~~
+
+Nouveau code :
+~~~csharp
+var budget = new RegionBudgetPlan(region, layout.TimingModel);
+~~~
+
+### Spécialiser le plan temporel du backend : Dynarec.X86.cs
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Dynarec.X86.cs`
+
+Code remplacé :
+~~~csharp
+var budget = new RegionBudgetPlan(region);
+~~~
+
+Nouveau code :
+~~~csharp
+var budget = new RegionBudgetPlan(region, layout.TimingModel);
+~~~
+
+### Spécialiser le plan temporel du backend : Dynarec.Arm64.cs
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs`
+
+Code remplacé :
+~~~csharp
+var budget = new RegionBudgetPlan(region);
+~~~
+
+Nouveau code :
+~~~csharp
+var budget = new RegionBudgetPlan(region, layout.TimingModel);
+~~~
+
+### X64 : retirer la soustraction du budget redondant de GuestCounter
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs`
+
+Code remplacé :
+~~~csharp
+                        _assembler.ArithmeticImmediate(IrOp.Subtract, _layout.Budget, cycles, true);
+~~~
+
+Nouveau code :
+~~~csharp
+                        if (_layout.TimingModel == ExecutionTimingModel.RuntimeBudget)
+                            _assembler.ArithmeticImmediate(IrOp.Subtract, _layout.Budget, cycles, true);
+~~~
+
+Le mode GuestCounter comptabilise Executed sans utiliser une seconde limite de temps dans le runtime. Le frontend reste responsable de rendre la main via ses sorties matérielles ou Pending ; les graphes IR cycliques sans point de contrôle restent rejetés. RuntimeBudget conserve ses réservations et sa sémantique actuelles. Les deux modes possèdent des clés de code distinctes. Les services qui pilotent l’horloge runtime ne peuvent pas être associés à GuestCounter.
+
+### X64 : même spécialisation des grandes charges, sans soustraction inutile
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs`
+
+Code remplacé :
+~~~csharp
+                    _assembler.Arithmetic(IrOp.Subtract, _layout.Budget, IntelRegisters.Accumulator, true);
+                    _assembler.Arithmetic(IrOp.Add, _layout.Executed, IntelRegisters.Accumulator, true);
+~~~
+
+Nouveau code :
+~~~csharp
+                    if (_layout.TimingModel == ExecutionTimingModel.RuntimeBudget)
+                        _assembler.Arithmetic(IrOp.Subtract, _layout.Budget, IntelRegisters.Accumulator, true);
+                    _assembler.Arithmetic(IrOp.Add, _layout.Executed, IntelRegisters.Accumulator, true);
+~~~
+
+### X86 : comptage sans lecture/modification/écriture d’un second budget
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Dynarec.X86.cs`
+
+Code remplacé :
+~~~csharp
+                    _assembler.SseMemory(DataType.F64, true, IntelEncoding.VectorScratch, _layout.Context, ContextOffsets.Budget);
+                    _assembler.PackedRegister(PackedEncoding.Subtract64, IntelEncoding.VectorScratch, IntelEncoding.SecondVectorScratch);
+                    _assembler.SseMemory(DataType.F64, false, IntelEncoding.VectorScratch, _layout.Context, ContextOffsets.Budget);
+~~~
+
+Nouveau code :
+~~~csharp
+                    if (_layout.TimingModel == ExecutionTimingModel.RuntimeBudget)
+                    {
+                        _assembler.SseMemory(DataType.F64, true, IntelEncoding.VectorScratch, _layout.Context, ContextOffsets.Budget);
+                        _assembler.PackedRegister(PackedEncoding.Subtract64, IntelEncoding.VectorScratch, IntelEncoding.SecondVectorScratch);
+                        _assembler.SseMemory(DataType.F64, false, IntelEncoding.VectorScratch, _layout.Context, ContextOffsets.Budget);
+                    }
+~~~
+
+### ARM64 : conserver le comptage, retirer le débit redondant de GuestCounter
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs`
+
+Code remplacé :
+~~~csharp
+                    _assembler.Arithmetic(IrOp.Subtract, _layout.Budget,
+                        _layout.Budget, ArmEncoding.Scratch, true);
+~~~
+
+Nouveau code :
+~~~csharp
+                    if (_layout.TimingModel == ExecutionTimingModel.RuntimeBudget)
+                        _assembler.Arithmetic(IrOp.Subtract, _layout.Budget,
+                            _layout.Budget, ArmEncoding.Scratch, true);
+~~~
+
+### Résultat du contrôle SH-4 isolé après centralisation
+
+Le véritable compilateur/exécuteur SH-4 est utilisé seul avec Common ; aucun CPU interpréteur, machine, GPU, AICA, firmware ou média n’est créé. Les séquences d’entrée SHIL sont des ADD déterministes : le décodeur binaire et les accès de bus ne sont pas couverts par ce contrôle.
+
+| Taille | Compilations | Appels chauds | Blocs chauds | ADD invités vérifiés | Allocations gérées chaudes (octets) |
+|---|---:|---:|---:|---:|---:|
+| 1 | 1 | 1000 | 16000 | 16000 | 0 |
+| 4 | 1 | 1000 | 16000 | 64000 | 0 |
+| 16 | 1 | 1000 | 16000 | 256000 | 0 |
+| 64 | 1 | 1000 | 16000 | 1024000 | 0 |
+
+Les valeurs des registres, le compte Executed et le compteur signé sont vérifiés après chaque appel. Exemple bloc 64 avec un crédit invité de 1 : 64 ADD exécutés, compteur à −63, puis dette déduite lors de l’ajout de la tranche suivante. Le nombre de captures reste exactement 1 après 1 000 appels par taille ; aucun doublon de calcul ni recompilation à chaud dans ces cas. Les durées brèves du microcontrôle ne sont pas utilisées pour annoncer un pourcentage de gain machine.
+
+### Arrêt coopératif avant chaînage GuestCounter — X64
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Dynarec.X64.cs`
+
+Code remplacé :
+~~~csharp
+                case TerminalKind.Exit:
+                    EmitExit(end.Reason, end.ExitMap);
+~~~
+
+Nouveau code :
+~~~csharp
+                case TerminalKind.Exit:
+                    if (end.Reason == ExitReason.None &&
+                        _layout.TimingModel == ExecutionTimingModel.GuestCounter)
+                    {
+                        _assembler.Load(IntelRegisters.Accumulator, _layout.Context,
+                            ContextOffsets.Pending, sizeof(uint), false, false);
+                        _assembler.Test(IntelRegisters.Accumulator, IntelRegisters.Accumulator, false);
+                        _assembler.JumpCondition(IntelEncoding.NotEqualCondition,
+                            ExitLabel(ExitReason.Pending, end.ExitMap));
+                    }
+                    EmitExit(end.Reason, end.ExitMap);
+~~~
+
+### Arrêt coopératif avant chaînage GuestCounter — X86
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Dynarec.X86.cs`
+
+Code remplacé :
+~~~csharp
+                case TerminalKind.Exit:
+                    EmitExit(end.Reason, end.ExitMap);
+~~~
+
+Nouveau code :
+~~~csharp
+                case TerminalKind.Exit:
+                    if (end.Reason == ExitReason.None &&
+                        _layout.TimingModel == ExecutionTimingModel.GuestCounter)
+                    {
+                        _assembler.Load(IntelRegisters.Accumulator, _layout.Context,
+                            ContextOffsets.Pending, sizeof(uint), false, false);
+                        _assembler.Test(IntelRegisters.Accumulator, IntelRegisters.Accumulator, false);
+                        _assembler.JumpCondition(IntelEncoding.NotEqualCondition,
+                            ExitLabel(ExitReason.Pending, end.ExitMap));
+                    }
+                    EmitExit(end.Reason, end.ExitMap);
+~~~
+
+### Arrêt coopératif avant chaînage GuestCounter — Arm64
+
+Fichier : `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Dynarec.Arm64.cs`
+
+Code remplacé :
+~~~csharp
+                case TerminalKind.Exit:
+                    EmitExit(end.Reason, end.ExitMap);
+~~~
+
+Nouveau code :
+~~~csharp
+                case TerminalKind.Exit:
+                    if (end.Reason == ExitReason.None &&
+                        _layout.TimingModel == ExecutionTimingModel.GuestCounter)
+                        CheckPending(end.ExitMap);
+                    EmitExit(end.Reason, end.ExitMap);
+~~~

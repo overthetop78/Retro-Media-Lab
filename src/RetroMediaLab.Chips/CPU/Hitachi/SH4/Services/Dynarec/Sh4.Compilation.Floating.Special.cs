@@ -33,7 +33,15 @@ internal sealed partial class Sh4PortableEmitter
             }
             case shop_fsca:
             {
-                Dynarec.Value pair = CallValue(Sh4CompilationConstants.Helper.FloatSineCosine, Dynarec.DataType.I64, Read(op.Source1));
+                Dynarec.Value phase = And(Read(op.Source1), ushort.MaxValue);
+                Dynarec.Value offset = Binary(Dynarec.IrOp.ShiftLeft, phase, U(3));
+                Dynarec.Value pair = ReadNativeMemory(
+                    Extend(offset, false),
+                    Dynarec.DataType.I64,
+                    new Dynarec.MemoryAccess(
+                        Sh4CompilationConstants.FscaSpace,
+                        sizeof(ulong), sizeof(ulong), false, false,
+                        (int)Sh4CompilationConstants.Helper.ReadFsca64));
                 Write(op.Destination, Low(pair), 0);
                 Write(op.Destination, High(pair), 1);
                 return true;

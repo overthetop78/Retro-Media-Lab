@@ -23,13 +23,17 @@ internal sealed unsafe partial class Sh4PortableFrontend
 
     private static Dynarec.ServiceSet CreateServices()
     {
-        var effects = new Dynarec.ServiceEffects(Dynarec.FieldSet.Every, Dynarec.FieldSet.Every,
+        Dynarec.FieldSet writtenFields = Sh4PortableEmitter.HelperWrittenFields();
+        var codeReadEffects = new Dynarec.ServiceEffects(
+            Dynarec.FieldSet.Empty, Dynarec.FieldSet.Empty,
+            Dynarec.MemoryEffects.Read, Dynarec.TimingEffects.None, false, false);
+        var effects = new Dynarec.ServiceEffects(Dynarec.FieldSet.Every, writtenFields,
             Dynarec.MemoryEffects.Read | Dynarec.MemoryEffects.Write | Dynarec.MemoryEffects.Observable,
             Dynarec.TimingEffects.None, false, true);
         // Both publication helpers may execute the protected instruction path.
         // Its exception entry can change the entire CPU state, not only FPSCR.
         var protectedFloatingEffects = new Dynarec.ServiceEffects(
-            Dynarec.FieldSet.Every, Dynarec.FieldSet.Every,
+            Dynarec.FieldSet.Every, writtenFields,
             Dynarec.MemoryEffects.Read | Dynarec.MemoryEffects.Write | Dynarec.MemoryEffects.Observable,
             Dynarec.TimingEffects.None, true, true);
         return new([
@@ -87,9 +91,6 @@ internal sealed unsafe partial class Sh4PortableFrontend
             new((int)Sh4CompilationConstants.Helper.FloatTransform,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, void>)&FloatTransformService,
                 null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], protectedFloatingEffects, true),
-            new((int)Sh4CompilationConstants.Helper.FloatSineCosine,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, ulong>)&FloatSineCosineService,
-                Dynarec.DataType.I64, [Dynarec.DataType.I32], effects, true),
             new((int)Sh4CompilationConstants.Helper.FloatFusedMultiplyAdd,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, uint>)&FloatFusedMultiplyAddService,
                 Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
@@ -107,22 +108,28 @@ internal sealed unsafe partial class Sh4PortableFrontend
                 null, [], effects, true),
             new((int)Sh4CompilationConstants.Helper.CodeRead8,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&CodeRead8Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
+                Dynarec.DataType.I32, [Dynarec.DataType.I64], codeReadEffects, true),
             new((int)Sh4CompilationConstants.Helper.CodeRead16,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&CodeRead16Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
+                Dynarec.DataType.I32, [Dynarec.DataType.I64], codeReadEffects, true),
             new((int)Sh4CompilationConstants.Helper.CodeRead32,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&CodeRead32Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], effects, true),
+                Dynarec.DataType.I32, [Dynarec.DataType.I64], codeReadEffects, true),
             new((int)Sh4CompilationConstants.Helper.CodeRead64,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, ulong>)&CodeRead64Service,
-                Dynarec.DataType.I64, [Dynarec.DataType.I64], effects, true),
+                Dynarec.DataType.I64, [Dynarec.DataType.I64], codeReadEffects, true),
             new((int)Sh4CompilationConstants.Helper.FloatCommit32,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, float, uint>)&FloatCommit32Service,
                 Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.F32], protectedFloatingEffects, true),
             new((int)Sh4CompilationConstants.Helper.FloatCommit64,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, double, uint>)&FloatCommit64Service,
-                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.F64], protectedFloatingEffects, true)
+                Dynarec.DataType.I32, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.F64], protectedFloatingEffects, true),
+            new((int)Sh4CompilationConstants.Helper.SynchronizeTime,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong>)&SynchronizeTimeService,
+                Dynarec.DataType.I64, [], effects, true),
+            new((int)Sh4CompilationConstants.Helper.ReadFsca64,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, ulong>)&ReadFsca64Service,
+                Dynarec.DataType.I64, [Dynarec.DataType.I64], codeReadEffects, true),
         ]);
     }
 
@@ -130,8 +137,8 @@ internal sealed unsafe partial class Sh4PortableFrontend
     {
         // The block-ending interrupt helper already has its branch destination.
         if (helper == Sh4CompilationConstants.Helper.UpdateInterrupts ||
-            helper == Sh4CompilationConstants.Helper.InvalidateCode ||
-            helper is >= Sh4CompilationConstants.Helper.CodeRead8 and <= Sh4CompilationConstants.Helper.CodeRead64)
+            helper == Sh4CompilationConstants.Helper.SynchronizeTime ||
+            helper == Sh4CompilationConstants.Helper.InvalidateCode)
             return;
         ulong point = *(ulong*)(_context.NativeAddress + Sh4CompilationConstants.InstructionPointOffset);
         _context.ProgramCounter = unchecked((uint)point + sizeof(ushort));
@@ -747,34 +754,26 @@ internal sealed unsafe partial class Sh4PortableFrontend
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static ulong FloatSineCosineService(Dynarec.NativeContext* context, uint first)
+    private static ulong ReadFsca64Service(Dynarec.NativeContext* context, ulong address)
     {
-        Sh4PortableFrontend? owner = null;
         try
         {
-            owner = Owner(context);
-            return owner.FloatSineCosine(context, first);
+            if ((address & (sizeof(ulong) - 1)) != 0 ||
+                address > (ulong)(Sh4CompilationConstants.FscaTableBytes - sizeof(ulong)))
+            {
+                throw new InvalidOperationException(Sh4CompilationConstants.ParameterError);
+            }
+
+            return SineCosine((uint)(address / sizeof(ulong)));
         }
         catch (Exception error)
         {
-            if (owner is not null) owner.HandleServiceException(context, error);
-            else Dynarec.ReportFault(context, error);
+            Dynarec.ReportFault(context, error);
             return 0;
         }
     }
 
-    private ulong FloatSineCosine(Dynarec.NativeContext* context, uint first)
-    {
-        PrepareService(Sh4CompilationConstants.Helper.FloatSineCosine);
-        try
-        {
-            return SineCosine(first);
-        }
-        finally
-        {
-            CompleteService(context);
-        }
-    }
+
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static uint FloatFusedMultiplyAddService(Dynarec.NativeContext* context, uint first, uint second, uint third)
@@ -871,6 +870,37 @@ internal sealed unsafe partial class Sh4PortableFrontend
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static ulong SynchronizeTimeService(Dynarec.NativeContext* context)
+    {
+        Sh4PortableFrontend? owner = null;
+        try
+        {
+            owner = Owner(context);
+            try
+            {
+                // The native path has already credited the first elapsed quantum.
+                owner._driver.UpdateSystemInterrupts();
+                while (owner._context.CpuRunning && owner._context.CycleCounter <= 0)
+                {
+                    owner._context.CycleCounter += Sh4Scheduler.TimeSlice;
+                    owner._driver.UpdateSystemInterrupts();
+                }
+                return owner._context.ProgramCounter;
+            }
+            finally
+            {
+                owner.CompleteService(context);
+            }
+        }
+        catch (Exception error)
+        {
+            if (owner is not null) owner.HandleServiceException(context, error);
+            else Dynarec.ReportFault(context, error);
+            return 0;
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static uint FallbackService(Dynarec.NativeContext* context, uint first, uint second)
     {
         Sh4PortableFrontend? owner = null;
@@ -941,7 +971,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
-            return owner.CodeRead8(context, first);
+            return (uint)owner.ReadCodeBytes(first, 1);
         }
         catch (Exception error)
         {
@@ -951,18 +981,6 @@ internal sealed unsafe partial class Sh4PortableFrontend
         }
     }
 
-    private uint CodeRead8(Dynarec.NativeContext* context, ulong first)
-    {
-        PrepareService(Sh4CompilationConstants.Helper.CodeRead8);
-        try
-        {
-            return (uint)ReadCodeBytes(first, 1);
-        }
-        finally
-        {
-            CompleteService(context);
-        }
-    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static uint CodeRead16Service(Dynarec.NativeContext* context, ulong first)
@@ -971,7 +989,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
-            return owner.CodeRead16(context, first);
+            return (uint)owner.ReadCodeBytes(first, 2);
         }
         catch (Exception error)
         {
@@ -981,18 +999,6 @@ internal sealed unsafe partial class Sh4PortableFrontend
         }
     }
 
-    private uint CodeRead16(Dynarec.NativeContext* context, ulong first)
-    {
-        PrepareService(Sh4CompilationConstants.Helper.CodeRead16);
-        try
-        {
-            return (uint)ReadCodeBytes(first, 2);
-        }
-        finally
-        {
-            CompleteService(context);
-        }
-    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static uint CodeRead32Service(Dynarec.NativeContext* context, ulong first)
@@ -1001,7 +1007,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
-            return owner.CodeRead32(context, first);
+            return (uint)owner.ReadCodeBytes(first, 4);
         }
         catch (Exception error)
         {
@@ -1011,18 +1017,6 @@ internal sealed unsafe partial class Sh4PortableFrontend
         }
     }
 
-    private uint CodeRead32(Dynarec.NativeContext* context, ulong first)
-    {
-        PrepareService(Sh4CompilationConstants.Helper.CodeRead32);
-        try
-        {
-            return (uint)ReadCodeBytes(first, 4);
-        }
-        finally
-        {
-            CompleteService(context);
-        }
-    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static ulong CodeRead64Service(Dynarec.NativeContext* context, ulong first)
@@ -1031,7 +1025,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
-            return owner.CodeRead64(context, first);
+            return owner.ReadCodeBytes(first, 8);
         }
         catch (Exception error)
         {
@@ -1041,17 +1035,5 @@ internal sealed unsafe partial class Sh4PortableFrontend
         }
     }
 
-    private ulong CodeRead64(Dynarec.NativeContext* context, ulong first)
-    {
-        PrepareService(Sh4CompilationConstants.Helper.CodeRead64);
-        try
-        {
-            return ReadCodeBytes(first, 8);
-        }
-        finally
-        {
-            CompleteService(context);
-        }
-    }
 }
 

@@ -20,8 +20,10 @@ internal sealed unsafe partial class Sh4PortableFrontend
     }
 
     public Dynarec.TranslationLocation GetKey()
+        => _continuationKey ?? GetInstructionKey();
+
+    private Dynarec.TranslationLocation GetInstructionKey()
     {
-        if (_continuationKey is { } continuation) return continuation;
         PublishPendingRamPages();
         RefreshControlKey();
         return new(_context.ProgramCounter,

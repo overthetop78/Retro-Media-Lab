@@ -14,12 +14,16 @@ internal sealed unsafe partial class AicaDsp
         private int _step;
         private static int StateOffset(string name) => Marshal.OffsetOf<DspState>(name).ToInt32();
         private static int DataOffset(string name) => Marshal.OffsetOf<AicaDspData>(name).ToInt32();
-        private static readonly Dynarec.StateField[] Fields =
-        [
-            new(0, StateOffset(nameof(DspState.MDEC_CT)), Dynarec.DataType.I32),
-            new(1, StateOffset(nameof(DspState.RBL)), Dynarec.DataType.I32),
-            new(2, StateOffset(nameof(DspState.RBP)), Dynarec.DataType.I32)
-        ];
+        private static readonly Dynarec.StateField[] Fields = CreateFields();
+
+        private static Dynarec.StateField[] CreateFields()
+        {
+            int bytes = StateOffset(nameof(DspState.Stopped));
+            var fields = new Dynarec.StateField[bytes / sizeof(uint)];
+            for (int field = 0; field < fields.Length; field++)
+                fields[field] = new(field, field * sizeof(uint), Dynarec.DataType.I32);
+            return fields;
+        }
         internal PortableEmitter(Dynarec.TranslationLocation key, ulong generation)
         {
             _key = key;
@@ -47,13 +51,16 @@ internal sealed unsafe partial class AicaDsp
         private Dynarec.Value Sar(Dynarec.Value value, uint bits) => B(Dynarec.IrOp.ShiftArithmetic, value, U(bits));
         private Dynarec.Value Eq(Dynarec.Value left, Dynarec.Value right) => B(Dynarec.IrOp.Equal, left, right);
         private Dynarec.Value Sign(Dynarec.Value value, uint bits) => Sar(Shl(value, 32 - bits), 32 - bits);
-        private static int ScalarField(string name)
+        private static int StateWordField(int offset)
         {
-            int offset = StateOffset(name);
-            for (int field = 0; field < Fields.Length; field++)
-                if (Fields[field].Offset == offset) return field;
-            throw new InvalidOperationException(PortableStateError);
+            if ((offset & (sizeof(uint) - 1)) != 0 ||
+                (uint)(offset / sizeof(uint)) >= (uint)Fields.Length)
+                throw new InvalidOperationException(PortableStateError);
+            return offset / sizeof(uint);
         }
+
+        private static int ScalarField(string name)
+            => StateWordField(StateOffset(name));
         private Dynarec.Value Scalar(string name)
             => _builder.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I32, auxiliary: ScalarField(name));
         private void Scalar(string name, Dynarec.Value value)
@@ -80,6 +87,20 @@ internal sealed unsafe partial class AicaDsp
                 auxiliary: _builder.AddMemoryAccess(Access(space, word)));
         }
         private Dynarec.Value ArrayAddress(int offset, Dynarec.Value index) => Add(U((uint)offset), Shl(index, 2));
+        private Dynarec.Value StateArray(string name, uint index)
+        {
+            int offset = checked(StateOffset(name) + checked((int)index * sizeof(uint)));
+            return _builder.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I32,
+                auxiliary: StateWordField(offset));
+        }
+
+        private void StateArray(string name, uint index, Dynarec.Value value)
+        {
+            int offset = checked(StateOffset(name) + checked((int)index * sizeof(uint)));
+            _builder.Effect(Dynarec.IrOp.StoreState, value,
+                Dynarec.Value.None, Dynarec.Value.None,
+                auxiliary: StateWordField(offset));
+        }
         private Dynarec.Value StateArray(string name, Dynarec.Value index)
             => Read(PortableSpace.State, ArrayAddress(StateOffset(name), index));
         private void StateArray(string name, Dynarec.Value index, Dynarec.Value value)
@@ -140,17 +161,26 @@ internal sealed unsafe partial class AicaDsp
 
         internal Dynarec.IrRegion Compile(ReadOnlySpan<Instruction> program, ReadOnlySpan<byte> snapshot)
         {
-            if (_key.Pc != 0 || _key.Variant != 0 || _key.MemoryView != 0 || _key.Continuation != 0 ||
+            if (_key.Pc >= PortableSteps || _key.Pc % PortableBlockSteps != 0 ||
+                _key.Variant != 0 || _key.MemoryView != 0 || _key.Continuation != 0 ||
                 program.Length != PortableSteps || snapshot.Length != PortableProgramBytes)
                 throw new InvalidOperationException(PortableStateError);
-            _builder.AddDependency(new((ulong)PortableSpace.Program, 0, (ulong)snapshot.Length, _generation));
-            _builder.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None, immediate: PortableSteps, auxiliary: Snapshot(false));
+            int first = checked((int)_key.Pc);
+            int end = Math.Min(first + PortableBlockSteps, PortableSteps);
+            _step = first;
+            _builder.AddDependency(new((ulong)PortableSpace.Program, (ulong)(first * 4 * sizeof(uint)),
+                (ulong)((end - first) * 4 * sizeof(uint)), _generation));
             Dynarec.Value mdec = Scalar(nameof(DspState.MDEC_CT));
             Dynarec.Value rbl = Scalar(nameof(DspState.RBL));
             Dynarec.Value rbp = Scalar(nameof(DspState.RBP));
-            Dynarec.Value accumulator = U(0), fraction = U(0), yRegister = U(0), addressRegister = U(0);
-            Dynarec.Value[] memory = [U(0), U(0), U(0), U(0)];
-            for (int step = 0; step < program.Length; step++)
+            Dynarec.Value accumulator = first == 0 ? U(0) : Scalar(nameof(DspState.NativeAccumulator));
+            Dynarec.Value fraction = first == 0 ? U(0) : Scalar(nameof(DspState.FRC_REG));
+            Dynarec.Value yRegister = first == 0 ? U(0) : Scalar(nameof(DspState.Y_REG));
+            Dynarec.Value addressRegister = first == 0 ? U(0) : Scalar(nameof(DspState.ADRS_REG));
+            var memory = new Dynarec.Value[4];
+            for (int i = 0; i < memory.Length; i++)
+                memory[i] = first == 0 ? U(0) : StateArray(nameof(DspState.MEMVAL), (uint)i);
+            for (int step = first; step < end; step++)
             {
                 _step = step;
                 ref readonly Instruction op = ref program[step];
@@ -160,10 +190,10 @@ internal sealed unsafe partial class AicaDsp
                     accumulator = Add(Product(temporary, fraction), temporary);
                     continue;
                 }
-                Dynarec.Value inputs = op.IRA <= 0x1F ? StateArray(nameof(DspState.MEMS), U(op.IRA)) :
-                    op.IRA <= 0x2F ? Shl(StateArray(nameof(DspState.MIXS), U((uint)op.IRA - 0x20)), 4) :
+                Dynarec.Value inputs = op.IRA <= 0x1F ? StateArray(nameof(DspState.MEMS), (uint)op.IRA) :
+                    op.IRA <= 0x2F ? Shl(StateArray(nameof(DspState.MIXS), (uint)op.IRA - 0x20), 4) :
                     op.IRA <= 0x31 ? Shl(DataArray(nameof(AicaDspData.EXTS), (uint)op.IRA - 0x30), 8) : U(0);
-                if (op.IWT) StateArray(nameof(DspState.MEMS), U(op.IWA), memory[step & 3]);
+                if (op.IWT) StateArray(nameof(DspState.MEMS), (uint)op.IWA, memory[step & 3]);
                 bool needsTemp = !op.XSEL || !op.ZERO && !op.BSEL;
                 Dynarec.Value temp = needsTemp
                     ? StateArray(nameof(DspState.TEMP), And(Add(U(op.TRA), mdec), 0x7F)) : U(0);
@@ -202,11 +232,24 @@ internal sealed unsafe partial class AicaDsp
                 if (op.ADRL) addressRegister = op.SHIFT == 3 ? Sar(shifted, 12) : Sar(inputs, 16);
                 if (op.EWT) DataArray(nameof(AicaDspData.EFREG), op.EWA, Sar(shifted, 8));
             }
-            Dynarec.Value next = B(Dynarec.IrOp.Subtract, mdec, U(1));
-            Scalar(nameof(DspState.MDEC_CT), Choose(Eq(next, U(0)), Add(rbl, U(1)), next));
-            _builder.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None, immediate: PortableSteps);
-            _step = PortableSteps;
-            _builder.Exit(Dynarec.ExitReason.Stop, Snapshot(true));
+            if (end == PortableSteps)
+            {
+                Dynarec.Value next = B(Dynarec.IrOp.Subtract, mdec, U(1));
+                Scalar(nameof(DspState.MDEC_CT), Choose(Eq(next, U(0)), Add(rbl, U(1)), next));
+            }
+            else
+            {
+                Scalar(nameof(DspState.NativeAccumulator), accumulator);
+                Scalar(nameof(DspState.FRC_REG), fraction);
+                Scalar(nameof(DspState.Y_REG), yRegister);
+                Scalar(nameof(DspState.ADRS_REG), addressRegister);
+                for (int i = 0; i < memory.Length; i++)
+                    StateArray(nameof(DspState.MEMVAL), (uint)i, memory[i]);
+            }
+            _builder.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None, Dynarec.Value.None,
+                Dynarec.Value.None, immediate: (ulong)(end - first));
+            _step = end;
+            _builder.Exit(end == PortableSteps ? Dynarec.ExitReason.Stop : Dynarec.ExitReason.None, Snapshot(true));
             return _builder.Finish(_entry);
         }
     }

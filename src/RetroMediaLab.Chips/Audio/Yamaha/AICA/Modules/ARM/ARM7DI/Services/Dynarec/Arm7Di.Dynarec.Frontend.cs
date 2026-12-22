@@ -22,6 +22,7 @@ internal sealed unsafe partial class Arm7Di
         private bool _running;
         private bool _disposed;
         private bool _invalidatePending;
+        private BorrowedCode? _code;
 
         internal PortableFrontend(Arm7Di cpu)
         {
@@ -31,11 +32,29 @@ internal sealed unsafe partial class Arm7Di
                 _state = new((nint)_cpu.RegisterAddress);
                 _serviceOwner = new(this);
                 _execution = new();
-                // ARM7 bus transactions remain typed hardware services. No host
-                // pointer is substituted for a bus access in this translation.
+                // Code is checked before execution. RAM data uses the existing native
+                // memory path; unmapped register addresses retain their typed services.
+                int ramBits = System.Numerics.BitOperations.Log2(_cpu._aica.Port.RamMask + 1);
                 _memory = new(_execution,
-                    [new(Arm7DiCompilationConstants.GuestMemorySpace, Arm7DiCompilationConstants.GuestAddressBits,
-                        Arm7DiCompilationConstants.MemoryPageShift)]);
+                [
+                    new(Arm7DiCompilationConstants.GuestMemorySpace, Arm7DiCompilationConstants.GuestAddressBits,
+                        Arm7DiCompilationConstants.MemoryPageShift),
+                    new(Arm7DiCompilationConstants.DataMemorySpace, Arm7DiCompilationConstants.GuestAddressBits,
+                        Arm7DiCompilationConstants.MemoryPageShift),
+                    new(Arm7DiCompilationConstants.DataReadSpace, ramBits, ramBits)
+                ]);
+                _code = new BorrowedCode((nint)_cpu._aica.Port.Ram, checked((int)(_cpu._aica.Port.RamMask + 1)));
+                for (int offset = 0; offset < _code.GetSpan().Length; offset += 1 << Arm7DiCompilationConstants.MemoryPageShift)
+                    _memory.MapRom(Arm7DiCompilationConstants.GuestMemorySpace, (ulong)offset,
+                        _code.Memory.Slice(offset, Math.Min(1 << Arm7DiCompilationConstants.MemoryPageShift, _code.GetSpan().Length - offset)));
+                _memory.MapRom(Arm7DiCompilationConstants.DataReadSpace, 0, _code.Memory);
+                int pageBytes = 1 << Arm7DiCompilationConstants.MemoryPageShift;
+                for (uint address = 0; address < Arm7DiCompilationConstants.RamWindowBytes; address += (uint)pageBytes)
+                {
+                    int offset = checked((int)(address & _cpu._aica.Port.RamMask));
+                    _memory.MapRam(Arm7DiCompilationConstants.DataMemorySpace, address,
+                        _code.Memory.Slice(offset, Math.Min(pageBytes, _code.GetSpan().Length - offset)));
+                }
                 _services = CreateServices();
                 _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),
                     new(Arm7DiCompilationConstants.GuestAddressBits, 0), Arm7DiCompilationConstants.ArenaBytes, false, false);
@@ -69,40 +88,84 @@ internal sealed unsafe partial class Arm7Di
         internal void RequestStop() => _runtime?.Signal(Dynarec.Pending.Stop);
         public Dynarec.TranslationIdentity Identity => FrontendIdentity;
         public int StateBytes => Arm7DiCompilationConstants.StateBytes;
-        public Dynarec.IrRegion Translate(Dynarec.TranslationLocation location, Dynarec.GuestMemory memory)
+        public Dynarec.ExecutionTimingModel TimingModel => Dynarec.ExecutionTimingModel.GuestCounter;
+        public Dynarec.IrRegion Translate(
+            Dynarec.TranslationLocation location,
+            Dynarec.GuestMemory memory)
         {
-            if (location != _cpu.GetPortableKey() || location.MemoryView != 0 || location.Continuation != 0 ||
-                (Arm7DiCompilationConstants.Point)(location.Mode & Arm7DiCompilationConstants.PointMask) != Arm7DiCompilationConstants.Point.Execute)
-                throw new InvalidOperationException(Arm7DiCompilationConstants.StateError);
-            return new PortableInstructionEmitter(location).Compile();
+            Dynarec.TranslationLocation current = _cpu.GetPortableKey();
+            if (location != current ||
+                location.MemoryView != 0 || location.Continuation != 0 ||
+                (Arm7DiCompilationConstants.Point)
+                    (location.Mode & Arm7DiCompilationConstants.PointMask) !=
+                    Arm7DiCompilationConstants.Point.Execute)
+            {
+                throw new InvalidOperationException(
+                    $"{Arm7DiCompilationConstants.StateError} " +
+                    $"Requested={location.Pc:X}/{location.Mode:X}/{location.Variant:X}/{location.MemoryView:X}/{location.Continuation:X}; " +
+                    $"Current={current.Pc:X}/{current.Mode:X}/{current.Variant:X}/{current.MemoryView:X}/{current.Continuation:X}");
+            }
+
+            var opcodes = new List<uint>(Arm7DiCompilationConstants.BlockInstructions);
+            for (int i = 0; i < Arm7DiCompilationConstants.BlockInstructions; i++)
+            {
+                uint address = unchecked((uint)location.Pc +
+                    (uint)(i * Arm7DiCompilationConstants.InstructionBytes));
+                if (i != 0 && _runtime!.HasEntry(
+                    new(address, location.Mode, location.Variant, 0)))
+                    break;
+
+                uint opcode = _cpu.CPUReadMemoryQuick(address);
+                opcodes.Add(opcode);
+                uint group = (opcode >> 25) & 7;
+                bool store =
+                    ((opcode & 0x0C100000u) == 0x04000000u) ||
+                    ((opcode & 0x0E100000u) == 0x08000000u) ||
+                    ((opcode & 0x0FB00FF0u) == 0x01000090u);
+
+                if (store || group >= 4 || ((opcode >> 12) & 15) == 15 ||
+                    (opcode & 0x0F900000u) == 0x01000000u)
+                    break;
+            }
+            return new PortableInstructionEmitter(
+                location, opcodes.ToArray(), _cpu._aica.Port.RamMask).Compile();
         }
         public bool IsCurrent(Dynarec.CodeDependency dependency)
             => dependency.Space == Arm7DiCompilationConstants.GuestMemorySpace &&
-                dependency.Address == _cpu.PortableWord(Arm7DiCompilationConstants.FetchWord) &&
+                dependency.Address <= uint.MaxValue &&
                 dependency.Length == Arm7DiCompilationConstants.InstructionBytes &&
-                dependency.Generation == _cpu.PortableWord(Arm7DiCompilationConstants.OpcodeWord);
+                dependency.Generation == _cpu.CPUReadMemoryQuick((uint)dependency.Address);
 
-        internal void ExecuteBody(uint opcode, uint address)
+        internal void ExecuteBody(uint address)
         {
             EnsureOwner();
             if (!_running) throw new InvalidOperationException(Arm7DiCompilationConstants.StateError);
-            _cpu.PortableWord(Arm7DiCompilationConstants.OpcodeWord) = opcode;
             _cpu.PortableWord(Arm7DiCompilationConstants.FetchWord) = address;
             _cpu.PortableWord(Arm7DiCompilationConstants.PointWord) = (uint)Arm7DiCompilationConstants.Point.Execute;
-            Dynarec.TranslationLocation location = _cpu.GetPortableKey();
             try
             {
-                Dynarec.NativeExecutionResult result = _runtime!.Run(_state!, StateBytes, _serviceOwner,
-                    location, Arm7DiCompilationConstants.BodyBudget, Arm7DiCompilationConstants.BodyBudget,
-                    Dynarec.FloatingEnvironment.Default);
-                if (!_cpu._portableTermPending &&
-                    (result.Reason != Dynarec.ExitReason.Stop || result.Executed != Arm7DiCompilationConstants.BodyBudget ||
-                     result.Remaining != 0 || result.Location != _cpu.GetPortableKey() ||
-                     (Arm7DiCompilationConstants.Point)_cpu.PortableWord(Arm7DiCompilationConstants.PointWord) != Arm7DiCompilationConstants.Point.Complete))
-                    throw new InvalidOperationException(Arm7DiCompilationConstants.StateError);
+                while (!_cpu._portableTermPending)
+                {
+                    Dynarec.TranslationLocation location = _cpu.GetPortableKey();
+                    Dynarec.NativeExecutionResult result = _runtime!.Run(_state!, StateBytes, _serviceOwner,
+                        location, Dynarec.FloatingEnvironment.Default);
+                    if (_cpu._portableTermPending) return;
+                    if (result.Reason == Dynarec.ExitReason.Invalidated)
+                    {
+                        _runtime.Invalidate(Arm7DiCompilationConstants.GuestMemorySpace,
+                            _cpu.PortableWord(Arm7DiCompilationConstants.FetchWord) & _cpu._aica.Port.RamMask,
+                            Arm7DiCompilationConstants.InstructionBytes);
+                        continue;
+                    }
+                    if (result.Reason != Dynarec.ExitReason.Stop || result.Executed == 0 ||
+                        result.Location != _cpu.GetPortableKey() ||
+                        (Arm7DiCompilationConstants.Point)_cpu.PortableWord(Arm7DiCompilationConstants.PointWord) != Arm7DiCompilationConstants.Point.Complete)
+                        throw new InvalidOperationException(Arm7DiCompilationConstants.StateError);
+                    break;
+                }
                 if (_invalidatePending)
                 {
-                    _runtime.Invalidate(Arm7DiCompilationConstants.GuestMemorySpace, 0, Arm7DiCompilationConstants.GuestAddressSpan);
+                    _runtime!.Invalidate(Arm7DiCompilationConstants.GuestMemorySpace, 0, Arm7DiCompilationConstants.GuestAddressSpan);
                     _invalidatePending = false;
                 }
             }
@@ -123,6 +186,8 @@ internal sealed unsafe partial class Arm7Di
             {
                 Release(_runtime); _runtime = null;
                 Release(_memory); _memory = null;
+                if (_code is not null) ((IDisposable)_code).Dispose();
+                _code = null;
                 Release(_services); _services = null;
                 Release(_execution); _execution = null;
             }

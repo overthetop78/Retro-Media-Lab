@@ -4,6 +4,21 @@ namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 internal sealed unsafe partial class AicaDsp
 {
+    private bool _batchActive;
+
+    internal void BeginBatch()
+    {
+        if (_batchActive || _executing)
+            throw new InvalidOperationException(PortableStateError);
+        _batchActive = true;
+    }
+
+    internal void EndBatch()
+    {
+        try { _portable?.EndBatch(); }
+        finally { _batchActive = false; }
+    }
+
     private PortableFrontend? _portable;
     private bool _useDynarec = true;
     private volatile bool _executing;
@@ -26,7 +41,9 @@ internal sealed unsafe partial class AicaDsp
     private void ClosePortableFrontend()
     {
         PortableFrontend? frontend = Interlocked.Exchange(ref _portable, null);
-        frontend?.Dispose();
+        if (frontend is null) return;
+        try { frontend.EndBatch(); }
+        finally { frontend.Dispose(); }
     }
 
     internal void ReleaseExecutionResources()
@@ -52,7 +69,8 @@ internal sealed unsafe partial class AicaDsp
     private void InvalidateProgram() => _portable?.Invalidate();
     private void RunDynarecStep()
     {
-        _portable ??= new PortableFrontend(this);
-        _portable.Execute();
+        PortableFrontend frontend = _portable ??= new PortableFrontend(this);
+        if (_batchActive) frontend.PrepareBatch();
+        frontend.Execute();
     }
 }

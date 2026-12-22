@@ -165,12 +165,14 @@ internal static partial class Dynarec
     }
 
     internal readonly record struct HostLayoutKey(HostTarget Target,
-        bool GuestFloatingEnvironment, bool UsesVectorRegisters, int OutgoingBytes);
+        bool GuestFloatingEnvironment, bool UsesVectorRegisters, int OutgoingBytes,
+        ExecutionTimingModel TimingModel = ExecutionTimingModel.RuntimeBudget);
 
     internal sealed class HostLayout
     {
         internal HostTarget Target { get; }
-        internal HostLayoutKey Key => new(Target, GuestFloatingEnvironment, UsesVectorRegisters, OutgoingBytes);
+        internal HostLayoutKey Key => new(Target, GuestFloatingEnvironment, UsesVectorRegisters, OutgoingBytes, TimingModel);
+        internal ExecutionTimingModel TimingModel { get; }
         internal HostAbi Abi { get; }
         internal int Context { get; }
         internal int Spills { get; }
@@ -185,8 +187,11 @@ internal static partial class Dynarec
         internal bool UsesVectorRegisters { get; }
 
         internal HostLayout(HostTarget target, bool guestFloatingEnvironment,
-            bool usesVectorRegisters, int outgoingBytes = 0)
+            bool usesVectorRegisters, int outgoingBytes = 0,
+            ExecutionTimingModel timingModel = ExecutionTimingModel.RuntimeBudget)
         {
+            if (!Enum.IsDefined(timingModel)) throw Errors.Create(ErrorCode.Layout);
+            TimingModel = timingModel;
             Target = target;
             Abi = new HostAbi(target);
             if (outgoingBytes < 0) throw Errors.Create(ErrorCode.Layout);

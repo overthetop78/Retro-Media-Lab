@@ -45,6 +45,13 @@ internal sealed partial class Sh4PortableEmitter
 
     private Dynarec.Value NativeFloatingOperand(Sh4ShilParameter parameter, bool wide)
     {
+        if (!wide && parameter.IsRegister)
+        {
+            int register = checked((int)parameter.GetRegisterOffset());
+            if (register >= Sh4ContextLayout.ExtendedFloatingRegisters &&
+                register < Sh4ContextLayout.GeneralRegisters)
+                return LoadState(register, Dynarec.DataType.F32);
+        }
         int offset = wide ? Sh4CompilationConstants.ResumeWideOffset
             : Sh4CompilationConstants.ResumeWordOffset;
         StoreState(offset, FloatingBits(parameter, wide));
@@ -66,24 +73,45 @@ internal sealed partial class Sh4PortableEmitter
             shop_fsrra => Dynarec.IrOp.FloatSqrt,
             _ => throw new InvalidOperationException(Sh4CompilationConstants.StateError)
         };
+        _b.Effect(Dynarec.IrOp.ClearFloatingStatus, Dynarec.Value.None,
+            Dynarec.Value.None, Dynarec.Value.None);
         Dynarec.Value first = NativeFloatingOperand(op.Source1, wide);
         Dynarec.Value second = operation == Dynarec.IrOp.FloatSqrt ? Dynarec.Value.None
             : NativeFloatingOperand(op.Source2, wide);
-        // SHIL FMAC stores the accumulator in Source1, and its factors in Source2/3.
         Dynarec.Value result = operation == Dynarec.IrOp.FloatMultiplyAdd
             ? _b.Emit(operation, type, second, NativeFloatingOperand(op.Source3, wide), first)
             : _b.Emit(operation, type, first, second);
         if (op.Operation == shop_fsrra)
             result = _b.Emit(Dynarec.IrOp.FloatDivide, type,
                 _b.Constant(Dynarec.DataType.F32, 0x3F800000), result);
-        uint pc = unchecked(_block.VirtualAddress + (uint)op.GuestOffset);
-        ContextWord(Sh4ContextLayout.Pc, U(unchecked(pc + sizeof(ushort))));
-        Dynarec.Value failed = CallValue(wide ? Sh4CompilationConstants.Helper.FloatCommit64
-                : Sh4CompilationConstants.Helper.FloatCommit32,
-            Dynarec.DataType.I32, U(op.GuestOpcode),
-            U(unchecked(pc - (op.DelaySlot ? 1u : 0u))), U(op.Destination.GetRegisterOffset()), result);
-        Guard(NonZero(failed), Destination(ContextWord(Sh4ContextLayout.Pc)),
-            Dynarec.ExitReason.Stop, _instructionCycles);
+        Dynarec.Value status = _b.Emit(Dynarec.IrOp.ReadFloatingStatus, Dynarec.DataType.I32);
+        if (op.Operation == shop_fsrra)
+            status = Or(status, U((uint)Dynarec.FloatingStatus.Inexact));
+
+        int scratch = wide ? Sh4CompilationConstants.ResumeWideOffset : Sh4CompilationConstants.ResumeWordOffset;
+        StoreState(scratch, result);
+        Dynarec.DataType integer = wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32;
+        Dynarec.Value bits = LoadState(scratch, integer);
+        Dynarec.Value mask = wide ? Constant(Sh4CompilationConstants.DoubleMagnitude) : U(Sh4CompilationConstants.FloatMagnitude);
+        Dynarec.Value exponentMask = wide ? Constant(Sh4CompilationConstants.DoubleInfinity) : U(Sh4CompilationConstants.FloatExponent);
+        Dynarec.Value zero = wide ? Constant(0UL) : U(0);
+        Dynarec.Value magnitude = EmitBinary(Dynarec.IrOp.And, bits, mask, integer);
+        Dynarec.Value exponent = EmitBinary(Dynarec.IrOp.And, magnitude, exponentMask, integer);
+        Dynarec.Value ordinary = Or(EmitBinary(Dynarec.IrOp.Equal, magnitude, zero, Dynarec.DataType.I32),
+            Binary(Dynarec.IrOp.And,
+                Zero(EmitBinary(Dynarec.IrOp.Equal, exponent, zero, Dynarec.DataType.I32)),
+                Zero(EmitBinary(Dynarec.IrOp.Equal, exponent, exponentMask, Dynarec.DataType.I32))));
+        Dynarec.Value precision = NonZero(And(status, (uint)Dynarec.FloatingStatus.Inexact));
+        Dynarec.Value protectedPath = Or(Zero(ordinary), Or(
+            NonZero(And(status, ~(uint)Dynarec.FloatingStatus.Inexact)),
+            Binary(Dynarec.IrOp.And, precision, NonZero(And(ContextWord(Sh4ContextLayout.Fpscr), 1u << 7)))));
+        BeginIf(Zero(protectedPath));
+        PublishFloatingStatus(status);
+        WriteFloatingBits(op.Destination, bits, wide);
+        EndIf();
+        BeginIf(protectedPath);
+        EmitProtectedFloating(op);
+        EndIf();
     }
 
     private bool TryEmitTypedFloating(Sh4ShilOpcode op)

@@ -19,6 +19,7 @@ internal static partial class DreamcastStateSerializer
 
     internal static partial void Serialize(DreamcastEmulator machine, DreamcastStateWriter serializer)
     {
+        machine.SynchronizeAudio();
         BinaryWriter writer = serializer.Writer;
         machine.AicaChip.SerializeStatePrefix(writer, serializer.Rollback);
         machine.Maple.Audio.SerializeLegacyTone(writer);
@@ -116,6 +117,7 @@ internal static partial class DreamcastStateSerializer
             machine.AudioOutput.ReadPendingSamples(reader);
         }
         machine.Sh4.RecomputeNextEvent();
+        machine.RebaseAudioClock();
         Debug.WriteLine($"Loaded {(uint)deserializer.Size} bytes");
     }
 }

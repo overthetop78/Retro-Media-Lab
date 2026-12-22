@@ -33,16 +33,87 @@ internal static unsafe partial class Dynarec
         private bool _running;
         private bool _disposed;
 
+        private struct ExecutionReferences : IDisposable
+        {
+            private SafeHandle? _state;
+            private SafeHandle? _service;
+            private bool _stateReference;
+            private bool _serviceReference;
+            internal nint StateAddress { get; private set; }
+            internal nint ServiceAddress { get; private set; }
+
+            internal static ExecutionReferences Acquire(
+                SafeHandle state, SafeHandle? serviceOwner)
+            {
+                var references = new ExecutionReferences
+                {
+                    _state = state,
+                    _service = serviceOwner
+                };
+                try
+                {
+                    state.DangerousAddRef(ref references._stateReference);
+                    if (state.IsInvalid) throw Errors.Create(ErrorCode.State);
+                    references.StateAddress = state.DangerousGetHandle();
+                    if (serviceOwner is not null)
+                    {
+                        serviceOwner.DangerousAddRef(ref references._serviceReference);
+                        if (serviceOwner.IsInvalid) throw Errors.Create(ErrorCode.Service);
+                        references.ServiceAddress = serviceOwner.DangerousGetHandle();
+                    }
+                    return references;
+                }
+                catch
+                {
+                    references.Dispose();
+                    throw;
+                }
+            }
+
+            internal bool Matches(SafeHandle state, SafeHandle? serviceOwner)
+                => ReferenceEquals(_state, state) && ReferenceEquals(_service, serviceOwner);
+
+            public void Dispose()
+            {
+                SafeHandle? state = _state;
+                SafeHandle? service = _service;
+                bool releaseState = _stateReference;
+                bool releaseService = _serviceReference;
+                _state = null;
+                _service = null;
+                _stateReference = false;
+                _serviceReference = false;
+                StateAddress = 0;
+                ServiceAddress = 0;
+                try
+                {
+                    if (releaseService) service!.DangerousRelease();
+                }
+                finally
+                {
+                    if (releaseState) state!.DangerousRelease();
+                }
+            }
+        }
+
+        private ExecutionReferences _boundReferences;
+        private bool _hasBoundReferences;
+
         internal NativeRuntime(ExecutionStorage execution, GuestMemory memory,
             ServiceSet services, IRegionFrontend frontend, INativeBackend backend,
             DispatchGeometry dispatch, int arenaBytes,
-            bool guestFloatingEnvironment, bool usesVectorRegisters, ExecutionGroup? group = null)
+            bool guestFloatingEnvironment, bool usesVectorRegisters,
+            ExecutionGroup? group = null,
+            SafeHandle? boundState = null,
+            SafeHandle? boundServiceOwner = null)
         {
             ArgumentNullException.ThrowIfNull(execution);
             ArgumentNullException.ThrowIfNull(memory);
             ArgumentNullException.ThrowIfNull(services);
             ArgumentNullException.ThrowIfNull(frontend);
             ArgumentNullException.ThrowIfNull(backend);
+            if (boundState is null && boundServiceOwner is not null)
+                throw Errors.Create(ErrorCode.Session);
             if (execution.IsExecuting || backend.Target != HostTarget.Current || frontend.StateBytes <= 0)
                 throw Errors.Create(ErrorCode.Session);
             dispatch.Validate();
@@ -52,8 +123,11 @@ internal static unsafe partial class Dynarec
             _invalidationInbox = new(this, execution);
             _ = _domains.Values;
             var abi = new HostAbi(backend.Target);
+            ExecutionTimingModel timingModel = frontend.TimingModel;
+            if (timingModel == ExecutionTimingModel.GuestCounter && services.UsesRuntimeTiming)
+                throw Errors.Create(ErrorCode.Service);
             _layout = new HostLayout(backend.Target, guestFloatingEnvironment,
-                usesVectorRegisters, services.MaximumOutgoingBytes(abi));
+                usesVectorRegisters, services.MaximumOutgoingBytes(abi), timingModel);
             _entryFrame = backend.CreateEntry(_layout);
             try
             {
@@ -65,6 +139,11 @@ internal static unsafe partial class Dynarec
                     () => backend.Publish(arena, _entryFrame, 0, null));
                 _missing = _codeCache.Acquire(Fingerprint(CacheImageKind.MissingCode, _layout),
                     () => backend.Publish(arena, backend.CreateMissing(_layout, _entryFrame), 0, null));
+                if (boundState is not null)
+                {
+                    _boundReferences = ExecutionReferences.Acquire(boundState, boundServiceOwner);
+                    _hasBoundReferences = true;
+                }
             }
             catch (Exception error)
             {
@@ -74,12 +153,31 @@ internal static unsafe partial class Dynarec
             }
         }
 
-        // The CPU owns the borrowed state and service-owner handles.
-        // Their storage remains pinned/alive for the entire call, including cold compilation.
         internal NativeExecutionResult Run(SafeHandle state, int stateBytes,
             SafeHandle? serviceOwner, TranslationLocation location,
             ulong budget, ulong cyclesUntilEvent, FloatingEnvironment floating,
             CancellationToken cancellationToken = default)
+        {
+            if (_layout.TimingModel != ExecutionTimingModel.RuntimeBudget)
+                throw Errors.Create(ErrorCode.Session);
+            return RunCore(state, stateBytes, serviceOwner, location,
+                budget, cyclesUntilEvent, floating, cancellationToken);
+        }
+
+        internal NativeExecutionResult Run(SafeHandle state, int stateBytes,
+            SafeHandle? serviceOwner, TranslationLocation location, FloatingEnvironment floating,
+            CancellationToken cancellationToken = default)
+        {
+            if (_layout.TimingModel != ExecutionTimingModel.GuestCounter)
+                throw Errors.Create(ErrorCode.Session);
+            return RunCore(state, stateBytes, serviceOwner, location,
+                long.MaxValue, long.MaxValue, floating, cancellationToken);
+        }
+
+        private NativeExecutionResult RunCore(SafeHandle state, int stateBytes,
+            SafeHandle? serviceOwner, TranslationLocation location,
+            ulong budget, ulong cyclesUntilEvent, FloatingEnvironment floating,
+            CancellationToken cancellationToken)
         {
             EnsureOwner();
             ArgumentNullException.ThrowIfNull(state);
@@ -92,19 +190,24 @@ internal static unsafe partial class Dynarec
                 return new(location, ExitReason.Pending, 0, 0,
                     Math.Min(budget, cyclesUntilEvent), 0, Pending.None, floating);
             using ExecutionGroup.Session groupSession = entered;
-            bool stateReference = false, serviceReference = false;
+            ExecutionReferences references = default;
             _running = true;
             try
             {
-                state.DangerousAddRef(ref stateReference);
-                if (state.IsInvalid) throw Errors.Create(ErrorCode.State);
-                nint stateAddress = state.DangerousGetHandle();
-                nint serviceAddress = 0;
-                if (serviceOwner is not null)
+                nint stateAddress;
+                nint serviceAddress;
+                if (_hasBoundReferences)
                 {
-                    serviceOwner.DangerousAddRef(ref serviceReference);
-                    if (serviceOwner.IsInvalid) throw Errors.Create(ErrorCode.Service);
-                    serviceAddress = serviceOwner.DangerousGetHandle();
+                    if (!_boundReferences.Matches(state, serviceOwner))
+                        throw Errors.Create(ErrorCode.Session);
+                    stateAddress = _boundReferences.StateAddress;
+                    serviceAddress = _boundReferences.ServiceAddress;
+                }
+                else
+                {
+                    references = ExecutionReferences.Acquire(state, serviceOwner);
+                    stateAddress = references.StateAddress;
+                    serviceAddress = references.ServiceAddress;
                 }
                 ulong executed = 0, committed = 0;
                 ulong remaining = Math.Min(budget, cyclesUntilEvent);
@@ -136,15 +239,8 @@ internal static unsafe partial class Dynarec
             }
             finally
             {
-                try
-                {
-                    if (serviceReference) serviceOwner!.DangerousRelease();
-                }
-                finally
-                {
-                    try { if (stateReference) state.DangerousRelease(); }
-                    finally { _running = false; }
-                }
+                try { references.Dispose(); }
+                finally { _running = false; }
             }
         }
 
@@ -345,7 +441,28 @@ internal static unsafe partial class Dynarec
                         finally
                         {
                             try { Release(_memoryLease); _memoryLease = null; }
-                            finally { Release(_arena); _arena = null; _disposed = true; }
+                            finally
+                            {
+                                try
+                                {
+                                    Release(_arena);
+                                    _arena = null;
+                                }
+                                finally
+                                {
+                                    try { _boundReferences.Dispose(); }
+                                    catch (Exception error)
+                                    {
+                                        first = first is null ? error :
+                                            new AggregateException(first, error);
+                                    }
+                                    finally
+                                    {
+                                        _hasBoundReferences = false;
+                                        _disposed = true;
+                                    }
+                                }
+                            }
                         }
                     }
                 }

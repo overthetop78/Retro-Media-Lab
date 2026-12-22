@@ -6,8 +6,8 @@ internal static class Arm7DiCompilationConstants
     internal enum Point : uint { None, Execute, Complete }
     internal enum Helper
     {
-        Read8, Read16, Read32, ReadSigned16, Write8, Write16, Write32,
-        UpdateCpsr, RestoreCpsr, MsrCpsr, MsrSpsr, SoftwareInterrupt, Undefined
+        FetchOpcode, Read8, Read16, Read32, ReadSigned16, Write8, Write16, Write32,
+        UpdateCpsr, RestoreCpsr, MsrCpsr, MsrSpsr, SoftwareInterrupt, Undefined, AdvanceSample, FetchOpcodePair
     }
     internal const int StateWords = 64, StateBytes = StateWords * sizeof(uint);
     internal const int PointWord = 50, OpcodeWord = 51, FetchWord = 52;
@@ -20,11 +20,13 @@ internal static class Arm7DiCompilationConstants
     internal const uint Negative = 0x80000000, Zero = 0x40000000, Carry = 0x20000000, Overflow = 0x10000000;
     internal const uint FlagsMask = Negative | Zero | Carry | Overflow;
     internal const string FrontendId = "a0f091db-c2cc-43d9-9b54-986d781f3fa5";
-    internal const ulong FrontendRevision = 2, StateRevision = 1, HelperRevision = 2;
+    internal const ulong FrontendRevision = 7, StateRevision = 1, HelperRevision = 6;
     internal const int ArenaBytes = 16 * 1024 * 1024;
-    internal const ulong GuestMemorySpace = 1;
+    internal const ulong GuestMemorySpace = 1, DataMemorySpace = 2, DataReadSpace = 3;
+    internal const uint DataAddressMask = 0x00FFFFFF, RamWindowBytes = 0x00800000;
     internal const int GuestAddressBits = 32, MemoryPageShift = 12;
     internal const ulong GuestAddressSpan = 1UL << GuestAddressBits;
-    internal const ulong BodyBudget = 1;
+    internal const int BlockInstructions = 16;
+    internal const ulong InstructionBudget = 1;
     internal const string StateError = "Invalid ARM7DI native continuation.";
 }

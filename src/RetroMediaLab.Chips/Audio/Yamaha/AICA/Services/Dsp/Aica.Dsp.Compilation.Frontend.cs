@@ -11,7 +11,8 @@ internal sealed unsafe partial class AicaDsp
     private sealed class PortableFrontend : Dynarec.IRegionFrontend, IDisposable
     {
         private readonly AicaDsp _owner;
-        internal static readonly Dynarec.TranslationIdentity FrontendIdentity = new(new Guid(PortableFrontendId), 2, 1, 1);
+        internal static readonly Dynarec.TranslationIdentity FrontendIdentity =
+            new(new Guid(PortableFrontendId), 5, 3, 1);
         private readonly record struct View(BorrowedMemory Storage, bool Word);
         private readonly Dictionary<PortableSpace, View> _views = [];
         private readonly int _thread = Environment.CurrentManagedThreadId;
@@ -42,20 +43,24 @@ internal sealed unsafe partial class AicaDsp
                 _memory = new(_execution,
                 [
                     new((ulong)PortableSpace.State, PortablePageShift, PortablePageShift),
-                    new((ulong)PortableSpace.Data, PortableDataAddressBits, PortablePageShift),
+                    new((ulong)PortableSpace.Data, PortableDataAddressBits, PortableDataAddressBits),
                     new((ulong)PortableSpace.Ram, ramBits, PortablePageShift),
                     new((ulong)PortableSpace.Program, PortablePageShift, PortablePageShift)
                 ]);
                 foreach (var pair in _views)
                 {
+                    int pageShift = pair.Key == PortableSpace.Data
+                        ? PortableDataAddressBits : PortablePageShift;
+                    int pageBytes = 1 << pageShift;
                     Memory<byte> memory = pair.Value.Storage.Memory;
-                    for (int offset = 0; offset < memory.Length; offset += 1 << PortablePageShift)
+                    for (int offset = 0; offset < memory.Length; offset += pageBytes)
                         _memory.MapRam((ulong)pair.Key, (ulong)offset,
-                            memory.Slice(offset, Math.Min(1 << PortablePageShift, memory.Length - offset)));
+                            memory.Slice(offset, Math.Min(pageBytes, memory.Length - offset)));
                 }
                 _services = CreateServices();
                 _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),
-                    new(PortablePageShift, 0), PortableArenaBytes, false, false);
+                    new(PortablePageShift, 0), PortableArenaBytes, false, false,
+                    boundState: _state, boundServiceOwner: _serviceOwner);
             }
             catch
             {
@@ -70,6 +75,26 @@ internal sealed unsafe partial class AicaDsp
             bool adopted = false;
             try { _views.Add(space, new(storage, word)); adopted = true; }
             finally { if (!adopted) ((IDisposable)storage).Dispose(); }
+        }
+
+        private bool _batchPrepared;
+
+        internal void PrepareBatch()
+        {
+            if (_batchPrepared) return;
+            EnsureIdle();
+            if (_owner._aica.Port.RamMask != _ramMask ||
+                _views[PortableSpace.State].Storage.Address != (nint)_owner.StateAddress ||
+                _views[PortableSpace.Data].Storage.Address != (nint)_owner._aica.Memory.DspData ||
+                _views[PortableSpace.Ram].Storage.Address != (nint)_owner._aica.Port.Ram)
+                throw new InvalidOperationException(PortableStateError);
+            _batchPrepared = true;
+        }
+
+        internal void EndBatch()
+        {
+            EnsureIdle();
+            _batchPrepared = false;
         }
 
         private void EnsureIdle()
@@ -87,37 +112,44 @@ internal sealed unsafe partial class AicaDsp
         internal void RequestStop() => _runtime?.Signal(Dynarec.Pending.Stop);
         public Dynarec.TranslationIdentity Identity => FrontendIdentity;
         public int StateBytes => sizeof(DspState);
+        public Dynarec.ExecutionTimingModel TimingModel => Dynarec.ExecutionTimingModel.GuestCounter;
         public Dynarec.IrRegion Translate(Dynarec.TranslationLocation location, Dynarec.GuestMemory memory)
         {
-            if (location != new Dynarec.TranslationLocation(0, _ramMask, 0, 0))
+            if (location.Pc >= PortableSteps || location.Pc % PortableBlockSteps != 0 ||
+                location.Mode != _ramMask || location.Variant != 0 || location.MemoryView != 0 || location.Continuation != 0)
                 throw new InvalidOperationException(PortableStateError);
             return new PortableEmitter(location, _programGeneration).Compile(_owner.DecodedProgram,
                 new ReadOnlySpan<byte>(_owner._aica.Memory.DspData->MPRO, PortableProgramBytes));
         }
         public bool IsCurrent(Dynarec.CodeDependency dependency)
-            => dependency.Space == (ulong)PortableSpace.Program && dependency.Address == 0 &&
-                dependency.Length == PortableProgramBytes && dependency.Generation == _programGeneration;
+            => dependency.Space == (ulong)PortableSpace.Program && dependency.Address < PortableProgramBytes && dependency.Length != 0 &&
+                dependency.Length <= PortableProgramBytes - dependency.Address && dependency.Generation == _programGeneration;
 
         internal void Execute()
         {
             EnsureIdle();
-            if (_owner._aica.Port.RamMask != _ramMask ||
-                _views[PortableSpace.State].Storage.Address != (nint)_owner.StateAddress ||
-                _views[PortableSpace.Data].Storage.Address != (nint)_owner._aica.Memory.DspData ||
-                _views[PortableSpace.Ram].Storage.Address != (nint)_owner._aica.Port.Ram)
-                throw new InvalidOperationException(PortableStateError);
+            bool standalone = !_batchPrepared;
+            if (standalone) PrepareBatch();
             _running = true;
             try
             {
-                Dynarec.NativeExecutionResult result = _runtime!.Run(_state!, StateBytes,
-                    _serviceOwner, new(0, _ramMask, 0, 0), PortableSteps, PortableSteps,
-                    Dynarec.FloatingEnvironment.Default);
+                Dynarec.NativeExecutionResult result = _runtime!.Run(
+                    _state!, StateBytes, _serviceOwner,
+                    new(0, _ramMask, 0, 0), Dynarec.FloatingEnvironment.Default);
                 if (_owner._termRequested) return;
-                if (result.Reason != Dynarec.ExitReason.Stop || result.Location.Pc != PortableSteps ||
-                    result.Executed != PortableSteps || result.Remaining != 0)
+                if (result.Reason != Dynarec.ExitReason.Stop ||
+                    result.Location.Pc != PortableSteps || result.Executed != PortableSteps)
                     throw new InvalidOperationException(PortableStateError);
             }
-            finally { _running = false; GC.KeepAlive(this); }
+            finally
+            {
+                try
+                {
+                    _running = false;
+                    if (standalone) EndBatch();
+                }
+                finally { GC.KeepAlive(this); }
+            }
         }
 
         private uint Read(PortableSpace space, ulong address)
@@ -213,6 +245,7 @@ internal sealed unsafe partial class AicaDsp
             Exception? failure = null;
             try
             {
+                EndBatch();
                 Release(_runtime); _runtime = null;
                 Release(_memory); _memory = null;
                 Release(_services); _services = null;

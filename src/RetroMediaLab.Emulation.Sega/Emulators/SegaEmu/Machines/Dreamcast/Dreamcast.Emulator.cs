@@ -57,10 +57,13 @@ internal sealed partial class DreamcastEmulator
         Reios = new DreamcastReios(this);
         Network = new DreamcastNetwork(this);
         _audioClock = new DreamcastAudioClock(Sh4, AicaChip);
-        _memoryMap = new DreamcastMemoryMap(Sh4, BoardSerialIds, AicaChip, NvMemory, Network, Options, ArcadeHardware);
+        _memoryMap = new DreamcastMemoryMap(Sh4, BoardSerialIds, AicaChip, NvMemory, Network, Options, ArcadeHardware, SynchronizeAudio);
     }
 
 
+
+    internal void SynchronizeAudio() => _audioClock.Synchronize();
+    internal void RebaseAudioClock() => _audioClock.Rebase();
 
     internal partial void Reset(bool hard)
     {

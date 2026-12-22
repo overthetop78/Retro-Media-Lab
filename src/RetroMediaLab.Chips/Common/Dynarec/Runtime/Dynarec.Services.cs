@@ -160,6 +160,16 @@ internal static partial class Dynarec
             }
         }
 
+        internal bool UsesRuntimeTiming
+        {
+            get
+            {
+                foreach (ServiceDefinition definition in _definitions)
+                    if (definition.Effects.Timing != TimingEffects.None) return true;
+                return false;
+            }
+        }
+
         internal int MaximumOutgoingBytes(HostAbi abi)
         {
             ArgumentNullException.ThrowIfNull(abi);

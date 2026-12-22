@@ -199,6 +199,32 @@ internal static partial class Dynarec
             MemoryOperand(group, address, displacement);
         }
 
+        internal void ReadFloatingStatus(int context, int destination)
+        {
+            FloatingControl(false, context, ContextOffsets.GuestMxcsr);
+            Load(IntelRegisters.Accumulator, context, ContextOffsets.GuestMxcsr, sizeof(uint), false, false);
+            Move(IntelRegisters.Count, IntelRegisters.Accumulator, false);
+            ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator, FloatingEncoding.MxcsrPrimaryStatusMask, false);
+            ShiftImmediate(IrOp.ShiftRight, IntelRegisters.Accumulator, FloatingEncoding.MxcsrPrimaryStatusShift, false);
+            ArithmeticImmediate(IrOp.And, IntelRegisters.Count, (int)FloatingStatus.Invalid, false);
+            Arithmetic(IrOp.Or, IntelRegisters.Accumulator, IntelRegisters.Count, false);
+            Load(IntelRegisters.Count, context, ContextOffsets.GuestMxcsr, sizeof(uint), false, false);
+            ArithmeticImmediate(IrOp.And, IntelRegisters.Count, FloatingEncoding.MxcsrInputDenormal, false);
+            ShiftImmediate(IrOp.ShiftLeft, IntelRegisters.Count, FloatingEncoding.MxcsrDenormalStatusShift, false);
+            Arithmetic(IrOp.Or, IntelRegisters.Accumulator, IntelRegisters.Count, false);
+            if (destination != IntelRegisters.Accumulator)
+                Move(destination, IntelRegisters.Accumulator, false);
+        }
+
+        internal void ClearFloatingStatus(int context)
+        {
+            FloatingControl(false, context, ContextOffsets.GuestMxcsr);
+            Load(IntelRegisters.Accumulator, context, ContextOffsets.GuestMxcsr, sizeof(uint), false, false);
+            ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator, unchecked((int)~FloatingEncoding.MxcsrStatusMask), false);
+            Store(IntelRegisters.Accumulator, context, ContextOffsets.GuestMxcsr, sizeof(uint));
+            FloatingControl(true, context, ContextOffsets.GuestMxcsr);
+        }
+
         internal void Move(int destination, int source, bool wide)
             => RegisterInstruction(IntelEncoding.MoveRegister, source, destination, wide);
 

@@ -185,3 +185,111 @@ En dynarec, RunNative masque une grande partie du detail natif. Jit.Verify et le
 
 20054 evenements du thread dans la fenetre, 0 sans pile ; pertes annoncees pour toute la trace : 0. Intervalle demande : 1 ms.
 
+
+## Défauts du lot Blocs 16
+
+- SH-4 : le plafond frontend de bindings provoquait des invalidations d'octets pour une simple éviction, en concurrence avec la capacité réelle de l'arène. Le cache natif est maintenant géré par Common ; le frontend ne nettoie que ses métadonnées retirées.
+- SH-4 : la réservation du suffixe et le calcul des sorties étaient répétés à chaque instruction. Une réservation à l'entrée est conservée, avec les contrôles de mode et la facturation existants.
+- SH-4 : les opérandes F32 transitaient par un scratch pour changer leur vue I32/F32. Les banques FR/XF disposent désormais de vues F32 directes ; le réordonnancement des mots doubles reste explicite.
+- SH-4 : la reprise d'un helper coupait le suffixe avant l'instruction suivante, et la validation de traduction confondait ensuite clé architecturale et ancienne clé de continuation. Les deux parcours ont été raccordés séparément.
+- ARM7DI intégré à AICA : les grands switch interprétés sont répartis en méthodes de taille réduite ; les conditions ARM utilisent une table de données et la boucle conserve sa vue des registres.
+- Common : ForwardLocals recalculait les mêmes intersections de champs lors des observations et invalidations. Ces intersections sont mémorisées pour la passe, avec les mêmes alias et effets.
+- Publication flottante SH-4 : l'ajout générique autorisé ReadFloatingStatus/ClearFloatingStatus est appliqué aux trois backends. Le chemin arithmétique ordinaire publie désormais résultat et FPSCR en natif. Les résultats exceptionnels et exceptions activées conservent leur traitement protégé ; FIPR/FTRV utilisent encore leurs helpers spécialisés. Les 70 contrôles x64 et l'oracle architectural/vidéo de 50 frames sont conformes. Ce correctif seul ne résout pas la lenteur du dynarec.
+
+Les chiffres des passages et les anciens/nouveaux codes du lot sont conservés dans Dreamcast.Corrections.md et, pour la correction générique de ForwardLocals, dans docs/chips/Common/Dynarec.Common.Problemes.Corrections.md. Les anciennes collectes ci-dessus décrivent leurs builds historiques.
+
+## Inspection des boucles réelles du SH-4 Debug dynarec
+
+Fenêtre instrumentée de 10.560756399999999 s après 10 s de chauffe, état et scène inchangés. Cette collecte ne publie aucune valeur FPS de référence. Les temps des helpers comprennent leur corps et leurs raccordements, pas tout le pont natif/géré ; le chronométrage ajoute son propre coût.
+
+| Relevé | Valeur |
+|---|---:|
+| Appels du runtime | 957866 |
+| Blocs natifs achevés | 7893070 |
+| Instructions invitées de ces blocs | 57010553 |
+| Captures | 2225 |
+| Captures dont le bloc dépasse déjà le budget | 1546 |
+| Clés retraduites déjà vues | 2 |
+| Replis interprétés après budget | 883599 |
+| Callbacks de validation du code | 0 |
+| Temps dans Run (ms) | 8402.703799999997 |
+| Temps de traduction frontend seul (ms) | 475.05709999999993 |
+| Retours Budget | 928070 |
+
+| Helper | Appels | Temps corps/raccordement (ms) |
+|---|---:|---:|
+| Write32 | 2863175 | 824.723 |
+| FloatTransform | 383523 | 414.053 |
+| Prefetch | 724399 | 147.294 |
+| FloatInnerProduct | 264724 | 103.581 |
+| Write64 | 34967 | 10.035 |
+| Read32 | 1247 | 2.693 |
+| FloatSineCosine | 7850 | 1.797 |
+| SyncFpscr | 983 | 0.325 |
+| SyncSr | 634 | 0.260 |
+| UpdateInterrupts | 634 | 0.140 |
+| Read8 | 110 | 0.108 |
+
+Constats ciblés :
+
+- Le chaînage existe : 7 893 070 blocs achevés pour 957 866 appels du runtime ; il ne s’agit pas d’un retour systématique après chaque bloc.
+- RunSlice ne termine qu’une instruction froide après un refus de budget, puis son appelant réessaie immédiatement le runtime avec un budget encore minuscule. Ce chemin explique les appels/replis répétés constatés ; 1 546 captures sur 2 225 sont demandées alors que la réservation du bloc ne peut déjà plus être satisfaite. Une simple éviction n’explique pas ce relevé : seulement deux clés déjà vues sont retraduites pendant la fenêtre.
+- Write32 compte 2 863 175 callbacks ; Prefetch en compte 724 399. Le routage actuel ne fournit aucun mapping natif des store queues, pourtant présentes dans les 64 premiers octets du contexte SH-4. L’ancien Sh4.X64Recompiler.Memory.cs au commit ae54dc7f9c écrit directement dans ce tampon pour les adresses E0–E3. Les nombres ci-dessus n’attribuent pas à eux seuls tous les Write32 aux store queues ; le défaut de routage est établi par les deux codes.
+- Aucun callback de validation brute du code n’est observé. Les copies de code de ce parcours ne constituent donc pas la piste suivante.
+- Le temps Run inclut compilation Common et exécution native ; la différence avec les temps des helpers ne peut pas être présentée comme du temps natif pur.
+
+## Contrôle des deux chemins corrigés
+
+Fenêtre instrumentée de 10.006027699999999 s, 62 frames après la chauffe ; comparer les appels par frame, car les deux fenêtres ne contiennent pas le même nombre de frames. Les durées des helpers sont perturbées par l’instrumentation et ne constituent pas une mesure FPS.
+
+| Relevé | Avant | Après |
+|---|---:|---:|
+| Appels du runtime | 957866 | 542764 |
+| Blocs natifs achevés | 7893070 | 22152729 |
+| Instructions invitées de ces blocs | 57010553 | 160057750 |
+| Captures | 2225 | 1595 |
+| Captures déjà hors budget | 1546 | 20 |
+| Clés retraduites déjà vues | 2 | 0 |
+| Instructions froides après budget | 883599 | 3169431 |
+| Appels runtime / frame | 43539.364 | 8754.258 |
+| Callbacks Write32 / frame | 130144.318 | 887.468 |
+
+| Helper après correction | Appels | Temps corps/raccordement (ms) |
+|---|---:|---:|
+| FloatTransform | 1073911 | 1112.599 |
+| Prefetch | 2030068 | 400.164 |
+| FloatInnerProduct | 737880 | 269.355 |
+| Write32 | 55023 | 215.670 |
+| Read32 | 3588 | 6.330 |
+| FloatSineCosine | 20533 | 4.270 |
+| SyncFpscr | 2752 | 0.809 |
+| SyncSr | 1852 | 0.640 |
+| UpdateInterrupts | 1852 | 0.366 |
+| Read8 | 310 | 0.171 |
+
+Constats : la boucle de demandes natives pendant le reliquat est supprimée ; le coût n’est plus payé après chaque instruction de ce reliquat. Les écritures SQ ne traversent plus C# ; les Write32 restants concernent les autres accès lents. La prélecture et les calculs vectoriels restent présents. Le nombre d’instructions invitées natives par frame est du même ordre dans les deux passages. Aucun pourcentage de gain FPS n’est déduit de ces compteurs. Les contrôles fonctionnels puis une mesure sans instrumentation restent nécessaires.
+
+### Chemin supprimé et contrat partagé appliqué
+
+Le refus systématique du bloc complet et le repli interprété associé au budget SH-4 sont supprimés. Common propose GuestCounter pour ce modèle : choix à la création/compilation, compte des cycles exécutés, aucune seconde soustraction du budget runtime dans les backends. Le SH-4 conserve son compteur signé et synchronise la machine entre blocs ; la dette de cycles est conservée. Les accès SQ de 32/64 bits non-MMU passent par leur mapping natif. Les deux essais sans bénéfice mesurable (effets mémoire réduits et regroupement des métadonnées des opérations entières) sont retirés. Les contrôles isolés, limites et résultats sont consolidés dans Dreamcast.Corrections.md. Le moteur reste à améliorer ; ce lot ne clôt pas l’audit.
+
+### Session SH-4 entre tranches
+
+La sortie Stop systématique à CycleCounter <= 0 est remplacée par une avance native de 448 cycles lorsque SchedulerNext permet de continuer et qu’aucune interruption n’est en attente. Le scheduler existant est appelé lorsque l’échéance est due, sans fermer la session Common. Les demandes de pause/arrêt/invalidation sont contrôlées avant le chaînage GuestCounter dans les trois backends. La dette de cycles et le compteur temporel du scheduler sont conservés ; la taille des blocs reste 16.
+
+### Raccordement AICA par lots et accès partagés
+
+ARM7DI et DSP utilisent GuestCounter : plus de réservation fictive du budget runtime. Le DSP conservait déjà une session pour ses 128 étapes ; ses huit blocs de 16 restent chaînés. La machine fournit désormais des lots de seize échantillons ; ARM7DI traite les échéances audio dans cette session et rend au propriétaire lors des interruptions nécessitant sa reprise. Les handlers de board rattrapent les échantillons échus avant accès aux registres ou RAM audio, sans polluer les instructions sans échange AICA. Les interruptions spontanées restent à examiner à la granularité du lot. Aucun gain global interpréteur ni gain FPS significatif du seul regroupement AICA n’est établi par les passages actuels.
+
+
+### ARM7DI : accès RAM de données
+
+Défaut vérifié par lecture : les transferts de données RAM étaient forcés dans les helpers C#, malgré un stockage hôte natif existant. Les transferts utilisent désormais les accès mémoire Common ; la lecture de RAM contiguë utilise une vue sans parcours de niveaux de pages, avec normalisation des miroirs et rotations ARM. Les registres restent des services matériels. Les écritures gardent les pages fines et la prise en compte du code observé. Les contrôles d’opcodes restent nécessaires tant que toutes les écritures partagées ne notifient pas une invalidation explicite. Validation locale effectuée ; coût global et gain FPS non mesurés pour cette correction.
+
+### À examiner ultérieurement : chaînage SH-4 avec MMU complet
+
+Hors de la recherche du problème massif de performances de Mortal Kombat Gold (Practice, Cyrax contre Baraka inactif, Church).
+
+Avec `MmuMode` actif, `FinishNativeDestination()` force une sortie `Stop` après chaque bloc. La clé actuelle contient aussi le PC physique dans `Variant` ; supprimer uniquement le garde ne suffit donc pas. Une éventuelle amélioration devra revoir cette identité et la validité des traductions. Aucun gain n’est mesuré.
+
+Éléments d’exclusion pour le test actuel : signature d’activation `SH-4 Kernel` absente de la sauvegarde brute version 860 ; relevé existant `Dreamcast.Blocs16.Debug.Dynarec.json` comportant un dernier appel SH-4 à 12 305 cycles exécutés, incompatible avec une sortie systématique après chacun des blocs de ce passage. Ces éléments ne constituent pas une trace exhaustive de tous les modes pendant toute l’exécution du jeu.

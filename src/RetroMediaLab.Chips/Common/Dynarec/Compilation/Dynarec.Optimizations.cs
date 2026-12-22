@@ -18,6 +18,7 @@ internal static partial class Dynarec
         {
             var aliases = new Value[source.Types.Length];
             for (int i = 0; i < aliases.Length; i++) aliases[i] = new(i, source.Types[i]);
+            var fieldOverlaps = new int[source.Fields.Length][];
             var rewritten = new IrInstruction[source.Blocks.Length][];
             var removed = new bool[source.Blocks.Length][];
             for (int b = 0; b < source.Blocks.Length; b++)
@@ -109,16 +110,13 @@ internal static partial class Dynarec
 
                 void Observe(int field)
                 {
-                    StateField observed = source.Fields[field];
-                    for (int f = 0; f < stores.Length; f++)
-                        if (Overlap(observed, source.Fields[f])) stores[f] = Limits.NoIndex;
+                    foreach (int f in OverlappingFields(field))
+                        stores[f] = Limits.NoIndex;
                 }
                 void Invalidate(int field)
                 {
-                    StateField written = source.Fields[field];
-                    for (int f = 0; f < state.Length; f++)
-                        if (Overlap(written, source.Fields[f]))
-                        { state[f] = Value.None; stores[f] = Limits.NoIndex; }
+                    foreach (int f in OverlappingFields(field))
+                    { state[f] = Value.None; stores[f] = Limits.NoIndex; }
                 }
             }
             var blocks = new IrBlock[source.Blocks.Length];
@@ -170,6 +168,16 @@ internal static partial class Dynarec
                 if (value.IsNone) return value;
                 while (aliases[value.Id] != value) value = aliases[value.Id];
                 return value;
+            }
+
+            int[] OverlappingFields(int field)
+            {
+                if (fieldOverlaps[field] is { } cached) return cached;
+                var matches = new List<int>();
+                StateField selected = source.Fields[field];
+                for (int candidate = 0; candidate < source.Fields.Length; candidate++)
+                    if (Overlap(selected, source.Fields[candidate])) matches.Add(candidate);
+                return fieldOverlaps[field] = matches.ToArray();
             }
         }
         private static bool Overlap(StateField first, StateField second)

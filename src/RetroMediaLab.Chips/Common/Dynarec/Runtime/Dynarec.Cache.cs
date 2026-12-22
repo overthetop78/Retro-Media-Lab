@@ -50,6 +50,7 @@ internal static partial class Dynarec
         writer.Number((byte)layout.Target.System);
         writer.Flag(layout.GuestFloatingEnvironment);
         writer.Flag(layout.UsesVectorRegisters);
+        writer.Number((byte)layout.TimingModel);
         writer.Integer(layout.OutgoingBytes);
         return writer.Finish();
     }
@@ -64,6 +65,7 @@ internal static partial class Dynarec
         writer.Number((byte)layout.Target.System);
         writer.Flag(layout.GuestFloatingEnvironment);
         writer.Flag(layout.UsesVectorRegisters);
+        writer.Number((byte)layout.TimingModel);
         writer.Integer(layout.OutgoingBytes);
         writer.Integer(dispatch.AddressBits); writer.Integer(dispatch.AlignmentShift);
         writer.Guid(region.Identity.Frontend);

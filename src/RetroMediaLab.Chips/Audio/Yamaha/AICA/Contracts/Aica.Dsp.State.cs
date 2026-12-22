@@ -16,6 +16,9 @@ internal sealed unsafe partial class AicaDsp
         internal uint RBL;
         internal uint MDEC_CT;
 
+        // Native scratch across 16-step regions, reset at the start of each sample.
+        // Save states remain sampled between complete DSP programs.
+        internal int NativeAccumulator;
         internal int SHIFTED;
         internal int B;
         internal fixed int MEMVAL[4];

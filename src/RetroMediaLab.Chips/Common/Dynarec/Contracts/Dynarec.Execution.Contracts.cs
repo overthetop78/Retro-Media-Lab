@@ -26,6 +26,7 @@ internal static partial class Dynarec
 
     internal interface IRegionFrontend
     {
+        ExecutionTimingModel TimingModel => ExecutionTimingModel.RuntimeBudget;
         TranslationIdentity Identity { get; }
         int StateBytes { get; }
         IrRegion Translate(TranslationLocation location, GuestMemory memory);

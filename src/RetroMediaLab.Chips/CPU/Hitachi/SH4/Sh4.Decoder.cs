@@ -9,7 +9,6 @@ using static Sh4ShilOperation;
 
 internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
 {
-    private const int BlockOpcodeSoftLimit = 500;
     private const int BlockOpcodeHardLimit = 511;
     private Sh4RuntimeBlockInfo _block = null!;
     private readonly Sh4Cycles _cycles = new();
@@ -963,7 +962,7 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
                 case Sh4NextDecoderOperation.Next:
                 {
                     uint pc = _state.Cpu.ProgramCounter;
-                    if ((block.Opcodes.Count >= BlockOpcodeSoftLimit || block.GuestCycles >= maxCycles || pc >= maxPc)
+                    if ((block.GuestOpcodes >= Sh4CompilationConstants.BlockInstructions || block.GuestCycles >= maxCycles || pc >= maxPc)
                         && !_state.Cpu.IsDelaySlot)
                     {
                         EndBlock(pc, BET_StaticJump, false);
@@ -971,10 +970,16 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
                     else
                     {
                         ushort opcode = driver.ReadInstruction16(pc);
+                        var descriptor = driver.OpcodeTable[opcode];
+                        if (!_state.Cpu.IsDelaySlot && descriptor.HasDelaySlot &&
+                            block.GuestOpcodes + 1 == Sh4CompilationConstants.BlockInstructions)
+                        {
+                            EndBlock(pc, BET_StaticJump, false);
+                            break;
+                        }
                         block.GuestOpcodes++;
                         UpdateBlockCycles(block, opcode);
 
-                        var descriptor = driver.OpcodeTable[opcode];
                         if (_state.Cpu.IsDelaySlot && descriptor.IsAlwaysIllegalInDelaySlot(opcode))
                         {
                             Decode_illegalOp(opcode);

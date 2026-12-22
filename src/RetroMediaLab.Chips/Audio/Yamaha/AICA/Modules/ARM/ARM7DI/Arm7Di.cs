@@ -52,6 +52,11 @@ internal sealed unsafe partial class Arm7Di
     internal bool Enabled;
     internal int Arm7ClockTicks;
     internal static readonly byte[] CpuBitsSet = new byte[256];
+    private static readonly ushort[] ConditionMasks =
+    [
+        0xF0F0, 0x0F0F, 0xCCCC, 0x3333, 0xFF00, 0x00FF, 0xAAAA, 0x5555,
+        0x0C0C, 0xF3F3, 0xAA55, 0x55AA, 0x0A05, 0xF5FA, 0xFFFF, 0x0000
+    ];
 
     static Arm7Di()
     {
@@ -72,14 +77,15 @@ internal sealed unsafe partial class Arm7Di
         if (!Enabled)
             return;
 
+        Span<Arm7RegisterPair> registers = Reg;
         Arm7ClockTicks = unchecked(Arm7ClockTicks - (int)cycleCount);
         while (Arm7ClockTicks < 0)
         {
-            if (Reg[(int)INTR_PEND].I != 0)
+            if (registers[(int)INTR_PEND].I != 0)
                 CPUFiq();
 
-            Reg[15].I = ArmNextPC + 8;
-            ExecuteInstruction(0, ref Arm7ClockTicks, readOpcode: true);
+            registers[15].I = unchecked(registers[(int)R15_ARM_NEXT].I + 8);
+            ExecuteInstruction(registers, ref Arm7ClockTicks);
         }
     }
 

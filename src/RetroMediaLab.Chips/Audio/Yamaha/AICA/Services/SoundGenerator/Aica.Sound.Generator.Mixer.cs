@@ -88,9 +88,6 @@ internal sealed unsafe partial class AicaSoundGenerator
     {
         internal void Step(ref int mixLeft, ref int mixRight)
         {
-            if (!Enabled)
-                return;
-
             int sample = InterpolateSample() << 4;
             sample = LowPassFilter(sample);
 
@@ -139,11 +136,16 @@ internal sealed unsafe partial class AicaSoundGenerator
             mixRight += right;
         }
 
-        internal static void StepAll(AicaSoundGenerator owner, ref int mixLeft, ref int mixRight)
+        internal static void StepAll(AicaSoundGenerator owner,
+            ref int mixLeft, ref int mixRight)
         {
-            foreach (Channel channel in owner.Channels)
-                if (channel.Enabled)
-                    channel.Step(ref mixLeft, ref mixRight);
+            ulong active = owner._activeChannels;
+            while (active != 0)
+            {
+                int channel = System.Numerics.BitOperations.TrailingZeroCount(active);
+                active &= active - 1;
+                owner.Channels[channel].Step(ref mixLeft, ref mixRight);
+            }
         }
     }
 }

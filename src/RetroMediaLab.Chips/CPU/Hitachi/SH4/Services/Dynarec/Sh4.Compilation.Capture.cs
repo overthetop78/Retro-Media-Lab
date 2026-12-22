@@ -46,7 +46,7 @@ internal sealed unsafe partial class Sh4RecompilerDriver
                 BinaryPrimitives.WriteUInt16LittleEndian(snapshot.AsSpan(cursor + sizeof(uint)), instruction.Opcode);
                 cursor += Sh4CompilationConstants.CapturedInstructionBytes;
             }
-            byte[] raw = _portableFrontend.MapCodeRange(block.Address, block.GuestCodeSize)
+            byte[] raw = !block.ReadOnly && _portableFrontend.MapCodeRange(block.Address, block.GuestCodeSize)
                 ? _portableFrontend.CopyCapturedCode(block.Address, block.GuestCodeSize)
                 : [];
             var dependencies = new List<Dynarec.CodeDependency>();

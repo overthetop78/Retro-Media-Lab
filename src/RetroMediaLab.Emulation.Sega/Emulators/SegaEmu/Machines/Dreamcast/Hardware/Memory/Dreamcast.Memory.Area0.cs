@@ -22,9 +22,10 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
     private readonly DreamcastOptions _options;
     private readonly DreamcastArcadeDevices _arcadeDevices;
     private readonly AicaMachine _aica;
+    private readonly Action _synchronizeAudio;
     private readonly NaomiSerialIds serialIds;
 
-    internal DreamcastMemoryMap(Sh4Machine sh4, NaomiSerialIds serialIds, AicaMachine aica, DreamcastNvMemory nvMemory, DreamcastNetwork network, DreamcastOptions options, DreamcastArcadeDevices arcadeDevices)
+    internal DreamcastMemoryMap(Sh4Machine sh4, NaomiSerialIds serialIds, AicaMachine aica, DreamcastNvMemory nvMemory, DreamcastNetwork network, DreamcastOptions options, DreamcastArcadeDevices arcadeDevices, Action synchronizeAudio)
     {
         ArgumentNullException.ThrowIfNull(sh4);
         ArgumentNullException.ThrowIfNull(serialIds);
@@ -39,6 +40,8 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
         _nvMemory = nvMemory;
         _sh4 = sh4;
         _aica = aica;
+        ArgumentNullException.ThrowIfNull(synchronizeAudio);
+        _synchronizeAudio = synchronizeAudio;
         this.serialIds = serialIds;
         Vram = new VramWatcher(this);
         Aram = new AicaRamWatcher(this);
@@ -123,7 +126,10 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
                         return T.CreateTruncating(_arcadeDevices.Require(system).ReadModemPort(address, size));
                 }
                 if (address >= 0x00700000 && address <= 0x00707fff)
+                {
+                    _synchronizeAudio();
                     return _aica.ReadAicaRegister<T>(address);
+                }
                 if (address >= 0x00710000 && address <= 0x0071000b)
                     return _aica.ReadRtcRegister<T>(address);
                 break;
@@ -132,6 +138,7 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
             case 5:
             case 6:
             case 7:
+                _synchronizeAudio();
                 return Unsafe.ReadUnaligned<T>(_aica.Ram + (address & _sh4.Platform.AramMask & ~(size - 1)));
 
             default:
@@ -224,6 +231,7 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
                 }
                 if (address >= 0x00700000 && address <= 0x00707fff)
                 {
+                    _synchronizeAudio();
                     _aica.WriteAicaRegister(address, data);
                     return;
                 }
@@ -238,6 +246,7 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
             case 5:
             case 6:
             case 7:
+                _synchronizeAudio();
                 Unsafe.WriteUnaligned(_aica.Ram + (address & _sh4.Platform.AramMask & ~(size - 1)), data);
                 return;
 

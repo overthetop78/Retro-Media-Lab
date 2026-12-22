@@ -6,93 +6,27 @@ namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
 internal sealed partial class Arm7Di
 {
-    private void ExecuteInstruction(uint opcode, ref int clockTicks, bool readOpcode)
+    private void ExecuteInstruction(Span<Arm7RegisterPair> registers, ref int clockTicks)
     {
-        Span<Arm7RegisterPair> registers = Reg;
         unchecked
         {
-            if (readOpcode)
-            {
-                opcode = CPUReadMemoryQuick(ArmNextPC);
-                ArmNextPC += (uint)(4);
-            }
-
+            uint address = registers[(int)R15_ARM_NEXT].I;
+            uint opcode = CPUReadMemoryQuick(address);
+            registers[(int)R15_ARM_NEXT].I = address + 4;
             clockTicks += 6;
 
-            int cond = (int)(opcode >> 28);
-            int opcode_hash = (int)(((opcode>>16)&0xFF0) | ((opcode>>4)&0x0F));
+            int condition = (int)(opcode >> 28);
+            if (condition != 0x0E &&
+                ((ConditionMasks[condition] >> (int)(registers[(int)RN_PSR_FLAGS].I >> 28)) & 1) == 0)
+                return;
 
-            bool cond_res;
-            if (cond == 0x0e)
-            {
-                cond_res = true;
-            }
+            int opcode_hash = (int)(((opcode >> 16) & 0xFF0) | ((opcode >> 4) & 0x0F));
+            if (opcode_hash < 0x800)
+                DispatchDataAndSingleTransfer(opcode_hash, opcode, registers, ref clockTicks);
+            else if (opcode_hash < 0xA00)
+                DispatchMultipleTransfer(opcode_hash, opcode, registers, ref clockTicks);
             else
-            {
-                switch (cond)
-                {
-                    case 0x00:
-                    cond_res = registers[(int)RN_PSR_FLAGS].FLG.Z;
-                    break;
-                    case 0x01:
-                    cond_res = !registers[(int)RN_PSR_FLAGS].FLG.Z;
-                    break;
-                    case 0x02:
-                    cond_res = registers[(int)RN_PSR_FLAGS].FLG.C;
-                    break;
-                    case 0x03:
-                    cond_res = !registers[(int)RN_PSR_FLAGS].FLG.C;
-                    break;
-                    case 0x04:
-                    cond_res = registers[(int)RN_PSR_FLAGS].FLG.N;
-                    break;
-                    case 0x05:
-                    cond_res = !registers[(int)RN_PSR_FLAGS].FLG.N;
-                    break;
-                    case 0x06:
-                    cond_res = registers[(int)RN_PSR_FLAGS].FLG.V;
-                    break;
-                    case 0x07:
-                    cond_res = !registers[(int)RN_PSR_FLAGS].FLG.V;
-                    break;
-                    case 0x08:
-                    cond_res = registers[(int)RN_PSR_FLAGS].FLG.C && !registers[(int)RN_PSR_FLAGS].FLG.Z;
-                    break;
-                    case 0x09:
-                    cond_res = !registers[(int)RN_PSR_FLAGS].FLG.C || registers[(int)RN_PSR_FLAGS].FLG.Z;
-                    break;
-                    case 0x0A:
-                    cond_res = registers[(int)RN_PSR_FLAGS].FLG.N == registers[(int)RN_PSR_FLAGS].FLG.V;
-                    break;
-                    case 0x0B:
-                    cond_res = registers[(int)RN_PSR_FLAGS].FLG.N != registers[(int)RN_PSR_FLAGS].FLG.V;
-                    break;
-                    case 0x0C:
-                    cond_res = !registers[(int)RN_PSR_FLAGS].FLG.Z &&(registers[(int)RN_PSR_FLAGS].FLG.N == registers[(int)RN_PSR_FLAGS].FLG.V);
-                    break;
-                    case 0x0D:
-                    cond_res = registers[(int)RN_PSR_FLAGS].FLG.Z || (registers[(int)RN_PSR_FLAGS].FLG.N != registers[(int)RN_PSR_FLAGS].FLG.V);
-                    break;
-                    case 0x0E:
-                    cond_res = true;
-                    break;
-                    case 0x0F:
-                    default:
-
-                    cond_res = false;
-                    break;
-                }
-            }
-
-            if (cond_res)
-            {
-                if (opcode_hash < 0x800)
-                    DispatchDataAndSingleTransfer(opcode_hash, opcode, registers, ref clockTicks);
-                else if (opcode_hash < 0xa00)
-                    DispatchMultipleTransfer(opcode_hash, opcode, registers, ref clockTicks);
-                else
-                    DispatchBranchAndSystem(opcode_hash, opcode, registers, ref clockTicks);
-            }
+                DispatchBranchAndSystem(opcode_hash, opcode, registers, ref clockTicks);
         }
     }
 
@@ -157,6 +91,34 @@ internal sealed partial class Arm7Di
     }
 
     private void DispatchDataAndSingleTransfer(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+#if BKPT_SUPPORT
+            if (opcode_hash is 0x127 or 0x7ff)
+            {
+                registers[15].I -= (uint)4;
+                ArmNextPC -= (uint)4;
+                Arm7Debugger.Signal(5, (int)((opcode & 0x0f) | ((opcode >> 4) & 0xfff0)));
+                return;
+            }
+#endif
+            switch (opcode_hash >> 8)
+            {
+                case 0: DispatchDataAndSingleTransferGroup0(opcode_hash, opcode, registers, ref clockTicks); break;
+                case 1: DispatchDataAndSingleTransferGroup1(opcode_hash, opcode, registers, ref clockTicks); break;
+                case 2: DispatchDataAndSingleTransferGroup2(opcode_hash, opcode, registers, ref clockTicks); break;
+                case 3: DispatchDataAndSingleTransferGroup3(opcode_hash, opcode, registers, ref clockTicks); break;
+                case 4: DispatchDataAndSingleTransferGroup4(opcode_hash, opcode, registers, ref clockTicks); break;
+                case 5: DispatchDataAndSingleTransferGroup5(opcode_hash, opcode, registers, ref clockTicks); break;
+                case 6: DispatchDataAndSingleTransferGroup6(opcode_hash, opcode, registers, ref clockTicks); break;
+                case 7: DispatchDataAndSingleTransferGroup7(opcode_hash, opcode, registers, ref clockTicks); break;
+                default: UndefinedDispatchOpcode(opcode); break;
+            }
+        }
+    }
+
+    private void DispatchDataAndSingleTransferGroup0(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
     {
         unchecked
         {
@@ -536,80 +498,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x200:
-                    case 0x201:
-                    case 0x202:
-                    case 0x203:
-                    case 0x204:
-                    case 0x205:
-                    case 0x206:
-                    case 0x207:
-                    case 0x208:
-                    case 0x209:
-                    case 0x20a:
-                    case 0x20b:
-                    case 0x20c:
-                    case 0x20d:
-                    case 0x20e:
-                    case 0x20f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
-                        if (dest == 15)
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I & value);
-
-#if BKPT_SUPPORT
-
-                            if ((opcode == 0xe0000000) && (registers[0].I == 0xC0DED00D))
-                            {
-                                Arm7Debugger.Output(null, registers[2].I);
-                            }
-#endif
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                        else
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I & value);
-
-#if BKPT_SUPPORT
-
-                            if ((opcode == 0xe0000000) && (registers[0].I == 0xC0DED00D))
-                            {
-                                Arm7Debugger.Output(null, registers[2].I);
-                            }
-#endif
-
-                        }
-                    }
-                    break;
-
                     case 0x010:
                     case 0x018:
                     {
@@ -944,74 +832,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x210:
-                    case 0x211:
-                    case 0x212:
-                    case 0x213:
-                    case 0x214:
-                    case 0x215:
-                    case 0x216:
-                    case 0x217:
-                    case 0x218:
-                    case 0x219:
-                    case 0x21a:
-                    case 0x21b:
-                    case 0x21c:
-                    case 0x21d:
-                    case 0x21e:
-                    case 0x21f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
-                        if (dest == 15)
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I & value);
-
-#if BKPT_SUPPORT
-
-                            if ((opcode == 0xe0000000) && (registers[0].I == 0xC0DED00D))
-                            {
-                                Arm7Debugger.Output(null, registers[2].I);
-                            }
-#endif
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                        else
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I & value);
-
-                            registers[(int)RN_PSR_FLAGS].FLG.N = ((registers[(int)(dest)].I & 0x80000000)) != 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((registers[(int)(dest)].I)) == 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
-                        }
-                    }
-                    break;
                     case 0x009:
                     {
 
@@ -1121,94 +941,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x11d:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I - registers[(int)(opcode & 0x0F)].I);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
-                    }
-                    break;
-                    case 0x13d:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I - registers[(int)(opcode & 0x0F)].I);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address);
-                    }
-                    break;
-                    case 0x15d:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I - ((opcode & 0x0F)|((opcode>>4)&0xF0)));
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
-                    }
-                    break;
-                    case 0x17d:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I - ((opcode & 0x0F)|((opcode>>4)&0xF0)));
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address);
-                    }
-                    break;
-                    case 0x19d:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I + registers[(int)(opcode & 0x0F)].I);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
-                    }
-                    break;
-                    case 0x1bd:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I + registers[(int)(opcode & 0x0F)].I);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address);
-                    }
-                    break;
-                    case 0x1dd:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I + ((opcode & 0x0F)|((opcode>>4)&0xF0)));
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
-                    }
-                    break;
-                    case 0x1fd:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I + ((opcode & 0x0F)|((opcode>>4)&0xF0)));
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address);
-                    }
-                    break;
                     case 0x01f:
                     case 0x03f:
                     {
@@ -1277,95 +1009,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x11f:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I - registers[(int)(opcode & 0x0F)].I);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
-                    }
-                    break;
-                    case 0x13f:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I - registers[(int)(opcode & 0x0F)].I);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address);
-                    }
-                    break;
-                    case 0x15f:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I - ((opcode & 0x0F)|((opcode>>4)&0xF0)));
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
-                    }
-                    break;
-                    case 0x17f:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I - ((opcode & 0x0F)|((opcode>>4)&0xF0)));
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address);
-                    }
-                    break;
-                    case 0x19f:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I + registers[(int)(opcode & 0x0F)].I);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
-                    }
-                    break;
-                    case 0x1bf:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I + registers[(int)(opcode & 0x0F)].I);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address);
-                    }
-                    break;
-                    case 0x1df:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I + ((opcode & 0x0F)|((opcode>>4)&0xF0)));
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
-                    }
-                    break;
-                    case 0x1ff:
-                    {
-
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint address = (uint)(registers[(int)(baseRegister)].I + ((opcode & 0x0F)|((opcode>>4)&0xF0)));
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address);
-                    }
-                    break;
-
                     case 0x020:
                     case 0x028:
                     {
@@ -1604,63 +1247,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x220:
-                    case 0x221:
-                    case 0x222:
-                    case 0x223:
-                    case 0x224:
-                    case 0x225:
-                    case 0x226:
-                    case 0x227:
-                    case 0x228:
-                    case 0x229:
-                    case 0x22a:
-                    case 0x22b:
-                    case 0x22c:
-                    case 0x22d:
-                    case 0x22e:
-                    case 0x22f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
-                        if (dest == 15)
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I ^ value);
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                        else
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I ^ value);
-                        }
-                    }
-                    break;
-
                     case 0x030:
                     case 0x038:
                     {
@@ -1906,66 +1492,6 @@ internal sealed partial class Arm7Di
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
                         uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
-                        if (dest == 15)
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I ^ value);
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                        else
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I ^ value);
-
-                            registers[(int)RN_PSR_FLAGS].FLG.N = ((registers[(int)(dest)].I & 0x80000000)) != 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((registers[(int)(dest)].I)) == 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
-                        }
-                    }
-                    break;
-                    case 0x230:
-                    case 0x231:
-                    case 0x232:
-                    case 0x233:
-                    case 0x234:
-                    case 0x235:
-                    case 0x236:
-                    case 0x237:
-                    case 0x238:
-                    case 0x239:
-                    case 0x23a:
-                    case 0x23b:
-                    case 0x23c:
-                    case 0x23d:
-                    case 0x23e:
-                    case 0x23f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
                         if (dest == 15)
                         {
 
@@ -2312,63 +1838,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x240:
-                    case 0x241:
-                    case 0x242:
-                    case 0x243:
-                    case 0x244:
-                    case 0x245:
-                    case 0x246:
-                    case 0x247:
-                    case 0x248:
-                    case 0x249:
-                    case 0x24a:
-                    case 0x24b:
-                    case 0x24c:
-                    case 0x24d:
-                    case 0x24e:
-                    case 0x24f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I - value);
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I - value);
-                            }
-                        }
-                    }
-                    break;
-
                     case 0x050:
                     case 0x058:
                     {
@@ -2745,75 +2214,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x250:
-                    case 0x251:
-                    case 0x252:
-                    case 0x253:
-                    case 0x254:
-                    case 0x255:
-                    case 0x256:
-                    case 0x257:
-                    case 0x258:
-                    case 0x259:
-                    case 0x25a:
-                    case 0x25b:
-                    case 0x25c:
-                    case 0x25d:
-                    case 0x25e:
-                    case 0x25f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I - value);
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
-                                uint rhs = (uint)(value);
-                                uint res = (uint)(lhs - rhs);
-                                registers[(int)(dest)].I = (uint)(res);
-                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
-                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((~(rhs)) >> 31)) |
-                                (((lhs) >> 31) & ((~(res)) >> 31)) |
-                                (((~(rhs)) >> 31) & ((~(res)) >> 31)))) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((~(rhs)) >> 31) & ((~(res)) >> 31)) |
-                                (((~(lhs)) >> 31) & ((rhs) >> 31) & ((res) >> 31)))) != 0;
-                            }
-                        }
-                    }
-                    break;
-
                     case 0x060:
                     case 0x068:
                     {
@@ -3094,63 +2494,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x260:
-                    case 0x261:
-                    case 0x262:
-                    case 0x263:
-                    case 0x264:
-                    case 0x265:
-                    case 0x266:
-                    case 0x267:
-                    case 0x268:
-                    case 0x269:
-                    case 0x26a:
-                    case 0x26b:
-                    case 0x26c:
-                    case 0x26d:
-                    case 0x26e:
-                    case 0x26f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(value - registers[(int)(baseRegister)].I);
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(value - registers[(int)(baseRegister)].I);
-                            }
-                        }
-                    }
-                    break;
-
                     case 0x070:
                     case 0x078:
                     {
@@ -3527,75 +2870,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x270:
-                    case 0x271:
-                    case 0x272:
-                    case 0x273:
-                    case 0x274:
-                    case 0x275:
-                    case 0x276:
-                    case 0x277:
-                    case 0x278:
-                    case 0x279:
-                    case 0x27a:
-                    case 0x27b:
-                    case 0x27c:
-                    case 0x27d:
-                    case 0x27e:
-                    case 0x27f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(value - registers[(int)(baseRegister)].I);
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
-                                uint rhs = (uint)(value);
-                                uint res = (uint)(rhs - lhs);
-                                registers[(int)(dest)].I = (uint)(res);
-                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
-                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((rhs) >> 31) & ((~(lhs)) >> 31)) |
-                                (((rhs) >> 31) & ((~(res)) >> 31)) |
-                                (((~(lhs)) >> 31) & ((~(res)) >> 31)))) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((rhs) >> 31) & ((~(lhs)) >> 31) & ((~(res)) >> 31)) |
-                                (((~(rhs)) >> 31) & ((lhs) >> 31) & ((res) >> 31)))) != 0;
-                            }
-                        }
-                    }
-                    break;
-
                     case 0x080:
                     case 0x088:
                     {
@@ -3876,63 +3150,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x280:
-                    case 0x281:
-                    case 0x282:
-                    case 0x283:
-                    case 0x284:
-                    case 0x285:
-                    case 0x286:
-                    case 0x287:
-                    case 0x288:
-                    case 0x289:
-                    case 0x28a:
-                    case 0x28b:
-                    case 0x28c:
-                    case 0x28d:
-                    case 0x28e:
-                    case 0x28f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I + value);
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I + value);
-                            }
-                        }
-                    }
-                    break;
-
                     case 0x090:
                     case 0x098:
                     {
@@ -4309,74 +3526,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x290:
-                    case 0x291:
-                    case 0x292:
-                    case 0x293:
-                    case 0x294:
-                    case 0x295:
-                    case 0x296:
-                    case 0x297:
-                    case 0x298:
-                    case 0x299:
-                    case 0x29a:
-                    case 0x29b:
-                    case 0x29c:
-                    case 0x29d:
-                    case 0x29e:
-                    case 0x29f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I + value);
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
-                                uint rhs = (uint)(value);
-                                uint res = (uint)(lhs + rhs);
-                                registers[(int)(dest)].I = (uint)(res);
-                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
-                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((rhs) >> 31)) |
-                                (((lhs) >> 31) & ((~(res)) >> 31)) |
-                                (((rhs) >> 31) & ((~(res)) >> 31)))) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((rhs) >> 31) & ((~(res)) >> 31)) |
-                                (((~(lhs)) >> 31) & ((~(rhs)) >> 31) & ((res) >> 31)))) != 0;
-                            }
-                        }
-                    }
-                    break;
                     case 0x089:
                     {
 
@@ -4700,63 +3849,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x2a0:
-                    case 0x2a1:
-                    case 0x2a2:
-                    case 0x2a3:
-                    case 0x2a4:
-                    case 0x2a5:
-                    case 0x2a6:
-                    case 0x2a7:
-                    case 0x2a8:
-                    case 0x2a9:
-                    case 0x2aa:
-                    case 0x2ab:
-                    case 0x2ac:
-                    case 0x2ad:
-                    case 0x2ae:
-                    case 0x2af:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I + value + (registers[(int)RN_PSR_FLAGS].FLG.C ? 1u : 0u));
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I + value + (registers[(int)RN_PSR_FLAGS].FLG.C ? 1u : 0u));
-                            }
-                        }
-                    }
-                    break;
-
                     case 0x0b0:
                     case 0x0b8:
                     {
@@ -5133,74 +4225,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x2b0:
-                    case 0x2b1:
-                    case 0x2b2:
-                    case 0x2b3:
-                    case 0x2b4:
-                    case 0x2b5:
-                    case 0x2b6:
-                    case 0x2b7:
-                    case 0x2b8:
-                    case 0x2b9:
-                    case 0x2ba:
-                    case 0x2bb:
-                    case 0x2bc:
-                    case 0x2bd:
-                    case 0x2be:
-                    case 0x2bf:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I + value + (registers[(int)RN_PSR_FLAGS].FLG.C ? 1u : 0u));
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
-                                uint rhs = (uint)(value);
-                                uint res = (uint)(lhs + rhs + (registers[(int)RN_PSR_FLAGS].FLG.C ? 1u : 0u));
-                                registers[(int)(dest)].I = (uint)(res);
-                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
-                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((rhs) >> 31)) |
-                                (((lhs) >> 31) & ((~(res)) >> 31)) |
-                                (((rhs) >> 31) & ((~(res)) >> 31)))) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((rhs) >> 31) & ((~(res)) >> 31)) |
-                                (((~(lhs)) >> 31) & ((~(rhs)) >> 31) & ((res) >> 31)))) != 0;
-                            }
-                        }
-                    }
-                    break;
                     case 0x0a9:
                     {
 
@@ -5530,63 +4554,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x2c0:
-                    case 0x2c1:
-                    case 0x2c2:
-                    case 0x2c3:
-                    case 0x2c4:
-                    case 0x2c5:
-                    case 0x2c6:
-                    case 0x2c7:
-                    case 0x2c8:
-                    case 0x2c9:
-                    case 0x2ca:
-                    case 0x2cb:
-                    case 0x2cc:
-                    case 0x2cd:
-                    case 0x2ce:
-                    case 0x2cf:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I - value - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I - value - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
-                            }
-                        }
-                    }
-                    break;
-
                     case 0x0d0:
                     case 0x0d8:
                     {
@@ -5963,74 +4930,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x2d0:
-                    case 0x2d1:
-                    case 0x2d2:
-                    case 0x2d3:
-                    case 0x2d4:
-                    case 0x2d5:
-                    case 0x2d6:
-                    case 0x2d7:
-                    case 0x2d8:
-                    case 0x2d9:
-                    case 0x2da:
-                    case 0x2db:
-                    case 0x2dc:
-                    case 0x2dd:
-                    case 0x2de:
-                    case 0x2df:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I - value - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
-                                uint rhs = (uint)(value);
-                                uint res = (uint)(lhs - rhs - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
-                                registers[(int)(dest)].I = (uint)(res);
-                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
-                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((~(rhs)) >> 31)) |
-                                (((lhs) >> 31) & ((~(res)) >> 31)) |
-                                (((~(rhs)) >> 31) & ((~(res)) >> 31)))) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((~(rhs)) >> 31) & ((~(res)) >> 31)) |
-                                (((~(lhs)) >> 31) & ((rhs) >> 31) & ((res) >> 31)))) != 0;
-                            }
-                        }
-                    }
-                    break;
                     case 0x0c9:
                     {
 
@@ -6360,63 +5259,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x2e0:
-                    case 0x2e1:
-                    case 0x2e2:
-                    case 0x2e3:
-                    case 0x2e4:
-                    case 0x2e5:
-                    case 0x2e6:
-                    case 0x2e7:
-                    case 0x2e8:
-                    case 0x2e9:
-                    case 0x2ea:
-                    case 0x2eb:
-                    case 0x2ec:
-                    case 0x2ed:
-                    case 0x2ee:
-                    case 0x2ef:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(value - registers[(int)(baseRegister)].I - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(value - registers[(int)(baseRegister)].I - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
-                            }
-                        }
-                    }
-                    break;
-
                     case 0x0f0:
                     case 0x0f8:
                     {
@@ -6793,74 +5635,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x2f0:
-                    case 0x2f1:
-                    case 0x2f2:
-                    case 0x2f3:
-                    case 0x2f4:
-                    case 0x2f5:
-                    case 0x2f6:
-                    case 0x2f7:
-                    case 0x2f8:
-                    case 0x2f9:
-                    case 0x2fa:
-                    case 0x2fb:
-                    case 0x2fc:
-                    case 0x2fd:
-                    case 0x2fe:
-                    case 0x2ff:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                registers[(int)(dest)].I = (uint)(value - registers[(int)(baseRegister)].I - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
-                                uint rhs = (uint)(value);
-                                uint res = (uint)(rhs - lhs - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
-                                registers[(int)(dest)].I = (uint)(res);
-                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
-                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((rhs) >> 31) & ((~(lhs)) >> 31)) |
-                                (((rhs) >> 31) & ((~(res)) >> 31)) |
-                                (((~(lhs)) >> 31) & ((~(res)) >> 31)))) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((rhs) >> 31) & ((~(lhs)) >> 31) & ((~(res)) >> 31)) |
-                                (((~(rhs)) >> 31) & ((lhs) >> 31) & ((res) >> 31)))) != 0;
-                            }
-                        }
-                    }
-                    break;
                     case 0x0e9:
                     {
 
@@ -6913,6 +5687,196 @@ internal sealed partial class Arm7Di
                         clockTicks += 5;
                         else
                         clockTicks += 6;
+                    }
+                    break;
+
+                    default:
+                        UndefinedDispatchOpcode(opcode);
+                        break;
+            }
+        }
+    }
+
+    private void DispatchDataAndSingleTransferGroup1(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+            switch (opcode_hash)
+            {
+                    case 0x11d:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I - registers[(int)(opcode & 0x0F)].I);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
+                    }
+                    break;
+                    case 0x13d:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I - registers[(int)(opcode & 0x0F)].I);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address);
+                    }
+                    break;
+                    case 0x15d:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I - ((opcode & 0x0F)|((opcode>>4)&0xF0)));
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
+                    }
+                    break;
+                    case 0x17d:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I - ((opcode & 0x0F)|((opcode>>4)&0xF0)));
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address);
+                    }
+                    break;
+                    case 0x19d:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I + registers[(int)(opcode & 0x0F)].I);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
+                    }
+                    break;
+                    case 0x1bd:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I + registers[(int)(opcode & 0x0F)].I);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address);
+                    }
+                    break;
+                    case 0x1dd:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I + ((opcode & 0x0F)|((opcode>>4)&0xF0)));
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
+                    }
+                    break;
+                    case 0x1fd:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I + ((opcode & 0x0F)|((opcode>>4)&0xF0)));
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((sbyte)CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address);
+                    }
+                    break;
+                    case 0x11f:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I - registers[(int)(opcode & 0x0F)].I);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
+                    }
+                    break;
+                    case 0x13f:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I - registers[(int)(opcode & 0x0F)].I);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address);
+                    }
+                    break;
+                    case 0x15f:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I - ((opcode & 0x0F)|((opcode>>4)&0xF0)));
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
+                    }
+                    break;
+                    case 0x17f:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I - ((opcode & 0x0F)|((opcode>>4)&0xF0)));
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address);
+                    }
+                    break;
+                    case 0x19f:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I + registers[(int)(opcode & 0x0F)].I);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
+                    }
+                    break;
+                    case 0x1bf:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I + registers[(int)(opcode & 0x0F)].I);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address);
+                    }
+                    break;
+                    case 0x1df:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I + ((opcode & 0x0F)|((opcode>>4)&0xF0)));
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
+                    }
+                    break;
+                    case 0x1ff:
+                    {
+
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint address = (uint)(registers[(int)(baseRegister)].I + ((opcode & 0x0F)|((opcode>>4)&0xF0)));
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                        registers[(int)(dest)].I = (uint)((short)CPUReadHalfWordSigned(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address);
                     }
                     break;
 
@@ -7197,71 +6161,6 @@ internal sealed partial class Arm7Di
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
                         uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
-                        if (dest == 15)
-                        {
-
-                            uint res = (uint)(registers[(int)(baseRegister)].I & value);
-                            registers[(int)RN_PSR_FLAGS].FLG.N = ((res & 0x80000000)) != 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((res)) == 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            uint res = (uint)(registers[(int)(baseRegister)].I & value);
-                            registers[(int)RN_PSR_FLAGS].FLG.N = ((res & 0x80000000)) != 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((res)) == 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
-                        }
-                    }
-                    break;
-                    case 0x310:
-                    case 0x311:
-                    case 0x312:
-                    case 0x313:
-                    case 0x314:
-                    case 0x315:
-                    case 0x316:
-                    case 0x317:
-                    case 0x318:
-                    case 0x319:
-                    case 0x31a:
-                    case 0x31b:
-                    case 0x31c:
-                    case 0x31d:
-                    case 0x31e:
-                    case 0x31f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
                         if (dest == 15)
                         {
 
@@ -7587,71 +6486,6 @@ internal sealed partial class Arm7Di
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
                         uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
-                        if (dest == 15)
-                        {
-
-                            uint res = (uint)(registers[(int)(baseRegister)].I ^ value);
-                            registers[(int)RN_PSR_FLAGS].FLG.N = ((res & 0x80000000)) != 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((res)) == 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            uint res = (uint)(registers[(int)(baseRegister)].I ^ value);
-                            registers[(int)RN_PSR_FLAGS].FLG.N = ((res & 0x80000000)) != 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((res)) == 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
-                        }
-                    }
-                    break;
-                    case 0x330:
-                    case 0x331:
-                    case 0x332:
-                    case 0x333:
-                    case 0x334:
-                    case 0x335:
-                    case 0x336:
-                    case 0x337:
-                    case 0x338:
-                    case 0x339:
-                    case 0x33a:
-                    case 0x33b:
-                    case 0x33c:
-                    case 0x33d:
-                    case 0x33e:
-                    case 0x33f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
                         if (dest == 15)
                         {
 
@@ -8112,84 +6946,6 @@ internal sealed partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
-                        if (dest == 15)
-                        {
-
-                            {
-                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
-                                uint rhs = (uint)(value);
-                                uint res = (uint)(lhs - rhs);
-                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
-                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((~(rhs)) >> 31)) |
-                                (((lhs) >> 31) & ((~(res)) >> 31)) |
-                                (((~(rhs)) >> 31) & ((~(res)) >> 31)))) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((~(rhs)) >> 31) & ((~(res)) >> 31)) |
-                                (((~(lhs)) >> 31) & ((rhs) >> 31) & ((res) >> 31)))) != 0;
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
-                                uint rhs = (uint)(value);
-                                uint res = (uint)(lhs - rhs);
-                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
-                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((~(rhs)) >> 31)) |
-                                (((lhs) >> 31) & ((~(res)) >> 31)) |
-                                (((~(rhs)) >> 31) & ((~(res)) >> 31)))) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((~(rhs)) >> 31) & ((~(res)) >> 31)) |
-                                (((~(lhs)) >> 31) & ((rhs) >> 31) & ((res) >> 31)))) != 0;
-                            }
-                        }
-                    }
-                    break;
-                    case 0x350:
-                    case 0x351:
-                    case 0x352:
-                    case 0x353:
-                    case 0x354:
-                    case 0x355:
-                    case 0x356:
-                    case 0x357:
-                    case 0x358:
-                    case 0x359:
-                    case 0x35a:
-                    case 0x35b:
-                    case 0x35c:
-                    case 0x35d:
-                    case 0x35e:
-                    case 0x35f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
                         if (dest == 15)
                         {
 
@@ -8709,84 +7465,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x370:
-                    case 0x371:
-                    case 0x372:
-                    case 0x373:
-                    case 0x374:
-                    case 0x375:
-                    case 0x376:
-                    case 0x377:
-                    case 0x378:
-                    case 0x379:
-                    case 0x37a:
-                    case 0x37b:
-                    case 0x37c:
-                    case 0x37d:
-                    case 0x37e:
-                    case 0x37f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        uint value;
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        if (dest == 15)
-                        {
-
-                            {
-                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
-                                uint rhs = (uint)(value);
-                                uint res = (uint)(lhs + rhs);
-                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
-                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((rhs) >> 31)) |
-                                (((lhs) >> 31) & ((~(res)) >> 31)) |
-                                (((rhs) >> 31) & ((~(res)) >> 31)))) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((rhs) >> 31) & ((~(res)) >> 31)) |
-                                (((~(lhs)) >> 31) & ((~(rhs)) >> 31) & ((res) >> 31)))) != 0;
-                            }
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
-                                uint rhs = (uint)(value);
-                                uint res = (uint)(lhs + rhs);
-                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
-                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((rhs) >> 31)) |
-                                (((lhs) >> 31) & ((~(res)) >> 31)) |
-                                (((rhs) >> 31) & ((~(res)) >> 31)))) != 0;
-
-                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((rhs) >> 31) & ((~(res)) >> 31)) |
-                                (((~(lhs)) >> 31) & ((~(rhs)) >> 31) & ((res) >> 31)))) != 0;
-                            }
-                        }
-                    }
-                    break;
                     case 0x160:
                     {
 
@@ -9067,66 +7745,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x380:
-                    case 0x381:
-                    case 0x382:
-                    case 0x383:
-                    case 0x384:
-                    case 0x385:
-                    case 0x386:
-                    case 0x387:
-                    case 0x388:
-                    case 0x389:
-                    case 0x38a:
-                    case 0x38b:
-                    case 0x38c:
-                    case 0x38d:
-                    case 0x38e:
-                    case 0x38f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
-                        if (dest == 15)
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I | value);
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I | value);
-                        }
-                    }
-                    break;
-
                     case 0x190:
                     case 0x198:
                     {
@@ -9413,69 +8031,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x390:
-                    case 0x391:
-                    case 0x392:
-                    case 0x393:
-                    case 0x394:
-                    case 0x395:
-                    case 0x396:
-                    case 0x397:
-                    case 0x398:
-                    case 0x399:
-                    case 0x39a:
-                    case 0x39b:
-                    case 0x39c:
-                    case 0x39d:
-                    case 0x39e:
-                    case 0x39f:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
-                        if (dest == 15)
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I | value);
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I | value);
-                            registers[(int)RN_PSR_FLAGS].FLG.N = ((registers[(int)(dest)].I & 0x80000000)) != 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((registers[(int)(dest)].I)) == 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
-                        }
-                    }
-                    break;
-
                     case 0x1a0:
                     case 0x1a8:
                     {
@@ -9714,63 +8269,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x3a0:
-                    case 0x3a1:
-                    case 0x3a2:
-                    case 0x3a3:
-                    case 0x3a4:
-                    case 0x3a5:
-                    case 0x3a6:
-                    case 0x3a7:
-                    case 0x3a8:
-                    case 0x3a9:
-                    case 0x3aa:
-                    case 0x3ab:
-                    case 0x3ac:
-                    case 0x3ad:
-                    case 0x3ae:
-                    case 0x3af:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
-                        if (dest == 15)
-                        {
-
-                            registers[(int)(dest)].I = (uint)(value);
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                        else
-                        {
-
-                            registers[(int)(dest)].I = (uint)(value);
-                        }
-                    }
-                    break;
-
                     case 0x1b0:
                     case 0x1b8:
                     {
@@ -10033,66 +8531,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x3b0:
-                    case 0x3b1:
-                    case 0x3b2:
-                    case 0x3b3:
-                    case 0x3b4:
-                    case 0x3b5:
-                    case 0x3b6:
-                    case 0x3b7:
-                    case 0x3b8:
-                    case 0x3b9:
-                    case 0x3ba:
-                    case 0x3bb:
-                    case 0x3bc:
-                    case 0x3bd:
-                    case 0x3be:
-                    case 0x3bf:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
-                        if (dest == 15)
-                        {
-
-                            registers[(int)(dest)].I = (uint)(value);
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                        else
-                        {
-
-                            registers[(int)(dest)].I = (uint)(value);
-                            registers[(int)RN_PSR_FLAGS].FLG.N = ((registers[(int)(dest)].I & 0x80000000)) != 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((registers[(int)(dest)].I)) == 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
-                        }
-                    }
-                    break;
-
                     case 0x1c0:
                     case 0x1c8:
                     {
@@ -10355,66 +8793,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x3c0:
-                    case 0x3c1:
-                    case 0x3c2:
-                    case 0x3c3:
-                    case 0x3c4:
-                    case 0x3c5:
-                    case 0x3c6:
-                    case 0x3c7:
-                    case 0x3c8:
-                    case 0x3c9:
-                    case 0x3ca:
-                    case 0x3cb:
-                    case 0x3cc:
-                    case 0x3cd:
-                    case 0x3ce:
-                    case 0x3cf:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
-                        if (dest == 15)
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I & (~value));
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I & (~value));
-                        }
-                    }
-                    break;
-
                     case 0x1d0:
                     case 0x1d8:
                     {
@@ -10701,69 +9079,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x3d0:
-                    case 0x3d1:
-                    case 0x3d2:
-                    case 0x3d3:
-                    case 0x3d4:
-                    case 0x3d5:
-                    case 0x3d6:
-                    case 0x3d7:
-                    case 0x3d8:
-                    case 0x3d9:
-                    case 0x3da:
-                    case 0x3db:
-                    case 0x3dc:
-                    case 0x3dd:
-                    case 0x3de:
-                    case 0x3df:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int baseRegister = (int)((opcode >> 16) & 0x0F);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
-                        if (dest == 15)
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I & (~value));
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            {
-                                registers[15].I &= (uint)(0xFFFFFFFC);
-                                ArmNextPC = (uint)(registers[15].I);
-                                registers[15].I += (uint)(4);
-                            }
-                        }
-                        else
-                        {
-
-                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I & (~value));
-                            registers[(int)RN_PSR_FLAGS].FLG.N = ((registers[(int)(dest)].I & 0x80000000)) != 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((registers[(int)(dest)].I)) == 0;
-                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
-                        }
-                    }
-                    break;
-
                     case 0x1e0:
                     case 0x1e8:
                     {
@@ -11002,63 +9317,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x3e0:
-                    case 0x3e1:
-                    case 0x3e2:
-                    case 0x3e3:
-                    case 0x3e4:
-                    case 0x3e5:
-                    case 0x3e6:
-                    case 0x3e7:
-                    case 0x3e8:
-                    case 0x3e9:
-                    case 0x3ea:
-                    case 0x3eb:
-                    case 0x3ec:
-                    case 0x3ed:
-                    case 0x3ee:
-                    case 0x3ef:
-                    {
-                        int shift = (int)((opcode & 0xF00) >> 7);
-                        int dest = (int)((opcode >> 12) & 0x0F);
-                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(opcode & 0xff);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(opcode & 0xff);
-                        }
-                        if (dest == 15)
-                        {
-
-                            registers[(int)(dest)].I = (uint)(~value);
-
-                            if ((opcode & 0x00100000) != 0)
-                            {
-                                clockTicks++;
-                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
-                            }
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                        else
-                        {
-
-                            registers[(int)(dest)].I = (uint)(~value);
-                        }
-                    }
-                    break;
-
                     case 0x1f0:
                     case 0x1f8:
                     {
@@ -11321,6 +9579,1749 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
+                    default:
+                        UndefinedDispatchOpcode(opcode);
+                        break;
+            }
+        }
+    }
+
+    private void DispatchDataAndSingleTransferGroup2(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+            switch (opcode_hash)
+            {
+                    case 0x200:
+                    case 0x201:
+                    case 0x202:
+                    case 0x203:
+                    case 0x204:
+                    case 0x205:
+                    case 0x206:
+                    case 0x207:
+                    case 0x208:
+                    case 0x209:
+                    case 0x20a:
+                    case 0x20b:
+                    case 0x20c:
+                    case 0x20d:
+                    case 0x20e:
+                    case 0x20f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I & value);
+
+#if BKPT_SUPPORT
+
+                            if ((opcode == 0xe0000000) && (registers[0].I == 0xC0DED00D))
+                            {
+                                Arm7Debugger.Output(null, registers[2].I);
+                            }
+#endif
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                        else
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I & value);
+
+#if BKPT_SUPPORT
+
+                            if ((opcode == 0xe0000000) && (registers[0].I == 0xC0DED00D))
+                            {
+                                Arm7Debugger.Output(null, registers[2].I);
+                            }
+#endif
+
+                        }
+                    }
+                    break;
+
+                    case 0x210:
+                    case 0x211:
+                    case 0x212:
+                    case 0x213:
+                    case 0x214:
+                    case 0x215:
+                    case 0x216:
+                    case 0x217:
+                    case 0x218:
+                    case 0x219:
+                    case 0x21a:
+                    case 0x21b:
+                    case 0x21c:
+                    case 0x21d:
+                    case 0x21e:
+                    case 0x21f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I & value);
+
+#if BKPT_SUPPORT
+
+                            if ((opcode == 0xe0000000) && (registers[0].I == 0xC0DED00D))
+                            {
+                                Arm7Debugger.Output(null, registers[2].I);
+                            }
+#endif
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                        else
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I & value);
+
+                            registers[(int)RN_PSR_FLAGS].FLG.N = ((registers[(int)(dest)].I & 0x80000000)) != 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((registers[(int)(dest)].I)) == 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
+                        }
+                    }
+                    break;
+                    case 0x220:
+                    case 0x221:
+                    case 0x222:
+                    case 0x223:
+                    case 0x224:
+                    case 0x225:
+                    case 0x226:
+                    case 0x227:
+                    case 0x228:
+                    case 0x229:
+                    case 0x22a:
+                    case 0x22b:
+                    case 0x22c:
+                    case 0x22d:
+                    case 0x22e:
+                    case 0x22f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I ^ value);
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                        else
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I ^ value);
+                        }
+                    }
+                    break;
+
+                    case 0x230:
+                    case 0x231:
+                    case 0x232:
+                    case 0x233:
+                    case 0x234:
+                    case 0x235:
+                    case 0x236:
+                    case 0x237:
+                    case 0x238:
+                    case 0x239:
+                    case 0x23a:
+                    case 0x23b:
+                    case 0x23c:
+                    case 0x23d:
+                    case 0x23e:
+                    case 0x23f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I ^ value);
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                        else
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)((opcode>>16)&15)].I ^ value);
+
+                            registers[(int)RN_PSR_FLAGS].FLG.N = ((registers[(int)(dest)].I & 0x80000000)) != 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((registers[(int)(dest)].I)) == 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
+                        }
+                    }
+                    break;
+                    case 0x240:
+                    case 0x241:
+                    case 0x242:
+                    case 0x243:
+                    case 0x244:
+                    case 0x245:
+                    case 0x246:
+                    case 0x247:
+                    case 0x248:
+                    case 0x249:
+                    case 0x24a:
+                    case 0x24b:
+                    case 0x24c:
+                    case 0x24d:
+                    case 0x24e:
+                    case 0x24f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I - value);
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I - value);
+                            }
+                        }
+                    }
+                    break;
+
+                    case 0x250:
+                    case 0x251:
+                    case 0x252:
+                    case 0x253:
+                    case 0x254:
+                    case 0x255:
+                    case 0x256:
+                    case 0x257:
+                    case 0x258:
+                    case 0x259:
+                    case 0x25a:
+                    case 0x25b:
+                    case 0x25c:
+                    case 0x25d:
+                    case 0x25e:
+                    case 0x25f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I - value);
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
+                                uint rhs = (uint)(value);
+                                uint res = (uint)(lhs - rhs);
+                                registers[(int)(dest)].I = (uint)(res);
+                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
+                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((~(rhs)) >> 31)) |
+                                (((lhs) >> 31) & ((~(res)) >> 31)) |
+                                (((~(rhs)) >> 31) & ((~(res)) >> 31)))) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((~(rhs)) >> 31) & ((~(res)) >> 31)) |
+                                (((~(lhs)) >> 31) & ((rhs) >> 31) & ((res) >> 31)))) != 0;
+                            }
+                        }
+                    }
+                    break;
+
+                    case 0x260:
+                    case 0x261:
+                    case 0x262:
+                    case 0x263:
+                    case 0x264:
+                    case 0x265:
+                    case 0x266:
+                    case 0x267:
+                    case 0x268:
+                    case 0x269:
+                    case 0x26a:
+                    case 0x26b:
+                    case 0x26c:
+                    case 0x26d:
+                    case 0x26e:
+                    case 0x26f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(value - registers[(int)(baseRegister)].I);
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(value - registers[(int)(baseRegister)].I);
+                            }
+                        }
+                    }
+                    break;
+
+                    case 0x270:
+                    case 0x271:
+                    case 0x272:
+                    case 0x273:
+                    case 0x274:
+                    case 0x275:
+                    case 0x276:
+                    case 0x277:
+                    case 0x278:
+                    case 0x279:
+                    case 0x27a:
+                    case 0x27b:
+                    case 0x27c:
+                    case 0x27d:
+                    case 0x27e:
+                    case 0x27f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(value - registers[(int)(baseRegister)].I);
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
+                                uint rhs = (uint)(value);
+                                uint res = (uint)(rhs - lhs);
+                                registers[(int)(dest)].I = (uint)(res);
+                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
+                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((rhs) >> 31) & ((~(lhs)) >> 31)) |
+                                (((rhs) >> 31) & ((~(res)) >> 31)) |
+                                (((~(lhs)) >> 31) & ((~(res)) >> 31)))) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((rhs) >> 31) & ((~(lhs)) >> 31) & ((~(res)) >> 31)) |
+                                (((~(rhs)) >> 31) & ((lhs) >> 31) & ((res) >> 31)))) != 0;
+                            }
+                        }
+                    }
+                    break;
+
+                    case 0x280:
+                    case 0x281:
+                    case 0x282:
+                    case 0x283:
+                    case 0x284:
+                    case 0x285:
+                    case 0x286:
+                    case 0x287:
+                    case 0x288:
+                    case 0x289:
+                    case 0x28a:
+                    case 0x28b:
+                    case 0x28c:
+                    case 0x28d:
+                    case 0x28e:
+                    case 0x28f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I + value);
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I + value);
+                            }
+                        }
+                    }
+                    break;
+
+                    case 0x290:
+                    case 0x291:
+                    case 0x292:
+                    case 0x293:
+                    case 0x294:
+                    case 0x295:
+                    case 0x296:
+                    case 0x297:
+                    case 0x298:
+                    case 0x299:
+                    case 0x29a:
+                    case 0x29b:
+                    case 0x29c:
+                    case 0x29d:
+                    case 0x29e:
+                    case 0x29f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I + value);
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
+                                uint rhs = (uint)(value);
+                                uint res = (uint)(lhs + rhs);
+                                registers[(int)(dest)].I = (uint)(res);
+                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
+                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((rhs) >> 31)) |
+                                (((lhs) >> 31) & ((~(res)) >> 31)) |
+                                (((rhs) >> 31) & ((~(res)) >> 31)))) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((rhs) >> 31) & ((~(res)) >> 31)) |
+                                (((~(lhs)) >> 31) & ((~(rhs)) >> 31) & ((res) >> 31)))) != 0;
+                            }
+                        }
+                    }
+                    break;
+                    case 0x2a0:
+                    case 0x2a1:
+                    case 0x2a2:
+                    case 0x2a3:
+                    case 0x2a4:
+                    case 0x2a5:
+                    case 0x2a6:
+                    case 0x2a7:
+                    case 0x2a8:
+                    case 0x2a9:
+                    case 0x2aa:
+                    case 0x2ab:
+                    case 0x2ac:
+                    case 0x2ad:
+                    case 0x2ae:
+                    case 0x2af:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I + value + (registers[(int)RN_PSR_FLAGS].FLG.C ? 1u : 0u));
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I + value + (registers[(int)RN_PSR_FLAGS].FLG.C ? 1u : 0u));
+                            }
+                        }
+                    }
+                    break;
+
+                    case 0x2b0:
+                    case 0x2b1:
+                    case 0x2b2:
+                    case 0x2b3:
+                    case 0x2b4:
+                    case 0x2b5:
+                    case 0x2b6:
+                    case 0x2b7:
+                    case 0x2b8:
+                    case 0x2b9:
+                    case 0x2ba:
+                    case 0x2bb:
+                    case 0x2bc:
+                    case 0x2bd:
+                    case 0x2be:
+                    case 0x2bf:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I + value + (registers[(int)RN_PSR_FLAGS].FLG.C ? 1u : 0u));
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
+                                uint rhs = (uint)(value);
+                                uint res = (uint)(lhs + rhs + (registers[(int)RN_PSR_FLAGS].FLG.C ? 1u : 0u));
+                                registers[(int)(dest)].I = (uint)(res);
+                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
+                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((rhs) >> 31)) |
+                                (((lhs) >> 31) & ((~(res)) >> 31)) |
+                                (((rhs) >> 31) & ((~(res)) >> 31)))) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((rhs) >> 31) & ((~(res)) >> 31)) |
+                                (((~(lhs)) >> 31) & ((~(rhs)) >> 31) & ((res) >> 31)))) != 0;
+                            }
+                        }
+                    }
+                    break;
+                    case 0x2c0:
+                    case 0x2c1:
+                    case 0x2c2:
+                    case 0x2c3:
+                    case 0x2c4:
+                    case 0x2c5:
+                    case 0x2c6:
+                    case 0x2c7:
+                    case 0x2c8:
+                    case 0x2c9:
+                    case 0x2ca:
+                    case 0x2cb:
+                    case 0x2cc:
+                    case 0x2cd:
+                    case 0x2ce:
+                    case 0x2cf:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I - value - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I - value - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
+                            }
+                        }
+                    }
+                    break;
+
+                    case 0x2d0:
+                    case 0x2d1:
+                    case 0x2d2:
+                    case 0x2d3:
+                    case 0x2d4:
+                    case 0x2d5:
+                    case 0x2d6:
+                    case 0x2d7:
+                    case 0x2d8:
+                    case 0x2d9:
+                    case 0x2da:
+                    case 0x2db:
+                    case 0x2dc:
+                    case 0x2dd:
+                    case 0x2de:
+                    case 0x2df:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I - value - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
+                                uint rhs = (uint)(value);
+                                uint res = (uint)(lhs - rhs - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
+                                registers[(int)(dest)].I = (uint)(res);
+                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
+                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((~(rhs)) >> 31)) |
+                                (((lhs) >> 31) & ((~(res)) >> 31)) |
+                                (((~(rhs)) >> 31) & ((~(res)) >> 31)))) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((~(rhs)) >> 31) & ((~(res)) >> 31)) |
+                                (((~(lhs)) >> 31) & ((rhs) >> 31) & ((res) >> 31)))) != 0;
+                            }
+                        }
+                    }
+                    break;
+                    case 0x2e0:
+                    case 0x2e1:
+                    case 0x2e2:
+                    case 0x2e3:
+                    case 0x2e4:
+                    case 0x2e5:
+                    case 0x2e6:
+                    case 0x2e7:
+                    case 0x2e8:
+                    case 0x2e9:
+                    case 0x2ea:
+                    case 0x2eb:
+                    case 0x2ec:
+                    case 0x2ed:
+                    case 0x2ee:
+                    case 0x2ef:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(value - registers[(int)(baseRegister)].I - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(value - registers[(int)(baseRegister)].I - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
+                            }
+                        }
+                    }
+                    break;
+
+                    case 0x2f0:
+                    case 0x2f1:
+                    case 0x2f2:
+                    case 0x2f3:
+                    case 0x2f4:
+                    case 0x2f5:
+                    case 0x2f6:
+                    case 0x2f7:
+                    case 0x2f8:
+                    case 0x2f9:
+                    case 0x2fa:
+                    case 0x2fb:
+                    case 0x2fc:
+                    case 0x2fd:
+                    case 0x2fe:
+                    case 0x2ff:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                registers[(int)(dest)].I = (uint)(value - registers[(int)(baseRegister)].I - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
+                                uint rhs = (uint)(value);
+                                uint res = (uint)(rhs - lhs - (registers[(int)RN_PSR_FLAGS].FLG.C ? 0u : 1u));
+                                registers[(int)(dest)].I = (uint)(res);
+                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
+                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((rhs) >> 31) & ((~(lhs)) >> 31)) |
+                                (((rhs) >> 31) & ((~(res)) >> 31)) |
+                                (((~(lhs)) >> 31) & ((~(res)) >> 31)))) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((rhs) >> 31) & ((~(lhs)) >> 31) & ((~(res)) >> 31)) |
+                                (((~(rhs)) >> 31) & ((lhs) >> 31) & ((res) >> 31)))) != 0;
+                            }
+                        }
+                    }
+                    break;
+                    default:
+                        UndefinedDispatchOpcode(opcode);
+                        break;
+            }
+        }
+    }
+
+    private void DispatchDataAndSingleTransferGroup3(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+            switch (opcode_hash)
+            {
+                    case 0x310:
+                    case 0x311:
+                    case 0x312:
+                    case 0x313:
+                    case 0x314:
+                    case 0x315:
+                    case 0x316:
+                    case 0x317:
+                    case 0x318:
+                    case 0x319:
+                    case 0x31a:
+                    case 0x31b:
+                    case 0x31c:
+                    case 0x31d:
+                    case 0x31e:
+                    case 0x31f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            uint res = (uint)(registers[(int)(baseRegister)].I & value);
+                            registers[(int)RN_PSR_FLAGS].FLG.N = ((res & 0x80000000)) != 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((res)) == 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            uint res = (uint)(registers[(int)(baseRegister)].I & value);
+                            registers[(int)RN_PSR_FLAGS].FLG.N = ((res & 0x80000000)) != 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((res)) == 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
+                        }
+                    }
+                    break;
+                    case 0x330:
+                    case 0x331:
+                    case 0x332:
+                    case 0x333:
+                    case 0x334:
+                    case 0x335:
+                    case 0x336:
+                    case 0x337:
+                    case 0x338:
+                    case 0x339:
+                    case 0x33a:
+                    case 0x33b:
+                    case 0x33c:
+                    case 0x33d:
+                    case 0x33e:
+                    case 0x33f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            uint res = (uint)(registers[(int)(baseRegister)].I ^ value);
+                            registers[(int)RN_PSR_FLAGS].FLG.N = ((res & 0x80000000)) != 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((res)) == 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            uint res = (uint)(registers[(int)(baseRegister)].I ^ value);
+                            registers[(int)RN_PSR_FLAGS].FLG.N = ((res & 0x80000000)) != 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((res)) == 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
+                        }
+                    }
+                    break;
+                    case 0x350:
+                    case 0x351:
+                    case 0x352:
+                    case 0x353:
+                    case 0x354:
+                    case 0x355:
+                    case 0x356:
+                    case 0x357:
+                    case 0x358:
+                    case 0x359:
+                    case 0x35a:
+                    case 0x35b:
+                    case 0x35c:
+                    case 0x35d:
+                    case 0x35e:
+                    case 0x35f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
+                                uint rhs = (uint)(value);
+                                uint res = (uint)(lhs - rhs);
+                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
+                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((~(rhs)) >> 31)) |
+                                (((lhs) >> 31) & ((~(res)) >> 31)) |
+                                (((~(rhs)) >> 31) & ((~(res)) >> 31)))) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((~(rhs)) >> 31) & ((~(res)) >> 31)) |
+                                (((~(lhs)) >> 31) & ((rhs) >> 31) & ((res) >> 31)))) != 0;
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
+                                uint rhs = (uint)(value);
+                                uint res = (uint)(lhs - rhs);
+                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
+                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((~(rhs)) >> 31)) |
+                                (((lhs) >> 31) & ((~(res)) >> 31)) |
+                                (((~(rhs)) >> 31) & ((~(res)) >> 31)))) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((~(rhs)) >> 31) & ((~(res)) >> 31)) |
+                                (((~(lhs)) >> 31) & ((rhs) >> 31) & ((res) >> 31)))) != 0;
+                            }
+                        }
+                    }
+                    break;
+                    case 0x370:
+                    case 0x371:
+                    case 0x372:
+                    case 0x373:
+                    case 0x374:
+                    case 0x375:
+                    case 0x376:
+                    case 0x377:
+                    case 0x378:
+                    case 0x379:
+                    case 0x37a:
+                    case 0x37b:
+                    case 0x37c:
+                    case 0x37d:
+                    case 0x37e:
+                    case 0x37f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        uint value;
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        if (dest == 15)
+                        {
+
+                            {
+                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
+                                uint rhs = (uint)(value);
+                                uint res = (uint)(lhs + rhs);
+                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
+                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((rhs) >> 31)) |
+                                (((lhs) >> 31) & ((~(res)) >> 31)) |
+                                (((rhs) >> 31) & ((~(res)) >> 31)))) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((rhs) >> 31) & ((~(res)) >> 31)) |
+                                (((~(lhs)) >> 31) & ((~(rhs)) >> 31) & ((res) >> 31)))) != 0;
+                            }
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            {
+                                uint lhs = (uint)(registers[(int)(baseRegister)].I);
+                                uint rhs = (uint)(value);
+                                uint res = (uint)(lhs + rhs);
+                                registers[(int)RN_PSR_FLAGS].FLG.Z = (res == 0);
+                                registers[(int)RN_PSR_FLAGS].FLG.N = (((res) >> 31)) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.C = (((((lhs) >> 31) & ((rhs) >> 31)) |
+                                (((lhs) >> 31) & ((~(res)) >> 31)) |
+                                (((rhs) >> 31) & ((~(res)) >> 31)))) != 0;
+
+                                registers[(int)RN_PSR_FLAGS].FLG.V = (((((lhs) >> 31) & ((rhs) >> 31) & ((~(res)) >> 31)) |
+                                (((~(lhs)) >> 31) & ((~(rhs)) >> 31) & ((res) >> 31)))) != 0;
+                            }
+                        }
+                    }
+                    break;
+                    case 0x380:
+                    case 0x381:
+                    case 0x382:
+                    case 0x383:
+                    case 0x384:
+                    case 0x385:
+                    case 0x386:
+                    case 0x387:
+                    case 0x388:
+                    case 0x389:
+                    case 0x38a:
+                    case 0x38b:
+                    case 0x38c:
+                    case 0x38d:
+                    case 0x38e:
+                    case 0x38f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I | value);
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I | value);
+                        }
+                    }
+                    break;
+
+                    case 0x390:
+                    case 0x391:
+                    case 0x392:
+                    case 0x393:
+                    case 0x394:
+                    case 0x395:
+                    case 0x396:
+                    case 0x397:
+                    case 0x398:
+                    case 0x399:
+                    case 0x39a:
+                    case 0x39b:
+                    case 0x39c:
+                    case 0x39d:
+                    case 0x39e:
+                    case 0x39f:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I | value);
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I | value);
+                            registers[(int)RN_PSR_FLAGS].FLG.N = ((registers[(int)(dest)].I & 0x80000000)) != 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((registers[(int)(dest)].I)) == 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
+                        }
+                    }
+                    break;
+
+                    case 0x3a0:
+                    case 0x3a1:
+                    case 0x3a2:
+                    case 0x3a3:
+                    case 0x3a4:
+                    case 0x3a5:
+                    case 0x3a6:
+                    case 0x3a7:
+                    case 0x3a8:
+                    case 0x3a9:
+                    case 0x3aa:
+                    case 0x3ab:
+                    case 0x3ac:
+                    case 0x3ad:
+                    case 0x3ae:
+                    case 0x3af:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            registers[(int)(dest)].I = (uint)(value);
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                        else
+                        {
+
+                            registers[(int)(dest)].I = (uint)(value);
+                        }
+                    }
+                    break;
+
+                    case 0x3b0:
+                    case 0x3b1:
+                    case 0x3b2:
+                    case 0x3b3:
+                    case 0x3b4:
+                    case 0x3b5:
+                    case 0x3b6:
+                    case 0x3b7:
+                    case 0x3b8:
+                    case 0x3b9:
+                    case 0x3ba:
+                    case 0x3bb:
+                    case 0x3bc:
+                    case 0x3bd:
+                    case 0x3be:
+                    case 0x3bf:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            registers[(int)(dest)].I = (uint)(value);
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                        else
+                        {
+
+                            registers[(int)(dest)].I = (uint)(value);
+                            registers[(int)RN_PSR_FLAGS].FLG.N = ((registers[(int)(dest)].I & 0x80000000)) != 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((registers[(int)(dest)].I)) == 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
+                        }
+                    }
+                    break;
+
+                    case 0x3c0:
+                    case 0x3c1:
+                    case 0x3c2:
+                    case 0x3c3:
+                    case 0x3c4:
+                    case 0x3c5:
+                    case 0x3c6:
+                    case 0x3c7:
+                    case 0x3c8:
+                    case 0x3c9:
+                    case 0x3ca:
+                    case 0x3cb:
+                    case 0x3cc:
+                    case 0x3cd:
+                    case 0x3ce:
+                    case 0x3cf:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I & (~value));
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I & (~value));
+                        }
+                    }
+                    break;
+
+                    case 0x3d0:
+                    case 0x3d1:
+                    case 0x3d2:
+                    case 0x3d3:
+                    case 0x3d4:
+                    case 0x3d5:
+                    case 0x3d6:
+                    case 0x3d7:
+                    case 0x3d8:
+                    case 0x3d9:
+                    case 0x3da:
+                    case 0x3db:
+                    case 0x3dc:
+                    case 0x3dd:
+                    case 0x3de:
+                    case 0x3df:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int baseRegister = (int)((opcode >> 16) & 0x0F);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I & (~value));
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            {
+                                registers[15].I &= (uint)(0xFFFFFFFC);
+                                ArmNextPC = (uint)(registers[15].I);
+                                registers[15].I += (uint)(4);
+                            }
+                        }
+                        else
+                        {
+
+                            registers[(int)(dest)].I = (uint)(registers[(int)(baseRegister)].I & (~value));
+                            registers[(int)RN_PSR_FLAGS].FLG.N = ((registers[(int)(dest)].I & 0x80000000)) != 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.Z = ((registers[(int)(dest)].I)) == 0;
+                            registers[(int)RN_PSR_FLAGS].FLG.C = C_OUT;
+                        }
+                    }
+                    break;
+
+                    case 0x3e0:
+                    case 0x3e1:
+                    case 0x3e2:
+                    case 0x3e3:
+                    case 0x3e4:
+                    case 0x3e5:
+                    case 0x3e6:
+                    case 0x3e7:
+                    case 0x3e8:
+                    case 0x3e9:
+                    case 0x3ea:
+                    case 0x3eb:
+                    case 0x3ec:
+                    case 0x3ed:
+                    case 0x3ee:
+                    case 0x3ef:
+                    {
+                        int shift = (int)((opcode & 0xF00) >> 7);
+                        int dest = (int)((opcode >> 12) & 0x0F);
+                        bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
+                        uint value;
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                uint v = (uint)(opcode & 0xff);
+                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
+                                value = (uint)(((v << (32 - shift)) |
+                                (v >> shift)));
+                            }
+                        }
+                        else
+                        {
+                            value = (uint)(opcode & 0xff);
+                        }
+                        if (dest == 15)
+                        {
+
+                            registers[(int)(dest)].I = (uint)(~value);
+
+                            if ((opcode & 0x00100000) != 0)
+                            {
+                                clockTicks++;
+                                CPUSwitchMode((int)(registers[17].I & 0x1f), false);
+                            }
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                        else
+                        {
+
+                            registers[(int)(dest)].I = (uint)(~value);
+                        }
+                    }
+                    break;
+
                     case 0x3f0:
                     case 0x3f1:
                     case 0x3f2:
@@ -11380,15 +11381,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-#if BKPT_SUPPORT
-                    case 0x127:
-                    case 0x7ff:
-
-                    registers[15].I -= (uint)(4);
-                    ArmNextPC -= (uint)(4);
-                    Arm7Debugger.Signal(5, (int)((opcode & 0x0f)|((opcode>>4) & 0xfff0)));
-                    return;
-#endif
                     case 0x320:
                     case 0x321:
                     case 0x322:
@@ -11482,6 +11474,19 @@ internal sealed partial class Arm7Di
                     }
                     break;
 
+                    default:
+                        UndefinedDispatchOpcode(opcode);
+                        break;
+            }
+        }
+    }
+
+    private void DispatchDataAndSingleTransferGroup4(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+            switch (opcode_hash)
+            {
                     case 0x400:
                     case 0x401:
                     case 0x402:
@@ -11568,116 +11573,6 @@ internal sealed partial class Arm7Di
                         uint address = (uint)(registers[(int)(baseRegister)].I);
                         CPUWriteMemory(address, registers[(int)(dest)].I);
                         registers[(int)(baseRegister)].I = (uint)(address + offset);
-                        clockTicks += 2 + CPUUpdateTicksAccess32(address);
-                    }
-                    break;
-
-                    case 0x500:
-                    case 0x501:
-                    case 0x502:
-                    case 0x503:
-                    case 0x504:
-                    case 0x505:
-                    case 0x506:
-                    case 0x507:
-                    case 0x508:
-                    case 0x509:
-                    case 0x50a:
-                    case 0x50b:
-                    case 0x50c:
-                    case 0x50d:
-                    case 0x50e:
-                    case 0x50f:
-                    {
-
-                        int offset = (int)(opcode & 0xFFF);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I - offset);
-                        CPUWriteMemory(address, registers[(int)(dest)].I);
-                        clockTicks += 2 + CPUUpdateTicksAccess32(address);
-                    }
-                    break;
-
-                    case 0x520:
-                    case 0x521:
-                    case 0x522:
-                    case 0x523:
-                    case 0x524:
-                    case 0x525:
-                    case 0x526:
-                    case 0x527:
-                    case 0x528:
-                    case 0x529:
-                    case 0x52a:
-                    case 0x52b:
-                    case 0x52c:
-                    case 0x52d:
-                    case 0x52e:
-                    case 0x52f:
-                    {
-
-                        int offset = (int)(opcode & 0xFFF);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I - offset);
-                        registers[(int)(baseRegister)].I = (uint)(address);
-                        CPUWriteMemory(address, registers[(int)(dest)].I);
-                        clockTicks += 2 + CPUUpdateTicksAccess32(address);
-                    }
-                    break;
-
-                    case 0x580:
-                    case 0x581:
-                    case 0x582:
-                    case 0x583:
-                    case 0x584:
-                    case 0x585:
-                    case 0x586:
-                    case 0x587:
-                    case 0x588:
-                    case 0x589:
-                    case 0x58a:
-                    case 0x58b:
-                    case 0x58c:
-                    case 0x58d:
-                    case 0x58e:
-                    case 0x58f:
-                    {
-
-                        int offset = (int)(opcode & 0xFFF);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I + offset);
-                        CPUWriteMemory(address, registers[(int)(dest)].I);
-                        clockTicks += 2 + CPUUpdateTicksAccess32(address);
-                    }
-                    break;
-
-                    case 0x5a0:
-                    case 0x5a1:
-                    case 0x5a2:
-                    case 0x5a3:
-                    case 0x5a4:
-                    case 0x5a5:
-                    case 0x5a6:
-                    case 0x5a7:
-                    case 0x5a8:
-                    case 0x5a9:
-                    case 0x5aa:
-                    case 0x5ab:
-                    case 0x5ac:
-                    case 0x5ad:
-                    case 0x5ae:
-                    case 0x5af:
-                    {
-
-                        int offset = (int)(opcode & 0xFFF);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I + offset);
-                        registers[(int)(baseRegister)].I = (uint)(address);
-                        CPUWriteMemory(address, registers[(int)(dest)].I);
                         clockTicks += 2 + CPUUpdateTicksAccess32(address);
                     }
                     break;
@@ -11809,6 +11704,311 @@ internal sealed partial class Arm7Di
                         if (dest != baseRegister)
                         registers[(int)(baseRegister)].I += (uint)(offset);
                         clockTicks += 3 + CPUUpdateTicksAccess32(address);
+                    }
+                    break;
+
+                    case 0x440:
+                    case 0x441:
+                    case 0x442:
+                    case 0x443:
+                    case 0x444:
+                    case 0x445:
+                    case 0x446:
+                    case 0x447:
+                    case 0x448:
+                    case 0x449:
+                    case 0x44a:
+                    case 0x44b:
+                    case 0x44c:
+                    case 0x44d:
+                    case 0x44e:
+                    case 0x44f:
+
+                    case 0x460:
+                    case 0x461:
+                    case 0x462:
+                    case 0x463:
+                    case 0x464:
+                    case 0x465:
+                    case 0x466:
+                    case 0x467:
+                    case 0x468:
+                    case 0x469:
+                    case 0x46a:
+                    case 0x46b:
+                    case 0x46c:
+                    case 0x46d:
+                    case 0x46e:
+                    case 0x46f:
+                    {
+
+                        int offset = (int)(opcode & 0xFFF);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
+                        registers[(int)(baseRegister)].I = (uint)(address - offset);
+                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+
+                    case 0x4c0:
+                    case 0x4c1:
+                    case 0x4c2:
+                    case 0x4c3:
+                    case 0x4c4:
+                    case 0x4c5:
+                    case 0x4c6:
+                    case 0x4c7:
+                    case 0x4c8:
+                    case 0x4c9:
+                    case 0x4ca:
+                    case 0x4cb:
+                    case 0x4cc:
+                    case 0x4cd:
+                    case 0x4ce:
+                    case 0x4cf:
+
+                    case 0x4e0:
+                    case 0x4e1:
+                    case 0x4e2:
+                    case 0x4e3:
+                    case 0x4e4:
+                    case 0x4e5:
+                    case 0x4e6:
+                    case 0x4e7:
+                    case 0x4e8:
+                    case 0x4e9:
+                    case 0x4ea:
+                    case 0x4eb:
+                    case 0x4ec:
+                    case 0x4ed:
+                    case 0x4ee:
+                    case 0x4ef:
+
+                    {
+                        int offset = (int)(opcode & 0xFFF);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
+                        registers[(int)(baseRegister)].I = (uint)(address + offset);
+                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+
+                    case 0x450:
+                    case 0x451:
+                    case 0x452:
+                    case 0x453:
+                    case 0x454:
+                    case 0x455:
+                    case 0x456:
+                    case 0x457:
+                    case 0x458:
+                    case 0x459:
+                    case 0x45a:
+                    case 0x45b:
+                    case 0x45c:
+                    case 0x45d:
+                    case 0x45e:
+                    case 0x45f:
+
+                    case 0x470:
+                    case 0x471:
+                    case 0x472:
+                    case 0x473:
+                    case 0x474:
+                    case 0x475:
+                    case 0x476:
+                    case 0x477:
+                    case 0x478:
+                    case 0x479:
+                    case 0x47a:
+                    case 0x47b:
+                    case 0x47c:
+                    case 0x47d:
+                    case 0x47e:
+                    case 0x47f:
+                    {
+
+                        int offset = (int)(opcode & 0xFFF);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I -= (uint)(offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+
+                    case 0x4d0:
+                    case 0x4d1:
+                    case 0x4d2:
+                    case 0x4d3:
+                    case 0x4d4:
+                    case 0x4d5:
+                    case 0x4d6:
+                    case 0x4d7:
+                    case 0x4d8:
+                    case 0x4d9:
+                    case 0x4da:
+                    case 0x4db:
+                    case 0x4dc:
+                    case 0x4dd:
+                    case 0x4de:
+                    case 0x4df:
+
+                    case 0x4f0:
+                    case 0x4f1:
+                    case 0x4f2:
+                    case 0x4f3:
+                    case 0x4f4:
+                    case 0x4f5:
+                    case 0x4f6:
+                    case 0x4f7:
+                    case 0x4f8:
+                    case 0x4f9:
+                    case 0x4fa:
+                    case 0x4fb:
+                    case 0x4fc:
+                    case 0x4fd:
+                    case 0x4fe:
+                    case 0x4ff:
+                    {
+
+                        int offset = (int)(opcode & 0xFFF);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I += (uint)(offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+
+                    default:
+                        UndefinedDispatchOpcode(opcode);
+                        break;
+            }
+        }
+    }
+
+    private void DispatchDataAndSingleTransferGroup5(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+            switch (opcode_hash)
+            {
+                    case 0x500:
+                    case 0x501:
+                    case 0x502:
+                    case 0x503:
+                    case 0x504:
+                    case 0x505:
+                    case 0x506:
+                    case 0x507:
+                    case 0x508:
+                    case 0x509:
+                    case 0x50a:
+                    case 0x50b:
+                    case 0x50c:
+                    case 0x50d:
+                    case 0x50e:
+                    case 0x50f:
+                    {
+
+                        int offset = (int)(opcode & 0xFFF);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I - offset);
+                        CPUWriteMemory(address, registers[(int)(dest)].I);
+                        clockTicks += 2 + CPUUpdateTicksAccess32(address);
+                    }
+                    break;
+
+                    case 0x520:
+                    case 0x521:
+                    case 0x522:
+                    case 0x523:
+                    case 0x524:
+                    case 0x525:
+                    case 0x526:
+                    case 0x527:
+                    case 0x528:
+                    case 0x529:
+                    case 0x52a:
+                    case 0x52b:
+                    case 0x52c:
+                    case 0x52d:
+                    case 0x52e:
+                    case 0x52f:
+                    {
+
+                        int offset = (int)(opcode & 0xFFF);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I - offset);
+                        registers[(int)(baseRegister)].I = (uint)(address);
+                        CPUWriteMemory(address, registers[(int)(dest)].I);
+                        clockTicks += 2 + CPUUpdateTicksAccess32(address);
+                    }
+                    break;
+
+                    case 0x580:
+                    case 0x581:
+                    case 0x582:
+                    case 0x583:
+                    case 0x584:
+                    case 0x585:
+                    case 0x586:
+                    case 0x587:
+                    case 0x588:
+                    case 0x589:
+                    case 0x58a:
+                    case 0x58b:
+                    case 0x58c:
+                    case 0x58d:
+                    case 0x58e:
+                    case 0x58f:
+                    {
+
+                        int offset = (int)(opcode & 0xFFF);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I + offset);
+                        CPUWriteMemory(address, registers[(int)(dest)].I);
+                        clockTicks += 2 + CPUUpdateTicksAccess32(address);
+                    }
+                    break;
+
+                    case 0x5a0:
+                    case 0x5a1:
+                    case 0x5a2:
+                    case 0x5a3:
+                    case 0x5a4:
+                    case 0x5a5:
+                    case 0x5a6:
+                    case 0x5a7:
+                    case 0x5a8:
+                    case 0x5a9:
+                    case 0x5aa:
+                    case 0x5ab:
+                    case 0x5ac:
+                    case 0x5ad:
+                    case 0x5ae:
+                    case 0x5af:
+                    {
+
+                        int offset = (int)(opcode & 0xFFF);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I + offset);
+                        registers[(int)(baseRegister)].I = (uint)(address);
+                        CPUWriteMemory(address, registers[(int)(dest)].I);
+                        clockTicks += 2 + CPUUpdateTicksAccess32(address);
                     }
                     break;
 
@@ -11952,96 +12152,6 @@ internal sealed partial class Arm7Di
                     }
                     break;
 
-                    case 0x440:
-                    case 0x441:
-                    case 0x442:
-                    case 0x443:
-                    case 0x444:
-                    case 0x445:
-                    case 0x446:
-                    case 0x447:
-                    case 0x448:
-                    case 0x449:
-                    case 0x44a:
-                    case 0x44b:
-                    case 0x44c:
-                    case 0x44d:
-                    case 0x44e:
-                    case 0x44f:
-
-                    case 0x460:
-                    case 0x461:
-                    case 0x462:
-                    case 0x463:
-                    case 0x464:
-                    case 0x465:
-                    case 0x466:
-                    case 0x467:
-                    case 0x468:
-                    case 0x469:
-                    case 0x46a:
-                    case 0x46b:
-                    case 0x46c:
-                    case 0x46d:
-                    case 0x46e:
-                    case 0x46f:
-                    {
-
-                        int offset = (int)(opcode & 0xFFF);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
-                        registers[(int)(baseRegister)].I = (uint)(address - offset);
-                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-
-                    case 0x4c0:
-                    case 0x4c1:
-                    case 0x4c2:
-                    case 0x4c3:
-                    case 0x4c4:
-                    case 0x4c5:
-                    case 0x4c6:
-                    case 0x4c7:
-                    case 0x4c8:
-                    case 0x4c9:
-                    case 0x4ca:
-                    case 0x4cb:
-                    case 0x4cc:
-                    case 0x4cd:
-                    case 0x4ce:
-                    case 0x4cf:
-
-                    case 0x4e0:
-                    case 0x4e1:
-                    case 0x4e2:
-                    case 0x4e3:
-                    case 0x4e4:
-                    case 0x4e5:
-                    case 0x4e6:
-                    case 0x4e7:
-                    case 0x4e8:
-                    case 0x4e9:
-                    case 0x4ea:
-                    case 0x4eb:
-                    case 0x4ec:
-                    case 0x4ed:
-                    case 0x4ee:
-                    case 0x4ef:
-
-                    {
-                        int offset = (int)(opcode & 0xFFF);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
-                        registers[(int)(baseRegister)].I = (uint)(address + offset);
-                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-
                     case 0x540:
                     case 0x541:
                     case 0x542:
@@ -12149,98 +12259,6 @@ internal sealed partial class Arm7Di
                         registers[(int)(baseRegister)].I = (uint)(address);
                         CPUWriteByte(address, (byte)registers[(int)(dest)].I);
                         clockTicks += 2 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-
-                    case 0x450:
-                    case 0x451:
-                    case 0x452:
-                    case 0x453:
-                    case 0x454:
-                    case 0x455:
-                    case 0x456:
-                    case 0x457:
-                    case 0x458:
-                    case 0x459:
-                    case 0x45a:
-                    case 0x45b:
-                    case 0x45c:
-                    case 0x45d:
-                    case 0x45e:
-                    case 0x45f:
-
-                    case 0x470:
-                    case 0x471:
-                    case 0x472:
-                    case 0x473:
-                    case 0x474:
-                    case 0x475:
-                    case 0x476:
-                    case 0x477:
-                    case 0x478:
-                    case 0x479:
-                    case 0x47a:
-                    case 0x47b:
-                    case 0x47c:
-                    case 0x47d:
-                    case 0x47e:
-                    case 0x47f:
-                    {
-
-                        int offset = (int)(opcode & 0xFFF);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I -= (uint)(offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-
-                    case 0x4d0:
-                    case 0x4d1:
-                    case 0x4d2:
-                    case 0x4d3:
-                    case 0x4d4:
-                    case 0x4d5:
-                    case 0x4d6:
-                    case 0x4d7:
-                    case 0x4d8:
-                    case 0x4d9:
-                    case 0x4da:
-                    case 0x4db:
-                    case 0x4dc:
-                    case 0x4dd:
-                    case 0x4de:
-                    case 0x4df:
-
-                    case 0x4f0:
-                    case 0x4f1:
-                    case 0x4f2:
-                    case 0x4f3:
-                    case 0x4f4:
-                    case 0x4f5:
-                    case 0x4f6:
-                    case 0x4f7:
-                    case 0x4f8:
-                    case 0x4f9:
-                    case 0x4fa:
-                    case 0x4fb:
-                    case 0x4fc:
-                    case 0x4fd:
-                    case 0x4fe:
-                    case 0x4ff:
-                    {
-
-                        int offset = (int)(opcode & 0xFFF);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I += (uint)(offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
                     }
                     break;
 
@@ -12355,6 +12373,19 @@ internal sealed partial class Arm7Di
                         clockTicks += 3 + CPUUpdateTicksAccess16(address);
                     }
                     break;
+                    default:
+                        UndefinedDispatchOpcode(opcode);
+                        break;
+            }
+        }
+    }
+
+    private void DispatchDataAndSingleTransferGroup6(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+            switch (opcode_hash)
+            {
                     case 0x600:
                     case 0x608:
 
@@ -12535,6 +12566,631 @@ internal sealed partial class Arm7Di
                         clockTicks += 2 + CPUUpdateTicksAccess32(address);
                     }
                     break;
+                    case 0x610:
+                    case 0x618:
+
+                    case 0x630:
+                    case 0x638:
+                    {
+
+                        int offset = (int)(registers[(int)(opcode & 15)].I << (int)((opcode >> 7) & 31));
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address - offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
+                        if (dest == 15)
+                        {
+                            clockTicks += 2;
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                    }
+                    break;
+                    case 0x612:
+                    case 0x61a:
+
+                    case 0x632:
+                    case 0x63a:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        int offset = (int)(shift != 0 ? registers[(int)(opcode & 15)].I >> shift : 0);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address - offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
+                        if (dest == 15)
+                        {
+                            clockTicks += 2;
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                    }
+                    break;
+                    case 0x614:
+                    case 0x61c:
+
+                    case 0x634:
+                    case 0x63c:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        int offset;
+                        if ((shift) != 0)
+                        offset = (int)((int)registers[(int)(opcode & 15)].I >> shift);
+                        else if ((registers[(int)(opcode & 15)].I & 0x80000000) != 0)
+                        offset = (int)0xFFFFFFFFu;
+                        else
+                        offset = 0;
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address - offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
+                        if (dest == 15)
+                        {
+                            clockTicks += 2;
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                    }
+                    break;
+                    case 0x616:
+                    case 0x61e:
+
+                    case 0x636:
+                    case 0x63e:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        uint value = (uint)(registers[(int)(opcode & 15)].I);
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                value = (uint)(((value << (32 - shift)) |
+                                (value >> shift)));
+                            };
+                        }
+                        else
+                        {
+
+                            {
+                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
+                                value = (uint)(((value >> 1) |
+                                ((uint)shift << 31)));
+                            };
+                        }
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address - value);
+                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
+                        if (dest == 15)
+                        {
+                            clockTicks += 2;
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                    }
+                    break;
+                    case 0x690:
+                    case 0x698:
+
+                    case 0x6b0:
+                    case 0x6b8:
+                    {
+
+                        int offset = (int)(registers[(int)(opcode & 15)].I << (int)((opcode >> 7) & 31));
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address + offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
+                        if (dest == 15)
+                        {
+                            clockTicks += 2;
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                    }
+                    break;
+                    case 0x692:
+                    case 0x69a:
+
+                    case 0x6b2:
+                    case 0x6ba:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        int offset = (int)(shift != 0 ? registers[(int)(opcode & 15)].I >> shift : 0);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address + offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
+                        if (dest == 15)
+                        {
+                            clockTicks += 2;
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                    }
+                    break;
+                    case 0x694:
+                    case 0x69c:
+
+                    case 0x6b4:
+                    case 0x6bc:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        int offset;
+                        if ((shift) != 0)
+                        offset = (int)((int)registers[(int)(opcode & 15)].I >> shift);
+                        else if ((registers[(int)(opcode & 15)].I & 0x80000000) != 0)
+                        offset = (int)0xFFFFFFFFu;
+                        else
+                        offset = 0;
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address + offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
+                        if (dest == 15)
+                        {
+                            clockTicks += 2;
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                    }
+                    break;
+                    case 0x696:
+                    case 0x69e:
+
+                    case 0x6b6:
+                    case 0x6be:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        uint value = (uint)(registers[(int)(opcode & 15)].I);
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                value = (uint)(((value << (32 - shift)) |
+                                (value >> shift)));
+                            };
+                        }
+                        else
+                        {
+
+                            {
+                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
+                                value = (uint)(((value >> 1) |
+                                ((uint)shift << 31)));
+                            };
+                        }
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address + value);
+                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
+                        if (dest == 15)
+                        {
+                            clockTicks += 2;
+                            registers[15].I &= (uint)(0xFFFFFFFC);
+                            ArmNextPC = (uint)(registers[15].I);
+                            registers[15].I += (uint)(4);
+                        }
+                    }
+                    break;
+                    case 0x640:
+                    case 0x648:
+
+                    case 0x660:
+                    case 0x668:
+                    {
+
+                        int offset = (int)(registers[(int)(opcode & 15)].I << (int)((opcode >> 7) & 31));
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
+                        registers[(int)(baseRegister)].I = (uint)(address - offset);
+                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x642:
+                    case 0x64a:
+
+                    case 0x662:
+                    case 0x66a:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        int offset = (int)(shift != 0 ? registers[(int)(opcode & 15)].I >> shift : 0);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
+                        registers[(int)(baseRegister)].I = (uint)(address - offset);
+                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x644:
+                    case 0x64c:
+
+                    case 0x664:
+                    case 0x66c:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        int offset;
+                        if ((shift) != 0)
+                        offset = (int)((int)registers[(int)(opcode & 15)].I >> shift);
+                        else if ((registers[(int)(opcode & 15)].I & 0x80000000) != 0)
+                        offset = (int)0xFFFFFFFFu;
+                        else
+                        offset = 0;
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
+                        registers[(int)(baseRegister)].I = (uint)(address - offset);
+                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x646:
+                    case 0x64e:
+
+                    case 0x666:
+                    case 0x66e:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        uint value = (uint)(registers[(int)(opcode & 15)].I);
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                value = (uint)(((value << (32 - shift)) |
+                                (value >> shift)));
+                            };
+                        }
+                        else
+                        {
+
+                            {
+                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
+                                value = (uint)(((value >> 1) |
+                                ((uint)shift << 31)));
+                            };
+                        }
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
+                        registers[(int)(baseRegister)].I = (uint)(address - value);
+                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x6c0:
+                    case 0x6c8:
+
+                    case 0x6e0:
+                    case 0x6e8:
+                    {
+
+                        int offset = (int)(registers[(int)(opcode & 15)].I << (int)((opcode >> 7) & 31));
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
+                        registers[(int)(baseRegister)].I = (uint)(address + offset);
+                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x6c2:
+                    case 0x6ca:
+
+                    case 0x6e2:
+                    case 0x6ea:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        int offset = (int)(shift != 0 ? registers[(int)(opcode & 15)].I >> shift : 0);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
+                        registers[(int)(baseRegister)].I = (uint)(address + offset);
+                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x6c4:
+                    case 0x6cc:
+
+                    case 0x6e4:
+                    case 0x6ec:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        int offset;
+                        if ((shift) != 0)
+                        offset = (int)((int)registers[(int)(opcode & 15)].I >> shift);
+                        else if ((registers[(int)(opcode & 15)].I & 0x80000000) != 0)
+                        offset = (int)0xFFFFFFFFu;
+                        else
+                        offset = 0;
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
+                        registers[(int)(baseRegister)].I = (uint)(address + offset);
+                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x6c6:
+                    case 0x6ce:
+
+                    case 0x6e6:
+                    case 0x6ee:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        uint value = (uint)(registers[(int)(opcode & 15)].I);
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                value = (uint)(((value << (32 - shift)) |
+                                (value >> shift)));
+                            };
+                        }
+                        else
+                        {
+
+                            {
+                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
+                                value = (uint)(((value >> 1) |
+                                ((uint)shift << 31)));
+                            };
+                        }
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
+                        registers[(int)(baseRegister)].I = (uint)(address + value);
+                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x650:
+                    case 0x658:
+
+                    case 0x670:
+                    case 0x678:
+                    {
+
+                        int offset = (int)(registers[(int)(opcode & 15)].I << (int)((opcode >> 7) & 31));
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address - offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x652:
+                    case 0x65a:
+
+                    case 0x672:
+                    case 0x67a:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        int offset = (int)(shift != 0 ? registers[(int)(opcode & 15)].I >> shift : 0);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address - offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x654:
+                    case 0x65c:
+
+                    case 0x674:
+                    case 0x67c:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        int offset;
+                        if ((shift) != 0)
+                        offset = (int)((int)registers[(int)(opcode & 15)].I >> shift);
+                        else if ((registers[(int)(opcode & 15)].I & 0x80000000) != 0)
+                        offset = (int)0xFFFFFFFFu;
+                        else
+                        offset = 0;
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address - offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x656:
+                    case 0x65e:
+
+                    case 0x676:
+                    case 0x67e:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        uint value = (uint)(registers[(int)(opcode & 15)].I);
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                value = (uint)(((value << (32 - shift)) |
+                                (value >> shift)));
+                            };
+                        }
+                        else
+                        {
+
+                            {
+                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
+                                value = (uint)(((value >> 1) |
+                                ((uint)shift << 31)));
+                            };
+                        }
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address - value);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x6d0:
+                    case 0x6d8:
+
+                    case 0x6f0:
+                    case 0x6f8:
+                    {
+
+                        int offset = (int)(registers[(int)(opcode & 15)].I << (int)((opcode >> 7) & 31));
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address + offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x6d2:
+                    case 0x6da:
+
+                    case 0x6f2:
+                    case 0x6fa:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        int offset = (int)(shift != 0 ? registers[(int)(opcode & 15)].I >> shift : 0);
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address + offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x6d4:
+                    case 0x6dc:
+
+                    case 0x6f4:
+                    case 0x6fc:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        int offset;
+                        if ((shift) != 0)
+                        offset = (int)((int)registers[(int)(opcode & 15)].I >> shift);
+                        else if ((registers[(int)(opcode & 15)].I & 0x80000000) != 0)
+                        offset = (int)0xFFFFFFFFu;
+                        else
+                        offset = 0;
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address + offset);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    case 0x6d6:
+                    case 0x6de:
+
+                    case 0x6f6:
+                    case 0x6fe:
+                    {
+
+                        int shift = (int)((opcode >> 7) & 31);
+                        uint value = (uint)(registers[(int)(opcode & 15)].I);
+                        if ((shift) != 0)
+                        {
+
+                            {
+                                value = (uint)(((value << (32 - shift)) |
+                                (value >> shift)));
+                            };
+                        }
+                        else
+                        {
+
+                            {
+                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
+                                value = (uint)(((value >> 1) |
+                                ((uint)shift << 31)));
+                            };
+                        }
+                        int dest = (int)((opcode >> 12) & 15);
+                        int baseRegister = (int)((opcode >> 16) & 15);
+                        uint address = (uint)(registers[(int)(baseRegister)].I);
+                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
+                        if (dest != baseRegister)
+                        registers[(int)(baseRegister)].I = (uint)(address + value);
+                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
+                    }
+                    break;
+                    default:
+                        UndefinedDispatchOpcode(opcode);
+                        break;
+            }
+        }
+    }
+
+    private void DispatchDataAndSingleTransferGroup7(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+            switch (opcode_hash)
+            {
                     case 0x700:
                     case 0x708:
                     {
@@ -12837,250 +13493,6 @@ internal sealed partial class Arm7Di
                         registers[(int)(baseRegister)].I = (uint)(address);
                         CPUWriteMemory(address, registers[(int)(dest)].I);
                         clockTicks += 2 + CPUUpdateTicksAccess32(address);
-                    }
-                    break;
-                    case 0x610:
-                    case 0x618:
-
-                    case 0x630:
-                    case 0x638:
-                    {
-
-                        int offset = (int)(registers[(int)(opcode & 15)].I << (int)((opcode >> 7) & 31));
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address - offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
-                        if (dest == 15)
-                        {
-                            clockTicks += 2;
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                    }
-                    break;
-                    case 0x612:
-                    case 0x61a:
-
-                    case 0x632:
-                    case 0x63a:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        int offset = (int)(shift != 0 ? registers[(int)(opcode & 15)].I >> shift : 0);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address - offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
-                        if (dest == 15)
-                        {
-                            clockTicks += 2;
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                    }
-                    break;
-                    case 0x614:
-                    case 0x61c:
-
-                    case 0x634:
-                    case 0x63c:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        int offset;
-                        if ((shift) != 0)
-                        offset = (int)((int)registers[(int)(opcode & 15)].I >> shift);
-                        else if ((registers[(int)(opcode & 15)].I & 0x80000000) != 0)
-                        offset = (int)0xFFFFFFFFu;
-                        else
-                        offset = 0;
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address - offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
-                        if (dest == 15)
-                        {
-                            clockTicks += 2;
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                    }
-                    break;
-                    case 0x616:
-                    case 0x61e:
-
-                    case 0x636:
-                    case 0x63e:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        uint value = (uint)(registers[(int)(opcode & 15)].I);
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                value = (uint)(((value << (32 - shift)) |
-                                (value >> shift)));
-                            };
-                        }
-                        else
-                        {
-
-                            {
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((value >> 1) |
-                                ((uint)shift << 31)));
-                            };
-                        }
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address - value);
-                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
-                        if (dest == 15)
-                        {
-                            clockTicks += 2;
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                    }
-                    break;
-                    case 0x690:
-                    case 0x698:
-
-                    case 0x6b0:
-                    case 0x6b8:
-                    {
-
-                        int offset = (int)(registers[(int)(opcode & 15)].I << (int)((opcode >> 7) & 31));
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address + offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
-                        if (dest == 15)
-                        {
-                            clockTicks += 2;
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                    }
-                    break;
-                    case 0x692:
-                    case 0x69a:
-
-                    case 0x6b2:
-                    case 0x6ba:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        int offset = (int)(shift != 0 ? registers[(int)(opcode & 15)].I >> shift : 0);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address + offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
-                        if (dest == 15)
-                        {
-                            clockTicks += 2;
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                    }
-                    break;
-                    case 0x694:
-                    case 0x69c:
-
-                    case 0x6b4:
-                    case 0x6bc:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        int offset;
-                        if ((shift) != 0)
-                        offset = (int)((int)registers[(int)(opcode & 15)].I >> shift);
-                        else if ((registers[(int)(opcode & 15)].I & 0x80000000) != 0)
-                        offset = (int)0xFFFFFFFFu;
-                        else
-                        offset = 0;
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address + offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
-                        if (dest == 15)
-                        {
-                            clockTicks += 2;
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
-                    }
-                    break;
-                    case 0x696:
-                    case 0x69e:
-
-                    case 0x6b6:
-                    case 0x6be:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        uint value = (uint)(registers[(int)(opcode & 15)].I);
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                value = (uint)(((value << (32 - shift)) |
-                                (value >> shift)));
-                            };
-                        }
-                        else
-                        {
-
-                            {
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((value >> 1) |
-                                ((uint)shift << 31)));
-                            };
-                        }
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadMemory(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address + value);
-                        clockTicks += 3 + CPUUpdateTicksAccess32(address);
-                        if (dest == 15)
-                        {
-                            clockTicks += 2;
-                            registers[15].I &= (uint)(0xFFFFFFFC);
-                            ArmNextPC = (uint)(registers[15].I);
-                            registers[15].I += (uint)(4);
-                        }
                     }
                     break;
                     case 0x710:
@@ -13507,186 +13919,6 @@ internal sealed partial class Arm7Di
                         }
                     }
                     break;
-                    case 0x640:
-                    case 0x648:
-
-                    case 0x660:
-                    case 0x668:
-                    {
-
-                        int offset = (int)(registers[(int)(opcode & 15)].I << (int)((opcode >> 7) & 31));
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
-                        registers[(int)(baseRegister)].I = (uint)(address - offset);
-                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x642:
-                    case 0x64a:
-
-                    case 0x662:
-                    case 0x66a:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        int offset = (int)(shift != 0 ? registers[(int)(opcode & 15)].I >> shift : 0);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
-                        registers[(int)(baseRegister)].I = (uint)(address - offset);
-                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x644:
-                    case 0x64c:
-
-                    case 0x664:
-                    case 0x66c:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        int offset;
-                        if ((shift) != 0)
-                        offset = (int)((int)registers[(int)(opcode & 15)].I >> shift);
-                        else if ((registers[(int)(opcode & 15)].I & 0x80000000) != 0)
-                        offset = (int)0xFFFFFFFFu;
-                        else
-                        offset = 0;
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
-                        registers[(int)(baseRegister)].I = (uint)(address - offset);
-                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x646:
-                    case 0x64e:
-
-                    case 0x666:
-                    case 0x66e:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        uint value = (uint)(registers[(int)(opcode & 15)].I);
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                value = (uint)(((value << (32 - shift)) |
-                                (value >> shift)));
-                            };
-                        }
-                        else
-                        {
-
-                            {
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((value >> 1) |
-                                ((uint)shift << 31)));
-                            };
-                        }
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
-                        registers[(int)(baseRegister)].I = (uint)(address - value);
-                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x6c0:
-                    case 0x6c8:
-
-                    case 0x6e0:
-                    case 0x6e8:
-                    {
-
-                        int offset = (int)(registers[(int)(opcode & 15)].I << (int)((opcode >> 7) & 31));
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
-                        registers[(int)(baseRegister)].I = (uint)(address + offset);
-                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x6c2:
-                    case 0x6ca:
-
-                    case 0x6e2:
-                    case 0x6ea:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        int offset = (int)(shift != 0 ? registers[(int)(opcode & 15)].I >> shift : 0);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
-                        registers[(int)(baseRegister)].I = (uint)(address + offset);
-                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x6c4:
-                    case 0x6cc:
-
-                    case 0x6e4:
-                    case 0x6ec:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        int offset;
-                        if ((shift) != 0)
-                        offset = (int)((int)registers[(int)(opcode & 15)].I >> shift);
-                        else if ((registers[(int)(opcode & 15)].I & 0x80000000) != 0)
-                        offset = (int)0xFFFFFFFFu;
-                        else
-                        offset = 0;
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
-                        registers[(int)(baseRegister)].I = (uint)(address + offset);
-                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x6c6:
-                    case 0x6ce:
-
-                    case 0x6e6:
-                    case 0x6ee:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        uint value = (uint)(registers[(int)(opcode & 15)].I);
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                value = (uint)(((value << (32 - shift)) |
-                                (value >> shift)));
-                            };
-                        }
-                        else
-                        {
-
-                            {
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((value >> 1) |
-                                ((uint)shift << 31)));
-                            };
-                        }
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        CPUWriteByte(address, registers[(int)(dest)].B.B0);
-                        registers[(int)(baseRegister)].I = (uint)(address + value);
-                        clockTicks += 2 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
                     case 0x740:
                     case 0x748:
                     {
@@ -13989,194 +14221,6 @@ internal sealed partial class Arm7Di
                         registers[(int)(baseRegister)].I = (uint)(address);
                         CPUWriteByte(address, registers[(int)(dest)].B.B0);
                         clockTicks += 2 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x650:
-                    case 0x658:
-
-                    case 0x670:
-                    case 0x678:
-                    {
-
-                        int offset = (int)(registers[(int)(opcode & 15)].I << (int)((opcode >> 7) & 31));
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address - offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x652:
-                    case 0x65a:
-
-                    case 0x672:
-                    case 0x67a:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        int offset = (int)(shift != 0 ? registers[(int)(opcode & 15)].I >> shift : 0);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address - offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x654:
-                    case 0x65c:
-
-                    case 0x674:
-                    case 0x67c:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        int offset;
-                        if ((shift) != 0)
-                        offset = (int)((int)registers[(int)(opcode & 15)].I >> shift);
-                        else if ((registers[(int)(opcode & 15)].I & 0x80000000) != 0)
-                        offset = (int)0xFFFFFFFFu;
-                        else
-                        offset = 0;
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address - offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x656:
-                    case 0x65e:
-
-                    case 0x676:
-                    case 0x67e:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        uint value = (uint)(registers[(int)(opcode & 15)].I);
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                value = (uint)(((value << (32 - shift)) |
-                                (value >> shift)));
-                            };
-                        }
-                        else
-                        {
-
-                            {
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((value >> 1) |
-                                ((uint)shift << 31)));
-                            };
-                        }
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address - value);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x6d0:
-                    case 0x6d8:
-
-                    case 0x6f0:
-                    case 0x6f8:
-                    {
-
-                        int offset = (int)(registers[(int)(opcode & 15)].I << (int)((opcode >> 7) & 31));
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address + offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x6d2:
-                    case 0x6da:
-
-                    case 0x6f2:
-                    case 0x6fa:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        int offset = (int)(shift != 0 ? registers[(int)(opcode & 15)].I >> shift : 0);
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address + offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x6d4:
-                    case 0x6dc:
-
-                    case 0x6f4:
-                    case 0x6fc:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        int offset;
-                        if ((shift) != 0)
-                        offset = (int)((int)registers[(int)(opcode & 15)].I >> shift);
-                        else if ((registers[(int)(opcode & 15)].I & 0x80000000) != 0)
-                        offset = (int)0xFFFFFFFFu;
-                        else
-                        offset = 0;
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address + offset);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
-                    }
-                    break;
-                    case 0x6d6:
-                    case 0x6de:
-
-                    case 0x6f6:
-                    case 0x6fe:
-                    {
-
-                        int shift = (int)((opcode >> 7) & 31);
-                        uint value = (uint)(registers[(int)(opcode & 15)].I);
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                value = (uint)(((value << (32 - shift)) |
-                                (value >> shift)));
-                            };
-                        }
-                        else
-                        {
-
-                            {
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((value >> 1) |
-                                ((uint)shift << 31)));
-                            };
-                        }
-                        int dest = (int)((opcode >> 12) & 15);
-                        int baseRegister = (int)((opcode >> 16) & 15);
-                        uint address = (uint)(registers[(int)(baseRegister)].I);
-                        registers[(int)(dest)].I = (uint)(CPUReadByte(address));
-                        if (dest != baseRegister)
-                        registers[(int)(baseRegister)].I = (uint)(address + value);
-                        clockTicks += 3 + CPUUpdateTicksAccess16(address);
                     }
                     break;
                     case 0x750:
@@ -14500,6 +14544,19 @@ internal sealed partial class Arm7Di
     }
 
     private void DispatchMultipleTransfer(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+            switch (opcode_hash >> 8)
+            {
+                case 8: DispatchMultipleTransferGroup8(opcode_hash, opcode, registers, ref clockTicks); break;
+                case 9: DispatchMultipleTransferGroup9(opcode_hash, opcode, registers, ref clockTicks); break;
+                default: UndefinedDispatchOpcode(opcode); break;
+            }
+        }
+    }
+
+    private void DispatchMultipleTransferGroup8(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
     {
         unchecked
         {
@@ -15179,816 +15236,6 @@ internal sealed partial class Arm7Di
 
                         int baseRegister = (int)((opcode & 0x000F0000) >> 16);
                         uint address = (uint)(registers[(int)(baseRegister)].I & 0xFFFFFFFC);
-                        clockTicks += 2;
-                        int offset = 0;
-                        uint temp = (uint)(registers[(int)(baseRegister)].I + 4*(CpuBitsSet[(int)(opcode & 0xFF)] +
-                        CpuBitsSet[(int)((opcode >> 8) & 255)]));
-
-                        uint mask = opcode & 0x00FFu;
-                        while (mask != 0)
-                        {
-                            int register = BitOperations.TrailingZeroCount(mask);
-                            mask &= mask - 1;
-                            CPUWriteMemory(address, registers[register].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        }
-
-#if ARM7_CPU_READ_MEMORY_QUICK
-                        if (ArmMode == 0x11)
-                        {
-
-                            uint maskR8ToR12 = opcode & 0x1F00u;
-                            while (maskR8ToR12 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
-                                maskR8ToR12 &= maskR8ToR12 - 1;
-                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-                        else
-#else
-                        verify(ArmMode==0);
-#endif
-                        {
-
-                            uint maskR8ToR12 = opcode & 0x1F00u;
-                            while (maskR8ToR12 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
-                                maskR8ToR12 &= maskR8ToR12 - 1;
-                                CPUWriteMemory(address, registers[register].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-
-#if ARM7_CPU_READ_MEMORY_QUICK
-                        if (ArmMode != 0x10 && ArmMode != 0x1f)
-                        {
-
-                            uint maskR13ToR14 = opcode & 0x6000u;
-                            while (maskR13ToR14 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
-                                maskR13ToR14 &= maskR13ToR14 - 1;
-                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-                        else
-#endif
-                        {
-
-                            uint maskR13ToR14 = opcode & 0x6000u;
-                            while (maskR13ToR14 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
-                                maskR13ToR14 &= maskR13ToR14 - 1;
-                                CPUWriteMemory(address, registers[register].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-                        if ((opcode & 32768) != 0)
-                        {
-                            CPUWriteMemory(address, registers[15].I+4);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                            }
-                            else
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                        }
-                    }
-                    break;
-
-                    case 0x900:
-                    case 0x901:
-                    case 0x902:
-                    case 0x903:
-                    case 0x904:
-                    case 0x905:
-                    case 0x906:
-                    case 0x907:
-                    case 0x908:
-                    case 0x909:
-                    case 0x90a:
-                    case 0x90b:
-                    case 0x90c:
-                    case 0x90d:
-                    case 0x90e:
-                    case 0x90f:
-                    {
-
-                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
-                        uint temp = (uint)(registers[(int)(baseRegister)].I -
-                        4 * (CpuBitsSet[(int)(opcode & 255)] + CpuBitsSet[(int)((opcode >> 8) & 255)]));
-                        uint address = (uint)(temp & 0xFFFFFFFC);
-                        clockTicks += 2;
-                        int offset = 0;
-
-                        uint mask = opcode & 0x7FFFu;
-                        while (mask != 0)
-                        {
-                            int register = BitOperations.TrailingZeroCount(mask);
-                            mask &= mask - 1;
-                            CPUWriteMemory(address, registers[register].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        }
-                        if ((opcode & 32768) != 0)
-                        {
-                            CPUWriteMemory(address, registers[15].I+4);
-                            if ((offset == 0))
-                            clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                            else
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                        }
-                    }
-                    break;
-
-                    case 0x920:
-                    case 0x921:
-                    case 0x922:
-                    case 0x923:
-                    case 0x924:
-                    case 0x925:
-                    case 0x926:
-                    case 0x927:
-                    case 0x928:
-                    case 0x929:
-                    case 0x92a:
-                    case 0x92b:
-                    case 0x92c:
-                    case 0x92d:
-                    case 0x92e:
-                    case 0x92f:
-                    {
-
-                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
-                        uint temp = (uint)(registers[(int)(baseRegister)].I -
-                        4 * (CpuBitsSet[(int)(opcode & 255)] + CpuBitsSet[(int)((opcode >> 8) & 255)]));
-                        uint address = (uint)(temp & 0xFFFFFFFC);
-                        clockTicks += 2;
-                        int offset = 0;
-
-                        uint mask = opcode & 0x7FFFu;
-                        while (mask != 0)
-                        {
-                            int register = BitOperations.TrailingZeroCount(mask);
-                            mask &= mask - 1;
-                            CPUWriteMemory(address, registers[register].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        }
-                        if ((opcode & 32768) != 0)
-                        {
-                            CPUWriteMemory(address, registers[15].I+4);
-                            if ((offset == 0))
-                            clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                            else
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            registers[(int)(baseRegister)].I = (uint)(temp);
-                        }
-                    }
-                    break;
-
-                    case 0x940:
-                    case 0x941:
-                    case 0x942:
-                    case 0x943:
-                    case 0x944:
-                    case 0x945:
-                    case 0x946:
-                    case 0x947:
-                    case 0x948:
-                    case 0x949:
-                    case 0x94a:
-                    case 0x94b:
-                    case 0x94c:
-                    case 0x94d:
-                    case 0x94e:
-                    case 0x94f:
-                    {
-
-                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
-                        uint temp = (uint)(registers[(int)(baseRegister)].I -
-                        4 * (CpuBitsSet[(int)(opcode & 255)] + CpuBitsSet[(int)((opcode >> 8) & 255)]));
-                        uint address = (uint)(temp & 0xFFFFFFFC);
-                        clockTicks += 2;
-                        int offset = 0;
-
-                        uint mask = opcode & 0x00FFu;
-                        while (mask != 0)
-                        {
-                            int register = BitOperations.TrailingZeroCount(mask);
-                            mask &= mask - 1;
-                            CPUWriteMemory(address, registers[register].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        }
-
-#if ARM7_CPU_READ_MEMORY_QUICK
-                        if (ArmMode == 0x11)
-                        {
-
-                            uint maskR8ToR12 = opcode & 0x1F00u;
-                            while (maskR8ToR12 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
-                                maskR8ToR12 &= maskR8ToR12 - 1;
-                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-                        else
-#else
-                        verify(ArmMode==0);
-#endif
-                        {
-
-                            uint maskR8ToR12 = opcode & 0x1F00u;
-                            while (maskR8ToR12 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
-                                maskR8ToR12 &= maskR8ToR12 - 1;
-                                CPUWriteMemory(address, registers[register].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-
-#if ARM7_CPU_READ_MEMORY_QUICK
-                        if (ArmMode != 0x10 && ArmMode != 0x1f)
-                        {
-
-                            uint maskR13ToR14 = opcode & 0x6000u;
-                            while (maskR13ToR14 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
-                                maskR13ToR14 &= maskR13ToR14 - 1;
-                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-                        else
-#endif
-                        {
-
-                            uint maskR13ToR14 = opcode & 0x6000u;
-                            while (maskR13ToR14 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
-                                maskR13ToR14 &= maskR13ToR14 - 1;
-                                CPUWriteMemory(address, registers[register].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-
-                        if ((opcode & 32768) != 0)
-                        {
-                            CPUWriteMemory(address, registers[15].I+4);
-                            if ((offset == 0))
-                            clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                            else
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                        }
-                    }
-                    break;
-
-                    case 0x960:
-                    case 0x961:
-                    case 0x962:
-                    case 0x963:
-                    case 0x964:
-                    case 0x965:
-                    case 0x966:
-                    case 0x967:
-                    case 0x968:
-                    case 0x969:
-                    case 0x96a:
-                    case 0x96b:
-                    case 0x96c:
-                    case 0x96d:
-                    case 0x96e:
-                    case 0x96f:
-                    {
-
-                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
-                        uint temp = (uint)(registers[(int)(baseRegister)].I -
-                        4 * (CpuBitsSet[(int)(opcode & 255)] + CpuBitsSet[(int)((opcode >> 8) & 255)]));
-                        uint address = (uint)(temp & 0xFFFFFFFC);
-                        clockTicks += 2;
-                        int offset = 0;
-
-                        uint mask = opcode & 0x00FFu;
-                        while (mask != 0)
-                        {
-                            int register = BitOperations.TrailingZeroCount(mask);
-                            mask &= mask - 1;
-                            CPUWriteMemory(address, registers[register].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        }
-
-#if ARM7_CPU_READ_MEMORY_QUICK
-                        if (ArmMode == 0x11)
-                        {
-
-                            uint maskR8ToR12 = opcode & 0x1F00u;
-                            while (maskR8ToR12 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
-                                maskR8ToR12 &= maskR8ToR12 - 1;
-                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-                        else
-#else
-                        verify(ArmMode==0);
-#endif
-                        {
-
-                            uint maskR8ToR12 = opcode & 0x1F00u;
-                            while (maskR8ToR12 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
-                                maskR8ToR12 &= maskR8ToR12 - 1;
-                                CPUWriteMemory(address, registers[register].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-
-#if ARM7_CPU_READ_MEMORY_QUICK
-                        if (ArmMode != 0x10 && ArmMode != 0x1f)
-                        {
-
-                            uint maskR13ToR14 = opcode & 0x6000u;
-                            while (maskR13ToR14 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
-                                maskR13ToR14 &= maskR13ToR14 - 1;
-                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-                        else
-#endif
-                        {
-
-                            uint maskR13ToR14 = opcode & 0x6000u;
-                            while (maskR13ToR14 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
-                                maskR13ToR14 &= maskR13ToR14 - 1;
-                                CPUWriteMemory(address, registers[register].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-
-                        if ((opcode & 32768) != 0)
-                        {
-                            CPUWriteMemory(address, registers[15].I+4);
-                            if ((offset == 0))
-                            clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                            else
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            registers[(int)(baseRegister)].I = (uint)(temp);
-                        }
-                    }
-                    break;
-
-                    case 0x980:
-                    case 0x981:
-                    case 0x982:
-                    case 0x983:
-                    case 0x984:
-                    case 0x985:
-                    case 0x986:
-                    case 0x987:
-                    case 0x988:
-                    case 0x989:
-                    case 0x98a:
-                    case 0x98b:
-                    case 0x98c:
-                    case 0x98d:
-                    case 0x98e:
-                    case 0x98f:
-
-                    {
-                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
-                        uint address = (uint)((registers[(int)(baseRegister)].I+4) & 0xFFFFFFFC);
-                        clockTicks += 2;
-                        int offset = 0;
-
-                        uint mask = opcode & 0x7FFFu;
-                        while (mask != 0)
-                        {
-                            int register = BitOperations.TrailingZeroCount(mask);
-                            mask &= mask - 1;
-                            CPUWriteMemory(address, registers[register].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        }
-                        if ((opcode & 32768) != 0)
-                        {
-                            CPUWriteMemory(address, registers[15].I+4);
-                            if ((offset == 0))
-                            clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                            else
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                        }
-                    }
-                    break;
-
-                    case 0x9a0:
-                    case 0x9a1:
-                    case 0x9a2:
-                    case 0x9a3:
-                    case 0x9a4:
-                    case 0x9a5:
-                    case 0x9a6:
-                    case 0x9a7:
-                    case 0x9a8:
-                    case 0x9a9:
-                    case 0x9aa:
-                    case 0x9ab:
-                    case 0x9ac:
-                    case 0x9ad:
-                    case 0x9ae:
-                    case 0x9af:
-                    {
-
-                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
-                        uint address = (uint)((registers[(int)(baseRegister)].I+4) & 0xFFFFFFFC);
-                        clockTicks += 2;
-                        int offset = 0;
-                        uint temp = (uint)(registers[(int)(baseRegister)].I + 4*(CpuBitsSet[(int)(opcode & 0xFF)] +
-                        CpuBitsSet[(int)((opcode >> 8) & 255)]));
-
-                        uint mask = opcode & 0x7FFFu;
-                        while (mask != 0)
-                        {
-                            int register = BitOperations.TrailingZeroCount(mask);
-                            mask &= mask - 1;
-                            CPUWriteMemory(address, registers[register].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        }
-                        if ((opcode & 32768) != 0)
-                        {
-                            CPUWriteMemory(address, registers[15].I+4);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                            }
-                            else
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                        }
-                    }
-                    break;
-
-                    case 0x9c0:
-                    case 0x9c1:
-                    case 0x9c2:
-                    case 0x9c3:
-                    case 0x9c4:
-                    case 0x9c5:
-                    case 0x9c6:
-                    case 0x9c7:
-                    case 0x9c8:
-                    case 0x9c9:
-                    case 0x9ca:
-                    case 0x9cb:
-                    case 0x9cc:
-                    case 0x9cd:
-                    case 0x9ce:
-                    case 0x9cf:
-                    {
-
-                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
-                        uint address = (uint)((registers[(int)(baseRegister)].I+4) & 0xFFFFFFFC);
-                        clockTicks += 2;
-                        int offset = 0;
-
-                        uint mask = opcode & 0x00FFu;
-                        while (mask != 0)
-                        {
-                            int register = BitOperations.TrailingZeroCount(mask);
-                            mask &= mask - 1;
-                            CPUWriteMemory(address, registers[register].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        }
-
-#if ARM7_CPU_READ_MEMORY_QUICK
-                        if (ArmMode == 0x11)
-                        {
-
-                            uint maskR8ToR12 = opcode & 0x1F00u;
-                            while (maskR8ToR12 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
-                                maskR8ToR12 &= maskR8ToR12 - 1;
-                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-                        else
-#else
-                        verify(ArmMode==0);
-#endif
-                        {
-
-                            uint maskR8ToR12 = opcode & 0x1F00u;
-                            while (maskR8ToR12 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
-                                maskR8ToR12 &= maskR8ToR12 - 1;
-                                CPUWriteMemory(address, registers[register].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-
-#if ARM7_CPU_READ_MEMORY_QUICK
-                        if (ArmMode != 0x10 && ArmMode != 0x1f)
-                        {
-
-                            uint maskR13ToR14 = opcode & 0x6000u;
-                            while (maskR13ToR14 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
-                                maskR13ToR14 &= maskR13ToR14 - 1;
-                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-                        else
-#endif
-                        {
-
-                            uint maskR13ToR14 = opcode & 0x6000u;
-                            while (maskR13ToR14 != 0)
-                            {
-                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
-                                maskR13ToR14 &= maskR13ToR14 - 1;
-                                CPUWriteMemory(address, registers[register].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            }
-                        }
-                        if ((opcode & 32768) != 0)
-                        {
-                            CPUWriteMemory(address, registers[15].I+4);
-                            if ((offset == 0))
-                            clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                            else
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                        }
-                    }
-                    break;
-
-                    case 0x9e0:
-                    case 0x9e1:
-                    case 0x9e2:
-                    case 0x9e3:
-                    case 0x9e4:
-                    case 0x9e5:
-                    case 0x9e6:
-                    case 0x9e7:
-                    case 0x9e8:
-                    case 0x9e9:
-                    case 0x9ea:
-                    case 0x9eb:
-                    case 0x9ec:
-                    case 0x9ed:
-                    case 0x9ee:
-                    case 0x9ef:
-                    {
-
-                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
-                        uint address = (uint)((registers[(int)(baseRegister)].I+4) & 0xFFFFFFFC);
                         clockTicks += 2;
                         int offset = 0;
                         uint temp = (uint)(registers[(int)(baseRegister)].I + 4*(CpuBitsSet[(int)(opcode & 0xFF)] +
@@ -16982,6 +16229,829 @@ internal sealed partial class Arm7Di
 
                             if (!((opcode & (1u << baseRegister)) != 0))
                             registers[(int)(baseRegister)].I = (uint)(temp);
+                        }
+                    }
+                    break;
+
+                    default:
+                        UndefinedDispatchOpcode(opcode);
+                        break;
+            }
+        }
+    }
+
+    private void DispatchMultipleTransferGroup9(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+            switch (opcode_hash)
+            {
+                    case 0x900:
+                    case 0x901:
+                    case 0x902:
+                    case 0x903:
+                    case 0x904:
+                    case 0x905:
+                    case 0x906:
+                    case 0x907:
+                    case 0x908:
+                    case 0x909:
+                    case 0x90a:
+                    case 0x90b:
+                    case 0x90c:
+                    case 0x90d:
+                    case 0x90e:
+                    case 0x90f:
+                    {
+
+                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
+                        uint temp = (uint)(registers[(int)(baseRegister)].I -
+                        4 * (CpuBitsSet[(int)(opcode & 255)] + CpuBitsSet[(int)((opcode >> 8) & 255)]));
+                        uint address = (uint)(temp & 0xFFFFFFFC);
+                        clockTicks += 2;
+                        int offset = 0;
+
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
+                        {
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
+                            if ((offset == 0))
+                            {
+                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                offset = 1;
+                            }
+                            else
+                            {
+                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                            }
+                            address += (uint)(4);
+                        }
+                        if ((opcode & 32768) != 0)
+                        {
+                            CPUWriteMemory(address, registers[15].I+4);
+                            if ((offset == 0))
+                            clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                            else
+                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                        }
+                    }
+                    break;
+
+                    case 0x920:
+                    case 0x921:
+                    case 0x922:
+                    case 0x923:
+                    case 0x924:
+                    case 0x925:
+                    case 0x926:
+                    case 0x927:
+                    case 0x928:
+                    case 0x929:
+                    case 0x92a:
+                    case 0x92b:
+                    case 0x92c:
+                    case 0x92d:
+                    case 0x92e:
+                    case 0x92f:
+                    {
+
+                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
+                        uint temp = (uint)(registers[(int)(baseRegister)].I -
+                        4 * (CpuBitsSet[(int)(opcode & 255)] + CpuBitsSet[(int)((opcode >> 8) & 255)]));
+                        uint address = (uint)(temp & 0xFFFFFFFC);
+                        clockTicks += 2;
+                        int offset = 0;
+
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
+                        {
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
+                            if ((offset == 0))
+                            {
+                                registers[(int)(baseRegister)].I = (uint)(temp);
+                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                offset = 1;
+                            }
+                            else
+                            {
+                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                            }
+                            address += (uint)(4);
+                        }
+                        if ((opcode & 32768) != 0)
+                        {
+                            CPUWriteMemory(address, registers[15].I+4);
+                            if ((offset == 0))
+                            clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                            else
+                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                            registers[(int)(baseRegister)].I = (uint)(temp);
+                        }
+                    }
+                    break;
+
+                    case 0x940:
+                    case 0x941:
+                    case 0x942:
+                    case 0x943:
+                    case 0x944:
+                    case 0x945:
+                    case 0x946:
+                    case 0x947:
+                    case 0x948:
+                    case 0x949:
+                    case 0x94a:
+                    case 0x94b:
+                    case 0x94c:
+                    case 0x94d:
+                    case 0x94e:
+                    case 0x94f:
+                    {
+
+                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
+                        uint temp = (uint)(registers[(int)(baseRegister)].I -
+                        4 * (CpuBitsSet[(int)(opcode & 255)] + CpuBitsSet[(int)((opcode >> 8) & 255)]));
+                        uint address = (uint)(temp & 0xFFFFFFFC);
+                        clockTicks += 2;
+                        int offset = 0;
+
+                        uint mask = opcode & 0x00FFu;
+                        while (mask != 0)
+                        {
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
+                            if ((offset == 0))
+                            {
+                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                offset = 1;
+                            }
+                            else
+                            {
+                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                            }
+                            address += (uint)(4);
+                        }
+
+#if ARM7_CPU_READ_MEMORY_QUICK
+                        if (ArmMode == 0x11)
+                        {
+
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
+                                if ((offset == 0))
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+                        else
+#else
+                        verify(ArmMode==0);
+#endif
+                        {
+
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[register].I);
+                                if ((offset == 0))
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+
+#if ARM7_CPU_READ_MEMORY_QUICK
+                        if (ArmMode != 0x10 && ArmMode != 0x1f)
+                        {
+
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
+                                if ((offset == 0))
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+                        else
+#endif
+                        {
+
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[register].I);
+                                if ((offset == 0))
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+
+                        if ((opcode & 32768) != 0)
+                        {
+                            CPUWriteMemory(address, registers[15].I+4);
+                            if ((offset == 0))
+                            clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                            else
+                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                        }
+                    }
+                    break;
+
+                    case 0x960:
+                    case 0x961:
+                    case 0x962:
+                    case 0x963:
+                    case 0x964:
+                    case 0x965:
+                    case 0x966:
+                    case 0x967:
+                    case 0x968:
+                    case 0x969:
+                    case 0x96a:
+                    case 0x96b:
+                    case 0x96c:
+                    case 0x96d:
+                    case 0x96e:
+                    case 0x96f:
+                    {
+
+                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
+                        uint temp = (uint)(registers[(int)(baseRegister)].I -
+                        4 * (CpuBitsSet[(int)(opcode & 255)] + CpuBitsSet[(int)((opcode >> 8) & 255)]));
+                        uint address = (uint)(temp & 0xFFFFFFFC);
+                        clockTicks += 2;
+                        int offset = 0;
+
+                        uint mask = opcode & 0x00FFu;
+                        while (mask != 0)
+                        {
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
+                            if ((offset == 0))
+                            {
+                                registers[(int)(baseRegister)].I = (uint)(temp);
+                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                offset = 1;
+                            }
+                            else
+                            {
+                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                            }
+                            address += (uint)(4);
+                        }
+
+#if ARM7_CPU_READ_MEMORY_QUICK
+                        if (ArmMode == 0x11)
+                        {
+
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
+                                if ((offset == 0))
+                                {
+                                    registers[(int)(baseRegister)].I = (uint)(temp);
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+                        else
+#else
+                        verify(ArmMode==0);
+#endif
+                        {
+
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[register].I);
+                                if ((offset == 0))
+                                {
+                                    registers[(int)(baseRegister)].I = (uint)(temp);
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+
+#if ARM7_CPU_READ_MEMORY_QUICK
+                        if (ArmMode != 0x10 && ArmMode != 0x1f)
+                        {
+
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
+                                if ((offset == 0))
+                                {
+                                    registers[(int)(baseRegister)].I = (uint)(temp);
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+                        else
+#endif
+                        {
+
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[register].I);
+                                if ((offset == 0))
+                                {
+                                    registers[(int)(baseRegister)].I = (uint)(temp);
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+
+                        if ((opcode & 32768) != 0)
+                        {
+                            CPUWriteMemory(address, registers[15].I+4);
+                            if ((offset == 0))
+                            clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                            else
+                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                            registers[(int)(baseRegister)].I = (uint)(temp);
+                        }
+                    }
+                    break;
+
+                    case 0x980:
+                    case 0x981:
+                    case 0x982:
+                    case 0x983:
+                    case 0x984:
+                    case 0x985:
+                    case 0x986:
+                    case 0x987:
+                    case 0x988:
+                    case 0x989:
+                    case 0x98a:
+                    case 0x98b:
+                    case 0x98c:
+                    case 0x98d:
+                    case 0x98e:
+                    case 0x98f:
+
+                    {
+                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
+                        uint address = (uint)((registers[(int)(baseRegister)].I+4) & 0xFFFFFFFC);
+                        clockTicks += 2;
+                        int offset = 0;
+
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
+                        {
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
+                            if ((offset == 0))
+                            {
+                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                offset = 1;
+                            }
+                            else
+                            {
+                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                            }
+                            address += (uint)(4);
+                        }
+                        if ((opcode & 32768) != 0)
+                        {
+                            CPUWriteMemory(address, registers[15].I+4);
+                            if ((offset == 0))
+                            clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                            else
+                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                        }
+                    }
+                    break;
+
+                    case 0x9a0:
+                    case 0x9a1:
+                    case 0x9a2:
+                    case 0x9a3:
+                    case 0x9a4:
+                    case 0x9a5:
+                    case 0x9a6:
+                    case 0x9a7:
+                    case 0x9a8:
+                    case 0x9a9:
+                    case 0x9aa:
+                    case 0x9ab:
+                    case 0x9ac:
+                    case 0x9ad:
+                    case 0x9ae:
+                    case 0x9af:
+                    {
+
+                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
+                        uint address = (uint)((registers[(int)(baseRegister)].I+4) & 0xFFFFFFFC);
+                        clockTicks += 2;
+                        int offset = 0;
+                        uint temp = (uint)(registers[(int)(baseRegister)].I + 4*(CpuBitsSet[(int)(opcode & 0xFF)] +
+                        CpuBitsSet[(int)((opcode >> 8) & 255)]));
+
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
+                        {
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
+                            if ((offset == 0))
+                            {
+                                registers[(int)(baseRegister)].I = (uint)(temp);
+                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                offset = 1;
+                            }
+                            else
+                            {
+                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                            }
+                            address += (uint)(4);
+                        }
+                        if ((opcode & 32768) != 0)
+                        {
+                            CPUWriteMemory(address, registers[15].I+4);
+                            if ((offset == 0))
+                            {
+                                registers[(int)(baseRegister)].I = (uint)(temp);
+                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                            }
+                            else
+                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                        }
+                    }
+                    break;
+
+                    case 0x9c0:
+                    case 0x9c1:
+                    case 0x9c2:
+                    case 0x9c3:
+                    case 0x9c4:
+                    case 0x9c5:
+                    case 0x9c6:
+                    case 0x9c7:
+                    case 0x9c8:
+                    case 0x9c9:
+                    case 0x9ca:
+                    case 0x9cb:
+                    case 0x9cc:
+                    case 0x9cd:
+                    case 0x9ce:
+                    case 0x9cf:
+                    {
+
+                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
+                        uint address = (uint)((registers[(int)(baseRegister)].I+4) & 0xFFFFFFFC);
+                        clockTicks += 2;
+                        int offset = 0;
+
+                        uint mask = opcode & 0x00FFu;
+                        while (mask != 0)
+                        {
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
+                            if ((offset == 0))
+                            {
+                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                offset = 1;
+                            }
+                            else
+                            {
+                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                            }
+                            address += (uint)(4);
+                        }
+
+#if ARM7_CPU_READ_MEMORY_QUICK
+                        if (ArmMode == 0x11)
+                        {
+
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
+                                if ((offset == 0))
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+                        else
+#else
+                        verify(ArmMode==0);
+#endif
+                        {
+
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[register].I);
+                                if ((offset == 0))
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+
+#if ARM7_CPU_READ_MEMORY_QUICK
+                        if (ArmMode != 0x10 && ArmMode != 0x1f)
+                        {
+
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
+                                if ((offset == 0))
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+                        else
+#endif
+                        {
+
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[register].I);
+                                if ((offset == 0))
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+                        if ((opcode & 32768) != 0)
+                        {
+                            CPUWriteMemory(address, registers[15].I+4);
+                            if ((offset == 0))
+                            clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                            else
+                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                        }
+                    }
+                    break;
+
+                    case 0x9e0:
+                    case 0x9e1:
+                    case 0x9e2:
+                    case 0x9e3:
+                    case 0x9e4:
+                    case 0x9e5:
+                    case 0x9e6:
+                    case 0x9e7:
+                    case 0x9e8:
+                    case 0x9e9:
+                    case 0x9ea:
+                    case 0x9eb:
+                    case 0x9ec:
+                    case 0x9ed:
+                    case 0x9ee:
+                    case 0x9ef:
+                    {
+
+                        int baseRegister = (int)((opcode & 0x000F0000) >> 16);
+                        uint address = (uint)((registers[(int)(baseRegister)].I+4) & 0xFFFFFFFC);
+                        clockTicks += 2;
+                        int offset = 0;
+                        uint temp = (uint)(registers[(int)(baseRegister)].I + 4*(CpuBitsSet[(int)(opcode & 0xFF)] +
+                        CpuBitsSet[(int)((opcode >> 8) & 255)]));
+
+                        uint mask = opcode & 0x00FFu;
+                        while (mask != 0)
+                        {
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
+                            if ((offset == 0))
+                            {
+                                registers[(int)(baseRegister)].I = (uint)(temp);
+                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                offset = 1;
+                            }
+                            else
+                            {
+                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                            }
+                            address += (uint)(4);
+                        }
+
+#if ARM7_CPU_READ_MEMORY_QUICK
+                        if (ArmMode == 0x11)
+                        {
+
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
+                                if ((offset == 0))
+                                {
+                                    registers[(int)(baseRegister)].I = (uint)(temp);
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+                        else
+#else
+                        verify(ArmMode==0);
+#endif
+                        {
+
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[register].I);
+                                if ((offset == 0))
+                                {
+                                    registers[(int)(baseRegister)].I = (uint)(temp);
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+
+#if ARM7_CPU_READ_MEMORY_QUICK
+                        if (ArmMode != 0x10 && ArmMode != 0x1f)
+                        {
+
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
+                                if ((offset == 0))
+                                {
+                                    registers[(int)(baseRegister)].I = (uint)(temp);
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+                        else
+#endif
+                        {
+
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
+                            {
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[register].I);
+                                if ((offset == 0))
+                                {
+                                    registers[(int)(baseRegister)].I = (uint)(temp);
+                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                                    offset = 1;
+                                }
+                                else
+                                {
+                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
+                                }
+                                address += (uint)(4);
+                            }
+                        }
+                        if ((opcode & 32768) != 0)
+                        {
+                            CPUWriteMemory(address, registers[15].I+4);
+                            if ((offset == 0))
+                            {
+                                registers[(int)(baseRegister)].I = (uint)(temp);
+                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
+                            }
+                            else
+                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                         }
                     }
                     break;

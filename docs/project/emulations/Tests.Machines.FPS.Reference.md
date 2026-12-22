@@ -377,4 +377,7 @@ Scénario : Dreamcast PAL, SH-4 200 MHz, RAM 16 Mio ; Mortal Kombat Gold Europe 
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | ae54dc7f9c | [14.243](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [94.884](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [136.230](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [156.732](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 6.310 | 1.248 | 34.074 | 7.716 | 34.239 | 5.829 |
-| MultiThread v1.0b | 90ca63a4e5 | — | — | — | — | — | — |
+| Blocs 16 | 7192486ef + worktree | 9.732 | 20.292 | 84.706 | 58.869 | 87.378 | 57.022 |
+| Optimisation 1 | 7192486ef + worktree | 9.958 | 19.889 | — | — | — |
+
+

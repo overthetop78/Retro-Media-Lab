@@ -15,6 +15,8 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
 
     private readonly List<Entry> _entries = [];
     private ulong _futureBase;
+    private bool _eventsChanged = true;
+    private ulong _resolvedAt;
     private int _nextId = -1;
     private int _tickDepth;
     private ulong _registrationGeneration;
@@ -24,9 +26,13 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
 
     internal void RecomputeNext()
     {
+        ulong now64 = Now64();
+        if (!_eventsChanged && _resolvedAt == now64)
+            return;
+
         uint difference = uint.MaxValue;
         int slot = -1;
-        uint now = Now32();
+        uint now = unchecked((uint)now64);
         for (int id = 0; id < _entries.Count; id++)
         {
             uint remaining = Remaining(_entries[id], now);
@@ -37,17 +43,18 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
             }
         }
 
-        _futureBase = unchecked(_futureBase - (ulong)context.SchedulerNext);
         _nextId = slot;
-        if (slot != -1)
-            context.SchedulerNext = unchecked((int)difference);
-        else
-            context.SchedulerNext = MainClock;
-        _futureBase = unchecked(_futureBase + (ulong)context.SchedulerNext);
+        context.SchedulerNext = slot != -1
+            ? unchecked((int)difference)
+            : MainClock;
+        _futureBase = unchecked(now64 + (ulong)context.SchedulerNext);
+        _resolvedAt = now64;
+        _eventsChanged = false;
     }
 
     internal int Register(int tag, ChipSchedulerCallback callback, nint argument = 0)
     {
+        _eventsChanged = true;
         var entry = new Entry(callback, argument, tag, -1, -1, ++_registrationGeneration);
         for (int id = 0; _tickDepth == 0 && id < _entries.Count; id++)
         {
@@ -67,6 +74,7 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
         if (id == -1)
             return;
 
+        _eventsChanged = true;
         Sh4HostRuntime.Verify(id < _entries.Count, "id < (int)sch_list.size()");
         {
             ref Entry entry = ref CollectionsMarshal.AsSpan(_entries)[id];
@@ -91,6 +99,7 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
 
     internal void Request(int id, int cycles)
     {
+        _eventsChanged = true;
         Sh4HostRuntime.Verify(cycles == -1 || (cycles >= 0 && cycles <= MainClock),
             "cycles == -1 || (cycles >= 0 && cycles <= SH4_MAIN_CLOCK)");
         ref Entry entry = ref CollectionsMarshal.AsSpan(_entries)[id];
@@ -128,6 +137,7 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
         int jitter = unchecked((int)(now - (uint)entry.Start) - interval);
         entry.Start = unchecked((int)now);
         entry.End = -1;
+        _eventsChanged = true;
         _entries[id] = entry;
         int next = entry.Callback!(entry.Tag, interval, jitter, entry.Argument);
         if (next > 0 && _entries[id].Generation == entry.Generation && _entries[id].Callback is not null)
@@ -166,6 +176,7 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
     {
         if (hard)
         {
+            _eventsChanged = true;
             _futureBase = 0;
             _nextId = -1;
             foreach (ref Entry entry in CollectionsMarshal.AsSpan(_entries))
@@ -184,6 +195,7 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
 
     internal void Deserialize(BinaryReader reader, int id)
     {
+        _eventsChanged = true;
         ref Entry entry = ref CollectionsMarshal.AsSpan(_entries)[id];
         entry.Tag = reader.ReadInt32();
         entry.Start = reader.ReadInt32();
@@ -207,6 +219,7 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
 
     internal void DeserializeState(BinaryReader reader, int version)
     {
+        _eventsChanged = true;
         _futureBase = reader.ReadUInt64();
         if (version is >= SaveVersion19 and <= SaveVersion31)
             reader.ReadUInt32();

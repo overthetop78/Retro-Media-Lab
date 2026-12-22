@@ -22,7 +22,11 @@ internal sealed unsafe partial class AicaSoundGenerator
     private sealed partial class Channel
     {
         private readonly AicaSoundGenerator _owner;
-        internal Channel(AicaSoundGenerator owner) => _owner = owner;
+        internal Channel(AicaSoundGenerator owner, int channelNumber)
+        {
+            _owner = owner;
+            ChannelNumber = channelNumber;
+        }
         internal ChannelCommonData* Ccd;
         internal uint Sa;
         internal uint Ca;
@@ -41,9 +45,23 @@ internal sealed unsafe partial class AicaSoundGenerator
         internal AegEnvelope Aeg;
         internal FegEnvelope Feg;
         internal readonly Lfo Lfo = new();
-        internal bool Enabled;
+        private bool _enabled;
+        internal bool Enabled
+        {
+            get => _enabled;
+            set
+            {
+                _enabled = value;
+                ulong bit = 1UL << ChannelNumber;
+                if (value) _owner._activeChannels |= bit;
+                else
+                {
+                    _owner._activeChannels &= ~bit;
+                }
+            }
+        }
+        internal readonly int ChannelNumber;
         internal bool Quiet;
-        internal int ChannelNumber;
 
         internal static readonly Action<Channel>[,,] StreamStepLut = new Action<Channel>[5, 2, 2];
         internal static readonly Action<Channel>[] StreamInitialStepLut = new Action<Channel>[5];
@@ -53,7 +71,6 @@ internal sealed unsafe partial class AicaSoundGenerator
         internal void Init(int channel, byte* registers)
         {
             Ccd = (ChannelCommonData*)(registers + channel * 0x80);
-            ChannelNumber = channel;
             Feg.CoefficientsValid = false;
             Quiet = true;
             for (uint offset = 0; offset < 0x80; offset += 2)

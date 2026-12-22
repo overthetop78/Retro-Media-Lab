@@ -68,13 +68,6 @@ internal sealed partial class Sh4PortableEmitter
             case Sh4CompilationConstants.Helper.FloatFusedMultiplyAdd:
                 Write(op.Destination, LoadState(Sh4CompilationConstants.ResumeWordOffset, Dynarec.DataType.I32));
                 break;
-            case Sh4CompilationConstants.Helper.FloatSineCosine:
-            {
-                Dynarec.Value value = LoadState(Sh4CompilationConstants.ResumeWideOffset, Dynarec.DataType.I64);
-                Write(op.Destination, Low(value), 0);
-                Write(op.Destination, High(value), 1);
-                break;
-            }
             case Sh4CompilationConstants.Helper.SyncSr:
             case Sh4CompilationConstants.Helper.SyncFpscr:
             case Sh4CompilationConstants.Helper.Prefetch:

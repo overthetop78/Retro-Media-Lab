@@ -40,56 +40,112 @@ internal sealed unsafe partial class Arm7Di
             LastAdvancedSamples = 0;
             _portableRunning = true;
             PortableFrontend? frontend = null;
+            bool dspBatch = false;
             try
             {
+                _aica.Dsp.BeginBatch();
+                dspBatch = true;
                 bool native = _useDynarec;
                 if (native)
                 {
                     frontend = _portableFrontend ??= new PortableFrontend(this);
                     frontend.BeginBatch();
                 }
-                for (uint sample = 0; sample < samples && !_portableTermPending; sample++)
+                if (native)
                 {
-                    if (Volatile.Read(ref _executionExitGeneration) != exitGeneration) break;
-                    if (native)
+                    RunNativeSamples(frontend!, samples, exitGeneration);
+                }
+                else
+                {
+                    for (uint sample = 0; sample < samples && !_portableTermPending; sample++)
                     {
-                        if (Enabled)
-                        {
-                            Reg[(int)Arm7Register.CYCL_CNT].I = unchecked(Reg[(int)Arm7Register.CYCL_CNT].I + ArmCyclesPerSample);
-                            while (unchecked((int)Reg[(int)Arm7Register.CYCL_CNT].I) > 0 && !_portableTermPending)
-                            {
-                                if (Reg[(int)Arm7Register.INTR_PEND].I != 0)
-                                    CPUFiq();
-                                uint address = ArmNextPC;
-                                Reg[15].I = unchecked(address + Arm7DiCompilationConstants.PcOperandAdvance);
-                                uint opcode = CPUReadMemoryQuick(address);
-                                ArmNextPC = unchecked(ArmNextPC + Arm7DiCompilationConstants.InstructionBytes);
-                                frontend!.ExecuteBody(opcode, address);
-                            }
-                        }
-                    }
-                    else
-                    {
+                        if (Volatile.Read(ref _executionExitGeneration) != exitGeneration) break;
                         RunInterpreter(ArmCyclesPerSample);
-                    }
-                    if (!_portableTermPending)
-                    {
-                        _aica.Port.TimeStep();
-                        LastAdvancedSamples++;
+                        if (!_portableTermPending)
+                        {
+                            _aica.Port.TimeStep();
+                            LastAdvancedSamples++;
+                        }
                     }
                 }
             }
             finally
             {
-                try { frontend?.EndBatch(); }
+                try
+                {
+                    if (dspBatch) _aica.Dsp.EndBatch();
+                }
                 finally
                 {
-                    _portableRunning = false;
-                    if (_portableTermPending)
-                        ClosePortableFrontend();
+                    try { frontend?.EndBatch(); }
+                    finally
+                    {
+                        _portableRunning = false;
+                        if (_portableTermPending)
+                            ClosePortableFrontend();
+                    }
                 }
             }
         }
+    }
+
+    private uint _nativeSamplesRemaining;
+    private int _nativeExitGeneration;
+    private bool _nativeSampleActive;
+
+    private void RunNativeSamples(PortableFrontend frontend, uint samples, int exitGeneration)
+    {
+        _nativeSamplesRemaining = samples;
+        _nativeExitGeneration = exitGeneration;
+        _nativeSampleActive = false;
+        while (_nativeSamplesRemaining != 0 && !_portableTermPending &&
+            Volatile.Read(ref _executionExitGeneration) == exitGeneration)
+        {
+            if (!_nativeSampleActive)
+            {
+                if (!Enabled)
+                {
+                    _aica.Port.TimeStep();
+                    LastAdvancedSamples++;
+                    _nativeSamplesRemaining--;
+                    continue;
+                }
+                Reg[(int)Arm7Register.CYCL_CNT].I = unchecked(
+                    Reg[(int)Arm7Register.CYCL_CNT].I + ArmCyclesPerSample);
+                _nativeSampleActive = true;
+            }
+            if (unchecked((int)Reg[(int)Arm7Register.CYCL_CNT].I) <= 0)
+            {
+                AdvanceNativeSample();
+                continue;
+            }
+            if (Reg[(int)Arm7Register.INTR_PEND].I != 0)
+                CPUFiq();
+            frontend.ExecuteBody(ArmNextPC);
+        }
+    }
+
+    private uint AdvanceNativeSample()
+    {
+        do
+        {
+            if (_portableTermPending) return 0;
+            _aica.Port.TimeStep();
+            LastAdvancedSamples++;
+            _nativeSamplesRemaining--;
+            _nativeSampleActive = false;
+            if (_nativeSamplesRemaining == 0 || _portableTermPending ||
+                Volatile.Read(ref _executionExitGeneration) != _nativeExitGeneration)
+                return 0;
+            if (Enabled)
+            {
+                Reg[(int)Arm7Register.CYCL_CNT].I = unchecked(
+                    Reg[(int)Arm7Register.CYCL_CNT].I + ArmCyclesPerSample);
+                _nativeSampleActive = true;
+            }
+        }
+        while (!_nativeSampleActive || unchecked((int)Reg[(int)Arm7Register.CYCL_CNT].I) <= 0);
+        return 1;
     }
 
     private void InvalidatePortableCode()

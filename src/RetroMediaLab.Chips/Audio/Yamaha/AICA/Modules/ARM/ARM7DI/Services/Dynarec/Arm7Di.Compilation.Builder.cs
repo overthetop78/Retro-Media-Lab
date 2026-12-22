@@ -10,7 +10,10 @@ internal sealed unsafe partial class Arm7Di
     {
         private readonly Dynarec.RegionBuilder _b;
         private readonly Dynarec.TranslationLocation _key;
-        private readonly uint _opcode;
+        private uint _opcode;
+        private readonly uint[] _opcodes;
+        private readonly uint _ramMask;
+        private int _instructionExit;
         private readonly int _entry;
         private readonly Stack<int> _joins = new();
         private bool _ended;
@@ -28,6 +31,14 @@ internal sealed unsafe partial class Arm7Di
             }
             return fields.ToArray();
         }
+
+        internal static Dynarec.FieldSet ServiceFields(IEnumerable<int> words)
+            => new(false, words.Select(word => Field(
+                word * sizeof(uint),
+                word is Arm7DiCompilationConstants.ModeWord or
+                    Arm7DiCompilationConstants.VariantWord
+                    ? Dynarec.DataType.I64 : Dynarec.DataType.I32))
+                .Distinct().ToArray());
 
         private static int Field(int offset, Dynarec.DataType type)
         {
@@ -79,21 +90,20 @@ internal sealed unsafe partial class Arm7Di
         private Dynarec.Value Service(Arm7DiCompilationConstants.Helper helper, Dynarec.DataType? type,
             ReadOnlySpan<Dynarec.Value> arguments)
         {
-            int before = _b.AddExit(_key, [], false);
-            int after = _b.AddExit(_key, [], true);
+            int before = Snapshot(false);
+            int after = Snapshot(true);
             Dynarec.Value result = _b.Call((int)helper, arguments, type, before, out int site);
             _b.SetCallSuccessExit(site, after);
             return result;
         }
-        internal PortableInstructionEmitter(Dynarec.TranslationLocation key)
+        internal PortableInstructionEmitter(Dynarec.TranslationLocation key, uint[] opcodes, uint ramMask)
         {
             _key = key;
-            _opcode = (uint)(key.Mode >> Arm7DiCompilationConstants.PointBits);
+            _opcodes = opcodes;
+            _ramMask = ramMask;
             _b = new(PortableFrontend.FrontendIdentity, key, Arm7DiCompilationConstants.StateBytes, Fields);
             _entry = _b.CreateBlock();
             _b.SelectBlock(_entry);
-            _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None,
-                Dynarec.Value.None, immediate: Arm7DiCompilationConstants.BodyBudget, auxiliary: Snapshot(false));
         }
         private Dynarec.Value U(uint value) => Constant(value);
         private Dynarec.Value Binary(Dynarec.IrOp operation, Dynarec.Value first, Dynarec.Value second)
@@ -165,8 +175,8 @@ internal sealed unsafe partial class Arm7Di
             StoreState(Arm7DiCompilationConstants.ModeWord * sizeof(uint),
                 Constant((ulong)Arm7DiCompilationConstants.Point.Complete | ((ulong)_opcode << Arm7DiCompilationConstants.PointBits)));
             _b.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None, Dynarec.Value.None,
-                Dynarec.Value.None, immediate: Arm7DiCompilationConstants.BodyBudget);
-            _b.Exit(Dynarec.ExitReason.Stop, Snapshot(true));
+                Dynarec.Value.None, immediate: Arm7DiCompilationConstants.InstructionBudget);
+            _b.Jump(_instructionExit);
             _ended = true;
         }
     }

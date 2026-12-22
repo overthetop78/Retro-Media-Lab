@@ -393,6 +393,12 @@ internal static partial class Dynarec
         {
             if (WideValues.TryEmit(instruction)) return true;
             Value result = instruction.Result;
+            if (instruction.Op == IrOp.ClearFloatingStatus)
+            {
+                if (!_layout.GuestFloatingEnvironment) throw Errors.Create(ErrorCode.Layout);
+                _assembler.ClearFloatingStatus(_layout.Context);
+                return true;
+            }
             if (instruction.Op == IrOp.Constant) return true;
             if (instruction.Op == IrOp.StoreState)
             {
@@ -406,6 +412,11 @@ internal static partial class Dynarec
             int target = Target(result);
             switch (instruction.Op)
             {
+                case IrOp.ReadFloatingStatus:
+                    if (!_layout.GuestFloatingEnvironment) throw Errors.Create(ErrorCode.Layout);
+                    _assembler.ReadFloatingStatus(_layout.Context, IntelRegisters.Accumulator);
+                    WriteInteger(result, IntelRegisters.Accumulator, false);
+                    return true;
                 case IrOp.LoadState:
                     StateField field = _region.Fields[instruction.Auxiliary];
                     _assembler.Load(target, _layout.State, field.Offset,
@@ -839,9 +850,12 @@ internal static partial class Dynarec
                 if (instruction.Immediate != 0)
                 {
                     _values.WideValues.Constant(instruction.Immediate, IntelEncoding.SecondVectorScratch);
-                    _assembler.SseMemory(DataType.F64, true, IntelEncoding.VectorScratch, _layout.Context, ContextOffsets.Budget);
-                    _assembler.PackedRegister(PackedEncoding.Subtract64, IntelEncoding.VectorScratch, IntelEncoding.SecondVectorScratch);
-                    _assembler.SseMemory(DataType.F64, false, IntelEncoding.VectorScratch, _layout.Context, ContextOffsets.Budget);
+                    if (_layout.TimingModel == ExecutionTimingModel.RuntimeBudget)
+                    {
+                        _assembler.SseMemory(DataType.F64, true, IntelEncoding.VectorScratch, _layout.Context, ContextOffsets.Budget);
+                        _assembler.PackedRegister(PackedEncoding.Subtract64, IntelEncoding.VectorScratch, IntelEncoding.SecondVectorScratch);
+                        _assembler.SseMemory(DataType.F64, false, IntelEncoding.VectorScratch, _layout.Context, ContextOffsets.Budget);
+                    }
                     _assembler.SseMemory(DataType.F64, true, IntelEncoding.VectorScratch, _layout.Context, ContextOffsets.Executed);
                     _assembler.PackedRegister(PackedEncoding.Add64, IntelEncoding.VectorScratch, IntelEncoding.SecondVectorScratch);
                     _assembler.SseMemory(DataType.F64, false, IntelEncoding.VectorScratch, _layout.Context, ContextOffsets.Executed);
@@ -872,6 +886,15 @@ internal static partial class Dynarec
                     _assembler.Jump(_blocks[end.NotTaken]);
                     break;
                 case TerminalKind.Exit:
+                    if (end.Reason == ExitReason.None &&
+                        _layout.TimingModel == ExecutionTimingModel.GuestCounter)
+                    {
+                        _assembler.Load(IntelRegisters.Accumulator, _layout.Context,
+                            ContextOffsets.Pending, sizeof(uint), false, false);
+                        _assembler.Test(IntelRegisters.Accumulator, IntelRegisters.Accumulator, false);
+                        _assembler.JumpCondition(IntelEncoding.NotEqualCondition,
+                            ExitLabel(ExitReason.Pending, end.ExitMap));
+                    }
                     EmitExit(end.Reason, end.ExitMap);
                     break;
                 default:
@@ -1507,7 +1530,7 @@ internal static partial class Dynarec
             throw Errors.Create(ErrorCode.Layout);
         IrRegion region = RegionOptimizer.Optimize(source, services, out ControlFlow flow);
         services.Verify(region, layout.Abi);
-        var budget = new RegionBudgetPlan(region);
+        var budget = new RegionBudgetPlan(region, layout.TimingModel);
         var allocation = new RegisterAllocation(region, flow,
             AbiRegisters.X86Values, AbiRegisters.X86Vectors,
             layout.ReservedGeneral, layout.ReservedVector, general64: false);

@@ -8,6 +8,45 @@ internal sealed unsafe partial class Arm7Di
 {
     private sealed partial class PortableInstructionEmitter
     {
+        private Dynarec.Value DataAddress(Dynarec.Value address, int bytes, out Dynarec.Value ram, bool contiguousRead = false)
+        {
+            address = And(address, Arm7DiCompilationConstants.DataAddressMask);
+            ram = Binary(Dynarec.IrOp.LessUnsigned, address, U(Arm7DiCompilationConstants.RamWindowBytes));
+            Dynarec.Value aligned = And(address, (contiguousRead ? _ramMask : Arm7DiCompilationConstants.DataAddressMask) & unchecked(~((uint)bytes - 1)));
+            return EmitUnary(Dynarec.IrOp.ZeroExtend, Choose(ram, aligned, address), Dynarec.DataType.I64);
+        }
+
+        private Dynarec.Value ReadData(Arm7DiCompilationConstants.Helper helper, Dynarec.Value address)
+        {
+            int bytes = helper is Arm7DiCompilationConstants.Helper.Read32 ? sizeof(uint) :
+                helper is Arm7DiCompilationConstants.Helper.Read16 or Arm7DiCompilationConstants.Helper.ReadSigned16
+                    ? sizeof(ushort) : sizeof(byte);
+            Dynarec.Value nativeAddress = DataAddress(address, bytes, out Dynarec.Value ram, contiguousRead: true);
+            int before = Snapshot(false), after = Snapshot(true);
+            Dynarec.Value value = _b.Emit(Dynarec.IrOp.LoadMemory, Dynarec.DataType.I32, nativeAddress,
+                immediate: (ulong)before, high: (ulong)after,
+                auxiliary: _b.AddMemoryAccess(new(Arm7DiCompilationConstants.DataReadSpace, bytes, 1, false,
+                    helper == Arm7DiCompilationConstants.Helper.ReadSigned16, (int)helper)));
+            if (bytes == sizeof(uint))
+            {
+                Dynarec.Value shift = ShiftLeft(And(address, sizeof(uint) - 1), U(3));
+                value = Choose(ram, RotateRight(value, shift), value);
+            }
+            return value;
+        }
+
+        private void WriteData(Arm7DiCompilationConstants.Helper helper, Dynarec.Value address, Dynarec.Value value)
+        {
+            int bytes = helper == Arm7DiCompilationConstants.Helper.Write32 ? sizeof(uint) :
+                helper == Arm7DiCompilationConstants.Helper.Write16 ? sizeof(ushort) : sizeof(byte);
+            Dynarec.Value nativeAddress = DataAddress(address, bytes, out _);
+            int before = Snapshot(false), after = Snapshot(true);
+            _b.Effect(Dynarec.IrOp.StoreMemory, nativeAddress, value, Dynarec.Value.None,
+                immediate: (ulong)before, high: (ulong)after,
+                auxiliary: _b.AddMemoryAccess(new(Arm7DiCompilationConstants.DataMemorySpace, bytes, 1, false, false,
+                    WriteService: (int)helper)));
+        }
+
         private bool TryEmitSingleTransfer()
         {
             if ((_opcode & 0x0C000000u) != 0x04000000u)
@@ -36,7 +75,7 @@ internal sealed unsafe partial class Arm7Di
 
             if (load)
             {
-                Dynarec.Value value = CallValue(bytes ? Arm7DiCompilationConstants.Helper.Read8 : Arm7DiCompilationConstants.Helper.Read32, address);
+                Dynarec.Value value = ReadData(bytes ? Arm7DiCompilationConstants.Helper.Read8 : Arm7DiCompilationConstants.Helper.Read32, address);
                 Register(rd, value);
                 if (writeBack && rd != rn)
                 {
@@ -54,7 +93,7 @@ internal sealed unsafe partial class Arm7Di
             }
             else
             {
-                Call(bytes ? Arm7DiCompilationConstants.Helper.Write8 : Arm7DiCompilationConstants.Helper.Write32, address, Register(rd));
+                WriteData(bytes ? Arm7DiCompilationConstants.Helper.Write8 : Arm7DiCompilationConstants.Helper.Write32, address, Register(rd));
                 if (writeBack)
                     Register(rn, adjusted);
                 Charge(3);
@@ -73,9 +112,9 @@ internal sealed unsafe partial class Arm7Di
             int rd = (int)((_opcode >> 12) & 15);
             int rm = (int)(_opcode & 15);
             Dynarec.Value address = Register(rn);
-            Dynarec.Value value = CallValue(bytes ? Arm7DiCompilationConstants.Helper.Read8 : Arm7DiCompilationConstants.Helper.Read32, address);
+            Dynarec.Value value = ReadData(bytes ? Arm7DiCompilationConstants.Helper.Read8 : Arm7DiCompilationConstants.Helper.Read32, address);
             // Preserve a bus callback's possible modification of Rm between read and write.
-            Call(bytes ? Arm7DiCompilationConstants.Helper.Write8 : Arm7DiCompilationConstants.Helper.Write32, address, Register(rm));
+            WriteData(bytes ? Arm7DiCompilationConstants.Helper.Write8 : Arm7DiCompilationConstants.Helper.Write32, address, Register(rm));
             Register(rd, value);
             Complete();
             return true;
@@ -102,7 +141,7 @@ internal sealed unsafe partial class Arm7Di
             Dynarec.Value adjusted = up ? Add(original, offset) : Sub(original, offset);
             Dynarec.Value address = pre ? adjusted : original;
             Charge(4);
-            Dynarec.Value raw = CallValue(half ? Arm7DiCompilationConstants.Helper.ReadSigned16 : Arm7DiCompilationConstants.Helper.Read8, address);
+            Dynarec.Value raw = ReadData(half ? Arm7DiCompilationConstants.Helper.ReadSigned16 : Arm7DiCompilationConstants.Helper.Read8, address);
             Dynarec.Value value = half ? raw :
                 ShiftArithmetic(ShiftLeft(raw, U(24)), U(24));
             Register(rd, value);
@@ -153,14 +192,14 @@ internal sealed unsafe partial class Arm7Di
                     ? UserTransferRegister(register) : register;
                 if (load)
                 {
-                    Register(storage, CallValue(Arm7DiCompilationConstants.Helper.Read32, address));
+                    Register(storage, ReadData(Arm7DiCompilationConstants.Helper.Read32, address));
                     Charge(register == 15 ? 3u : 2u);
                 }
                 else
                 {
                     Dynarec.Value value = register == 15
                         ? Add(Register(15), U(4)) : Register(storage);
-                    Call(Arm7DiCompilationConstants.Helper.Write32, address, value);
+                    WriteData(Arm7DiCompilationConstants.Helper.Write32, address, value);
                     if (writeBack && (firstRegister || register == 15))
                         Register(rn, updated);
                     Charge(2);

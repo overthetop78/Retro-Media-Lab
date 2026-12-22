@@ -6,16 +6,24 @@ internal static class Sh4CompilationConstants
     internal const uint RegisterBits = sizeof(uint) * 8;
     internal const uint ControlRegion = 7;
 
+    internal const ulong FscaSpace = 6;
+    internal const int FscaAddressBits = 19;
+    internal const int FscaTableBytes = 0x10000 * sizeof(ulong);
     internal enum Helper
     {
         Read8, Read16, Read32, Read64,
         Write8, Write16, Write32, Write64,
         SyncSr, SyncFpscr, Prefetch, Illegal,
         Debug1, Debug3, FloatProtected, FloatConvert, FloatInnerProduct,
-        FloatTransform, FloatSineCosine, FloatFusedMultiplyAdd, RaiseException, UpdateInterrupts, Fallback, InvalidateCode,
-        CodeRead8, CodeRead16, CodeRead32, CodeRead64, FloatCommit32, FloatCommit64
+        FloatTransform, FloatFusedMultiplyAdd, RaiseException,
+        UpdateInterrupts, Fallback, InvalidateCode,
+        CodeRead8, CodeRead16, CodeRead32, CodeRead64,
+        FloatCommit32, FloatCommit64, SynchronizeTime, ReadFsca64
     }
-    internal const ulong VirtualSpace = 1, CodeSpace = 2;
+    internal const ulong VirtualSpace = 1, CodeSpace = 2, RamReadSpace = 4, StoreQueueSpace = 5;
+    internal const uint StoreQueueBase = 0xE0000000, StoreQueueOffsetMask = 0x3F;
+    internal const int StoreQueueRegionShift = 26, StoreQueuePageShift = 6;
+    internal const int DirectReadRegionShift = 24;
     internal const int KeyModeOffset = 384, KeyVariantOffset = 392;
     internal const int CapturedInstructionBytes = sizeof(uint) + sizeof(ushort);
     internal const int NativeCycleRatio = 1, ColdExceptionCycles = 5, NativeExceptionRefund = 4;
@@ -38,7 +46,7 @@ internal static class Sh4CompilationConstants
     internal const int InstructionPointOffset = 400;
     internal const int PrepaidCyclesOffset = InstructionPointOffset + sizeof(ulong);
     internal const int ResumeWordOffset = 416, ResumeWideOffset = 424;
-    internal const int ResumeReadWord = (int)Helper.FloatCommit64 + 1;
+    internal const int ResumeReadWord = (int)Helper.SynchronizeTime + 1;
     internal const int ResumeReadWide = ResumeReadWord + 1, ResumeWrite = ResumeReadWord + 2;
     internal const int ResumeKinds = ResumeWrite + 1;
     internal const ulong ContinuationCodeSpace = 3;
@@ -56,7 +64,7 @@ internal static class Sh4CompilationConstants
     internal const string ContextCommitError = "SH-4 context reservation was not committed at its requested address.";
     internal const string ContextAlreadyBound = "SH-4 context storage is already bound.";
     internal const string FrontendId = "1d14acc1-d365-4453-8772-ce69863d71e2";
-    internal const ulong FrontendRevision = 6, StateRevision = 3, HelperRevision = 5;
+    internal const ulong FrontendRevision = 9, StateRevision = 3, HelperRevision = 7;
     internal const int HostMxcsrRoundingShift = 13, HostFpcrRoundingShift = 22;
     internal const uint HostRoundingMask = 3, HostRoundTowardZero = 3;
     internal const uint HostMxcsrFlushOutput = 1u << 15;
@@ -75,6 +83,7 @@ internal static class Sh4CompilationConstants
     internal const uint VectorFloatingExceptionEnables = 0xB80;
     internal const uint ReciprocalSqrtOpcodeMask = 0xF0FF, ReciprocalSqrtOpcode = 0xF07D;
     internal const ulong HostFpcrFlushOutput = 1UL << 24;
-    internal const int MaximumBindings = 4096, DependencyPageShift = 12;
-    internal const int ArenaBytes = 16 * 1024 * 1024;
+    internal const int MetadataSweepInterval = 4096, DependencyPageShift = 12;
+    internal const int ArenaBytes = 128 * 1024 * 1024;
+    internal const int BlockInstructions = 16;
 }

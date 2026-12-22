@@ -6,6 +6,8 @@ internal static partial class Dynarec
 {
     internal enum DataType : byte { I8, I16, I32, I64, F32, F64, V128 }
 
+    internal enum ExecutionTimingModel : byte { RuntimeBudget, GuestCounter }
+
     internal enum ExitReason : uint
     {
         None, Budget, Stop, Interrupt, CodeMissing, Invalidated,
@@ -48,7 +50,15 @@ internal static partial class Dynarec
         VectorAnd, VectorOr, VectorXor,
         Service, BudgetGuard, ChargeCycles, Guard,
         // A * B + C with one rounding in the active floating environment.
-        FloatMultiplyAdd
+        FloatMultiplyAdd,
+        ReadFloatingStatus, ClearFloatingStatus
+    }
+
+    [Flags]
+    internal enum FloatingStatus : uint
+    {
+        None = 0, Invalid = 1, DivideByZero = 2, Overflow = 4,
+        Underflow = 8, Inexact = 16, InputDenormal = 32
     }
 
     internal enum TerminalKind : byte { Jump, Branch, Exit }

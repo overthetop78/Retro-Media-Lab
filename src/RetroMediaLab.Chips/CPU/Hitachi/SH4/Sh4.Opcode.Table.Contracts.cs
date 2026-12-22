@@ -117,6 +117,7 @@ internal sealed class Sh4OpcodeDescriptor(
     internal ulong Decode { get; } = decode;
 
     internal bool SetsPc => (flags & Sh4OpcodeFlags.WritesPC) != 0;
+    internal bool HasDelaySlot => (flags & Sh4OpcodeFlags.Delayslot) != 0;
     internal bool IsAlwaysIllegalInDelaySlot(ushort opcode) => (SetsPc && opcode != 0x001B)
         || (opcode & 0xF000) == 0xD000
         || (opcode & 0xF000) == 0x9000

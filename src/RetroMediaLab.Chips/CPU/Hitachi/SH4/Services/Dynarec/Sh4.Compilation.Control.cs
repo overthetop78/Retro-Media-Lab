@@ -79,7 +79,7 @@ internal sealed partial class Sh4PortableEmitter
         }
     }
 
-    private int FinishGuestBlock()
+    private void FinishGuestBlock()
     {
         Dynarec.Value pc;
         switch (_block.BlockType)
@@ -95,8 +95,13 @@ internal sealed partial class Sh4PortableEmitter
                     ? ContextWord(Sh4ContextLayout.DynamicPc)
                     : ContextWord(Sh4ContextLayout.SrT);
                 condition = EmitBinary(Dynarec.IrOp.Equal, condition, U((uint)_block.BlockType & 1u), Dynarec.DataType.I32);
-                pc = Choose(condition, U(_block.BranchAddress), U(_block.NextAddress));
-                break;
+                int taken = _b.CreateBlock(), notTaken = _b.CreateBlock();
+                _b.Branch(condition, taken, notTaken);
+                _b.SelectBlock(taken);
+                FinishGuestDestination(U(_block.BranchAddress), false);
+                _b.SelectBlock(notTaken);
+                FinishGuestDestination(U(_block.NextAddress), false);
+                return;
             }
             case BET_DynamicJump:
             case BET_DynamicCall:
@@ -110,9 +115,54 @@ internal sealed partial class Sh4PortableEmitter
             default:
                 throw new InvalidOperationException(Sh4CompilationConstants.StateError);
         }
+        FinishGuestDestination(pc, _block.BlockType is BET_StaticIntr or BET_DynamicIntr);
+    }
+
+    private void FinishGuestDestination(Dynarec.Value pc, bool updateInterrupts)
+    {
         ContextWord(Sh4ContextLayout.Pc, pc);
-        if (_block.BlockType is BET_StaticIntr or BET_DynamicIntr)
+        if (updateInterrupts)
+        {
             CallValue(Sh4CompilationConstants.Helper.UpdateInterrupts, Dynarec.DataType.I64);
-        return Destination(ContextWord(Sh4ContextLayout.Pc));
+            pc = ContextWord(Sh4ContextLayout.Pc);
+        }
+
+        int dispatch = _b.CreateBlock(), advance = _b.CreateBlock();
+        Dynarec.Value ended = EmitBinary(Dynarec.IrOp.LessSigned,
+            ContextWord(Sh4ContextLayout.CycleCounter), U(1), Dynarec.DataType.I32);
+        _b.Branch(ended, advance, dispatch);
+
+        _b.SelectBlock(advance);
+        ContextWord(Sh4ContextLayout.CycleCounter,
+            Add(ContextWord(Sh4ContextLayout.CycleCounter), U(Sh4Scheduler.TimeSlice)));
+        Dynarec.Value eventDue = EmitBinary(Dynarec.IrOp.LessSigned,
+            ContextWord(Sh4ContextLayout.SchedulerNext), U(Sh4Scheduler.TimeSlice), Dynarec.DataType.I32);
+        Dynarec.Value interruptPending = NonZero(ContextWord(Sh4ContextLayout.InterruptPending));
+        Dynarec.Value debtRemaining = EmitBinary(Dynarec.IrOp.LessSigned,
+            ContextWord(Sh4ContextLayout.CycleCounter), U(1), Dynarec.DataType.I32);
+        int synchronize = _b.CreateBlock(), advanceOnly = _b.CreateBlock();
+        _b.Branch(Or(Or(eventDue, interruptPending), debtRemaining), synchronize, advanceOnly);
+
+        _b.SelectBlock(advanceOnly);
+        ContextWord(Sh4ContextLayout.SchedulerNext,
+            Sub(ContextWord(Sh4ContextLayout.SchedulerNext), U(Sh4Scheduler.TimeSlice)));
+        _b.Jump(dispatch);
+
+        _b.SelectBlock(synchronize);
+        CallValue(Sh4CompilationConstants.Helper.SynchronizeTime, Dynarec.DataType.I64);
+        FinishNativeDestination(ContextWord(Sh4ContextLayout.Pc));
+
+        _b.SelectBlock(dispatch);
+        FinishNativeDestination(pc);
+    }
+
+    private void FinishNativeDestination(Dynarec.Value pc)
+    {
+        int next = Destination(pc);
+        Dynarec.Value mmu = EmitBinary(Dynarec.IrOp.And,
+            LoadState(Sh4CompilationConstants.KeyModeOffset, Dynarec.DataType.I64), Constant(Sh4CompilationConstants.MmuMode), Dynarec.DataType.I64);
+        Dynarec.Value translated = EmitBinary(Dynarec.IrOp.LessUnsigned, Constant(0UL), mmu, Dynarec.DataType.I32);
+        Guard(translated, next, Dynarec.ExitReason.Stop, _block.GuestCycles);
+        _b.Exit(Dynarec.ExitReason.None, next);
     }
 }

@@ -3,6 +3,7 @@ namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 internal sealed unsafe partial class AicaSoundGenerator
 {
     private readonly Aica _aica;
+    private ulong _activeChannels;
     internal Action<short, short>? SampleOutput;
 
     private static int FPs(int a, int bits) => a >> bits;
@@ -89,7 +90,7 @@ internal sealed unsafe partial class AicaSoundGenerator
     {
         _aica = aica;
         for (int index = 0; index < Channels.Length; index++)
-            Channels[index] = new Channel(this);
+            Channels[index] = new Channel(this, index);
     }
 
     internal void Init()

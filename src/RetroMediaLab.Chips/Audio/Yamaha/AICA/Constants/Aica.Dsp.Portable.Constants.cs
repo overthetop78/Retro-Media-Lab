@@ -3,7 +3,8 @@ namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 internal sealed unsafe partial class AicaDsp
 {
     private const int PortableDataAddressBits = 13;
-    private const int PortableArenaBytes = 16 * 1024 * 1024;
+    private const int PortableArenaBytes = 4 * 1024 * 1024;
+    private const int PortableBlockSteps = 16;
     private const int PortableServiceStride = 2;
 
     private enum PortableSpace : ulong { State = 1, Data, Ram, Program }
