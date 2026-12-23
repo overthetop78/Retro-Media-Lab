@@ -17,6 +17,11 @@
    </ToolBar>
   </ToolBarTray>
   <TextBlock x:Name="Destination" DockPanel.Dock="Top" FontWeight="Bold" Margin="8" TextWrapping="Wrap"/>
+  <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="8,0,8,8">
+   <RadioButton x:Name="SourceMachine" GroupName="FirmwareSource" Content="{l:Loc Emulation.Configuration.Machine}" Margin="0,0,16,0"/>
+   <RadioButton x:Name="SourceBrand" GroupName="FirmwareSource" Content="{l:Loc Emulation.Configuration.Brand}" Margin="0,0,16,0"/>
+   <RadioButton x:Name="SourceAll" GroupName="FirmwareSource" Content="{l:Loc FileDialog.AllFiles}"/>
+  </StackPanel>
   <StackPanel DockPanel.Dock="Bottom" Margin="8">
    <TextBox x:Name="PathValue" IsReadOnly="True" Margin="0,0,0,8"/>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

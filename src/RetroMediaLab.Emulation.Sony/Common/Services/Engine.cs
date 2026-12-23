@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Functions;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Interfaces;
 using CommonCoreHostFunctions = RetroMediaLab.Emulation.Sony.Common.Functions.CoreHostFunctions;
@@ -11,13 +12,12 @@ internal sealed class Engine
     /// <summary>Construit le module depuis le contexte fourni par l’hôte.</summary>
     /// <param name="context">Racine des données, dossier du module et client HTTP emprunté.</param>
     /// <returns>Façade utilisant les services Common, prête à décrire les machines sans démarrer de cœur.</returns>
-    /// <remarks>La construction conserve les emplacements de configuration et de firmware ainsi que
-    /// leur ordre de préparation. Le client HTTP reste sous la responsabilité de son propriétaire.
+    /// <remarks>Le SDK prépare les dossiers à partir des machines déclarées.
+    /// Le client HTTP reste sous la responsabilité de son propriétaire.
     /// La machine et les ressources du cœur sont créées séparément lors du lancement du runtime.</remarks>
     public static IEmulationModule Create(EmulationModuleContext context) {
         ArgumentNullException.ThrowIfNull(context);
-        Directory.CreateDirectory(Path.Combine(context.ModuleDirectory, "Configurations"));
-        return new SonyEmulationModule(Path.Combine(context.ModuleDirectory, "Configurations"), context.DataDirectory, context.HttpClient, Path.Combine(context.ModuleDirectory, "Core"));
+        return new SonyEmulationModule(context.ModuleDirectory, context.DataDirectory, context.HttpClient, Path.Combine(context.ModuleDirectory, "Core"));
     }
 
     private readonly IReadOnlyDictionary<string, IEmulatorAdapter> _adapters;
@@ -56,7 +56,7 @@ internal sealed class Engine
     private readonly ConfigurationStore _store = null !;
     private readonly HttpClient _httpClient = null !;
     private readonly string _coreDirectory = null !;
-    private readonly string _firmwareDirectory = null !;
+    private readonly string _firmwareDirectory = null!;
     private readonly string _memoryStickDirectory = null !;
     private EmulatorManagementContext EmulatorManagement(IEmulatorAdapter adapter) => new(_httpClient, Path.Combine(_coreDirectory, adapter.EmulatorId));
     /// <summary>Configure les opérations du module avec ses chemins et son client HTTP emprunté ; la construction sans paramètres conserve le parcours de catalogue.</summary>
@@ -65,8 +65,9 @@ internal sealed class Engine
         _store = new ConfigurationStore(configurationDirectory, pathBase);
         _httpClient = httpClient;
         _coreDirectory = coreDirectory;
-        _memoryStickDirectory = Path.Combine(pathBase, "Emulation", "Storage", StorageSettingsFunctionsConstants.MemoryStickSubdirectory);
-        _firmwareDirectory = Path.Combine(pathBase, EmulationPathConstants.RootDirectoryName, EmulationPathConstants.MachinesDirectoryName, EmulationModuleConstants.ModuleId, EmulationPathConstants.FirmwareDirectoryName);
+        string moduleDirectory = EmulationStoragePathFunctions.ModuleDirectory(pathBase, EmulationModuleConstants.ModuleId);
+        _memoryStickDirectory = Path.Combine(EmulationStoragePathFunctions.MachineDirectory(moduleDirectory, ModelConstants.Psp), StorageSettingsFunctionsConstants.MemoryStickDirectoryName);
+        _firmwareDirectory = EmulationStoragePathFunctions.ModuleDirectory(pathBase, EmulationModuleConstants.ModuleId);
     }
 
     public string Id => EmulationModuleConstants.ModuleId;
@@ -330,7 +331,7 @@ internal sealed class Engine
         var context = new EmulatorCreationContext(services.SessionsDirectory, corePath,
             services.HostExecutablePath,
             () => services.CreateAudioOutput(audio.OutputDeviceId, audio.LatencyMilliseconds),
-            value => Path.Combine(services.StatesDirectory, value.Id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat), CoreDirectoryConstants.SavesDirectoryName));
+            value => _store.GetDirectory(value));
         var storage = DescribeStorageSettings(sony);
         var mounted = adapter.ResolveConfiguredMedia(sony).Concat(storage.AvailableDevices
             .Where(device => device.ConfigurationKind == EmulationStorageConfigurationKind.MemoryCard && storage.ConfiguredSlots.Contains(device.Slot))
@@ -349,17 +350,15 @@ internal sealed class Engine
     public string GetFirmwareDirectory(string machineId)
     {
         _ = ModelCatalog.Get(machineId);
-        return _firmwareDirectory;
+        return EmulationStoragePathFunctions.FirmwareDirectory(EmulationStoragePathFunctions.MachineDirectory(_firmwareDirectory, machineId));
     }
 
     public ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareAsync(string machineId, IEmulationConfiguration configuration, CancellationToken cancellationToken = default)
     {
-        var current = RequireConfiguration(configuration);
-        if (current.Model != machineId) throw new ArgumentException(nameof(machineId));
-        var directory = GetFirmwareDirectory(machineId);
-        if (!Directory.Exists(directory)) return ValueTask.FromResult<IReadOnlyList<EmulationFirmwareCandidate>>([]);
+        if (configuration is not MachineConfiguration current) throw new ArgumentException(nameof(configuration));
         var adapter = this.Adapter(current);
-        return adapter.ScanFirmwareAsync(current, directory, cancellationToken);
+        return EmulationFirmwareScanFunctions.ScanAsync(_firmwareDirectory, machineId,
+            (path, token) => adapter.ScanFirmwareFileAsync(current, path, token), cancellationToken);
     }
 
     public IEmulationConfiguration UseFirmware(IEmulationConfiguration configuration, EmulationFirmwareCandidate firmware)

@@ -132,7 +132,7 @@ public sealed class AcornEmuModelBTests
         using var http = new HttpClient();
         var engine = new Engine("unused-config", "unused-data", http, "unused-core");
         var configuration = new MachineConfiguration(MachineModel.BbcMicroModelB, core: Emulator.AcornEmu);
-        var services = new EmulationRuntimeServices("unused-sessions", "unused-states", "unused-converted", "unused-host", (_, _) => throw new InvalidOperationException("No physical audio may open"));
+        var services = new EmulationRuntimeServices("unused-sessions", "unused-converted", "unused-host", (_, _) => throw new InvalidOperationException("No physical audio may open"));
         var runtime = await engine.CreateRuntimeAsync(configuration, services);
         Assert.Equal(Emulator.AcornEmu, ((MachineConfiguration)runtime.Configuration).Core);
         Assert.Equal("acornemu", (await engine.GetEmulatorInstallationAsync(configuration)).EmulatorId);

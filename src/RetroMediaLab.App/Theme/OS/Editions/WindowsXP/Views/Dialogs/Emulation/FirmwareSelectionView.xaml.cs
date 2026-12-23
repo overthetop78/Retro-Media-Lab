@@ -29,6 +29,9 @@ internal partial class FirmwareSelectionView : UserControl, IDisposable
             bindings.Action(source.PresentationSave, Save);
             bindings.Action(source.PresentationRefresh, Refresh);
             bindings.Action(source.PresentationOpen, Open);
+            bindings.TwoWay(source.PresentationMachineSource, ToggleButton.IsCheckedProperty, SourceMachine, ToggleButton.IsCheckedProperty);
+            bindings.TwoWay(source.PresentationBrandSource, ToggleButton.IsCheckedProperty, SourceBrand, ToggleButton.IsCheckedProperty);
+            bindings.TwoWay(source.PresentationAllSources, ToggleButton.IsCheckedProperty, SourceAll, ToggleButton.IsCheckedProperty);
             bindings.OneWay(source.PresentationPath, TextBlock.TextProperty, PathValue, TextBox.TextProperty);
             bindings.OneWay(source.PresentationPath, ToolTipProperty, PathValue, ToolTipProperty);
             bindings.OneWay(source.PresentationEmpty, TextBlock.TextProperty, Empty, TextBlock.TextProperty);

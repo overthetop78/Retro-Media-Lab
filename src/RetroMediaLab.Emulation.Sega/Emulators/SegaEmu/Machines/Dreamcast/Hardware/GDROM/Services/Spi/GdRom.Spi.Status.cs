@@ -111,7 +111,7 @@ internal sealed unsafe partial class GdRom
                 subcode[6] = 0;
                 subcode[7] = 0;
                 subcode[8] = 0;
-                GdRomDiagnostics.MediaCatalogNumber.CopyTo(new Span<byte>(&subcode[9], 13));
+                MediaCatalogNumber.CopyTo(new Span<byte>(&subcode[9], 13));
                 subcode[22] = 0;
                 subcode[23] = 0;
                 Debug.WriteLine(string.Format(GdRomDiagnostics.GdGetSubcodeFormatMediaCatalogNumber, subcode[1]));
@@ -124,7 +124,7 @@ internal sealed unsafe partial class GdRom
     private void ProcessSpiToc(byte* packet)
     {
         {
-            Debug.WriteLine(GdRomDiagnostics.SPIGETTOC);
+            Debug.WriteLine(nameof(SPI_GET_TOC));
             uint* toc = stackalloc uint[102];
             Media.GetToc(toc, packet[1] & 1);
             EndSpiPio((byte*)toc, Math.Min((uint)(packet[4] | (packet[3] << 8)), 102u * sizeof(uint)));
@@ -158,7 +158,7 @@ internal sealed unsafe partial class GdRom
     private void ProcessSpiError(byte* packet)
     {
         {
-            Debug.WriteLine(GdRomDiagnostics.SPIREQERROR);
+            Debug.WriteLine(nameof(SPI_REQ_ERROR));
             byte* response = stackalloc byte[10];
             response[0] = 0xf0;
             response[1] = 0;
@@ -192,7 +192,7 @@ internal sealed unsafe partial class GdRom
     private void ProcessSpiSubcode(byte* packet)
     {
         {
-            Debug.WriteLine(GdRomDiagnostics.SPIGETSCD);
+            Debug.WriteLine(nameof(SPI_GET_SCD));
             uint format = (uint)packet[1] & 0xf;
             uint allocationLength = (uint)((packet[3] << 8) | packet[4]);
             byte* subcode = stackalloc byte[100];

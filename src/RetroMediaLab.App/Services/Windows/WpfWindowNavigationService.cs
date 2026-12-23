@@ -50,7 +50,7 @@ public sealed class WpfWindowNavigationService : IWindowNavigationService
         _emulationModuleOptions = (settings, moduleId) =>
         {
             var module = EmulationModuleRegistry.Modules.FirstOrDefault(candidate => string.Equals(candidate.Id, moduleId, StringComparison.OrdinalIgnoreCase)) ?? throw new InvalidOperationException($"Emulation module '{moduleId}' is not loaded.");
-            return new EmulationModuleOptionsWindow(module, reservedBindings: EmulationShortcutMap.GlobalBindingValues(settings.EmulationShortcuts));
+            return new EmulationModuleOptionsWindow(module, reservedBindings: EmulationShortcutMap.GlobalBindingValues(settings.EmulationShortcuts), settings: settings);
         };
         _updates = () => new UpdatesWindow(pendingInstallations);
         _logs = directory => new LogHistoryWindow(directory);

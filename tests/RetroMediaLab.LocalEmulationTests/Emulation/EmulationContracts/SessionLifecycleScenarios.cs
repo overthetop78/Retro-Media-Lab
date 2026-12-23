@@ -181,11 +181,141 @@ internal static class SessionLifecycleScenarios
         Assert.Equal("replacement", Assert.Single(session.MountedMedia).Path);
         await session.EjectAsync(Disk.Slot, false); Assert.Empty(session.MountedMedia);
     }
+    public static async Task ResetRoutesStayOnTheCurrentPausedMachine()
+    {
+        var machine = new Machine();
+        await using var session = new MachineSession(machine.Value, _ => throw new InvalidOperationException("Reset must not recreate the machine"), []);
+        await session.SoftResetAsync();
+        await session.HardResetAsync();
+        Assert.Empty(machine.Calls);
+        await session.PowerOnAsync();
+        await session.TogglePauseAsync();
+        await session.SoftResetAsync();
+        await session.HardResetAsync();
+        Assert.True(session.IsPowered);
+        Assert.Equal(EmulationMachineState.Paused, machine.State);
+        Assert.Equal(new[] { "StartAsync", "PauseAsync", "SoftResetAsync", "HardResetAsync" }, machine.Calls);
+    }
+
+    public static async Task FaultedMachineCanBePoweredOnAgain()
+    {
+        var first = new Machine();
+        var replacement = new Machine();
+        await using var session = new MachineSession(first.Value, _ => replacement.Value, []);
+        await session.PowerOnAsync();
+        first.State = EmulationMachineState.Faulted;
+        Assert.False(session.IsPowered);
+        await session.TogglePowerAsync();
+        Assert.Same(replacement.Value, session.Machine);
+        Assert.True(session.IsPowered);
+        Assert.Equal(new[] { "StartAsync", "StopAsync", "DisposeAsync" }, first.Calls);
+    }
+
+    public static async Task PowerOffWaitsForAnInProgressPowerOn()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = new List<string>();
+        var state = EmulationMachineState.Created;
+        async Task StartAsync()
+        {
+            state = EmulationMachineState.Starting;
+            entered.TrySetResult();
+            await release.Task;
+            state = EmulationMachineState.Running;
+        }
+        var lifecycle = ControlledDependencies.Simulate<IEmulationLifecycle>((method, _) =>
+        {
+            calls.Add(method.Name);
+            if (method.Name == "StartAsync") return new ValueTask(StartAsync());
+            if (method.Name == "StopAsync") { state = EmulationMachineState.Stopped; return ValueTask.CompletedTask; }
+            throw new InvalidOperationException(method.Name);
+        });
+        var machine = ControlledDependencies.Simulate<IEmulatedMachine>((method, _) => method.Name switch
+        {
+            "get_Lifecycle" => lifecycle,
+            "get_State" => state,
+            "DisposeAsync" => ValueTask.CompletedTask,
+            _ => throw new InvalidOperationException(method.Name)
+        });
+        await using var session = new MachineSession(machine, _ => throw new InvalidOperationException("Unexpected recreation"), []);
+        Task on = session.PowerOnAsync();
+        try
+        {
+            await entered.Task;
+            Task off = session.PowerOffAsync();
+            Assert.False(off.IsCompleted);
+            Assert.Equal(new[] { "StartAsync" }, calls);
+            release.TrySetResult();
+            await Task.WhenAll(on, off);
+            Assert.False(session.IsPowered);
+            Assert.Equal(new[] { "StartAsync", "StopAsync" }, calls);
+        }
+        finally { release.TrySetResult(); }
+    }
+
+    public static async Task FailedStartDoesNotReplayQueuedPowerOn()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async ValueTask FailStartAsync()
+        {
+            entered.TrySetResult();
+            await release.Task;
+            throw new IOException("Failed start");
+        }
+        var first = new Machine { StartOperation = FailStartAsync };
+        var replacement = new Machine();
+        int creations = 0;
+        await using var session = new MachineSession(first.Value, _ => { creations++; return replacement.Value; }, []);
+        Task start = session.TogglePowerAsync();
+        try
+        {
+            await entered.Task;
+            Task queued = session.TogglePowerAsync();
+            release.TrySetResult();
+            await Assert.ThrowsAsync<IOException>(() => start);
+            await queued;
+            Assert.False(session.IsPowered);
+            Assert.Equal(0, creations);
+            Assert.Equal(new[] { "StartAsync", "StopAsync", "DisposeAsync" }, first.Calls);
+            await session.TogglePowerAsync();
+            Assert.True(session.IsPowered);
+            Assert.Equal(1, creations);
+        }
+        finally { release.TrySetResult(); }
+    }
+
+    public static async Task FailedStartStaysOffWhenCleanupFails(bool disposeFails)
+    {
+        var cleanupError = new IOException("Failed cleanup");
+        var first = new Machine
+        {
+            StartError = new IOException("Failed start"),
+            StopError = disposeFails ? null : cleanupError,
+            DisposeError = disposeFails ? cleanupError : null
+        };
+        var replacement = new Machine();
+        await using var session = new MachineSession(first.Value, _ => replacement.Value, []);
+        await Assert.ThrowsAsync<IOException>(session.PowerOnAsync);
+        Assert.False(session.IsPowered);
+        Assert.Equal(new[] { "StartAsync", "StopAsync", "DisposeAsync" }, first.Calls);
+        await session.SoftResetAsync();
+        await session.HardResetAsync();
+        Assert.Equal(3, first.Calls.Count);
+        await session.PowerOnAsync();
+        Assert.True(session.IsPowered);
+        Assert.Same(replacement.Value, session.Machine);
+    }
+
     internal sealed class Machine
     {
         public List<string> Calls { get; } = [];
-        public EmulationMachineState State { get; private set; }
+        public EmulationMachineState State { get; set; }
         public Exception? StartError { get; init; }
+        public Func<ValueTask>? StartOperation { get; init; }
+        public Exception? StopError { get; init; }
+        public Exception? DisposeError { get; init; }
         public Exception? MediaError { get; set; }
         public IEmulatedMachine Value { get; }
         public Machine()
@@ -193,7 +323,9 @@ internal static class SessionLifecycleScenarios
             var lifecycle = ControlledDependencies.Simulate<IEmulationLifecycle>((method, _) => {
                 Calls.Add(method.Name);
                 if (method.Name == "StartAsync" && StartError is not null) throw StartError;
-                State = method.Name switch { "StartAsync" or "ResumeAsync" => EmulationMachineState.Running, "PauseAsync" => EmulationMachineState.Paused, "StopAsync" => EmulationMachineState.Stopped, _ => throw new InvalidOperationException(method.Name) };
+                if (method.Name == "StartAsync" && StartOperation is not null) return StartOperation();
+                if (method.Name == "StopAsync" && StopError is not null) throw StopError;
+                State = method.Name switch { "StartAsync" or "ResumeAsync" => EmulationMachineState.Running, "PauseAsync" => EmulationMachineState.Paused, "StopAsync" => EmulationMachineState.Stopped, "SoftResetAsync" or "HardResetAsync" => State, _ => throw new InvalidOperationException(method.Name) };
                 return ValueTask.CompletedTask;
             });
             var media = ControlledDependencies.Simulate<IEmulationMedia>((method, _) => { Calls.Add(method.Name); if (MediaError is not null) throw MediaError; return ValueTask.CompletedTask; });
@@ -202,7 +334,7 @@ internal static class SessionLifecycleScenarios
                     case "get_Lifecycle": return lifecycle;
                     case "get_Media": return media;
                     case "get_State": return State;
-                    case "DisposeAsync": Calls.Add(method.Name); return ValueTask.CompletedTask;
+                    case "DisposeAsync": Calls.Add(method.Name); if (DisposeError is not null) throw DisposeError; return ValueTask.CompletedTask;
                     default: throw new InvalidOperationException(method.Name);
                 }
             });

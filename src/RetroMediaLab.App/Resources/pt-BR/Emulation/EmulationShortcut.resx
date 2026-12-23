@@ -48,4 +48,6 @@
   <data name="Emulation.Shortcut.OsdBackHint"><value>Volta.</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Alternar as estatísticas de emulação em tela cheia</value></data>
   <data name="Emulation.Shortcut.PeripheralScreens"><value>Mostrar ou ocultar as telas VMU</value></data>
+  <data name="Emulation.Shortcut.SaveState"><value>Gravar o estado</value></data>
+  <data name="Emulation.Shortcut.LoadState"><value>Estado de carga</value></data>
 </root>

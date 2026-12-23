@@ -33,8 +33,8 @@ public sealed class Windows31EmulationPreferencesTests(StaExecutionScenarios sta
         using var view = new EmulationPreferencesView(source, () => { });
         Arrange(view);
         Assert.Equal("virtual-storage", ((TextBox)view.FindName("Storage")).Text);
-        ((TextBox)view.FindName("Capture")).Text = "virtual-captures";
-        Assert.Equal("virtual-captures", source.CaptureFolder.Text);
+        ((TextBox)view.FindName("Storage")).Text = "updated-storage";
+        Assert.Equal("updated-storage", source.StorageFolder.Text);
         var shortcuts = Assert.IsType<InputBindingsView>(((ContentControl)view.FindName("Shortcuts")).Content);
         var rows = (ListBox)shortcuts.FindName("Rows");
         Assert.Same(source.ShortcutEditor.Rows, rows.ItemsSource);

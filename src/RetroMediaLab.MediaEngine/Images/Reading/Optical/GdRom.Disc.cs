@@ -10,7 +10,7 @@ using VolumeDescriptor = RetroMediaLab.MediaFileSystems.Contracts.MediaVolumeDes
 namespace RetroMediaLab.MediaEngine.Images.Reading.Optical;
 
 /// <summary>Reads a GD-ROM image using the drive's frame addresses.</summary>
-public sealed class GdRomDisc : IDisposable
+public sealed partial class GdRomDisc : IDisposable
 {
     public const int FirstFrameAddress = 150;
     public const int DataSectorSize = 2048;

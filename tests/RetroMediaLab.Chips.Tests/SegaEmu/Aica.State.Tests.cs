@@ -41,7 +41,7 @@ public sealed unsafe class AicaStateTests : IDisposable
     {
         using var stream = new MemoryStream(state);
         using var reader = new BinaryReader(stream);
-        _context.Core.SoundGenerator.Deserialize(reader, 851);
+        _context.Core.SoundGenerator.Deserialize(reader);
         Assert.Equal(stream.Length, stream.Position);
     }
     private short[] Render()
@@ -245,7 +245,7 @@ public sealed unsafe class AicaStateTests : IDisposable
         legacy.Position = 0;
         using (var reader = new BinaryReader(legacy, System.Text.Encoding.UTF8, true))
         {
-            _context.Core.SoundGenerator.Deserialize(reader, 851);
+            _context.Core.SoundGenerator.Deserialize(reader);
             Assert.Equal(0x13572468u, reader.ReadUInt32());
             Assert.Equal(legacy.Length, legacy.Position);
         }

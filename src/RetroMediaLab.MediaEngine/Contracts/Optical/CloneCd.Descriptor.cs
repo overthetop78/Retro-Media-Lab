@@ -14,7 +14,8 @@ public sealed class CloneCdDescriptor
         ArgumentNullException.ThrowIfNull(tracks);
         ArgumentNullException.ThrowIfNull(sessions);
         if (tocEntries.Count == 0) throw new ArgumentException("A CloneCD descriptor requires TOC entries.", nameof(tocEntries));
-        if (tracks.Count == 0) throw new ArgumentException("A CloneCD descriptor requires tracks.", nameof(tracks));
+        if (tracks.Count == 0 && !tocEntries.Any(entry => entry.Point is >= 1 and <= OpticalSectorConstants.CdMaximumTrackNumber))
+            throw new ArgumentException("A CloneCD descriptor requires track declarations or track TOC entries.", nameof(tracks));
         if (sessions.Count != sessionCount) throw new ArgumentException("The declared CloneCD session count does not match its sections.", nameof(sessions));
 
         ArgumentOutOfRangeException.ThrowIfNegative(dataTracksScrambled);

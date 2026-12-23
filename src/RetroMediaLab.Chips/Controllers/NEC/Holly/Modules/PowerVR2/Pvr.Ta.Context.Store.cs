@@ -122,11 +122,11 @@ internal sealed unsafe class PvrTaContextStore : IDisposable
         writer.Write(new ReadOnlySpan<byte>(data.ThdRoot, (int)size));
     }
 
-    private TaContext? DeserializeContext(BinaryReader reader, int version)
+    private void DeserializeContext(BinaryReader reader)
     {
         uint address = reader.ReadUInt32();
         if (address == NullContext)
-            return null;
+            return;
 
         uint size = reader.ReadUInt32();
         if (size > TaDataSize)
@@ -136,19 +136,6 @@ internal sealed unsafe class PvrTaContextStore : IDisposable
         ref TaDataContext data = ref context.Tad;
         reader.BaseStream.ReadExactly(new Span<byte>(data.ThdRoot, (int)size));
         data.ThdData = data.ThdRoot + size;
-        if (version < 821)
-        {
-            uint renderPassCount = reader.ReadUInt32();
-            ulong remaining = (ulong)sizeof(uint) * renderPassCount;
-            Span<byte> discarded = stackalloc byte[256];
-            while (remaining > 0)
-            {
-                int count = (int)Math.Min((ulong)discarded.Length, remaining);
-                reader.BaseStream.ReadExactly(discarded[..count]);
-                remaining -= (ulong)count;
-            }
-        }
-        return context;
     }
 
     internal void SerializeTaContext(BinaryWriter writer, bool dryRun = false)
@@ -165,30 +152,19 @@ internal sealed unsafe class PvrTaContextStore : IDisposable
         writer.Write(currentContext);
     }
 
-    internal void DeserializeTaContext(BinaryReader reader, int version)
+    internal void DeserializeTaContext(BinaryReader reader)
     {
         if (CurrentContext is not null)
             SetCurrentTarc(NoTaContext);
-        if (version >= 820)
-        {
-            uint listSize = reader.ReadUInt32();
-            foreach (TaContext context in ContextList)
-                _module.RenderQueue.RecycleContext(context);
-            ContextList.Clear();
-            for (uint i = 0; i < listSize; i++)
-                DeserializeContext(reader, version);
-            int currentContext = reader.ReadInt32();
-            if (currentContext >= 0 && currentContext < ContextList.Count)
-                SetCurrentTarc(ContextList[currentContext].Address);
-        }
-        else
-        {
-            TaContext? currentContext = DeserializeContext(reader, version);
-            if (currentContext is not null)
-                SetCurrentTarc(currentContext.Address);
-            if (version >= 815)
-                DeserializeContext(reader, version);
-        }
+        uint listSize = reader.ReadUInt32();
+        foreach (TaContext context in ContextList)
+            _module.RenderQueue.RecycleContext(context);
+        ContextList.Clear();
+        for (uint i = 0; i < listSize; i++)
+            DeserializeContext(reader);
+        int currentContext = reader.ReadInt32();
+        if (currentContext >= 0 && currentContext < ContextList.Count)
+            SetCurrentTarc(ContextList[currentContext].Address);
     }
     public void Dispose() => TerminateContexts();
 }

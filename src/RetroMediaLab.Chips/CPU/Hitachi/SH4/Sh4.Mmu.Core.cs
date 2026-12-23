@@ -435,30 +435,17 @@ internal sealed partial class Sh4Mmu
         writer.Write(provenance);
     }
 
-    internal void Deserialize(BinaryReader reader, int version)
+    internal void Deserialize(BinaryReader reader)
     {
-        const int saveVersion23 = 818;
-        const int saveVersion33 = 828;
-
-        if (version < saveVersion33)
-            reader.ReadUInt64();
         ReadEntries(reader, _unifiedTlb);
         ReadEntries(reader, _instructionTlb);
         for (int index = 0; index < _storeQueueRemap.Length; index++)
             _storeQueueRemap[index] = reader.ReadUInt32();
-        if (version < saveVersion23)
-        {
-            for (int index = 0; index < 64; index++)
-                reader.ReadUInt32();
-        }
         if (FastMmu)
             FlushTableFast();
-        if (version >= 857)
-        {
-            ulong provenance = reader.ReadUInt64();
-            for (int index = 0; index < _windowsCeUnified.Length; index++)
-                _windowsCeUnified[index] = (provenance & (1UL << index)) != 0;
-        }
+        ulong provenance = reader.ReadUInt64();
+        for (int index = 0; index < _windowsCeUnified.Length; index++)
+            _windowsCeUnified[index] = (provenance & (1UL << index)) != 0;
         if (FastMmu)
             RebuildFastCache();
     }

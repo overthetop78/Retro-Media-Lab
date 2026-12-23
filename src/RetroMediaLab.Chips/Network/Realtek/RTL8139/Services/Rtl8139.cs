@@ -25,7 +25,7 @@ public sealed partial class Rtl8139 : IRtl8139
     public bool CanReceive() => CanReceive(_state);
     public nint Receive(ReadOnlySpan<byte> frame) => Receive(_state, frame);
     public void Serialize(BinaryWriter writer) => Serialize(_state, writer);
-    public bool Deserialize(BinaryReader reader, int version) => Deserialize(_state, reader, version);
+    public bool Deserialize(BinaryReader reader) => Deserialize(_state, reader);
     public void Dispose() => Destroy(_state);
 
     [Conditional("DEBUG_RTL8139")]

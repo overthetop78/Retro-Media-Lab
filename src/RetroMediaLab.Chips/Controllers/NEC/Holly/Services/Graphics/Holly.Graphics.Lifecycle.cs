@@ -42,6 +42,6 @@ public sealed partial class Holly
     public bool GraphicsHasPreloadedCustomTextures() => _graphicsModule.CustomTextures.Preloaded();
 
     public void GraphicsSerialize(BinaryWriter writer, bool rollback, bool dryRun) => PvrCore.Serialize(_graphicsModule.Yuv, writer, rollback, dryRun);
-    public void GraphicsDeserialize(BinaryReader reader, int version, bool rollback) => PvrCore.Deserialize(_graphicsModule.Yuv, reader, version, rollback);
+    public void GraphicsDeserialize(BinaryReader reader, bool rollback) => PvrCore.Deserialize(_graphicsModule.Yuv, reader, rollback);
     public void GraphicsBroadcast(PvrMachineEvent kind) => _graphicsModule.Events.Broadcast((PvrEvent)kind);
 }

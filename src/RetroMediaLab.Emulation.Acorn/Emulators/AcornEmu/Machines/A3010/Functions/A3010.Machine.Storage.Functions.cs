@@ -136,12 +136,12 @@ internal static partial class A3010MachineFunctions
         }
     }
 
-    internal static void CreateHardDisk(string path, long bytes, bool fixedSize, HardDiskPreparation preparation, DiskImageGeometry? geometry)
+    internal static void CreateHardDisk(string path, long bytes, bool fixedSize, HardDiskPreparation preparation, DiskImageGeometry? geometry, bool overwrite = false)
     {
         if (geometry is null || geometry.Capacity != bytes || geometry.Cylinders is <= 0 or > A3010DriveConstants.MaximumCylinders
             || geometry.Heads is <= 0 or > A3010DriveConstants.MaximumHeads || geometry.SectorsPerTrack is <= 0 or > A3010DriveConstants.MaximumSectorsPerTrack
             || geometry.SectorSize != A3010DriveConstants.Adfs640SectorBytes || preparation is not (HardDiskPreparation.Blank or HardDiskPreparation.AcornAdfs))
             throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(geometry));
-        AcornDiskFunctions.CreateWinchester(path, bytes, fixedSize, preparation, geometry);
+        AcornDiskFunctions.CreateWinchester(path, bytes, fixedSize, preparation, geometry, overwrite);
     }
 }

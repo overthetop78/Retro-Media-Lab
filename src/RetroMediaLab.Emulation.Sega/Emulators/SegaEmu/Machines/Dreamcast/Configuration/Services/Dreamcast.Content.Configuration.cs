@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Sega.Common.Constants;
+using RetroMediaLab.Emulation.Sega.Common.Exceptions;
 using System.Diagnostics;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
@@ -17,21 +19,21 @@ internal sealed partial class DreamcastEmulator
             case DreamcastConfigurationConstants.JapanRegion:
                 if (!regionJapan)
                 {
-                    Trace.TraceInformation($"Japan region not supported. Using {(regionUsa ? "USA" : "Europe")} instead");
+                    Trace.TraceInformation(ExceptionText.Get(regionUsa ? CoreErrorResourceKeys.GamePatchJapanToUsa : CoreErrorResourceKeys.GamePatchJapanToEurope));
                     Options.Region.Override(regionUsa ? DreamcastConfigurationConstants.UsaRegion : DreamcastConfigurationConstants.EuropeRegion);
                 }
                 break;
             case DreamcastConfigurationConstants.UsaRegion:
                 if (!regionUsa)
                 {
-                    Trace.TraceInformation($"USA region not supported. Using {(regionEurope ? "Europe" : "Japan")} instead");
+                    Trace.TraceInformation(ExceptionText.Get(regionEurope ? CoreErrorResourceKeys.GamePatchUsaToEurope : CoreErrorResourceKeys.GamePatchUsaToJapan));
                     Options.Region.Override(regionEurope ? DreamcastConfigurationConstants.EuropeRegion : DreamcastConfigurationConstants.JapanRegion);
                 }
                 break;
             case DreamcastConfigurationConstants.EuropeRegion:
                 if (!regionEurope)
                 {
-                    Trace.TraceInformation($"Europe region not supported. Using {(regionUsa ? "USA" : "Japan")} instead");
+                    Trace.TraceInformation(ExceptionText.Get(regionUsa ? CoreErrorResourceKeys.GamePatchEuropeToUsa : CoreErrorResourceKeys.GamePatchEuropeToJapan));
                     Options.Region.Override(regionUsa ? DreamcastConfigurationConstants.UsaRegion : DreamcastConfigurationConstants.JapanRegion);
                 }
                 break;
@@ -46,7 +48,7 @@ internal sealed partial class DreamcastEmulator
             }
         }
         else
-            Trace.TraceWarning("No region specified in IP.BIN");
+            Trace.TraceWarning(ExceptionText.Get(CoreErrorResourceKeys.GamePatchMissingRegion));
         if (Options.Broadcast.Value == DreamcastConfigurationConstants.AutomaticBroadcast)
             Options.Broadcast.Override(Options.Region.Value == DreamcastConfigurationConstants.EuropeRegion
                 ? DreamcastConfigurationConstants.PalBroadcast : DreamcastConfigurationConstants.NtscBroadcast);
@@ -57,7 +59,7 @@ internal sealed partial class DreamcastEmulator
         if (Options.Cable.Value <= DreamcastConfigurationConstants.LastVgaCable &&
             !Reios.IpMetadata.SupportsVga())
         {
-            Trace.TraceInformation("Game doesn't support VGA. Using TV Composite instead");
+            Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.GamePatchVgaUnsupported));
             Options.Cable.Override(DreamcastConfigurationConstants.CompositeCable);
             return true;
         }

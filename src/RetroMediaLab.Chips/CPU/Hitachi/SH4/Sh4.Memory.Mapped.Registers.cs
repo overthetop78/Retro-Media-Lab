@@ -596,10 +596,6 @@ internal sealed partial class Sh4AddressSpace
         MapHandler(registersHandler, 0xFF, 0xFF);
     }
 
-    private const int SaveVersion19 = 814;
-    private const int SaveVersion21 = 816;
-    private const int SaveVersion31 = 826;
-    private const int SaveVersion32 = 827;
 
     internal unsafe void SerializeRegisters(BinaryWriter writer, bool rollback)
     {
@@ -627,7 +623,7 @@ internal sealed partial class Sh4AddressSpace
         Scheduler.Serialize(writer);
     }
 
-    internal unsafe void DeserializeRegisters(BinaryReader reader, int version, bool rollback)
+    internal unsafe void DeserializeRegisters(BinaryReader reader, bool rollback)
     {
         reader.BaseStream.ReadExactly(OnChipRam);
 
@@ -641,25 +637,18 @@ internal sealed partial class Sh4AddressSpace
         reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(TimerRegisters.Registers.AsSpan()));
         reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(SerialRegisters.Registers.AsSpan()));
         reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(SerialFifoRegisters.Registers.AsSpan()));
-        SerialFifoPort.Deserialize(reader, version);
+        SerialFifoPort.Deserialize(reader);
         InstructionCache.Deserialize(reader);
-        OperandCache.Deserialize(reader, version);
+        OperandCache.Deserialize(reader);
 
         if (!rollback)
             reader.BaseStream.ReadExactly(new Span<byte>((void*)RamBuffer, checked((int)RamSize)));
 
         Interrupts.Deserialize(reader);
-        if (version <= SaveVersion31)
-            reader.ReadInt32();
         CacheRegisters.WriteQueueAddress(0xFF000038, CacheRegisters.QueueAddress0);
         CacheRegisters.WriteQueueAddress(0xFF00003C, CacheRegisters.QueueAddress1);
         reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(RecompilerContext.Raw));
-        if (version >= SaveVersion19 && version < SaveVersion21)
-            reader.ReadUInt32();
-        if (version < SaveVersion21)
-            RecompilerContext.CycleCounter = Sh4Scheduler.TimeSlice;
-
-        Scheduler.DeserializeState(reader, version);
+        Scheduler.DeserializeState(reader);
         SerialFifoPort.PostDeserialize();
     }
 
@@ -669,16 +658,9 @@ internal sealed partial class Sh4AddressSpace
         Mmu.Serialize(writer);
     }
 
-    internal void DeserializeTimerAndMmu(BinaryReader reader, int version)
+    internal void DeserializeTimerAndMmu(BinaryReader reader)
     {
-        if (version <= SaveVersion32)
-        {
-            SerialFifoRegisters.Status = reader.ReadUInt32();
-            SerialFifoRegisters.Control = reader.ReadUInt32();
-            BusStateRegisters.PortAData = reader.ReadUInt32();
-        }
-
-        TimerRegisters.Deserialize(reader, version);
-        Mmu.Deserialize(reader, version);
+        TimerRegisters.Deserialize(reader);
+        Mmu.Deserialize(reader);
     }
 }

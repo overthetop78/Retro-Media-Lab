@@ -33,7 +33,7 @@ internal static class CoreSettingsFunctions
             configuration.Options?.GetValueOrDefault(option.Key) ?? option.DefaultValue,
             AvailableValues(option, configuration.Model).Select(value => new EmulationSettingsChoice(value.Value,
                 IsChoiceResource(value.Label) ? value.Label : string.Empty,
-                IsChoiceResource(value.Label) ? null : value.Label)).ToArray(),
+                value.InvariantDisplayValue ?? (IsChoiceResource(value.Label) ? null : value.Label))).ToArray(),
             IsVisible: showAdvancedAudio || option.Tab != EmulationMachineTab.Audio
                 || !option.Key.Contains("_channel_", StringComparison.Ordinal) || !option.Key.EndsWith("_volume", StringComparison.Ordinal),
             ExplanationResourceKey: option.Description,

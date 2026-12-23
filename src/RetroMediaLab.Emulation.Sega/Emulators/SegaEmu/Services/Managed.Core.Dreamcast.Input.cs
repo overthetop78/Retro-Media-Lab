@@ -65,7 +65,6 @@ internal sealed partial class ManagedCore
     private void BindDreamcastInput()
     {
         MapleMachine maple = _dreamcast!.Maple;
-        maple.BindInputRefresh(maple.Owner.Netplay.GetInput);
         maple.BindHostedPeripherals((type, physicalStorage) => type == MapleDeviceType.SegaVmu
             ? physicalStorage ? new DreamcastMapleLinkVmu(PublishDreamcastPeripheralScreen) : new DreamcastMapleVmu(PublishDreamcastPeripheralScreen)
             : null);
@@ -92,8 +91,6 @@ internal sealed partial class ManagedCore
                 MapleDeviceType.Microphone => new DreamcastMapleMicrophone(null),
                 _ => null
             });
-        maple.BindArcadeSettings(() =>
-            (maple.Owner.Settings.Naomi.Slave, maple.Owner.Settings.Naomi.DrivingSimSlave));
     }
 
     private MapleDeviceType DreamcastPortDevice(int port)

@@ -48,4 +48,6 @@
   <data name="Emulation.Shortcut.OsdBackHint"><value>عُد</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>إظهار أو إخفاء إحصاءات المحاكاة في وضع ملء الشاشة</value></data>
   <data name="Emulation.Shortcut.PeripheralScreens"><value>إظهار شاشات VMU أو إخفاؤها</value></data>
+  <data name="Emulation.Shortcut.SaveState"><value>انقذوا الولاية</value></data>
+  <data name="Emulation.Shortcut.LoadState"><value>ولاية لود</value></data>
 </root>

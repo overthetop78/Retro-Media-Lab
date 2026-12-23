@@ -16,7 +16,7 @@ public sealed partial class EmulationPreferencesSection
     }
 
     private Task SaveFoldersAsync() =>
-        _preferencesSettings.SaveFoldersAsync(_storageFolder.Text, _captureFolder.Text, _stateFolder.Text);
+        _preferencesSettings.SaveFoldersAsync(_storageFolder.Text);
 
     private Task SaveShortcutsAsync() => _preferencesSettings.SaveShortcutsAsync(_shortcuts.Rows, _shortcuts.HasErrors);
 }

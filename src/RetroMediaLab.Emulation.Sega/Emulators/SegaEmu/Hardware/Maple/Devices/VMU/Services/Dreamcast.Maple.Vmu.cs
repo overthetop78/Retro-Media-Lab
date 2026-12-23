@@ -3,6 +3,8 @@ using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.Maple
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleProtocol;
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.IO;
+using RetroMediaLab.Emulation.Sega.Common.Exceptions;
 
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
@@ -38,12 +40,12 @@ internal partial class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScr
         Machine.Audio.Serialize(this, writer);
     }
 
-    protected override void ReadState(BinaryReader reader, int version)
+    protected override void ReadState(BinaryReader reader)
     {
         reader.BaseStream.ReadExactly(FlashData);
         reader.BaseStream.ReadExactly(LcdData);
         reader.BaseStream.ReadExactly(_lcdDataDecoded);
-        Machine.Audio.Deserialize(this, reader, version);
+        Machine.Audio.Deserialize(this, reader);
         PublishScreen();
         foreach (byte value in LcdData)
         {
@@ -89,7 +91,7 @@ internal partial class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScr
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Trace.TraceError($"Failed to write the VMU {LogicalPort} to disk");
+            Trace.TraceError(ErrorMessages.VmuStorageError(LogicalPort, error.Message));
             return false;
         }
         _fullSaveNeeded = false;
@@ -104,8 +106,8 @@ internal partial class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScr
 
     private void InitializeVmu()
     {
-        Trace.TraceInformation($"Initialising empty VMU {LogicalPort}...");
-        DreamcastVmuImage.Initialize(FlashData);
+        Trace.TraceInformation(ErrorMessages.VmuInitializeEmpty(LogicalPort));
+        MapleVmuImage.Initialize(FlashData);
         FullSave();
     }
 
@@ -132,8 +134,9 @@ internal partial class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScr
         {
             File?.Dispose();
         }
-        catch (IOException)
+        catch (IOException error)
         {
+            Trace.TraceError(ErrorMessages.VmuStorageError(LogicalPort, error.Message));
         }
         finally
         {

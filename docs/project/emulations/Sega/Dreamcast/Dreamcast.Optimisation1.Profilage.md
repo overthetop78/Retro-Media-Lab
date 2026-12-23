@@ -8675,3 +8675,71 @@ Multiplicateurs supprimés dans les chemins interpréteur, exceptions, accès m�
 ### Commit du worktree demandé
 
 - [x] Mettre à jour ce document avec le statut de la sauvegarde Git : instantané du travail actuel demandé par l’utilisateur, sans validation fonctionnelle du dynarec ; redémarrages et affichage incorrect toujours ouverts. Ratio SH-4 supprimé, facteur effectif 1.
+
+
+### Suppression de la police embarquée demandée
+
+- [x] Retirer la ressource et ses raccordements.
+  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/RetroMediaLab.Emulation.Sega.csproj` : supprimer la ressource embarquée biosfont.
+  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Reios.cs` : supprimer son chargement et sa copie.
+  - [x] Supprimer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Resources/fonts/biosfont.bin.zip`, puis les dossiers parents devenus vides sous Dreamcast.
+
+La table de police Reios reste initialisée à zéro ; aucune police de remplacement ajoutée. Pas de build lancé.
+
+
+### Rangement et découpage DCNet
+
+- [x] Séparer les responsabilités du service réseau logiciel, hors Hardware.
+  - [x] Créer `Network/DcNet/DcNet.Service.cs`, `DcNet.Discovery.cs`, `DcNet.Send.Buffer.cs`, `DcNet.Capture.cs` et `DcNet.Constants.cs` sous le dossier Dreamcast : déplacer les membres existants sans changer les traitements, avec namespace `.Network.DcNet`.
+  - [x] Modifier `Dreamcast.Network.cs` : importer le nouveau namespace, puis supprimer le fichier racine `DcNet.Service.cs`.
+  - [x] Vérifier le découpage et consigner le résultat dans ce document.
+
+Les classes imbriquées restent privées et les traitements sont conservés. Le service DCNet est un transport logiciel, pas un composant matériel. Les fichiers déplacés conservent explicitement `using System.IO;`.
+
+Vérification : les cinq groupes de membres déplacés sont textuellement identiques au fichier d’origine. Compilation ciblée Release du module Sega réussie, zéro avertissement et zéro erreur. Aucun test réseau ni mesure de performances exécuté pour ce rangement.
+
+
+### Rangement de la sortie audio Dreamcast
+
+- [x] Déplacer la sortie audio sans modifier son fonctionnement.
+  - [x] Déplacer `Dreamcast.Audio.Output.cs` vers `Audio/Dreamcast.Audio.Output.cs` sous le dossier Dreamcast, avec contenu inchangé.
+
+Contenu et namespace conservés ; inclusion automatique par le projet SDK, aucune référence de chemin explicite dans le projet. Aucun build nécessaire pour ce déplacement seul.
+
+
+### Nettoyage du traitement de sortie audio
+
+- [x] Retirer les opérations inutiles sans modifier les échantillons livrés.
+  - [x] Modifier `Audio/Dreamcast.Audio.Output.cs` : supprimer SetVolume et VolumeScale sans appelant, écrire directement les valeurs short, utiliser gauche/droite et ne mixer le bip VMU que lorsqu’il est non nul.
+  - [x] Ajouter dans ce document la vérification d’équivalence des valeurs et le résultat de compilation ciblée.
+
+Vérification exhaustive des 65 536 valeurs short : la multiplication par 1 et la saturation après addition de zéro ne changent aucune valeur. Le mixage saturé reste identique pour un bip non nul ; les sorties restent entrelacées gauche puis droite. Aucun gain FPS annoncé.
+
+Compilation ciblée Release du module Sega réussie : zéro avertissement, zéro erreur.
+
+
+### Suppression de la branche Libretro de la sortie audio
+
+- [x] Retirer le code conditionnel étranger à la sortie Retro Media Lab.
+  - [x] Modifier `Audio/Dreamcast.Audio.Output.cs` : supprimer `#if LIBRETRO`, sa branche et les directives associées ; conserver le contrôle FastForwardMode ou MuteAudio.
+
+Le traitement actif du build normal est conservé textuellement. Aucun changement de comportement ni nouvelle compilation nécessaire pour retirer cette branche inactive.
+
+
+### Vérification des relais de la route audio
+
+- [x] Retirer le relais privé inutile de la sortie audio.
+  - [x] Modifier `Audio/Dreamcast.Audio.Output.cs` : réunir WriteSample avec son unique appelant ReceiveAicaSample, sans modifier l’ordre des écritures et de la livraison.
+  - [x] Compléter ce document avec les limites et vérifications des fichiers raccordés.
+
+Le callback AICA reçoit gauche/droite et conserve cet ordre dans le tampon. Le tampon de 1024 short est réutilisé ; le reste incomplet est conservé entre trames. La livraison reste à 512 paires. Sauvegarde : uniquement les données utilisées. Restauration : compte pair inférieur à la capacité, lecture temporaire avant modification du tampon ; pas de modification partielle en cas de flux tronqué. Reset invalide seulement la position ; effacer les anciennes valeurs serait inutile puisqu’elles ne sont plus livrées.
+
+Route suivie : Aica.Sound.Generator.Mixer.cs → SampleOutput de Aica.Machine.cs → Dreamcast.Audio.Output.cs → CollectDreamcastAudio dans ManagedCore.Dreamcast.Audio.cs → ExecuteDreamcastFrame/ManagedCore.RunFrame → AudioChunk → collecte de sortie Machine.Commands.cs → AudioOutputController.Write → interface du contrôleur audio SDK. Le gain utilisateur est géré par ce contrôleur ; aucun gain local nécessaire. Le callback CollectDreamcastAudio est un point de raccordement réel, pas une simple méthode privée interchangeable avec celle de la machine.
+
+Maple.Vmu.Audio.cs représente le mixage des bips des périphériques Maple, donc reste sous Hardware/Maple. SoundEnabled n’a aucun affectateur trouvé dans les sources : le bip est actuellement inactif. Sa remise en service constitue un sujet fonctionnel séparé ; aucune fonctionnalité supprimée arbitrairement pendant cette vérification.
+
+Points d’intégration constatés : CollectDreamcastAudio tronque au remplissage de son tampon de 9600 short. Cela établit un chemin de perte possible, pas une perte démontrée pendant une trame normale. ManagedCore.RunFrame copie les données vers un tableau possédé par AudioChunk ; le tampon de travail est réutilisé à la trame suivante, donc remplacer cette copie par une vue directe serait incorrect avec le contrat actuel. La file limite les blocs à huit et compte les débordements ; ce n’est pas une boucle infinie. Pas de refonte du contrat partagé pendant la vérification de ce fichier.
+
+En mode rendu multi configuré par ManagedCore, VblankPacing est activé et RenderVblankBudget rejoint le producteur avant le retour de Render ; la collecte de la trame ne lit donc pas ce tampon pendant la production dans ce parcours. Les modes internes hors de ce raccordement ne sont pas déclarés validés.
+
+Après réunion des deux méthodes : compilation ciblée Release réussie, zéro avertissement, zéro erreur. Aucun résultat de performance déduit de cette compilation.

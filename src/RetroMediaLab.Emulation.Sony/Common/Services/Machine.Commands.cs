@@ -123,7 +123,7 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
     private void DeleteSessionDirectory()
     {
         if (_deleteSession is not null) { _deleteSession(_sessionDirectory); return; }
-        EmulationSdk.SessionDirectories.DeleteSessionDirectory(_sessionDirectory);
+        EmulationSdk.SessionDirectories.DeleteGeneratedSessionDirectory(_sessionDirectory);
     }
 
     private void StartAudio()

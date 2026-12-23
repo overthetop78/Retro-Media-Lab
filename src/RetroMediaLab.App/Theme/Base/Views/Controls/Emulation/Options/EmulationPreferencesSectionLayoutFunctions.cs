@@ -15,13 +15,9 @@ public sealed partial class EmulationPreferencesSection
     {
         var form = EmulationSettingsLayout.CompactForm(1,
             (LocExtension.Get("Emulation.Folder.StorageBase"), FolderControl(_storageFolder)),
-            (LocExtension.Get("Emulation.Folder.Capture"), FolderControl(_captureFolder)),
-            (LocExtension.Get("Emulation.Folder.State"), FolderControl(_stateFolder)),
             (LocExtension.Get(EmulationResourceKeys.OsdTransparency), OsdTransparencyControl()));
         BindFormLabel(form, 0, "Emulation.Folder.StorageBase");
-        BindFormLabel(form, 1, "Emulation.Folder.Capture");
-        BindFormLabel(form, 2, "Emulation.Folder.State");
-        BindFormLabel(form, 3, EmulationResourceKeys.OsdTransparency);
+        BindFormLabel(form, 1, EmulationResourceKeys.OsdTransparency);
         form.Margin = new Thickness(12);
         return EmulationSettingsLayout.ScrollPage(form);
     }

@@ -7,14 +7,11 @@ using System.Buffers;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 public sealed unsafe partial class GdRomMedia
 {
-    public void SetLidOpen(bool open)
+    public void Init()
     {
-        CancelDiscSwap();
-        Volatile.Write(ref _nullDriveDiscType, (int)(open ? GdRomDiscType.Open : GdRomDiscType.NoDisk));
-        _drive.SetDisc();
+        if (_swapSchedulerId < 0)
+            _swapSchedulerId = _drive.Bus.RegisterEvent(() => FinishDiscSwap(0, 0, 0, 0));
     }
-
-    public void Init() => _swapSchedulerId = _drive.Bus.RegisterEvent(() => FinishDiscSwap(0, 0, 0, 0));
     public void BeginDiscSwap()
     {
         _drive.SetDiscSwapBusy();

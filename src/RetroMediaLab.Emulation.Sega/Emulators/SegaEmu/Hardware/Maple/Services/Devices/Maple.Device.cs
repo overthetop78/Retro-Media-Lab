@@ -34,7 +34,7 @@ public abstract unsafe partial class MapleDevice : IDisposable, IHollyMapleDevic
     public virtual void Serialize(BinaryWriter writer) => writer.Write(PlayerNumber);
 
 
-    public virtual void Deserialize(BinaryReader reader, int version) => PlayerNumber = reader.ReadByte();
+    public virtual void Deserialize(BinaryReader reader) => PlayerNumber = reader.ReadByte();
 
 
     public abstract MapleDeviceType DeviceType { get; }

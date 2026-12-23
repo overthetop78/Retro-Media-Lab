@@ -5,6 +5,12 @@ namespace RetroMediaLab.Emulation.Interfaces;
 /// <summary>Persistance commune : le module conserve son schéma et fournit les conversions de chemins.</summary>
 public interface IEmulationConfigurationFiles
 {
+    /// <summary>Lit une section de présentation appartenant à l’hôte dans le document de configuration.</summary>
+    JsonElement? ReadPresentationSection(string path, string section);
+
+    /// <summary>Actualise une section de présentation sans remplacer les paramètres du module ni une autre section.</summary>
+    void WritePresentationSection(string path, string section, JsonElement? value);
+
     /// <summary>Vérifie la présence d'un support fichier ou dossier, sans créer ni ouvrir son contenu.</summary>
     bool MediaExists(string? path) => ConfigurationFileAccessFunctions.MediaExists(path);
     /// <summary>Écrit un document de façon synchrone dans un fichier temporaire puis remplace sa destination.</summary>

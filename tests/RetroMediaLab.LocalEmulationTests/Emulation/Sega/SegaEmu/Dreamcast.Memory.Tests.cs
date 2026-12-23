@@ -74,13 +74,13 @@ public sealed class DreamcastMemoryTests
             if (scenario != 0)
             {
                 Assert.Throws<InvalidDataException>(() =>
-                    RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleConfiguration.DeserializeDevices(reader, 842, true, controller.Deserialize));
+                    RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleConfiguration.DeserializeDevices(reader, true, controller.Deserialize));
                 Assert.Empty(replies);
                 Assert.Empty((uint[])storage.GetValue(controller)!);
             }
             else
             {
-                RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleConfiguration.DeserializeDevices(reader, 842, true, controller.Deserialize);
+                RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleConfiguration.DeserializeDevices(reader, true, controller.Deserialize);
                 Assert.Equal(new[] { (0x0C001000u, 0, 256), (0x0C002000u, 256, 1) }, replies);
                 Assert.Equal(Enumerable.Range(0, 256).Select(word => (uint)word),
                     controller.GetDmaReply(0, 256).ToArray());
@@ -2077,7 +2077,7 @@ public sealed class DreamcastMemoryTests
             mmu.Serialize(writer);
         state.Position = 0;
         using (var reader = new BinaryReader(state, System.Text.Encoding.UTF8, leaveOpen: true))
-            mmu.Deserialize(reader, 857);
+            mmu.Deserialize(reader);
         Assert.False(mmu.Enabled);
         Assert.Equal(1u, memory.CacheRegisters.MmuControl);
         Assert.Equal(state.Length, state.Position);
@@ -2163,7 +2163,7 @@ public sealed class DreamcastMemoryTests
             mmu.Serialize(writer);
         state.Position = 0;
         using (var reader = new BinaryReader(state, System.Text.Encoding.UTF8, leaveOpen: true))
-            mmu.Deserialize(reader, 857);
+            mmu.Deserialize(reader);
         Assert.Equal(65536, ((Array)typeof(Sh4Mmu).GetField("_fullTable", flags)!.GetValue(mmu)!).Length);
         Assert.Equal(4096, ((Array)typeof(Sh4Mmu).GetField("_entryBuckets", flags)!.GetValue(mmu)!).Length);
         Assert.Equal(Sh4MmuError.None, mmu.TranslateInstruction(0x10004, out uint instruction));
@@ -2174,9 +2174,8 @@ public sealed class DreamcastMemoryTests
     }
 
     [Theory]
-    [InlineData(856, false)]
-    [InlineData(857, true)]
-    public void FastTlbRestoresWindowsCeProvenanceWithVersionedLayout(int version, bool expected)
+    [InlineData(true)]
+    public void FastTlbRestoresWindowsCeProvenance(bool expected)
     {
         var mmu = new Sh4AddressSpace(DreamcastBoard.Instance.Sh4.Runtime.Configuration, DreamcastBoard.Instance.Sh4.Runtime.Platform, DreamcastBoard.Instance.Sh4.Runtime.Debugger, DreamcastBoard.Instance.Sh4.Runtime.ResetCodeCache).RecompilerContext.Mmu;
         const System.Reflection.BindingFlags flags =
@@ -2187,12 +2186,10 @@ public sealed class DreamcastMemoryTests
         using var state = new MemoryStream();
         using (var writer = new BinaryWriter(state, System.Text.Encoding.UTF8, leaveOpen: true))
             mmu.Serialize(writer);
-        if (version < 857)
-            state.SetLength(state.Length - sizeof(ulong));
         Array.Clear(origins);
         state.Position = 0;
         using (var reader = new BinaryReader(state, System.Text.Encoding.UTF8, leaveOpen: true))
-            mmu.Deserialize(reader, version);
+            mmu.Deserialize(reader);
         Assert.Equal(state.Length, state.Position);
         Assert.Equal(expected, origins[0]);
         Assert.Equal(expected, origins[63]);
@@ -2540,7 +2537,7 @@ public sealed class DreamcastMemoryTests
         pages[0x30] = 0x0C001000;
         state.Position = 0;
         using (var reader = new BinaryReader(state, System.Text.Encoding.UTF8, leaveOpen: true))
-            mmu.Deserialize(reader, 857);
+            mmu.Deserialize(reader);
         Assert.Equal(state.Length, state.Position);
         Assert.Equal(0x10000u, mmu.UnifiedTlb[0].Address);
         Assert.Equal(-1, find(0x30000));

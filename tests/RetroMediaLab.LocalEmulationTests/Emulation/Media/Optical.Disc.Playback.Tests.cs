@@ -12,6 +12,66 @@ namespace RetroMediaLab.LocalEmulationTests.Emulation.Media;
 
 public sealed class OpticalDiscPlaybackTests
 {
+    [Theory]
+    [InlineData(1, OpticalTrackMode.Mode1Raw2352)]
+    [InlineData(2, OpticalTrackMode.Mode2Raw2352)]
+    public async Task CloneCdTocOnlyResolvesDataModeAndAudioTracks(int mode, OpticalTrackMode expectedMode)
+    {
+        var descriptor = new RetroMediaLab.MediaEngine.Images.Formats.Optical.CloneCd.CloneCdDescriptorReader().Parse(
+            """
+            [CloneCD]
+            Version=3
+            [Disc]
+            Sessions=1
+            TocEntries=2
+            [Session 1]
+            PreGapMode=2
+            [Entry 0]
+            Session=1
+            Point=0x01
+            ADR=1
+            Control=4
+            TrackNo=0
+            AMin=0
+            ASec=0
+            AFrame=0
+            ALBA=-150
+            Zero=0
+            PMin=0
+            PSec=2
+            PFrame=0
+            PLBA=0
+            [Entry 1]
+            Session=1
+            Point=0x02
+            ADR=1
+            Control=0
+            TrackNo=0
+            AMin=0
+            ASec=0
+            AFrame=0
+            ALBA=-150
+            Zero=0
+            PMin=0
+            PSec=2
+            PFrame=1
+            PLBA=1
+            """.Split('\n'));
+        Assert.Empty(descriptor.Tracks);
+        byte[] image = new byte[2 * 2352];
+        image.AsSpan(1, 10).Fill(255);
+        image[15] = (byte)mode;
+        var readTracks = typeof(RetroMediaLab.MediaEngine.Images.Formats.Optical.CloneCd.CloneCdReader)
+            .GetMethod("ReadTrackDeclarationsAsync", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var tracks = await (Task<IReadOnlyList<CueTrackDeclaration>>)readTracks.Invoke(null,
+            [descriptor, new CountingData(image), CancellationToken.None])!;
+        Assert.Equal(2, tracks.Count);
+        Assert.Equal(expectedMode, tracks[0].Mode);
+        Assert.Equal(OpticalTrackMode.Audio, tracks[1].Mode);
+        Assert.Equal(0, Assert.Single(tracks[0].Indexes).RelativeSector);
+        Assert.Equal(1, Assert.Single(tracks[1].Indexes).RelativeSector);
+    }
+
     [Fact]
     public void UsefulMode2PayloadsAreNotOffsetTwice()
     {

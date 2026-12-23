@@ -4,7 +4,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed partial class DreamcastEmulator
 {
-    internal partial void LoadGameSpecificSettings()
+    internal void LoadGameSpecificSettings()
     {
         if (Sh4.Platform.IsConsole)
         {
@@ -21,7 +21,7 @@ internal sealed partial class DreamcastEmulator
         ApplyGamePatches();
         Options.SetGameId(Settings.Content.GameId);
         Holly.GraphicsInitCustomTextures();
-        Options.Load(true);
+        Options.SetPerGameMode(true);
 
         ConfigureSessionOptions();
     }

@@ -7,24 +7,6 @@ namespace RetroMediaLab.Chips.Tests.Controllers.NEC.Holly;
 public sealed unsafe class HollyDmaStateTests
 {
     [Fact]
-    public void LegacyMapleContextClearsPreviousOccupancy()
-    {
-        using var machine = new HollyTestContext();
-        machine.Chip.MapleDma.SdckbOccupied = true;
-        using var state = new MemoryStream();
-        using (var writer = new BinaryWriter(state, System.Text.Encoding.UTF8, true))
-        {
-            writer.Write(false);
-            writer.Write(0u);
-        }
-        state.Position = 0;
-        using var reader = new BinaryReader(state);
-        machine.Chip.MapleDma.Deserialize(reader, HollyBusConstants.MapleOccupancyContextVersion - 1);
-        Assert.False(machine.Chip.MapleDma.SdckbOccupied);
-        Assert.Equal(state.Length, state.Position);
-    }
-
-    [Fact]
     public void SuspendedG2BlockRestoresWithoutPrematureOrDuplicateCopy()
     {
         using var machine = new HollyTestContext();
@@ -45,7 +27,7 @@ public sealed unsafe class HollyDmaStateTests
         machine.Chip.Reset(false);
         state.Position = 0;
         using var reader = new BinaryReader(state);
-        machine.Chip.Deserialize(reader, HollyBusConstants.MapleOccupancyContextVersion);
+        machine.Chip.Deserialize(reader);
         Assert.Equal(0u, machine.Host.Read32WithoutMmu(destination));
         Assert.Equal(1u, machine.Chip.Read(HollyChip.SB_ADST_addr));
         machine.Chip.Write(HollyChip.SB_ADSUSP_addr, 0);

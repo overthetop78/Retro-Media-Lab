@@ -71,19 +71,20 @@ public sealed class CloneCdReader : IMediaImageReader
                 throw new InvalidDataException("The CloneCD SUB file does not contain one 96-byte record per IMG sector.");
         }
 
-        var starts = descriptor.Tracks.Select(GetIndexOne).ToArray();
+        var declarations = await ReadTrackDeclarationsAsync(descriptor, image, cancellationToken).ConfigureAwait(false);
+        var starts = declarations.Select(GetIndexOne).ToArray();
         var storedStarts = new long[starts.Length];
         for (int index = 0; index < starts.Length; index++)
         {
-            storedStarts[index] = GetStoredStart(descriptor.Tracks[index], starts[index]);
+            storedStarts[index] = GetStoredStart(declarations[index], starts[index]);
             if (storedStarts[index] < 0 || starts[index] >= totalSectors ||
                 (index > 0 && storedStarts[index] <= starts[index - 1]))
                 throw new InvalidDataException(CloneCdConstants.InvalidTrackBoundaries);
         }
-        var tracks = new List<OpticalTrackDescriptor>(descriptor.Tracks.Count);
-        for (int index = 0; index < descriptor.Tracks.Count; index++)
+        var tracks = new List<OpticalTrackDescriptor>(declarations.Count);
+        for (int index = 0; index < declarations.Count; index++)
         {
-            var declaration = descriptor.Tracks[index];
+            var declaration = declarations[index];
             long start = starts[index];
             long end = index + 1 < starts.Length ? storedStarts[index + 1] : totalSectors;
             if (end <= start || end > totalSectors)
@@ -148,6 +149,43 @@ public sealed class CloneCdReader : IMediaImageReader
                 ["trackCount"] = tracks.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["subchannels"] = (subchannels is not null).ToString(System.Globalization.CultureInfo.InvariantCulture)
             });
+    }
+
+    private static async Task<IReadOnlyList<CueTrackDeclaration>> ReadTrackDeclarationsAsync(
+        CloneCdDescriptor descriptor, RetroMediaLab.MediaFileSystems.Interfaces.IMediaRandomAccessData image, CancellationToken cancellationToken)
+    {
+        if (descriptor.Tracks.Count != 0) return descriptor.Tracks;
+
+        // Some CloneCD descriptors store the track layout exclusively in the TOC.
+        var entries = descriptor.TocEntries
+            .Where(entry => entry.Point is >= 1 and <= OpticalSectorConstants.CdMaximumTrackNumber)
+            .OrderBy(entry => entry.Point).ToArray();
+        if (entries.Length == 0 || entries.Select(entry => entry.Point).Distinct().Count() != entries.Length)
+            throw new InvalidDataException(CloneCdConstants.InvalidTrackBoundaries);
+        var tracks = new List<CueTrackDeclaration>(entries.Length);
+        byte[] header = new byte[16];
+        foreach (var entry in entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.PointLba < 0 || entry.PointLba >= image.Length / CloneCdConstants.RawSectorSize
+                || !descriptor.Sessions.ContainsKey(entry.SessionNumber))
+                throw new InvalidDataException(CloneCdConstants.InvalidTrackBoundaries);
+            var mode = OpticalTrackMode.Audio;
+            if ((entry.Control & 4) != 0)
+            {
+                await image.ReadExactlyAsync(checked(entry.PointLba * CloneCdConstants.RawSectorSize), header, cancellationToken).ConfigureAwait(false);
+                if (!header.AsSpan(0, 12).SequenceEqual(new byte[] { 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0 }))
+                    throw new InvalidDataException("The CloneCD data track has no raw CD sector header.");
+                mode = header[15] switch
+                {
+                    CloneCdConstants.Mode1 => OpticalTrackMode.Mode1Raw2352,
+                    CloneCdConstants.Mode2 => OpticalTrackMode.Mode2Raw2352,
+                    _ => throw new NotSupportedException(CloneCdConstants.UnsupportedTrackMode)
+                };
+            }
+            tracks.Add(new CueTrackDeclaration(entry.Point, mode, [new OpticalTrackIndex(CloneCdConstants.ProgramIndex, entry.PointLba)]));
+        }
+        return tracks;
     }
 
     private static long GetStoredStart(CueTrackDeclaration track, long indexOne)

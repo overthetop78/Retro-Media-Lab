@@ -48,4 +48,6 @@
   <data name="Emulation.Shortcut.OsdBackHint"><value>Về đi.</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Bật/ tắt số liệu mô phỏng toàn màn hình</value></data>
   <data name="Emulation.Shortcut.PeripheralScreens"><value>Hiện hoặc ẩn màn hình VMU</value></data>
+  <data name="Emulation.Shortcut.SaveState"><value>Lưu trạng thái</value></data>
+  <data name="Emulation.Shortcut.LoadState"><value>Tải tình trạng</value></data>
 </root>

@@ -47,13 +47,13 @@ internal sealed unsafe partial class AicaSoundGenerator
             writer.Write(value);
     }
 
-    internal void Deserialize(BinaryReader reader, int version)
+    internal void Deserialize(BinaryReader reader)
     {
-        DeserializeChannels(reader, version);
-        DeserializeTail(reader, version);
+        DeserializeChannels(reader);
+        DeserializeTail(reader);
     }
 
-    internal void DeserializeChannels(BinaryReader reader, int version)
+    internal void DeserializeChannels(BinaryReader reader)
     {
         foreach (Channel channel in Channels)
         {
@@ -83,16 +83,7 @@ internal sealed unsafe partial class AicaSoundGenerator
             channel.Feg.State = (EgState)reader.ReadInt32();
             channel.Feg.Previous1 = reader.ReadInt32();
             channel.Feg.Previous2 = reader.ReadInt32();
-            if (version >= SaveVersion56)
-            {
-                channel.Feg.Fraction = reader.ReadInt32();
-            }
-            else
-            {
-                channel.Feg.Fraction = 0;
-                channel.Feg.Previous1 = 0;
-                channel.Feg.Previous2 = 0;
-            }
+            channel.Feg.Fraction = reader.ReadInt32();
             channel.SetFegState(channel.Feg.State, initialize: false);
             channel.UpdateFeg();
             channel.UpdateStreamStep();
@@ -105,20 +96,17 @@ internal sealed unsafe partial class AicaSoundGenerator
         }
     }
 
-    internal void DeserializeTail(BinaryReader reader, int version)
+    internal void DeserializeTail(BinaryReader reader)
     {
         _aica.MidiSendBuffer.Clear();
-        if (version >= SaveVersion28)
+        uint size = reader.ReadUInt32();
+        for (uint index = 0; index < size; index++)
         {
-            uint size = reader.ReadUInt32();
-            for (uint index = 0; index < size; index++)
-            {
-                byte value = reader.ReadByte();
-                if (index < Aica.MidiInputFifoCapacity)
-                    _aica.MidiSendBuffer.Enqueue(value);
-            }
-            if (size > Aica.MidiInputFifoCapacity)
-                _aica.Memory.CommonData->MIOVF = 1;
+            byte value = reader.ReadByte();
+            if (index < Aica.MidiInputFifoCapacity)
+                _aica.MidiSendBuffer.Enqueue(value);
         }
+        if (size > Aica.MidiInputFifoCapacity)
+            _aica.Memory.CommonData->MIOVF = 1;
     }
 }

@@ -11,6 +11,8 @@ public static class EmulationResourceKeys
     public const string Fullscreen = "Emulation.Shortcut.Fullscreen";
     public const string QuickSave = "Emulation.Shortcut.QuickSave";
     public const string QuickLoad = "Emulation.Shortcut.QuickLoad";
+    public const string SaveState = "Emulation.Shortcut.SaveState";
+    public const string LoadState = "Emulation.Shortcut.LoadState";
     public const string CaptureScreen = "Emulation.Shortcut.Screenshot";
     public const string Audio = "Emulation.Tab.Audio";
     public const string SwitchControllerPointer = "Emulation.Controller.Action.SwitchJoystickMouse";

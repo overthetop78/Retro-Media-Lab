@@ -22,10 +22,10 @@ internal abstract class Jvs83713844MotorBoard(byte nodeId, MapleMieImpl parent, 
         base.Serialize(writer);
     }
 
-    public override void Deserialize(BinaryReader reader, int version)
+    public override void Deserialize(BinaryReader reader)
     {
-        Output = version >= 826 ? reader.ReadByte() : (byte)0xff;
-        base.Deserialize(reader, version);
+        Output = reader.ReadByte();
+        base.Deserialize(reader);
     }
 
     protected override void ReadDigitalIn(ReadOnlySpan<uint> buttons, Span<uint> values)

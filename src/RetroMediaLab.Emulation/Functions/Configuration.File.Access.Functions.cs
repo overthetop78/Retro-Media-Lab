@@ -2,11 +2,53 @@ using System.Security.Cryptography;
 using System.Text;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using RetroMediaLab.Emulation.Interfaces;
 
 namespace RetroMediaLab.Emulation.Functions;
 
 internal static class ConfigurationFileAccessFunctions
 {
+    private const string PresentationProperty = "presentation";
+
+    internal static JsonElement? ReadPresentationSection(string path, string section) => WithFileLock(path, () =>
+    {
+        if (!File.Exists(path)) return (JsonElement?)null;
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        return document.RootElement.TryGetProperty(PresentationProperty, out var presentation)
+            && presentation.TryGetProperty(section, out var value) ? value.Clone() : (JsonElement?)null;
+    });
+
+    internal static void WritePresentationSection(string path, string section, JsonElement? value) => WithFileLock(path, () =>
+    {
+        var document = JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? throw new InvalidDataException(path);
+        var presentation = document[PresentationProperty] as JsonObject;
+        if (presentation is null)
+        {
+            presentation = new JsonObject();
+            document[PresentationProperty] = presentation;
+        }
+        if (value is null) presentation.Remove(section);
+        else presentation[section] = JsonNode.Parse(value.Value.GetRawText());
+        WriteDocumentAtomically(path, document, new JsonSerializerOptions { WriteIndented = true }, ".presentation.tmp");
+    });
+
+    private static void PreservePresentation(string source, string target)
+    {
+        if (!File.Exists(target) || !Path.GetExtension(target).Equals(".json", StringComparison.OrdinalIgnoreCase)) return;
+        JsonObject? previous;
+        JsonObject? replacement;
+        try
+        {
+            previous = JsonNode.Parse(File.ReadAllText(target)) as JsonObject;
+            replacement = JsonNode.Parse(File.ReadAllText(source)) as JsonObject;
+        }
+        catch (JsonException) { return; }
+        if (previous?[PresentationProperty] is not { } presentation || replacement is null
+            || replacement.ContainsKey(PresentationProperty)) return;
+        replacement[PresentationProperty] = presentation.DeepClone();
+        File.WriteAllText(source, replacement.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    }
     internal static bool MediaExists(string? path) => File.Exists(path) || Directory.Exists(path);
     private const int DefaultReplacementRetryCount = 5;
     private const int DefaultReplacementRetryDelayMilliseconds = 25;
@@ -67,7 +109,7 @@ internal static class ConfigurationFileAccessFunctions
         try
         {
             configuration = prepareConfiguration(configuration);
-            var machineDirectory = Path.Combine(directory, configurationId(configuration).ToString("N"));
+            var machineDirectory = EmulationStoragePathFunctions.ConfigurationDirectory(directory, configurationId(configuration));
             Directory.CreateDirectory(machineDirectory);
             var target = Path.Combine(machineDirectory, "machine.json");
             temporary = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -125,7 +167,7 @@ internal static class ConfigurationFileAccessFunctions
 
     /// <summary>Énumère les documents existants des sous-dossiers, dans l’ordre ordinal insensible à la casse.</summary>
     public static IEnumerable<string> EnumerateDocumentPaths(string configurationDirectory, string fileName) =>
-        Directory.EnumerateDirectories(configurationDirectory).Select(directory => Path.Combine(directory, fileName)).Where(File.Exists).Order(StringComparer.OrdinalIgnoreCase);
+        EmulationStoragePathFunctions.ConfigurationFiles(configurationDirectory, fileName).ToArray();
 
     /// <summary>Charge les documents sélectionnés et restaure leurs configurations avec les conversions du module.</summary>
     /// <remarks>Conserve la politique commune qui ignore les documents illisibles ou invalides.</remarks>
@@ -135,6 +177,7 @@ internal static class ConfigurationFileAccessFunctions
     {
         Directory.CreateDirectory(configurationDirectory);
         var configurations = new List<TConfiguration>();
+        var identities = new HashSet<Guid>();
         foreach (var path in paths())
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -143,7 +186,9 @@ internal static class ConfigurationFileAccessFunctions
                 var json = ReadAllText(path);
                 using var parsed = JsonDocument.Parse(json);
                 var document = deserialize(parsed.RootElement);
-                configurations.Add(restore(document));
+                var configuration = restore(document);
+                if (configuration is IEmulationConfiguration identity && !identities.Add(identity.Id)) continue;
+                configurations.Add(configuration);
             }
             catch (JsonException) { }
             catch (IOException) { }
@@ -161,6 +206,7 @@ internal static class ConfigurationFileAccessFunctions
     {
         Directory.CreateDirectory(configurationDirectory);
         var configurations = new List<TConfiguration>();
+        var identities = new HashSet<Guid>();
         var paths = EnumerateDocumentPaths(configurationDirectory, fileName);
         foreach (var path in paths)
         {
@@ -170,7 +216,11 @@ internal static class ConfigurationFileAccessFunctions
                 var json = ReadAllText(path);
                 var configuration = deserialize(json);
                 if (configuration is not null && isSupported(configuration))
-                    configurations.Add(resolve(configuration));
+                {
+                    configuration = resolve(configuration);
+                    if (configuration is IEmulationConfiguration identity && !identities.Add(identity.Id)) continue;
+                    configurations.Add(configuration);
+                }
             }
             catch (JsonException) { }
             catch (IOException) { }
@@ -183,6 +233,7 @@ internal static class ConfigurationFileAccessFunctions
     public static void ReplaceFile(string source, string target, int retryCount = DefaultReplacementRetryCount, int retryDelayMilliseconds = DefaultReplacementRetryDelayMilliseconds) =>
         WithFileLock(target, () =>
         {
+            PreservePresentation(source, target);
             for (var attempt = 0; attempt < retryCount; attempt++)
             {
                 try

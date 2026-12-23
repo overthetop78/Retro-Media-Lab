@@ -13,7 +13,7 @@ internal sealed unsafe partial class GdRom
         switch ((uint)_ataCommand)
         {
             case ATA_NOP:
-                Debug.WriteLine(GdRomDiagnostics.ATANOP);
+                Debug.WriteLine(nameof(ATA_NOP));
                 _error.Abrt = 1;
                 _error.Sense = (uint)SenseKey;
                 _status.Bsy = 0;
@@ -23,7 +23,7 @@ internal sealed unsafe partial class GdRom
                 SetState(DriveState.WaitCmd);
                 break;
             case ATA_SOFT_RESET:
-                Debug.WriteLine(GdRomDiagnostics.ATASOFTRESET);
+                Debug.WriteLine(nameof(ATA_SOFT_RESET));
                 ResetDrive();
                 _status.Full = 0;
                 _error.Full = 1;
@@ -34,7 +34,7 @@ internal sealed unsafe partial class GdRom
                 _byteCount.High = 0xeb;
                 break;
             case ATA_EXEC_DIAG:
-                Debug.WriteLine(GdRomDiagnostics.ATAEXECDIAG);
+                Debug.WriteLine(nameof(ATA_EXEC_DIAG));
                 _error.Full = 1;
                 SenseKey = 0;
                 _status.Bsy = 0;
@@ -43,7 +43,7 @@ internal sealed unsafe partial class GdRom
                 SetState(DriveState.WaitCmd);
                 break;
             case ATA_SPI_PACKET:
-                Debug.WriteLine(GdRomDiagnostics.ATASPIPACKET);
+                Debug.WriteLine(nameof(ATA_SPI_PACKET));
                 SetState(DriveState.WaitPacket);
                 break;
             case ATA_IDENTIFY_DEV:
@@ -54,7 +54,7 @@ internal sealed unsafe partial class GdRom
                     EndSpiPio((byte*)data, 0x50);
                 break;
             case ATA_SET_FEATURES:
-                Debug.WriteLine(GdRomDiagnostics.ATASETFEATURES);
+                Debug.WriteLine(nameof(ATA_SET_FEATURES));
                 _error.Abrt = 0;
                 _status.Dsc = 0;
                 _status.Df = 0;
@@ -63,7 +63,7 @@ internal sealed unsafe partial class GdRom
                 SetState(DriveState.WaitCmd);
                 break;
             case ATA_IDENTIFY:
-                Debug.WriteLine(GdRomDiagnostics.ATAIDENTIFY);
+                Debug.WriteLine(nameof(ATA_IDENTIFY));
                 _driveSelect = 0xa0;
                 _sectorCount.Full = 1;
                 _sectorNumber.Full = 1;

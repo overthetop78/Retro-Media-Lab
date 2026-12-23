@@ -26,8 +26,8 @@ public sealed class AcornWinchesterWriter : IMediaImageWriter
 
     public Task<IReadOnlyList<string>> WriteAsync(MediaImageDocument document, string outputPath, string format, CancellationToken token = default) => WriteFilesAsync(document, outputPath, format, true, token);
 
-    /// <summary>Publie une nouvelle paire sans remplacer un DAT ou un DSC déjà présent, y compris après une concurrence.</summary>
-    public Task<IReadOnlyList<string>> CreateAsync(MediaImageDocument document, string outputPath, string format, CancellationToken token = default, bool preallocate = false) => WriteFilesAsync(document, outputPath, format, false, token, preallocate);
+    /// <summary>Publie une paire DAT/DSC ; le remplacement est facultatif et transactionnel.</summary>
+    public Task<IReadOnlyList<string>> CreateAsync(MediaImageDocument document, string outputPath, string format, CancellationToken token = default, bool preallocate = false, bool overwrite = false) => WriteFilesAsync(document, outputPath, format, overwrite, token, preallocate);
 
     private async Task<IReadOnlyList<string>> WriteFilesAsync(MediaImageDocument document, string outputPath, string format, bool replaceExisting, CancellationToken token, bool preallocate = false)
     {

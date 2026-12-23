@@ -6,6 +6,10 @@ using RetroMediaLab.App.Services.Logging;
 using RetroMediaLab.App.Services.Emulation;
 using RetroMediaLab.App.Views.Controls.Emulation.Options;
 using RetroMediaLab.Emulation;
+using RetroMediaLab.Infrastructure.Settings;
+using RetroMediaLab.Infrastructure.Settings.Emulation;
+using RetroMediaLab.App.Services.Settings;
+using RetroMediaLab.App.Services.Storage;
 
 namespace RetroMediaLab.App.Views.Windows.EmulationModuleOptions;
 
@@ -23,12 +27,19 @@ public partial class EmulationModuleOptionsWindow : Window
     internal void RequestPresentationClose() => Close();
     internal Task InitializePresentationAsync() => _initialization ??= LoadInitialConfigurationAsync();
 
-    public EmulationModuleOptionsWindow(IEmulationModule module, IEmulationConfiguration? initialConfiguration = null, Action<Exception>? showError = null, RetroMediaLab.VideoPresentation.Services.VideoPresentationProfileStore? profiles = null, IEnumerable<string>? reservedBindings = null)
+    public EmulationModuleOptionsWindow(IEmulationModule module, IEmulationConfiguration? initialConfiguration = null, Action<Exception>? showError = null, RetroMediaLab.VideoPresentation.Services.VideoPresentationProfileStore? profiles = null, IEnumerable<string>? reservedBindings = null, AppSettings? settings = null)
     {
         InitializeComponent();
         _module = module;
         _initialConfiguration = initialConfiguration;
-        _section = new EmulationModuleSettingsSection(module, profiles, showError, reservedBindings);
+        var settingsSaves = settings is null ? null : new SettingsSaveQueue(StoragePaths.OpenSettingsStore(StoragePaths.DataDirectory));
+        _section = new EmulationModuleSettingsSection(module, profiles, showError, reservedBindings,
+            () => settings?.FirmwareSource ?? EmulationFirmwareSource.Machine,
+            settings is null ? null : source =>
+            {
+                settings.FirmwareSource = source;
+                return settingsSaves!.SaveAsync(settings);
+            });
         _section.ConfigurationSaved += ConfigurationSaved;
         _section.VideoConfigurationChanged += VideoConfigurationChanged;
         EmulationVideoShaderLoadingStatus.Changed += VideoShaderLoadingChanged;

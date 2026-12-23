@@ -21,9 +21,16 @@ internal static class OptionConstants
     internal const string DreamcastThreadedRenderingKey = OptionPrefix + DreamcastThreadedRendering;
     private const string DreamcastThreadedRenderingLabel = "Emulation.Option.flycast.reicast_threaded_rendering";
     internal const string DreamcastCpu = "dreamcast_cpu";
+    internal const string DreamcastCpuCycleRatio = "dreamcast_cpu_cycle_ratio";
+    internal const string DreamcastCpuCycleRatioKey = OptionPrefix + DreamcastCpuCycleRatio;
+    private const string DreamcastCpuCycleRatioLabel = "Emulation.Option.segaemu.DreamcastCpuCycleRatio";
+    private const string DreamcastCpuCycleRatioHelp = DreamcastCpuCycleRatioLabel + ".Description";
+
     internal const string DreamcastArm7 = "dreamcast_arm7";
     private const string Arm7Label = "Emulation.Option.segaemu.DreamcastArm7";
     internal const string DreamcastDsp = "dreamcast_dsp";
+    internal const string DreamcastDspKey = OptionPrefix + DreamcastDsp;
+    internal const string AudioFilterKey = OptionPrefix + "audio_filter";
     private const string AicaDspLabel = "Emulation.Option.segaemu.DreamcastAicaDsp";
     private const string DisabledResource = "Emulation.Value.Disabled";
     internal const string Interpreter = "interpreter";
@@ -185,10 +192,15 @@ internal static class OptionConstants
         new(OptionPrefix + DreamcastCpu, SettingsDescriptionFunctionsConstants.ResourceCpuProcessor, null, null, Dynarec, Dynarec,
             [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
             Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: DreamcastMachines),
+        new(DreamcastCpuCycleRatioKey, DreamcastCpuCycleRatioLabel, DreamcastCpuCycleRatioHelp, null, "8", "8",
+            [new("1", string.Empty, InvariantDisplayValue: "1"), new("2", string.Empty, InvariantDisplayValue: "2"),
+             new("4", string.Empty, InvariantDisplayValue: "4"), new("8", string.Empty, InvariantDisplayValue: "8"),
+             new("16", string.Empty, InvariantDisplayValue: "16"), new("32", string.Empty, InvariantDisplayValue: "32")],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: DreamcastMachines),
         new(OptionPrefix + DreamcastArm7, Arm7Label, null, null, Dynarec, Dynarec,
             [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
             Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: DreamcastMachines),
-        new(OptionPrefix + DreamcastDsp, AicaDspLabel, null, null, EmulationSettingConstants.Disabled, EmulationSettingConstants.Disabled,
+        new(DreamcastDspKey, AicaDspLabel, null, null, Interpreter, Interpreter,
             [new(EmulationSettingConstants.Disabled, DisabledResource), new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
             Tab: EmulationMachineTab.Audio, RequiresRestart: true, MachineIds: DreamcastMachines),
         new(DreamcastModemRevisionKey, DreamcastModemRevisions.SelectionResource, null, null,
@@ -656,7 +668,7 @@ internal static class OptionConstants
             RequiresRestart: false
         ),
         new(
-            "segaemu_audio_filter",
+            AudioFilterKey,
             "Emulation.Option.segaemu.segaemu_audio_filter",
             "Emulation.Option.segaemu.segaemu_audio_filter.Description",
             null,

@@ -25,6 +25,7 @@ using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Enums;
 using Microsoft.Win32;
 using System.IO;
+using RetroMediaLab.Infrastructure.Settings.Emulation;
 
 
 namespace RetroMediaLab.App.Views.Controls.Emulation.Options;
@@ -54,7 +55,8 @@ internal sealed partial class EmulationModuleSettingsSection : UserControl, IAsy
     private Task? _initialLoad;
     private EmulationMachineTab _selectedTab = EmulationMachineTab.General;
 
-    internal EmulationModuleSettingsSection(IEmulationModule module, RetroMediaLab.VideoPresentation.Services.VideoPresentationProfileStore? profiles = null, Action<Exception>? showError = null, IEnumerable<string>? reservedBindings = null)
+    internal EmulationModuleSettingsSection(IEmulationModule module, RetroMediaLab.VideoPresentation.Services.VideoPresentationProfileStore? profiles = null, Action<Exception>? showError = null, IEnumerable<string>? reservedBindings = null,
+        Func<EmulationFirmwareSource>? getFirmwareSource = null, Func<EmulationFirmwareSource, Task>? saveFirmwareSource = null)
     {
         FlowDirection = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         _module = module;
@@ -73,7 +75,7 @@ internal sealed partial class EmulationModuleSettingsSection : UserControl, IAsy
         }
         if (module is IEmulationFirmwareManager firmwareManager)
         {
-            _firmwareManagement = new EmulationFirmwareManagementController(_module, firmwareManager, () => _configuration);
+            _firmwareManagement = new EmulationFirmwareManagementController(_module, firmwareManager, () => _configuration, getFirmwareSource, saveFirmwareSource);
         }
         if (module is IEmulationInputSettingsManager inputManager)
         {

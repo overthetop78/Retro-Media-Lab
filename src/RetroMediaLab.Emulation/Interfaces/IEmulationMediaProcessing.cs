@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 
 namespace RetroMediaLab.Emulation.Interfaces;
@@ -7,6 +8,9 @@ namespace RetroMediaLab.Emulation.Interfaces;
 /// Les types des bibliothèques médias restent encapsulés derrière ces contrats.</remarks>
 public interface IEmulationMediaProcessing
 {
+    /// <summary>Ouvre une image ELF dans la limite fournie ; aucun flux ne reste ouvert après cet appel.</summary>
+    bool TryReadElf(string path, int maximumImageBytes, [NotNullWhen(true)] out IEmulationElfImage? file);
+
     /// <summary>Encode les secteurs fournis dans leur ordre physique avec l'encodeur MFM du service média.</summary>
     IReadOnlyList<bool> EncodeMfmTrack(int cylinder, int head, IReadOnlyList<(int Number, byte[] Data)> sectors, IReadOnlyDictionary<string, int> attributes, uint bitCellTicks, uint indexTimeTicks)
         => throw new NotSupportedException();
@@ -22,7 +26,7 @@ public interface IEmulationMediaProcessing
     /// <summary>Crée l'image vierge correspondant au format déclaré par le modèle du lecteur.</summary>
     Task CreateBlankDiskAsync(string path, string formatId, CancellationToken cancellationToken = default);
     /// <summary>Crée un disque et ses fichiers associés avec la géométrie déclarée et une préparation de volume facultative.</summary>
-    Task CreateHardDiskAsync(string path, string formatId, RetroMediaLab.Emulation.HardDisks.DiskImageGeometry geometry, string? fileSystemId = null, CancellationToken cancellationToken = default, bool preallocate = false);
+    Task CreateHardDiskAsync(string path, string formatId, RetroMediaLab.Emulation.HardDisks.DiskImageGeometry geometry, string? fileSystemId = null, CancellationToken cancellationToken = default, bool preallocate = false, bool overwrite = false);
     /// <summary>Ouvre un disque pour un cœur ; le propriétaire libère le résultat après sauvegarde et détachement.</summary>
     Task<IEmulationDiskImage> OpenDiskAsync(string path, bool writable = false, string? formatId = null, CancellationToken cancellationToken = default, IEmulationDriveMechanics? mechanics = null);
     /// <summary>Crée la mécanique commune d’un lecteur, indépendante de l’image qui y sera montée.</summary>

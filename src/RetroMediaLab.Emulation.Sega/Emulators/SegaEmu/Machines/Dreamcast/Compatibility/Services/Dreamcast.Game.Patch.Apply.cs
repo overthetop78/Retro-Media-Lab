@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Sega.Common.Constants;
+using RetroMediaLab.Emulation.Sega.Common.Exceptions;
 using System.Diagnostics;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Compatibility.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Compatibility.Dictionaries;
@@ -9,49 +11,43 @@ internal sealed partial class DreamcastEmulator
     private void ApplyGamePatches()
     {
         string productId = Settings.Content.GameId;
-        Trace.TraceInformation($"Game ID is [{productId}]");
-        if (Sh4.Platform.IsConsole)
+        Trace.TraceInformation(ErrorMessages.GamePatchProductId(productId));
+        ApplyGamePatches(DreamcastGamePatches.ConsoleBeforeContent, productId);
+        ConfigureContentRegion();
+        if (!ConfigureContentCable() &&
+            Options.Cable.Value <= DreamcastConfigurationConstants.LastVgaCable)
+            ApplyGamePatches(DreamcastGamePatches.Vga, productId);
+        if (Options.Cable.Value == DreamcastConfigurationConstants.RgbCable)
+            ApplyGamePatches(DreamcastGamePatches.Rgb, productId);
+        if (!ApplyGamePatches(DreamcastGamePatches.RealBios, productId))
         {
-            ApplyGamePatches(DreamcastGamePatches.ConsoleBeforeContent, productId);
-            ConfigureContentRegion();
-            if (!ConfigureContentCable() &&
-                Options.Cable.Value <= DreamcastConfigurationConstants.LastVgaCable)
-                ApplyGamePatches(DreamcastGamePatches.Vga, productId);
-            if (Options.Cable.Value == DreamcastConfigurationConstants.RgbCable)
-                ApplyGamePatches(DreamcastGamePatches.Rgb, productId);
-            if (DreamcastGamePatches.RealBios.ContainsKey(productId))
-                ApplyGamePatches(DreamcastGamePatches.RealBios, productId);
-            else if (Reios.IpMetadata.IsMilCd())
-                ApplyGamePatch(new(UseReios: false, TraceMessage: "Forcing real BIOS"), productId);
+            if (Reios.IpMetadata.IsMilCd())
+                ApplyGamePatch(new(UseReios: false, TraceMessageKey: CoreErrorResourceKeys.GamePatchRealBios), productId);
             else
                 ApplyGamePatches(DreamcastGamePatches.HleBios, productId);
-            ApplyGamePatches(DreamcastGamePatches.Broadcast, productId);
-            ApplyGamePatches(DreamcastGamePatches.ConsoleAfterBroadcast, productId);
         }
-        else if (Sh4.Platform.IsArcade)
-            ApplyGamePatches(DreamcastGamePatches.Arcade, productId);
+        ApplyGamePatches(DreamcastGamePatches.Broadcast, productId);
+        ApplyGamePatches(DreamcastGamePatches.ConsoleAfterBroadcast, productId);
     }
 
-    private void ApplyGamePatches(
+    private bool ApplyGamePatches(
         IReadOnlyDictionary<string, DreamcastGamePatch[]> catalogue, string productId)
     {
         if (!catalogue.TryGetValue(productId, out var patches))
-            return;
+            return false;
         foreach (DreamcastGamePatch patch in patches)
             ApplyGamePatch(patch, productId);
+        return true;
     }
 
     private void ApplyGamePatch(DreamcastGamePatch patch, string productId)
     {
-        if (patch.RequireFourthDisc &&
-            !Reios.IpMetadata.DiscNumber[..5].SequenceEqual("4/4  "u8))
-            return;
-        if (patch.TraceMessage is { } message)
+        if (patch.TraceMessageKey is { } messageKey)
         {
             if (patch.PerPixelLayers is { } layers)
-                Trace.TraceInformation(message, layers);
+                Trace.TraceInformation(ExceptionText.Get(messageKey, layers));
             else
-                Trace.TraceInformation(message, productId);
+                Trace.TraceInformation(ExceptionText.Get(messageKey, productId));
         }
         if (patch.RenderToTextureBuffer is { } renderToTextureBuffer)
             Options.RenderToTextureBuffer.Override(renderToTextureBuffer);
@@ -59,8 +55,6 @@ internal sealed partial class DreamcastEmulator
             Options.TranslucentPolygonDepthMask.Override(translucentPolygonDepthMask);
         if (patch.ExtraDepthScale is { } extraDepthScale)
             Options.ExtraDepthScale.Override(extraDepthScale);
-        if (patch.Region is { } region)
-            Options.Region.Override(region);
         if (patch.Cable is { } cable)
             Options.Cable.Override(cable);
         if (patch.UseReios is { } useReios)
@@ -77,11 +71,5 @@ internal sealed partial class DreamcastEmulator
             Options.PerPixelLayers.Override(perPixelLayers);
         if (patch.UseDCNet is { } useDCNet)
             Options.UseDCNet.Override(useDCNet);
-        if (patch.WidescreenGameHacks is { } widescreenGameHacks)
-            Options.WidescreenGameHacks.Override(widescreenGameHacks);
-        if (patch.ForceFreePlay is { } forceFreePlay)
-            Options.ForceFreePlay.Override(forceFreePlay);
-        if (patch.MuteAudio is { } muteAudio)
-            Settings.Aica.MuteAudio = muteAudio;
     }
 }

@@ -5,6 +5,12 @@ namespace RetroMediaLab.Emulation.Services;
 /// <summary>Adaptation du contrat de persistance aux opérations existantes ; aucun second algorithme d’écriture.</summary>
 internal sealed class EmulationConfigurationFileService : IEmulationConfigurationFiles
 {
+    public JsonElement? ReadPresentationSection(string path, string section) =>
+        ConfigurationFileAccessFunctions.ReadPresentationSection(path, section);
+
+    public void WritePresentationSection(string path, string section, JsonElement? value) =>
+        ConfigurationFileAccessFunctions.WritePresentationSection(path, section, value);
+
     /// <inheritdoc/>
     public bool MediaExists(string? path) => ConfigurationFileAccessFunctions.MediaExists(path);
     /// <inheritdoc/>

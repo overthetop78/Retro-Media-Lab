@@ -48,4 +48,6 @@
   <data name="Emulation.Shortcut.OsdBackHint"><value>Gå tillbaka</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Visa eller dölj emuleringsstatistik i helskärmsläge</value></data>
   <data name="Emulation.Shortcut.PeripheralScreens"><value>Visa eller dölj VMU-skärmar</value></data>
+  <data name="Emulation.Shortcut.SaveState"><value>Spara staten</value></data>
+  <data name="Emulation.Shortcut.LoadState"><value>Load State</value></data>
 </root>

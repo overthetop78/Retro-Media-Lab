@@ -25,6 +25,8 @@ internal sealed class MachineCommandBar
     private readonly Button _audio;
     private readonly Button _quickSave;
     private readonly Button _quickLoad;
+    private readonly Button? _saveState;
+    private readonly Button? _loadState;
     private readonly Button? _controllerPointer;
     private readonly Action _restoreFocus;
     private bool _powered;
@@ -50,7 +52,18 @@ internal sealed class MachineCommandBar
         left.Children.Add(MachineView.CreateToolbarGroup(_power, _pause, softReset, hardReset));
         _quickSave = Command(MachineCommandId.QuickSave, MachineCommandGlyphConstants.QuickSave, EmulationResourceKeys.QuickSave, actions.QuickSave, showError);
         _quickLoad = Command(MachineCommandId.QuickLoad, MachineCommandGlyphConstants.QuickLoad, EmulationResourceKeys.QuickLoad, actions.QuickLoad, showError);
-        left.Children.Add(MachineView.CreateToolbarGroup(_quickSave, _quickLoad));
+        var stateButtons = new List<Button> { _quickSave, _quickLoad };
+        if (actions.SaveState is not null)
+        {
+            _saveState = Command(MachineCommandId.SaveState, MachineCommandGlyphConstants.QuickSave, EmulationResourceKeys.SaveState, actions.SaveState, showError);
+            stateButtons.Add(_saveState);
+        }
+        if (actions.LoadState is not null)
+        {
+            _loadState = Command(MachineCommandId.LoadState, MachineCommandGlyphConstants.QuickLoad, EmulationResourceKeys.LoadState, actions.LoadState, showError);
+            stateButtons.Add(_loadState);
+        }
+        left.Children.Add(MachineView.CreateToolbarGroup(stateButtons.ToArray()));
         left.Children.Add(MachineView.CreateToolbarGroup(
             Command(MachineCommandId.CaptureScreen, MachineCommandGlyphConstants.CaptureScreen, EmulationResourceKeys.CaptureScreen, actions.CaptureScreen, showError),
             Command(MachineCommandId.Fullscreen, MachineCommandGlyphConstants.Fullscreen, EmulationResourceKeys.Fullscreen, actions.ToggleFullscreen, showError, false)));
@@ -168,6 +181,8 @@ internal sealed class MachineCommandBar
     {
         _quickSave.IsEnabled = _powered && _supportsSavedStates;
         _quickLoad.IsEnabled = _powered && _supportsSavedStates && _quickStateAvailable;
+        if (_saveState is not null) _saveState.IsEnabled = _powered && _supportsSavedStates;
+        if (_loadState is not null) _loadState.IsEnabled = _powered && _supportsSavedStates;
     }
 
     private static void SetGlyph(Button button, string glyph)

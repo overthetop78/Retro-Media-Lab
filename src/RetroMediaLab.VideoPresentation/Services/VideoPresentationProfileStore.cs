@@ -4,7 +4,8 @@ using System.Text.Json.Serialization;
 namespace RetroMediaLab.VideoPresentation.Services;
 
 /// <summary>Host-owned video profiles stored independently from machine configurations.</summary>
-public sealed class VideoPresentationProfileStore(string directory, IVideoProfileFiles? fileSystem = null, Func<Action, Task>? schedule = null)
+public sealed class VideoPresentationProfileStore(string directory, IVideoProfileFiles? fileSystem = null, Func<Action, Task>? schedule = null,
+    Func<string, Guid, string>? profilePath = null)
 {
     private readonly IVideoProfileFiles _files = fileSystem ?? new VideoProfileFiles();
     private readonly Func<Action, Task> _schedule = schedule ?? Task.Run;
@@ -103,6 +104,7 @@ public sealed class VideoPresentationProfileStore(string directory, IVideoProfil
     private string ProfilePath(string module, Guid id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(module);
+        if (profilePath is not null) return profilePath(module, id);
         // Encoding the module ID prevents paths escaping the host-owned directory.
         var key = Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(module));
         return Path.Combine(directory, key, id.ToString(VideoPresentationStorageConstants.IdentifierFormat) + VideoPresentationStorageConstants.FileExtension);

@@ -57,7 +57,7 @@ public sealed class HollyInstanceTests
             first.Chip.Serialize(writer);
         stream.Position = 0;
         using (var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true))
-            second.Chip.Deserialize(reader, 842);
+            second.Chip.Deserialize(reader);
         Assert.Equal(stream.Length, stream.Position);
         Assert.Equal(first.Chip.Read(HollyChip.SB_GDSTAR_addr), second.Chip.Read(HollyChip.SB_GDSTAR_addr));
         Assert.Equal(first.Chip.SB_ISTNRM1, second.Chip.SB_ISTNRM1);

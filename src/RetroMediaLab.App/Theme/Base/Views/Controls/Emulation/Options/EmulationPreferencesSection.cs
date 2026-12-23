@@ -26,8 +26,6 @@ public sealed partial class EmulationPreferencesSection : UserControl
     private readonly RetroMediaLab.App.Views.Controls.Emulation.Network.EmulationNetworkSection _network = new();
     private readonly InputBindingEditor _shortcuts = new();
     private readonly TextBox _storageFolder = new();
-    private readonly TextBox _captureFolder = new();
-    private readonly TextBox _stateFolder = new();
     private readonly Slider _osdTransparency = new() { Minimum = 0, Maximum = 100, TickFrequency = 1, IsSnapToTickEnabled = true, IsMoveToPointEnabled = true };
     private readonly EmulationPreferencesSettings _preferencesSettings = new();
     private readonly TabControl _tabs;
@@ -55,8 +53,6 @@ public sealed partial class EmulationPreferencesSection : UserControl
         _configurationTable.EditRequested += async row => await EditConfigurationAsync(row);
         _configurationTable.DeleteRequested += async row => await DeleteConfigurationAsync(row);
         _storageFolder.LostKeyboardFocus += async (_, _) => await SaveFoldersAsync();
-        _captureFolder.LostKeyboardFocus += async (_, _) => await SaveFoldersAsync();
-        _stateFolder.LostKeyboardFocus += async (_, _) => await SaveFoldersAsync();
         _osdTransparency.ValueChanged += async (_, args) =>
             await _preferencesSettings.SaveOsdTransparencyAsync((int)args.NewValue);
         _generalTab = AddTab(_tabs, IconGlyphs.Settings, "Emulation.Tab.General", BuildGeneralTab());
@@ -69,8 +65,6 @@ public sealed partial class EmulationPreferencesSection : UserControl
     }
 
     internal TextBox StorageFolder => _storageFolder;
-    internal TextBox CaptureFolder => _captureFolder;
-    internal TextBox StateFolder => _stateFolder;
     internal Slider OsdTransparency => _osdTransparency;
     internal InputBindingEditor ShortcutEditor => _shortcuts;
     internal IReadOnlyList<EmulationConfigurationTableRow> ConfigurationRows => _configurationCatalog.Rows;
@@ -94,8 +88,6 @@ public sealed partial class EmulationPreferencesSection : UserControl
     public void Configure(AppSettings settings, Func<Task> persistSettings)
     {
         _storageFolder.Text = settings.EmulationStorageFolder;
-        _captureFolder.Text = settings.EmulationCaptureFolder;
-        _stateFolder.Text = settings.EmulationStateFolder;
         _shortcuts.SetRows(EmulationShortcutMap.GlobalShortcutDefinitions(), settings.EmulationShortcuts);
         _osdTransparency.Value = Math.Clamp(settings.FullscreenOsdTransparency, 0, 100);
         _preferencesSettings.Configure(settings, persistSettings);

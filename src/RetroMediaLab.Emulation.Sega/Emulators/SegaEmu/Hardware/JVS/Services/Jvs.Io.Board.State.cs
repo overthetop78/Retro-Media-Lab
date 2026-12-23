@@ -24,15 +24,12 @@ internal abstract unsafe partial class JvsIoBoard
     }
 
 
-    public virtual void Deserialize(BinaryReader reader, int version)
+    public virtual void Deserialize(BinaryReader reader)
     {
         _nodeId = reader.ReadByte();
         LightGunAsAnalog = reader.ReadBoolean();
-        if (version >= 841)
-            for (int i = 0; i < _coinCount.Length; i++)
-                _coinCount[i] = reader.ReadInt32();
-        else
-            Array.Clear(_coinCount);
+        for (int i = 0; i < _coinCount.Length; i++)
+            _coinCount[i] = reader.ReadInt32();
     }
 
 }

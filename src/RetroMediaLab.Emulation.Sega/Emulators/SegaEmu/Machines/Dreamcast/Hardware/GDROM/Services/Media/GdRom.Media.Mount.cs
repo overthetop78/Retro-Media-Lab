@@ -25,9 +25,20 @@ public sealed unsafe partial class GdRomMedia
         uint leadOut = discType == GdRomDiscType.GdRom ? HighDensityEndFad : ordered.Max(track => track.EndFadExclusive);
         int sessionCount = ordered.Max(track => track.Session);
         var mounted = new MountedDisc(owner, ordered, readData, readAudio, readRaw, readSubchannel, discType, leadOut, sessionCount);
+        MountedDisc? previous = Volatile.Read(ref _disc);
+        int previousEmptyType = Volatile.Read(ref _nullDriveDiscType);
         CancelDiscSwap();
         Volatile.Write(ref _nullDriveDiscType, (int)GdRomDiscType.NoDisk);
         Volatile.Write(ref _disc, mounted);
-        _drive.SetDisc();
+        try
+        {
+            _drive.SetDisc();
+        }
+        catch
+        {
+            Volatile.Write(ref _disc, previous);
+            Volatile.Write(ref _nullDriveDiscType, previousEmptyType);
+            throw;
+        }
     }
 }

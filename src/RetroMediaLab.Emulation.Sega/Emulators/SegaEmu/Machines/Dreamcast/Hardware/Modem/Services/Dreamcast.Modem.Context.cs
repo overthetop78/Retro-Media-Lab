@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Sega.Common.Constants;
+using RetroMediaLab.Emulation.Sega.Common.Exceptions;
 using System.IO;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Network.Rockwell.R6785;
@@ -23,14 +25,13 @@ internal sealed partial class DreamcastModem
     public void RestoreContext(BinaryReader reader)
     {
         if (reader.ReadInt32() != ContextVersion)
-            throw new InvalidDataException(nameof(DreamcastModem));
+            throw new InvalidDataException(ExceptionText.Get(CoreErrorResourceKeys.ModemInvalidContext));
         _host.RestoreTimer(reader, _schedulerId);
         _resetRegister = reader.ReadByte();
         _transportStarted = reader.ReadBoolean();
         _chip.RestoreContext(reader);
         _v42.RestoreContext(reader);
         _v8bis.RestoreContext(reader);
-        if (_transportStarted)
-            _host.NetworkSession?.Start();
+        SetLineState(_transportStarted);
     }
 }

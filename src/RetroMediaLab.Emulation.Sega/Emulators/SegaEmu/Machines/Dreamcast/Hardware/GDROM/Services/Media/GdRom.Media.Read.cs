@@ -77,25 +77,18 @@ public sealed unsafe partial class GdRomMedia
 
     private bool TryReadSector(MountedDisc disc, uint fad, int size, Memory<byte> transfer)
     {
-        GdRomMediaTrack? track = null;
-        for (int i = disc.Tracks.Length - 1; i >= 0; i--)
-        {
-            GdRomMediaTrack candidate = disc.Tracks[i];
-            if (fad >= candidate.StartFad && fad < candidate.EndFadExclusive)
-            {
-                track = candidate;
-                break;
-            }
-        }
-
-        if (track is null || fad > int.MaxValue)
+        if (fad > int.MaxValue)
             return false;
+        int trackIndex = disc.FindTrackIndex(fad);
+        if (trackIndex < 0)
+            return false;
+        GdRomMediaTrack track = disc.Tracks[trackIndex];
         int address = (int)fad;
         if (size == DataSectorSize)
-            return !track.Value.IsAudio && disc.ReadData(address, transfer[..DataSectorSize]);
+            return !track.IsAudio && disc.ReadData(address, transfer[..DataSectorSize]);
         if (size is not (RawSectorSize or GdRomMediaConstants.HeaderlessSectorSize))
             return false;
-        return track.Value.IsAudio
+        return track.IsAudio
             ? disc.ReadAudio(address, transfer[..RawSectorSize])
             : disc.ReadRaw(address, transfer[..RawSectorSize]);
     }

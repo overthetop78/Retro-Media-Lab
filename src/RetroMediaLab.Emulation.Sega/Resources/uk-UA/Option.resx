@@ -28,9 +28,10 @@
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Чутливість миші</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Швидкість руху миші. За замовчуванням 2.00. Кожен порт точок-розробки може використовувати цю установку автоматично або власну швидкість. Зміни застосовуються без перезавантаження консолі.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Звукогенератор</value></data>
-  <data name="Emulation.Sega.MegaDrive.Revision"><value>Обладнання для ревізійної роботи</value></data>
   <data name="Emulation.Option.segaemu.FmEngine"><value>FM емульсійний двигун</value></data>
   <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Виберіть синтез зразка або циклів на основі циклу незалежно від фізичного варіанту чіпа.</value></data>
   <data name="Emulation.Option.segaemu.FmVariant"><value>FM варіант чіпа</value></data>
   <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Автоматична використовується для вибору моделі консолі та дошки. Виявний варіант перенадає цей типовий стандарт без зміни емульсійного двигуна.</value></data>
+  <data name="Emulation.Option.segaemu.DreamcastCpuCycleRatio"><value>CPU / автобусний співвідношення</value></data>
+  <data name="Emulation.Option.segaemu.DreamcastCpuCycleRatio.Description"><value>SH-4 цикл мультиплеер для перекладача і динарка. Вищі значення нижче ефективних CPU і часта автобуса. Обов'язковий решта машини.</value></data>
 </root>

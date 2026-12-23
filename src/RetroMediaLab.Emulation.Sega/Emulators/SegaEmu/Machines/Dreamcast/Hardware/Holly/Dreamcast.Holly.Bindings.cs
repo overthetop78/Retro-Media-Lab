@@ -1,13 +1,10 @@
-using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
-using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Chips.Common.Timing;
-using RetroMediaLab.Network.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Bba;
 using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Holly;
@@ -21,7 +18,7 @@ internal sealed unsafe class DreamcastHollyHost(Sh4Machine sh4, AicaMachine aica
     public uint RamMask => sh4.Platform.RamMask;
     public uint Frequency => Sh4Machine.MainClock;
     public int ServiceQuantum => Sh4Machine.PeripheralServiceQuantum;
-    public bool HasSecondaryInterruptBank => sh4.Platform.System == Sh4PlatformSystem.Naomi2;
+    public bool HasSecondaryInterruptBank => false;
     public uint Read32WithoutMmu(uint address) => _memory.Read32WithoutMmu(address);
     public byte* GetMemoryPointer(uint address, uint size) => _memory.GetMemoryPointer(address, size);
     public void CopyBlockWithoutMmu(uint destination, uint source, uint size) =>
@@ -43,8 +40,19 @@ internal sealed unsafe class DreamcastHollyHost(Sh4Machine sh4, AicaMachine aica
     }
     public void TerminateSystemPorts()
     {
-        network.TerminateBroadbandAdapter();
-        network.Modem.Terminate();
+        Exception? failure = null;
+        try { network.TerminateBroadbandAdapter(); }
+        catch (Exception exception) { failure = exception; }
+        finally
+        {
+            try { network.Modem.Terminate(); }
+            catch (Exception exception) when (failure is not null)
+            {
+                throw new AggregateException(failure, exception);
+            }
+        }
+        if (failure is not null)
+            ExceptionDispatchInfo.Capture(failure).Throw();
     }
     public void BindSoundInterrupt(Action<bool>? callback) => aica.MainInterruptChanged = callback;
     public void SynchronizeExternalInterrupts() => aica.SynchronizeMainInterrupt();

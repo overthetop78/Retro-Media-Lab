@@ -8,13 +8,10 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hard
 public sealed unsafe partial class GdRomMedia
 {
     public void DeserializeAudioSamples(BinaryReader reader) => _drive.DeserializeAudioSamples(reader);
-    public void Deserialize(BinaryReader reader, bool hasSwapTimer)
+    public void Deserialize(BinaryReader reader)
     {
         Volatile.Write(ref _nullDriveDiscType, reader.ReadInt32());
         reader.BaseStream.ReadExactly(Subchannel);
-        if (hasSwapTimer)
-            _drive.Bus.RestoreEvent(reader, _swapSchedulerId);
-        else
-            CancelDiscSwap();
+        _drive.Bus.RestoreEvent(reader, _swapSchedulerId);
     }
 }

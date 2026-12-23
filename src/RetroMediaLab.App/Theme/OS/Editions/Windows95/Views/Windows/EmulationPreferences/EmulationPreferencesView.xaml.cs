@@ -34,8 +34,6 @@ internal partial class EmulationPreferencesView : UserControl, IDisposable
             InitializeComponent();
             Resources[DeviceSymbolFontResource] = ControlVisualConstants.IconFont;
             bindings.TwoWay(source.StorageFolder, TextBox.TextProperty, Storage, TextBox.TextProperty);
-            bindings.TwoWay(source.CaptureFolder, TextBox.TextProperty, Capture, TextBox.TextProperty);
-            bindings.TwoWay(source.StateFolder, TextBox.TextProperty, State, TextBox.TextProperty);
             bindings.TwoWay(source.OsdTransparency, Slider.ValueProperty, OsdTransparency, Slider.ValueProperty);
             shortcuts = new InputBindingsView(source.ShortcutEditor);
             Shortcuts.Content = shortcuts;
@@ -100,7 +98,7 @@ internal partial class EmulationPreferencesView : UserControl, IDisposable
     private async void BrowseClick(object sender, RoutedEventArgs args)
     {
         if (sender is not Button { Tag: string name }) return;
-        var folder = name == nameof(Storage) ? source.StorageFolder : name == nameof(Capture) ? source.CaptureFolder : source.StateFolder;
+        var folder = source.StorageFolder;
         await RunAsync(() => source.RequestBrowseFolderAsync(folder));
     }
     private async void EditClick(object sender, RoutedEventArgs args)

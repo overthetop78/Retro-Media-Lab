@@ -157,14 +157,16 @@ public sealed class FloppyDriveConfigurationDialog : Window
         }
         var formats = model?.BlankFormats;
         var extension = formats?.Keys.FirstOrDefault() ?? _options.DefaultExtension;
+        StoragePaths.EnsureDirectory(_options.ImageDirectory);
         var dialog = new SaveFileDialog
         {
             Filter = formats?.Count > 0 ? string.Join("|", formats.Keys.Select(suffix => $"{suffix.TrimStart('.').ToUpperInvariant()}|*{suffix}")) : _options.ImageFilter,
             DefaultExt = extension,
             AddExtension = true,
-            InitialDirectory = FileSelectionFiles.ExistingDirectoryOrEmpty(_options.ImageDirectory),
+            OverwritePrompt = true,
+            InitialDirectory = _options.ImageDirectory,
             ClientGuid = _clientGuid,
-            FileName = $"blank{extension}"
+            FileName = FileSelectionFiles.NextAvailableNumberedName(_options.ImageDirectory, MediaCreationConstants.BlankFileName, extension) + extension
         };
         if (WpfFileDialogService.ShowFileDialog(dialog, this) != true) return;
         var creation = new MediaCreationDialog(this, LocExtension.Get("Emulation.Storage.Floppy.CreateBlank"), dialog.FileName,

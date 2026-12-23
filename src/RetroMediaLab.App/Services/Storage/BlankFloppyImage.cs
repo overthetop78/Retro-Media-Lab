@@ -20,6 +20,6 @@ internal static class BlankFloppyImage
             if (choice.Value is null) throw new ArgumentException(LocExtension.Get("Emulation.Hdd.InvalidFormat"));
             await EmulationSdk.MediaProcessing.CreateBlankDiskAsync(path, choice.Value);
         }
-        else BlankMediaFile.Create(path, Math.Max(0, model?.BlankImageSize ?? 0));
+        else BlankMediaFile.Create(path, Math.Max(0, model?.BlankImageSize ?? 0), overwrite: true);
     }
 }

@@ -19,7 +19,6 @@ internal sealed class DreamcastModemTestHost : IDreamcastModemHost, IBbaHost, ID
     public bool Interrupt { get; private set; }
     public bool PciInterrupt { get; private set; }
     public bool Enabled => true;
-    public bool IsSupported => true;
     public long NowNanoseconds => (long)NowTicks * 5;
 
     public int NanosecondsToCycles(long delay) => (int)((delay + 4) / 5);

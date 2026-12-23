@@ -48,4 +48,6 @@
   <data name="Emulation.Shortcut.OsdBackHint"><value>Kembali</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Ubah statistik emulasi layar penuh</value></data>
   <data name="Emulation.Shortcut.PeripheralScreens"><value>Tampilkan atau sembunyikan layar VMU</value></data>
+  <data name="Emulation.Shortcut.SaveState"><value>Simpan status</value></data>
+  <data name="Emulation.Shortcut.LoadState"><value>Keadaan beban</value></data>
 </root>

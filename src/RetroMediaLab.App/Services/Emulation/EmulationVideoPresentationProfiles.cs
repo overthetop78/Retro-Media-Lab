@@ -7,5 +7,7 @@ namespace RetroMediaLab.App.Services.Emulation;
 
 internal static class EmulationVideoPresentationProfiles
 {
-    internal static VideoPresentationProfileStore Store { get; } = new(Path.Combine(StoragePaths.EmulationDirectory, VideoPresentationStorageConstants.DirectoryName));
+    internal static VideoPresentationProfileStore Store { get; } =
+        new(StoragePaths.EmulationDirectory, new MachineConfigurationProfileFiles(MachineConfigurationProfileFiles.VideoSection),
+            profilePath: MachineConfigurationProfileFiles.ConfigurationPath);
 }

@@ -1,4 +1,6 @@
 using RetroMediaLab.Emulation;
+using RetroMediaLab.Emulation.Functions;
+using RetroMediaLab.App.Services.Storage;
 using RetroMediaLab.VideoPresentation.Services;
 
 namespace RetroMediaLab.App.Services.Emulation;
@@ -45,14 +47,17 @@ internal static class EmulationConfigurationPersistenceFunctions
 
     internal static async Task SaveAsync(IEmulationModule module, IEmulationConfiguration configuration, VideoPresentationProfileStore profiles)
     {
+        await module.SaveConfigurationAsync(configuration);
+        EmulationStoragePathFunctions.CreateMachineDirectory(
+            EmulationStoragePathFunctions.ModuleDirectory(StoragePaths.DataDirectory, module.Id), module.Machines.Single(machine => machine.Id == configuration.MachineId));
         await profiles.SaveAsync(module.Id, configuration.Id);
         await EmulationAudioPresentationProfiles.Store.SaveAsync(module.Id, configuration.Id);
-        await module.SaveConfigurationAsync(configuration);
         EmulationConfigurationDraftStore.Remove(module.Id, configuration.MachineId);
     }
 
     internal static async Task DeleteAsync(IEmulationModule module, Guid configurationId)
     {
+        await EmulationConfigurationNotifications.NotifyDeletingAsync(module.Id, configurationId);
         await module.DeleteConfigurationAsync(configurationId);
         EmulationVideoPresentationProfiles.Store.Delete(module.Id, configurationId);
         EmulationAudioPresentationProfiles.Store.Delete(module.Id, configurationId);
@@ -72,8 +77,11 @@ internal static class EmulationConfigurationPersistenceFunctions
         }
 
         (profiles ?? EmulationVideoPresentationProfiles.Store).Get(module.Id, configuration.Id);
-        await EmulationAudioPresentationProfiles.Store.SaveAsync(module.Id, configuration.Id);
         await module.SaveConfigurationAsync(configuration, cancellationToken);
+        EmulationStoragePathFunctions.CreateMachineDirectory(
+            EmulationStoragePathFunctions.ModuleDirectory(StoragePaths.DataDirectory, module.Id), module.Machines.Single(machine => machine.Id == configuration.MachineId));
+        await (profiles ?? EmulationVideoPresentationProfiles.Store).SaveAsync(module.Id, configuration.Id);
+        await EmulationAudioPresentationProfiles.Store.SaveAsync(module.Id, configuration.Id);
         return true;
     }
 }

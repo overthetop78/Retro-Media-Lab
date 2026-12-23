@@ -8,6 +8,10 @@ namespace RetroMediaLab.Emulation.Microsoft.Common.Services;
 
 internal sealed class ConfigurationStore
 {
+    internal string GetDirectory(MachineConfiguration configuration) => EmulationStoragePathFunctions.ConfigurationDirectory(_directory, ((RetroMediaLab.Emulation.Interfaces.IEmulationConfiguration)configuration).MachineId, configuration.Id);
+
+    internal string GetDirectory(Guid id) => Path.GetDirectoryName(EmulationStoragePathFunctions.FindConfigurationFile(_directory, id)) ?? EmulationStoragePathFunctions.ConfigurationDirectory(_directory, id);
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = ConfigurationStoreConstants.WriteIndentedJson
@@ -29,11 +33,11 @@ internal sealed class ConfigurationStore
             value => ResolvePaths(value.EnsureId()), cancellationToken);
 
     public Task SaveAsync(MachineConfiguration configuration, CancellationToken cancellationToken = default)
-        => CommonCoreHostFunctions.ConfigurationFiles.WriteDocumentAsync(SaveGate, _directory, configuration,
+        => CommonCoreHostFunctions.ConfigurationFiles.WriteDocumentAsync(SaveGate, Path.GetDirectoryName(GetDirectory(configuration))!, configuration,
             static value => value.EnsureId() with { SchemaVersion = ConfigurationStoreConstants.CurrentSchemaVersion },
             static value => value.Id, StorePaths, JsonOptions, cancellationToken);
 
-    public void Delete(Guid id) => CommonCoreHostFunctions.ConfigurationFiles.DeleteDirectoryIfExists(Path.Combine(_directory, id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat)), ConfigurationStoreConstants.RecursiveDirectoryDelete);
+    public void Delete(Guid id) => CommonCoreHostFunctions.ConfigurationFiles.DeleteDirectoryIfExists(GetDirectory(id), ConfigurationStoreConstants.RecursiveDirectoryDelete);
 
     private MachineConfiguration StorePaths(MachineConfiguration configuration) => configuration with
     {

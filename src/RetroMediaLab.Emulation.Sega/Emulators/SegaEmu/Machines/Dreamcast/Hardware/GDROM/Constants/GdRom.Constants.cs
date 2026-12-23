@@ -1,26 +1,16 @@
-using System.IO;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Buffers;
-
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 internal sealed unsafe partial class GdRom
 {
     private const int SpiPacketByteCount = 12;
     private const int SpiPacketWordCount = SpiPacketByteCount / sizeof(ushort);
+    private const uint ModeWritableByteCount = 10;
     private const byte DefaultStandbyTime = 0xb4;
     private const byte DefaultReadFlags = 0x19;
     private const byte DefaultReadRetry = 8;
     private const uint MasterDriveSelect = 0xa0;
     private const uint DriveSelectPreservedMask = 0xe0;
     private const uint DriveSelectWritableMask = 0x1f;
-    private const ushort PioEvenByteMask = 0xfffe;
-    private const int PioByteSizeContextVersion = (int)DreamcastStateVersion.V60;
-    private const int PioPayloadContextVersion = (int)DreamcastStateVersion.V54;
-    private const int DriveModeFieldContextVersion = (int)DreamcastStateVersion.V44;
-    private const int DmaBufferContextVersion = (int)DreamcastStateVersion.V17;
     private const uint CddaInfiniteRepeat = 15;
-    private const int ReaderContextVersion = (int)DreamcastStateVersion.V64;
     private const int CddaSize = GdRomMediaConstants.RawSectorSize / sizeof(short);
     private const byte InterruptDisableMask = 2;
     private const uint SlaveSelectMask = 0x10;
@@ -35,12 +25,6 @@ internal sealed unsafe partial class GdRom
     private const uint GD_SCAN = 0x05;
     private const uint GD_OPEN = 0x06;
     private const uint GD_NODISC = 0x07;
-    private const uint GD_RETRY = 0x08;
-    private const uint GD_ERROR = 0x09;
-    private const uint GD_IMPEDHI0_Read = 0x005F7000;
-    private const uint GD_IMPEDHI4_Read = 0x005F7004;
-    private const uint GD_IMPEDHI8_Read = 0x005F7008;
-    private const uint GD_IMPEDHIC_Read = 0x005F700C;
     private const uint GD_ALTSTAT_Read = 0x005F7018;
     private const uint GD_DEVCTRL_Write = 0x005F7018;
     private const uint GD_DATA = 0x005F7080;
@@ -54,4 +38,5 @@ internal sealed unsafe partial class GdRom
     private const uint GD_DRVSEL = 0x005F7098;
     private const uint GD_STATUS_Read = 0x005F709C;
     private const uint GD_COMMAND_Write = 0x005F709C;
+    private const string StatusReadDiagnostic = nameof(GD_STATUS_Read) + "={0:X}; IRQ=0";
 }

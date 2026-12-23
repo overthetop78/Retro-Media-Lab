@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Sega.Common.Constants;
+using RetroMediaLab.Emulation.Sega.Common.Exceptions;
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -24,10 +26,6 @@ internal sealed unsafe partial class DreamcastMemoryMap
         _sh4.MapMemoryBlock((nuint)_holly.VideoRamPointer, 0x04 | region, 0x04 | region, _holly.VideoRamMask);
         _sh4.MapMemoryHandler(_area1Video32, 0x05 | region, 0x05 | region);
         _sh4.MirrorMemoryMapping(0x06 | region, 0x04 | region, 0x02);
-    }
-
-    private static void InitializeArea3Map()
-    {
     }
 
     private unsafe void MapArea3(uint region)
@@ -64,13 +62,13 @@ internal sealed unsafe partial class DreamcastMemoryMap
 
     private static T ReadExternalDevice<T>(uint address) where T : unmanaged
     {
-        Trace.TraceInformation($"Read ext. device (Area 5) undefined @ {address:x8}");
+        Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.MemoryExternalRead, address));
         return default;
     }
 
     private static void WriteExternalDevice<T>(uint address, T data) where T : unmanaged, IBinaryInteger<T>
     {
-        Trace.TraceInformation($"Write ext. device (Area 5) undefined @ {address:x8}: {uint.CreateTruncating(data):x}");
+        Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.MemoryExternalWrite, address, uint.CreateTruncating(data)));
     }
 
     private int _area5Handler;
@@ -85,10 +83,6 @@ internal sealed unsafe partial class DreamcastMemoryMap
     private void MapArea5(uint region)
     {
         _sh4.MapMemoryHandler(_area5Handler, region | 0x14, region | 0x17);
-    }
-
-private static void MapArea6(uint region)
-    {
     }
 
 }

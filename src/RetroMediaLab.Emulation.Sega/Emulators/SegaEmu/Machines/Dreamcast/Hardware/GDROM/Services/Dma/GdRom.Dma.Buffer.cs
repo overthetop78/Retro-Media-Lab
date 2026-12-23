@@ -38,27 +38,13 @@ internal sealed unsafe partial class GdRom
             writer.Write(_cache.AsSpan((int)_index, (int)_size));
         }
 
-        internal void Deserialize(BinaryReader reader, int version)
+        internal void Deserialize(BinaryReader reader)
         {
-            if (version < PioPayloadContextVersion)
-            {
-                _index = reader.ReadUInt32();
-                _size = reader.ReadUInt32();
-                if (_index >= _cache.Length)
-                    Clear();
-                else
-                    _size = Math.Min(_size, (uint)_cache.Length - _index);
-                reader.BaseStream.ReadExactly(_cache);
-                reader.BaseStream.Seek(GdRomMediaConstants.RawSectorSize * SectorCount, SeekOrigin.Current);
-            }
-            else
-            {
-                _index = 0;
-                _size = reader.ReadUInt32();
-                if (_size > _cache.Length)
-                    throw new InvalidDataException(GdRomDiagnostics.InvalidGDROMDMABufferSize);
-                reader.BaseStream.ReadExactly(_cache.AsSpan(0, (int)_size));
-            }
+            _index = 0;
+            _size = reader.ReadUInt32();
+            if (_size > _cache.Length)
+                throw new InvalidDataException(GdRomDiagnostics.InvalidGDROMDMABufferSize);
+            reader.BaseStream.ReadExactly(_cache.AsSpan(0, (int)_size));
         }
 
         private const uint SectorCount = 16;

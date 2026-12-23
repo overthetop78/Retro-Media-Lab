@@ -15,7 +15,7 @@ internal sealed unsafe partial class GdRom
         _cddaIndex = cddaIndex;
     }
 
-    internal void Deserialize(BinaryReader reader, int version)
+    internal void Deserialize(BinaryReader reader)
     {
         reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref _hardware, 1)));
         SenseAsc = reader.ReadInt32();
@@ -24,19 +24,8 @@ internal sealed unsafe partial class GdRom
         reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref _packet, 1)));
         _setModeOffset = reader.ReadUInt32();
         reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref _readParameters, 1)));
-        if (version >= DmaBufferContextVersion)
-        {
-            Dma.Deserialize(reader, version);
-        }
-        else
-        {
-            reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref _packet, 1)));
-            Dma.Clear();
-        }
-
-        Pio.Deserialize(reader, version);
-        if (version < DriveModeFieldContextVersion)
-            reader.BaseStream.Seek(sizeof(uint), SeekOrigin.Current);
+        Dma.Deserialize(reader);
+        Pio.Deserialize(reader);
         _ataCommand = reader.ReadByte();
         reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref _cdda, 1)));
         _state = (DriveState)reader.ReadInt32();
@@ -50,23 +39,19 @@ internal sealed unsafe partial class GdRom
         _sectorNumber.Raw = reader.ReadUInt32();
         _status.Raw = reader.ReadUInt32();
         _byteCount.Full = reader.ReadUInt16();
-        if (version >= ReaderContextVersion)
-        {
-            _deviceControl = reader.ReadByte();
-            _commandInterruptPending = reader.ReadBoolean();
-            _openRequested = reader.ReadBoolean();
-            _scanStep = reader.ReadInt32();
-            if (_scanStep is not (0 or 2 or 5 or 9 or 16 or -2 or -5 or -9 or -16))
-                throw new InvalidDataException(GdRomDiagnostics.InvalidControlContext);
-            Bus.RestoreEvent(reader, _schedulerId);
-        }
-        else
-        {
-            _deviceControl = 0;
-            _commandInterruptPending = false;
-            _openRequested = false;
-            _scanStep = 0;
-            Bus.RequestEvent(_schedulerId, -1);
-        }
+        _deviceControl = reader.ReadByte();
+        _commandInterruptPending = reader.ReadBoolean();
+        _openRequested = reader.ReadBoolean();
+        _scanStep = reader.ReadInt32();
+        if (_packet.Index > SpiPacketWordCount ||
+            (_state == DriveState.WaitPacket && _packet.Index == SpiPacketWordCount))
+            throw new InvalidDataException(GdRomDiagnostics.InvalidControlContext);
+        if ((_state == DriveState.ProcessSetMode ||
+             (_state == DriveState.PioGetData && Pio.NextState == DriveState.ProcessSetMode)) &&
+            (_setModeOffset > ModeWritableByteCount || Pio.Size > ModeWritableByteCount - _setModeOffset))
+            throw new InvalidDataException(GdRomDiagnostics.InvalidControlContext);
+        if (_scanStep is not (0 or 2 or 5 or 9 or 16 or -2 or -5 or -9 or -16))
+            throw new InvalidDataException(GdRomDiagnostics.InvalidControlContext);
+        Bus.RestoreEvent(reader, _schedulerId);
     }
 }

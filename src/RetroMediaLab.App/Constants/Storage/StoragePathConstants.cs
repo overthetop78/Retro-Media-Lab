@@ -2,6 +2,7 @@ namespace RetroMediaLab.App.Constants.Storage;
 
 internal static class StoragePathConstants
 {
+    internal const string ProductDirectory = "Retro Media Lab";
     internal const string MachinesDirectory = "Machines";
     internal const string CoreDirectory = "Core";
     internal const string ConfigurationsDirectory = "Configurations";
@@ -15,6 +16,4 @@ internal static class StoragePathConstants
     internal const string CartridgesDirectory = "Cartridges";
     internal const string CompactDiscsDirectory = "CD";
     internal const string HardDisksDirectory = "HDD";
-    internal const string StatesDirectory = "States";
-    internal const string CapturesDirectory = "Captures";
 }

@@ -12,5 +12,5 @@ public interface IRtl8139 : IDisposable
     bool CanReceive();
     nint Receive(ReadOnlySpan<byte> frame);
     void Serialize(BinaryWriter writer);
-    bool Deserialize(BinaryReader reader, int version);
+    bool Deserialize(BinaryReader reader);
 }

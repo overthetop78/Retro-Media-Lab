@@ -39,7 +39,7 @@ internal sealed class DreamcastMapleMicrophone(IDreamcastMicrophoneCapture? capt
         writer.Write(_eightKhz);
     }
 
-    public void Deserialize(BinaryReader reader, int version)
+    public void Deserialize(BinaryReader reader)
     {
         if (_sampling)
             capture?.Stop();
@@ -47,11 +47,6 @@ internal sealed class DreamcastMapleMicrophone(IDreamcastMicrophoneCapture? capt
         _gain = reader.ReadUInt32();
         _sampling = reader.ReadBoolean();
         _eightKhz = reader.ReadBoolean();
-        if (version < 818)
-        {
-            Span<byte> obsolete = stackalloc byte[480 - sizeof(uint) - 2 * sizeof(bool)];
-            reader.BaseStream.ReadExactly(obsolete);
-        }
         if (_sampling)
             capture?.Start(_eightKhz ? 8000 : 11025);
     }

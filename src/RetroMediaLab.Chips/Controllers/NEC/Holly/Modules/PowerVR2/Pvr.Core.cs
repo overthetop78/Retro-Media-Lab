@@ -4,7 +4,6 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2;
 
 internal static partial class PvrCore
 {
-    private const int SaveVersion29 = 824;
 
     internal static partial void Reset(PvrYuvDecoder yuv, bool hard)
     {
@@ -55,28 +54,25 @@ internal static partial class PvrCore
         yuv.Module.Geometry.ForPlatform?.Serialize(writer, rollback);
     }
 
-    internal static partial void Deserialize(PvrYuvDecoder yuv, BinaryReader reader, int version, bool rollback)
+    internal static partial void Deserialize(PvrYuvDecoder yuv, BinaryReader reader, bool rollback)
     {
         yuv.Deserialize(reader);
 
         reader.BaseStream.ReadExactly(yuv.Module.Registers.RegisterBytes);
         yuv.Module.Renderer.UpdateFogTable();
 
-        yuv.Module.ScanGenerator.Deserialize(reader, version);
+        yuv.Module.ScanGenerator.Deserialize(reader);
 
-        yuv.Module.Renderer.Deserialize(reader, version);
+        yuv.Module.Renderer.Deserialize(reader);
 
         yuv.Module.Contexts.CurrentState = reader.ReadByte();
         yuv.Module.Contexts.CurrentList = reader.ReadUInt32();
-        if (version >= SaveVersion29)
-            yuv.Module.Contexts.RenderPass = reader.ReadUInt32();
-        else
-            yuv.Module.Contexts.RenderPass = 0;
-        yuv.Module.Contexts.DeserializeTaContext(reader, version);
+        yuv.Module.Contexts.RenderPass = reader.ReadUInt32();
+        yuv.Module.Contexts.DeserializeTaContext(reader);
 
         if (!rollback)
             yuv.Module.VideoRam.Deserialize(reader);
-        yuv.Module.Geometry.ForPlatform?.Deserialize(reader, version, rollback);
+        yuv.Module.Geometry.ForPlatform?.Deserialize(reader, rollback);
         yuv.Module.Registers.PalNeedsUpdate = true;
     }
 }

@@ -23,11 +23,10 @@ internal sealed class Jvs83713844EighteenWheeler(byte nodeId, MapleMieImpl paren
         base.Serialize(writer);
     }
 
-    public override void Deserialize(BinaryReader reader, int version)
+    public override void Deserialize(BinaryReader reader)
     {
-        if (version >= 826)
-            _gear = reader.ReadSByte();
-        base.Deserialize(reader, version);
+        _gear = reader.ReadSByte();
+        base.Deserialize(reader);
     }
 
     protected override void ReadDigitalIn(ReadOnlySpan<uint> buttons, Span<uint> values)

@@ -5,14 +5,13 @@ internal static class StorageLocationScenarios
 {
     public static async Task Paths()
     {
-        foreach(var portable in new[]{false,true})
-        {
-            var result=RetroMediaLab.App.Services.Storage.StoragePaths.ResolveDataDirectory("virtual-app","virtual-roaming",path=>{
-                Assert.Equal(Path.Combine("virtual-app","portable.flag"),path);
-                return portable;
-            });
-            Assert.Equal(portable?Path.Combine("virtual-app","Data"):Path.Combine("virtual-roaming","Retro Media Lab"),result);
-        }
+        var result=RetroMediaLab.App.Services.Storage.StoragePaths.ResolveDataDirectory("virtual-roaming");
+        Assert.Equal(Path.Combine("virtual-roaming","Retro Media Lab"),result);
+        var module=RetroMediaLab.Emulation.Functions.EmulationStoragePathFunctions.ModuleDirectory(result,"sega");
+        var configurations=RetroMediaLab.Emulation.Functions.EmulationStoragePathFunctions.ConfigurationsDirectory(module,"Dreamcast");
+        var id=Guid.Parse("4d98f113-8653-420e-bd03-a3008043bdbe");
+        Assert.Equal(Path.Combine(result,"Emulation","Machines","sega","Dreamcast","Configurations",id.ToString("N")),
+            RetroMediaLab.Emulation.Functions.EmulationStoragePathFunctions.ConfigurationDirectory(configurations,id));
         var files=new SyntheticData();
         await SettingsRoundTripScenarios.Store(files).SaveAsync(new AppSettings());
         Assert.All(files.Calls,call=>Assert.StartsWith("virtual",call[(call.IndexOf(':')+1)..]));

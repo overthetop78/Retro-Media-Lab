@@ -14,10 +14,6 @@
      <StackPanel Margin="8" MinWidth="400">
       <TextBlock Text="{l:Loc Emulation.Folder.StorageBase}"/>
       <DockPanel Margin="0,4,0,12"><Button DockPanel.Dock="Right" Content="{l:Loc Common.Browse}" Tag="Storage" Click="BrowseClick" Margin="8,0,0,0"/><TextBox x:Name="Storage" LostKeyboardFocus="FolderFinished"/></DockPanel>
-      <TextBlock Text="{l:Loc Emulation.Folder.Capture}"/>
-      <DockPanel Margin="0,4,0,12"><Button DockPanel.Dock="Right" Content="{l:Loc Common.Browse}" Tag="Capture" Click="BrowseClick" Margin="8,0,0,0"/><TextBox x:Name="Capture" LostKeyboardFocus="FolderFinished"/></DockPanel>
-      <TextBlock Text="{l:Loc Emulation.Folder.State}"/>
-      <DockPanel Margin="0,4,0,12"><Button DockPanel.Dock="Right" Content="{l:Loc Common.Browse}" Tag="State" Click="BrowseClick" Margin="8,0,0,0"/><TextBox x:Name="State" LostKeyboardFocus="FolderFinished"/></DockPanel>
       <TextBlock Text="{l:Loc Emulation.Osd.Transparency}"/>
       <DockPanel Margin="0,4,0,12">
        <TextBlock DockPanel.Dock="Right" MinWidth="48" Margin="8,0,0,0"

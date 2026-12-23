@@ -122,5 +122,5 @@ internal static partial class Arm26MachineFunctions
         _ => throw new ArgumentOutOfRangeException(nameof(configuration))
     };
 
-    internal static void CreateHardDisk(string path, long bytes, bool fixedSize, HardDiskPreparation preparation, DiskImageGeometry? geometry) => ArchimedesFunctions.CreateHardDisk(path, bytes, fixedSize, preparation, geometry);
+    internal static void CreateHardDisk(string path, long bytes, bool fixedSize, HardDiskPreparation preparation, DiskImageGeometry? geometry, bool overwrite = false) => ArchimedesFunctions.CreateHardDisk(path, bytes, fixedSize, preparation, geometry, overwrite);
 }

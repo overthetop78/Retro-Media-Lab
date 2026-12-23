@@ -46,11 +46,11 @@ internal sealed unsafe class DreamcastMapleLinkVmu(Action<int, int, EmulationPer
         throw new InvalidDataException("Can't save linked VMU data");
     }
 
-    protected override void ReadState(BinaryReader reader, int version)
+    protected override void ReadState(BinaryReader reader)
     {
         Span<byte> savedData = stackalloc byte[128 * 1024];
         FlashData.AsSpan().CopyTo(savedData);
-        base.ReadState(reader, version);
+        base.ReadState(reader);
         savedData.CopyTo(FlashData);
     }
 

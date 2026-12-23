@@ -23,7 +23,7 @@ internal sealed partial class Bba
     }
     public int ReceiveFrame(ReadOnlySpan<byte> packet)
     {
-        if (packet.Length < 6 || packet.Length > MaxEthernetFrameSize)
+        if (packet.Length < EthernetAddressLength || packet.Length > MaxEthernetFrameSize)
             return 0;
         lock (RxLock)
         {

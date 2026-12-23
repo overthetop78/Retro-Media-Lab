@@ -303,7 +303,7 @@ public sealed unsafe partial class MapleFrameTests : IDisposable
     {
         public byte Reply(int player, byte command, ReadOnlySpan<byte> request, Span<byte> response, out int size, out bool relay) { size = length; relay = false; return 5; }
         public void Serialize(BinaryWriter writer) { }
-        public void Deserialize(BinaryReader reader, int version) { }
+        public void Deserialize(BinaryReader reader) { }
     }
 
     private sealed class Probe : MapleBase

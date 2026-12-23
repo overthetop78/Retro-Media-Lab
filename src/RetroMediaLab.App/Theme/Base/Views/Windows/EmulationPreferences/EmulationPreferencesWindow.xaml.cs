@@ -38,7 +38,7 @@ public partial class EmulationPreferencesWindow : Window
         EmulationSection.EditConfigurationRequested += async (module, configuration) =>
         {
             var window = new EmulationModuleOptionsWindow(module, configuration,
-                reservedBindings: EmulationShortcutMap.GlobalBindingValues(_settings.EmulationShortcuts));
+                reservedBindings: EmulationShortcutMap.GlobalBindingValues(_settings.EmulationShortcuts), settings: _settings);
             RetroMediaLab.App.Services.Windows.WpfWindowNavigationService.ShowOwnedDialog(this, window);
             await EmulationSection.ReloadConfigurationsForWindowAsync();
         };

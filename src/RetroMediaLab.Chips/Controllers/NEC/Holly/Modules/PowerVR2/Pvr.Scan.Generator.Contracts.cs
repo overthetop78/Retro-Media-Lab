@@ -12,7 +12,7 @@ internal sealed unsafe partial class PvrScanGenerator
 
     internal partial void Serialize(BinaryWriter writer);
 
-    internal partial void Deserialize(BinaryReader reader, int version);
+    internal partial void Deserialize(BinaryReader reader);
 
     internal partial void CalculateSync();
 

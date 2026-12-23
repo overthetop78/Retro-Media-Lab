@@ -7,6 +7,10 @@ namespace RetroMediaLab.Emulation.Philips.Common.Services;
 
 internal sealed class ConfigurationStore
 {
+    internal string GetDirectory(MachineConfiguration configuration) => EmulationStoragePathFunctions.ConfigurationDirectory(_directory, ((RetroMediaLab.Emulation.Interfaces.IEmulationConfiguration)configuration).MachineId, configuration.Id);
+
+    internal string GetDirectory(Guid id) => Path.GetDirectoryName(EmulationStoragePathFunctions.FindConfigurationFile(_directory, id)) ?? EmulationStoragePathFunctions.ConfigurationDirectory(_directory, id);
+
     private readonly string _directory;
     private readonly string _pathBase;
     private static readonly SemaphoreSlim SaveGate = new(ConfigurationStoreConstants.InitialWriterCount, ConfigurationStoreConstants.MaximumWriterCount);
@@ -29,7 +33,7 @@ internal sealed class ConfigurationStore
         await CommonCoreHostFunctions.ConfigurationFiles.WithSaveGateAsync(SaveGate, () =>
         {
             var document = ConfigurationStoreFunctions.ToDocument(configuration, _pathBase);
-            var machineDirectory = Path.Combine(_directory, configuration.Id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat));
+            var machineDirectory = GetDirectory(configuration);
             return ConfigurationStoreFunctions.WriteDocumentAtomicallyAsync(Path.Combine(machineDirectory, ConfigurationStoreConstants.MachineFileName), document, cancellationToken);
         }, cancellationToken).ConfigureAwait(false);
     }
@@ -37,7 +41,7 @@ internal sealed class ConfigurationStore
     public void Delete(Guid id)
     {
         if (id == Guid.Empty) throw new ArgumentException(nameof(id));
-        CommonCoreHostFunctions.ConfigurationFiles.DeleteDirectoryIfExists(Path.Combine(_directory, id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat)), ConfigurationStoreConstants.RecursiveDirectoryDelete);
+        CommonCoreHostFunctions.ConfigurationFiles.DeleteDirectoryIfExists(GetDirectory(id), ConfigurationStoreConstants.RecursiveDirectoryDelete);
     }
 
     private IEnumerable<string> ConfigurationPaths() => CommonCoreHostFunctions.ConfigurationFiles.EnumerateDocumentPaths(_directory, ConfigurationStoreConstants.MachineFileName);

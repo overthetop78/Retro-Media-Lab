@@ -322,15 +322,11 @@ internal sealed class Sh4OperandCache
         writer.Write(_writeThroughBufferCycles);
     }
 
-    internal void Deserialize(BinaryReader reader, int version)
+    internal void Deserialize(BinaryReader reader)
     {
         reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(_lines.AsSpan()));
-        const int saveVersion55 = 850;
-        if (version >= saveVersion55)
-        {
-            _writeBackBufferCycles = reader.ReadUInt64();
-            _writeThroughBufferCycles = reader.ReadUInt64();
-        }
+        _writeBackBufferCycles = reader.ReadUInt64();
+        _writeThroughBufferCycles = reader.ReadUInt64();
     }
 
     internal uint ReadAddressArray(uint address)

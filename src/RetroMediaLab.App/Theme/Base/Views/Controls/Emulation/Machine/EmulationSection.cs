@@ -68,6 +68,7 @@ public sealed partial class EmulationSection : UserControl
             EmulationConfigurationNotifications.ConfigurationSaved += ConfigurationSaved;
             EmulationConfigurationNotifications.VideoConfigurationChanged += VideoConfigurationChanged;
             EmulationConfigurationNotifications.ConfigurationDeleted += ReloadConfigurationsAsync;
+            EmulationConfigurationNotifications.ConfigurationDeleting += CloseDeletedConfigurationAsync;
             await ReloadConfigurationsAsync();
         };
         Unloaded += (_, _) => DetachConfigurationEvents();
@@ -78,6 +79,7 @@ public sealed partial class EmulationSection : UserControl
         EmulationConfigurationNotifications.ConfigurationSaved -= ConfigurationSaved;
         EmulationConfigurationNotifications.VideoConfigurationChanged -= VideoConfigurationChanged;
         EmulationConfigurationNotifications.ConfigurationDeleted -= ReloadConfigurationsAsync;
+        EmulationConfigurationNotifications.ConfigurationDeleting -= CloseDeletedConfigurationAsync;
     }
 
     public void Configure(AppSettings settings) => _settings = settings;

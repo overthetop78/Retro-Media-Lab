@@ -4,8 +4,6 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
 internal partial class DreamcastMapleVmu
 {
-    private const int SaveVersion22 = 817;
-    private const int SaveVersion49 = 844;
     private static readonly int[] ToneAttenuation = CreateToneAttenuation();
     private static int[] CreateToneAttenuation()
     {
@@ -88,38 +86,23 @@ internal partial class DreamcastMapleVmu
             writer.Write(_waveStep);
         }
 
-        internal void Deserialize(BinaryReader reader, int version)
+        internal void Deserialize(BinaryReader reader)
         {
-            if (version < SaveVersion49)
-            {
-                if (version >= SaveVersion22)
-                {
-                    reader.ReadInt32();
-                    reader.ReadInt32();
-                    reader.ReadInt32();
-                }
-                Init();
-            }
-            else
-            {
-                _active = reader.ReadBoolean();
-                _attenuation = reader.ReadInt32();
-                _waveIndex.Full = reader.ReadUInt32();
-                _waveStep = reader.ReadInt32();
-            }
+            _active = reader.ReadBoolean();
+            _attenuation = reader.ReadInt32();
+            _waveIndex.Full = reader.ReadUInt32();
+            _waveStep = reader.ReadInt32();
         }
     }
 
-    private const int IndependentToneStateVersion = 861;
     private readonly VmuBeeper _beep = new();
     private void SetTone(int on, int period) => Machine.Audio.Update(this, on, period);
     internal void UpdateToneState(int on, int period) => _beep.Update(period, on);
     internal void ResetToneState() => _beep.Init();
     internal int ReadToneState() => _beep.GetSample();
     internal void SerializeToneState(BinaryWriter writer) => _beep.Serialize(writer);
-    internal void DeserializeToneState(BinaryReader reader, int version)
+    internal void DeserializeToneState(BinaryReader reader)
     {
-        if (version >= IndependentToneStateVersion) _beep.Deserialize(reader, version);
-        else _beep.Init();
+        _beep.Deserialize(reader);
     }
 }

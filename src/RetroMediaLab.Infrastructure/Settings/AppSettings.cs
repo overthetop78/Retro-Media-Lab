@@ -17,8 +17,7 @@ public sealed class AppSettings
     public Dictionary<AppThemeDesign, ThemeEditionSettings> ThemeEditions { get; set; } = [];
     public string DefaultImagesFolder { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
     public string EmulationStorageFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Retro Media Lab", "Emulation");
-    public string EmulationCaptureFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Retro Media Lab", "Emulation", "Captures");
-    public string EmulationStateFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Retro Media Lab", "Emulation", "States");
+    public EmulationFirmwareSource FirmwareSource { get; set; } = EmulationFirmwareSource.Machine;
     public Dictionary<string, string> EmulationShortcuts { get; set; } = EmulationShortcutDefaultFunctions.Create();
     public bool ShowFullscreenEmulationStatistics { get; set; }
     public int FullscreenOsdTransparency { get; set; } = 5;

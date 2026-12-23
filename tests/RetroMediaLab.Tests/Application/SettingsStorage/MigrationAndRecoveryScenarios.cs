@@ -6,7 +6,7 @@ internal static class MigrationAndRecoveryScenarios
 {
     public static void LegacyStructures(int version)
     {
-        var settings=new AppSettings { SchemaVersion=version, EmulationStorageFolder=" virtual-emulation ", EmulationCaptureFolder="", EmulationStateFolder="", LastDiskImageFolder=" last " };
+        var settings=new AppSettings { SchemaVersion=version, EmulationStorageFolder=" virtual-emulation ", LastDiskImageFolder=" last " };
         settings.Read.FormatId="amiga.amigadoshd"; settings.Read.EnabledOptions.Add("internal-reader"); settings.Write.EnabledOptions.Add("internal-writer");
         settings.Conversion.SelectedFormats=["amiga.amigadoshd"]; settings.Conversion.ExplicitExtensions["amiga.amigadoshd"]=[".adf"]; settings.Conversion.TagPattern="CUSTOM {tag}";
         settings.Profiles.Add(new() { EnabledOptions=["format:amiga.amigadoshd","internal-reader","internal-writer"],Values=new(){{"extensions:amiga.amigadoshd",".adf"}} });
@@ -20,8 +20,8 @@ internal static class MigrationAndRecoveryScenarios
         Assert.Equal(OperationEngine.Internal,settings.Engines.Conversion); Assert.Equal(OperationEngine.Internal,settings.Engines.ExplorerRead);
         Assert.Equal(version<=3?"[{FAMILY}-{FORMAT}] ":"CUSTOM {FAMILY}-{FORMAT}",settings.Conversion.TagPattern);
         Assert.Equal(version<=6?0:1,settings.UnconfiguredControllers.Count);
-        Assert.Equal("virtual-emulation",settings.EmulationStorageFolder); Assert.Equal(Path.Combine("virtual-emulation","Captures"),settings.EmulationCaptureFolder);
-        Assert.Equal(Path.Combine("virtual-emulation","States"),settings.EmulationStateFolder); Assert.Equal("last",settings.LastDiskImageFolder);
+        Assert.Equal("virtual-emulation",settings.EmulationStorageFolder);
+        Assert.Equal("last",settings.LastDiskImageFolder);
         Assert.Equal("last", settings.LastVisualizerImageFolder); Assert.Equal("last", settings.LastExplorerImageFolder);
         var json=System.Text.Json.JsonSerializer.Serialize(settings); SettingsMigrator.Migrate(settings); Assert.Equal(json,System.Text.Json.JsonSerializer.Serialize(settings));
     }

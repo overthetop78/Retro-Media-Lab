@@ -5,7 +5,8 @@ using System.Text.Json.Serialization;
 namespace RetroMediaLab.AudioPresentation.Services;
 
 /// <summary>Host-owned audio profiles stored independently from machine configurations.</summary>
-public sealed class AudioPresentationProfileStore(string directory, IAudioProfileFiles? fileSystem = null, Func<Action, Task>? schedule = null)
+public sealed class AudioPresentationProfileStore(string directory, IAudioProfileFiles? fileSystem = null, Func<Action, Task>? schedule = null,
+    Func<string, Guid, string>? profilePath = null)
 {
     private readonly IAudioProfileFiles _files = fileSystem ?? new AudioProfileFiles();
     private readonly Func<Action, Task> _schedule = schedule ?? Task.Run;
@@ -104,6 +105,7 @@ public sealed class AudioPresentationProfileStore(string directory, IAudioProfil
     private string ProfilePath(string module, Guid id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(module);
+        if (profilePath is not null) return profilePath(module, id);
         // Encoding the module ID prevents paths escaping the host-owned directory.
         var key = Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(module));
         return Path.Combine(directory, key, id.ToString("N") + ".json");

@@ -33,7 +33,7 @@ public sealed partial class EmulationSection
 
         void ShowSettings(IEmulationConfiguration configuration, IReadOnlyList<string> reservedBindings)
         {
-            var dialog = new EmulationModuleOptionsWindow(selected.Module, initialConfiguration: configuration, reservedBindings: reservedBindings);
+            var dialog = new EmulationModuleOptionsWindow(selected.Module, initialConfiguration: configuration, reservedBindings: reservedBindings, settings: _settings);
             try { WpfWindowNavigationService.ShowOwnedDialog(Window.GetWindow(this), dialog); }
             finally { WpfWindowNavigationService.CloseOwnedDialog(dialog); }
         }

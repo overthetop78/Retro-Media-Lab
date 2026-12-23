@@ -17,6 +17,15 @@ public sealed partial class Sh4Machine
 
     public void SetDynarecEnabled(bool enabled) => Runtime.Configuration.DynarecEnabled = enabled;
     public void SetClock(int clock) => Runtime.Configuration.Sh4Clock = clock;
+    public int CpuCycleRatio => Runtime.Configuration.CpuCycleRatio;
+
+    /// <summary>Configures cycle accounting before execution is initialized. A change requires reinitializing execution.</summary>
+    public void SetCpuCycleRatio(int ratio)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ratio);
+        Runtime.Configuration.CpuCycleRatio = ratio;
+    }
+
     public void AttachSerialFifoPeripheral(Sh4SerialPipe peripheral) =>
         Memory.SerialFifoPort.SetPipe(peripheral);
 
@@ -46,10 +55,10 @@ public sealed partial class Sh4Machine
     public void FlushMmuTable() => Memory.FlushMmuTable();
     public void SetMmuState() => Memory.SetMmuState();
     public void SerializeRegisters(BinaryWriter writer, bool rollback) => Memory.SerializeRegisters(writer, rollback);
-    public void DeserializeRegisters(BinaryReader reader, int version, bool rollback) =>
-        Memory.DeserializeRegisters(reader, version, rollback);
+    public void DeserializeRegisters(BinaryReader reader, bool rollback) =>
+        Memory.DeserializeRegisters(reader, rollback);
     public void SerializeTimerAndMmu(BinaryWriter writer) => Memory.SerializeTimerAndMmu(writer);
-    public void DeserializeTimerAndMmu(BinaryReader reader, int version) => Memory.DeserializeTimerAndMmu(reader, version);
+    public void DeserializeTimerAndMmu(BinaryReader reader) => Memory.DeserializeTimerAndMmu(reader);
 
     public void ResetScheduler(bool hard) => Scheduler.Reset(hard);
     public ulong GetClockCycles() => Scheduler.Now64();

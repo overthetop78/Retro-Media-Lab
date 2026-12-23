@@ -4,14 +4,8 @@ namespace RetroMediaLab.Chips.Network.Realtek.RTL8139;
 
 public sealed partial class Rtl8139
 {
-    internal static bool Deserialize(Rtl8139State? state, BinaryReader reader, int version)
+    internal static bool Deserialize(Rtl8139State state, BinaryReader reader)
     {
-        if (state is null)
-        {
-            Span<byte> skipped = stackalloc byte[1221];
-            reader.BaseStream.ReadExactly(skipped);
-            return false;
-        }
         reader.BaseStream.ReadExactly(state.Pci.Config);
         reader.BaseStream.ReadExactly(state.Pci.CheckMask);
         reader.BaseStream.ReadExactly(state.Pci.WriteMask);
@@ -64,8 +58,7 @@ public sealed partial class Rtl8139
         state.Tctr = reader.ReadUInt32();
         state.TimerInt = reader.ReadUInt32();
         state.TctrBase = reader.ReadInt64();
-        if (version >= 833)
-            state.Bus.RestoreEvent(reader, state.SchedulerId);
+        state.Bus.RestoreEvent(reader, state.SchedulerId);
 
         SetNextTimer(state);
         UpdateIrq(state);

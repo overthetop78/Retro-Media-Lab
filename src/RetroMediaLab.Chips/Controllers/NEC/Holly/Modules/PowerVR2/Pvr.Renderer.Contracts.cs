@@ -101,7 +101,7 @@ internal sealed partial class PvrRenderer
     internal partial void Enable(bool enabled);
     internal partial bool IsEnabled();
     internal partial void Serialize(BinaryWriter serializer);
-    internal partial void Deserialize(BinaryReader deserializer, int version);
+    internal partial void Deserialize(BinaryReader deserializer);
     internal partial void CheckFramebufferWrite();
 
     internal void UpdatePalette()

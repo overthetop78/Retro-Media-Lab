@@ -1,5 +1,7 @@
 using RetroMediaLab.App.Functions.Emulation.Storage;
 using RetroMediaLab.App.Services.Dialogs;
+using RetroMediaLab.App.Services.Storage;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -66,19 +68,31 @@ internal sealed class FloppyCreationSettingsView : Border
 
         void Browse()
         {
-            var selected = SelectedFormat;
-            var (filter, fileName) = FloppyChoicePresentation.DestinationDialog(
-                _image.Items.Cast<FloppyCreationFormatChoice>(), selected, DestinationPath);
-            var dialog = new SaveFileDialog
+            try
             {
-                Filter = filter,
-                DefaultExt = selected?.Extension ?? string.Empty,
-                AddExtension = selected is not null,
-                InitialDirectory = FileSelectionFiles.ExistingDirectoryOrEmpty(options.ImageDirectory),
-                ClientGuid = clientGuid,
-                FileName = fileName
-            };
-            if (WpfFileDialogService.ShowFileDialog(dialog, Window.GetWindow(this)) == true) _path.Text = dialog.FileName;
+                StoragePaths.EnsureDirectory(options.ImageDirectory);
+                var selected = SelectedFormat;
+                var (filter, fileName) = FloppyChoicePresentation.DestinationDialog(
+                    _image.Items.Cast<FloppyCreationFormatChoice>(), selected, DestinationPath);
+                if (string.IsNullOrWhiteSpace(DestinationPath))
+                    fileName = FileSelectionFiles.NextAvailableNumberedName(options.ImageDirectory, fileName, selected?.Extension ?? string.Empty)
+                        + selected?.Extension;
+                var dialog = new SaveFileDialog
+                {
+                    Filter = filter,
+                    DefaultExt = selected?.Extension ?? string.Empty,
+                    AddExtension = selected is not null,
+                    OverwritePrompt = true,
+                    InitialDirectory = options.ImageDirectory,
+                    ClientGuid = clientGuid,
+                    FileName = fileName
+                };
+                if (WpfFileDialogService.ShowFileDialog(dialog, Window.GetWindow(this)) == true) _path.Text = dialog.FileName;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                WpfMessageDialogService.ShowMessage(Window.GetWindow(this), error.Message, LocExtension.Get("Error.Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
     }
 

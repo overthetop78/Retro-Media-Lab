@@ -12,7 +12,11 @@ public sealed class CloneCdDescriptorReader
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var lines = await File.ReadAllLinesAsync(path, cancellationToken).ConfigureAwait(false);
-        return Parse(lines);
+        try { return Parse(lines); }
+        catch (ArgumentException error)
+        {
+            throw new InvalidDataException("Invalid CloneCD descriptor.", error);
+        }
     }
 
     public CloneCdDescriptor Parse(IEnumerable<string> lines)

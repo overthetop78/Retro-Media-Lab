@@ -66,6 +66,8 @@ internal partial class MachineView : EmulationMachinePresentation
         Bind(MachineCommandId.HardReset, HardResetCommand);
         Bind(MachineCommandId.QuickSave, QuickSaveCommand);
         Bind(MachineCommandId.QuickLoad, QuickLoadCommand);
+        Bind(MachineCommandId.SaveState, SaveStateCommand);
+        Bind(MachineCommandId.LoadState, LoadStateCommand);
         Bind(MachineCommandId.Audio, AudioCommand, state: true);
         Bind(MachineCommandId.ControllerPointer, PointerCommand, state: true);
         Bind(MachineCommandId.CoreOptions, CoreCommand);

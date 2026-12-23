@@ -22,18 +22,11 @@ internal sealed partial class MapleConfiguration
     }
 
 
-    internal void DeserializeDevices(BinaryReader reader, int version, bool rollback, Action<BinaryReader, int>? restoreController)
+    internal void DeserializeDevices(BinaryReader reader, bool rollback, Action<BinaryReader>? restoreController)
     {
         if (!rollback)
             DestroyDevices(false);
-        Span<byte> eeprom = stackalloc byte[128];
-        if (version < 818)
-        {
-            reader.BaseStream.ReadExactly(eeprom);
-            reader.BaseStream.Seek(128, SeekOrigin.Current);
-            reader.ReadBoolean();
-        }
-        restoreController?.Invoke(reader, version);
+        restoreController?.Invoke(reader);
         for (uint bus = 0; bus < MapleBusConstants.PortCount; bus++)
         for (uint port = 0; port < 6; port++)
         {
@@ -42,11 +35,9 @@ internal sealed partial class MapleConfiguration
             {
                 if (!rollback && type != NaomiJamma)
                     Create(type, bus, port);
-                _owner.Interface.Devices[bus, port]!.Deserialize(reader, version);
+                _owner.Interface.Devices[bus, port]!.Deserialize(reader);
             }
         }
-        if (version < 818 && _owner.Arcade.Eeprom is { } destination)
-            eeprom.CopyTo(destination);
     }
 
 }

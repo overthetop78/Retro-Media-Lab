@@ -24,12 +24,10 @@ internal sealed class EmulationPreferencesSettings
         return _persist?.Invoke() ?? Task.CompletedTask;
     }
 
-    internal Task SaveFoldersAsync(string storage, string captures, string states)
+    internal Task SaveFoldersAsync(string storage)
     {
         if (_settings is not { } settings) return Task.CompletedTask;
         settings.EmulationStorageFolder = storage;
-        settings.EmulationCaptureFolder = captures;
-        settings.EmulationStateFolder = states;
         StoragePaths.ConfigureEmulationDirectories(settings);
         return _persist?.Invoke() ?? Task.CompletedTask;
     }

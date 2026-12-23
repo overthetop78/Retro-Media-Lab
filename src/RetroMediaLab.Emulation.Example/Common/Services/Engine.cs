@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Functions;
 using RetroMediaLab.Emulation.Example.Modules;
 using EmulatorCatalogFunctions = RetroMediaLab.Emulation.Example.Common.Functions.EmulatorCatalogFunctions;
 using CommonCoreHostFunctions = RetroMediaLab.Emulation.Example.Common.Functions.CoreHostFunctions;
@@ -23,8 +24,8 @@ internal sealed class Engine
     /// <summary>Construit le module depuis le contexte fourni par l’hôte.</summary>
     /// <param name="context">Racine des données, dossier du module et client HTTP emprunté.</param>
     /// <returns>Façade utilisant les services Common, prête à décrire les machines sans démarrer de cœur.</returns>
-    /// <remarks>La construction conserve les emplacements de configuration et de firmware ainsi que
-    /// leur ordre de préparation. Le client HTTP reste sous la responsabilité de son propriétaire.
+    /// <remarks>Le SDK prépare les dossiers à partir des machines déclarées.
+    /// Le client HTTP reste sous la responsabilité de son propriétaire.
     /// La machine et les ressources du cœur sont créées séparément lors du lancement du runtime.</remarks>
     public static IEmulationModule Create(EmulationModuleContext context) => new ExampleEmulationModule(context);
 
@@ -54,7 +55,7 @@ internal sealed class Engine
         ArgumentNullException.ThrowIfNull(context);
         _store = new ConfigurationStore(context.ModuleDirectory, context.DataDirectory);
         _managementContext = new EmulatorManagementContext(context.HttpClient, Path.Combine(context.ModuleDirectory, CoreDirectoryConstants.CoreDirectoryName));
-        _firmwareDirectory = Path.Combine(context.ModuleDirectory, CoreDirectoryConstants.SystemDirectoryName);
+        _firmwareDirectory = context.ModuleDirectory;
     }
 
     /// <summary>Identité technique partagée par la façade et ses configurations.</summary>
@@ -326,14 +327,14 @@ internal sealed class Engine
         current = await adapter.PrepareRuntimeConfigurationAsync(current, services.ConvertedMediaDirectory).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         var audio = adapter.GetAudioConfiguration(current);
-        var context = new EmulatorCreationContext(services.SessionsDirectory, path, services.HostExecutablePath, () => services.CreateAudioOutput(audio.OutputDeviceId, audio.LatencyMilliseconds), value => Store.MemoryDirectory(value.Id));
+        var context = new EmulatorCreationContext(services.SessionsDirectory, path, services.HostExecutablePath, () => services.CreateAudioOutput(audio.OutputDeviceId, audio.LatencyMilliseconds), value => Path.Combine(Store.GetDirectory(value), CoreDirectoryConstants.MemoryDirectoryName));
         var storage = DescribeStorageSettings(current);
         return new(current, media => CreateMachine(current with { Media = media.Select(item => EmulationMediaConversionFunctions.ToModule(item, current.Media)).ToArray() }, context), storage.AvailableDevices, adapter.ResolveConfiguredMedia(current), HardwareModelCatalog.Get(current.Model).DisplayNameResourceKey, adapter.SupportsPointerCapture(current), (media, token) => { token.ThrowIfCancellationRequested(); return adapter.PrepareMediaAsync(media, services.ConvertedMediaDirectory); });
     }
     /// <summary>Résout la racine des firmwares après validation du modèle ; ne la crée pas implicitement.</summary>
     /// <param name="machineId">Identifiant stable du profil matériel, résolu et validé par le catalogue Common.</param>
     /// <returns>Chemin du dossier de firmware géré par Common pour ce modèle.</returns>
-    public string GetFirmwareDirectory(string machineId) { _ = ModelCatalog.Parse(machineId); return _firmwareDirectory ?? throw new InvalidOperationException(nameof(EmulationModuleContext)); }
+    public string GetFirmwareDirectory(string machineId) { _ = ModelCatalog.Parse(machineId); return EmulationStoragePathFunctions.FirmwareDirectory(EmulationStoragePathFunctions.MachineDirectory(_firmwareDirectory ?? throw new InvalidOperationException(nameof(EmulationModuleContext)), machineId)); }
     /// <summary>Recherche les fichiers compatibles suivant le contrat d’inspection du cœur choisi.</summary>
     /// <param name="machineId">Identifiant stable du profil matériel, résolu et validé par le catalogue Common.</param>
     /// <param name="configuration">Configuration complète empruntée, contenant le modèle, l&apos;adaptateur, les options, les entrées et les montages.</param>
@@ -343,7 +344,8 @@ internal sealed class Engine
     {
         var current = Require(configuration);
         if (current.MachineId != machineId) throw new ArgumentException(nameof(machineId));
-        return Adapter(current).ScanFirmwareAsync(current, GetFirmwareDirectory(machineId), cancellationToken);
+        return EmulationFirmwareScanFunctions.ScanAsync(_firmwareDirectory ?? throw new InvalidOperationException(nameof(EmulationModuleContext)), machineId,
+            (path, token) => Adapter(current).ScanFirmwareFileAsync(current, path, token), cancellationToken);
     }
     /// <summary>Applique le firmware facultatif uniquement après validation de son rôle et de son fichier.</summary>
     /// <param name="configuration">Configuration complète empruntée, contenant le modèle, l&apos;adaptateur, les options, les entrées et les montages.</param>

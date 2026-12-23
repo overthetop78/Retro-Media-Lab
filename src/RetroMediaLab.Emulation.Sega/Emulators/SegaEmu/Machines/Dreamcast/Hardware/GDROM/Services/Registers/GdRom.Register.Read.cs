@@ -14,7 +14,7 @@ internal sealed unsafe partial class GdRom
                 SetCommandInterrupt(false);
                 if ((_driveSelect & 0x10) != 0)
                     return 0;
-                Debug.WriteLine(string.Format(GdRomDiagnostics.GDROMSTATUSCancelIntV, _status.Full));
+                Debug.WriteLine(string.Format(StatusReadDiagnostic, _status.Full));
                 return _status.Full;
             case GD_ALTSTAT_Read:
                 return _status.Full;

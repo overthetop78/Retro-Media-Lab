@@ -5,7 +5,6 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Controllers.NEC.Holly.Modules.PowerVR2;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Memory;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Holly;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Naomi.Hardware.Serial;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
@@ -240,7 +239,9 @@ public sealed class DreamcastMemoryMappingTests
     {
         private readonly ISh4MemoryMap _previous = DreamcastBoard.Instance.Sh4.Runtime.AddressSpace.ExternalMemoryMap;
         private readonly HollyChip _holly;
-        internal DreamcastMemoryMap Map { get; } = new(DreamcastBoard.Instance.Sh4, new NaomiSerialIds(), DreamcastBoard.Instance.AicaChip);
+        internal DreamcastMemoryMap Map { get; } = new(DreamcastBoard.Instance.Sh4, DreamcastBoard.Instance.AicaChip,
+            DreamcastBoard.Instance.NvMemory, DreamcastBoard.Instance.Network, DreamcastBoard.Instance.Options,
+            DreamcastBoard.Instance.SynchronizeAudio);
         internal MappingScope()
         {
             _holly = new(new DreamcastHollyHost(DreamcastBoard.Instance.Sh4, DreamcastBoard.Instance.AicaChip, () => { }), new DreamcastHollyGpu(), MapleMachine.Bus);

@@ -29,25 +29,19 @@ internal sealed unsafe partial class MapleMieImpl
     }
 
 
-    public override void Deserialize(BinaryReader reader, int version)
+    public override void Deserialize(BinaryReader reader)
     {
-        base.Deserialize(reader, version);
+        base.Deserialize(reader);
         _crazyMode = reader.ReadBoolean();
-        _hotd2p = version >= 830 ? reader.ReadBoolean() : Machine.Settings.Content.GameId == "hotd2p";
+        _hotd2p = reader.ReadBoolean();
         reader.BaseStream.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref _repeatRequests[0, 0], _repeatRequests.Length));
         for (int i = 0; i < _receiveLength.Length; i++)
             _receiveLength[i] = reader.ReadUInt32();
         reader.BaseStream.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref _receiveBuffer[0, 0], _receiveBuffer.Length));
-        if (version >= 818)
-            reader.BaseStream.ReadExactly(_eeprom);
+        reader.BaseStream.ReadExactly(_eeprom);
         uint boardCount = reader.ReadUInt32();
-        if (version < 818)
-        {
-            Span<byte> obsolete = stackalloc byte[IntPtr.Size - sizeof(uint)];
-            reader.BaseStream.ReadExactly(obsolete);
-        }
         for (int i = 0; i < boardCount; i++)
-            IoBoards[i].Deserialize(reader, version);
+            IoBoards[i].Deserialize(reader);
     }
 
 }

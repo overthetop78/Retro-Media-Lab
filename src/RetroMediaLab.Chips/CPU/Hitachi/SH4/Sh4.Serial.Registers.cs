@@ -385,29 +385,20 @@ internal sealed partial class Sh4SerialFifoPort
         writer.Write(_transmitting);
     }
 
-    internal void Deserialize(BinaryReader reader, int version)
+    internal void Deserialize(BinaryReader reader)
     {
         _transmitFifo.Clear();
         _receiveFifo.Clear();
-        const int saveVersion43 = 838;
-        if (version >= saveVersion43)
-        {
-            Scheduler.Deserialize(reader, _schedulerId);
-            Scheduler.Deserialize(reader, _breakSchedulerId);
-            _statusLastRead = reader.ReadUInt16();
-            int count = reader.ReadInt32();
-            for (int index = 0; index < count; index++)
-                _transmitFifo.Enqueue(reader.ReadByte());
-            count = reader.ReadInt32();
-            for (int index = 0; index < count; index++)
-                _receiveFifo.Enqueue(reader.ReadByte());
-            _transmitting = reader.ReadBoolean();
-        }
-        else
-        {
-            _statusLastRead = 0;
-            _transmitting = false;
-        }
+        Scheduler.Deserialize(reader, _schedulerId);
+        Scheduler.Deserialize(reader, _breakSchedulerId);
+        _statusLastRead = reader.ReadUInt16();
+        int count = reader.ReadInt32();
+        for (int index = 0; index < count; index++)
+            _transmitFifo.Enqueue(reader.ReadByte());
+        count = reader.ReadInt32();
+        for (int index = 0; index < count; index++)
+            _receiveFifo.Enqueue(reader.ReadByte());
+        _transmitting = reader.ReadBoolean();
 
         Registers.BitRate &= 0xFF;
     }

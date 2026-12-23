@@ -1,22 +1,8 @@
-using System.IO;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 internal sealed unsafe partial class GdRom
 {
-    [StructLayout(LayoutKind.Explicit, Size = SpiPacketByteCount)]
-    private struct SpiCommandInfo
-    {
-        [FieldOffset(0)]
-        internal byte CommandCode;
-        [FieldOffset(0)]
-        internal fixed byte CommandData[12];
-        [FieldOffset(0)]
-        internal fixed ushort CommandWords[SpiPacketWordCount];
-    }
-
     [StructLayout(LayoutKind.Explicit, Size = 16)]
     private struct PacketCommand
     {

@@ -10,6 +10,9 @@ using RetroMediaLab.App.Functions.Views.Emulation.Settings;
 using RetroMediaLab.App.Localization.Extensions;
 using RetroMediaLab.App.Views.Dialogs.Emulation;
 using RetroMediaLab.Emulation;
+using RetroMediaLab.Emulation.Functions;
+using RetroMediaLab.App.Services.Storage;
+using RetroMediaLab.Infrastructure.Settings.Emulation;
 
 namespace RetroMediaLab.App.Controllers.Emulation.Firmware;
 
@@ -25,12 +28,17 @@ internal sealed class EmulationFirmwareManagementController : IAsyncDisposable
     private readonly HashSet<Task> _pending = [];
     private FirmwareSelectionDialog? _dialog;
     private bool _disposed;
+    private readonly Func<EmulationFirmwareSource> _getSource;
+    private readonly Func<EmulationFirmwareSource, Task>? _saveSource;
 
-    internal EmulationFirmwareManagementController(IEmulationModule module, IEmulationFirmwareManager manager, Func<IEmulationConfiguration> getConfiguration)
+    internal EmulationFirmwareManagementController(IEmulationModule module, IEmulationFirmwareManager manager, Func<IEmulationConfiguration> getConfiguration,
+        Func<EmulationFirmwareSource>? getSource = null, Func<EmulationFirmwareSource, Task>? saveSource = null)
     {
         _module = module;
         _manager = manager;
         _getConfiguration = getConfiguration;
+        _getSource = getSource ?? (() => EmulationFirmwareSource.Machine);
+        _saveSource = saveSource;
     }
 
     internal void ClearViews()
@@ -91,13 +99,16 @@ internal sealed class EmulationFirmwareManagementController : IAsyncDisposable
                 return new[] { new EmulationFirmwareCandidate("none:" + field.Id, string.Empty,
                     LocExtension.Get("Emulation.Firmware.NotSelected"), null, EmulationFirmwareCompatibility.Unknown, field.Id) }
                     .Concat(CandidatesForField(entries, field.Id)).ToArray();
-            }, OpenFolderAsync, candidate => CanUse(field.Id, candidate), showError, candidate =>
+            }, () => OpenFolderAsync(false), candidate => CanUse(field.Id, candidate), showError, candidate =>
             {
                 var destination = _module.Describe(configuration.MachineId, configuration).Blocks
                     .SelectMany(block => block.Fields).FirstOrDefault(item => item.Id == candidate.DestinationFieldId);
                 return destination is null ? string.Empty : LocExtension.GetForModule(_module, destination.LabelResourceKey);
             }, candidate => string.IsNullOrEmpty(candidate.ExplanationResourceKey) ? string.Empty
-                : LocExtension.GetForModule(_module, candidate.ExplanationResourceKey));
+                : LocExtension.GetForModule(_module, candidate.ExplanationResourceKey),
+            BrandDirectory: EmulationStoragePathFunctions.FirmwareDirectory(EmulationStoragePathFunctions.ModuleDirectory(StoragePaths.DataDirectory, _module.Id)),
+            MachineDirectory: GetFirmwareDirectory(), OpenBrandFolder: () => OpenFolderAsync(true),
+            Source: _getSource(), SaveSource: _saveSource);
         FirmwareSelectionDialog? dialog = null;
         try
         {
@@ -167,13 +178,14 @@ internal sealed class EmulationFirmwareManagementController : IAsyncDisposable
         foreach (var (field, path) in _views.Values) path.ToolTip = DisplayName(field);
     }
 
-    private Task OpenFolderAsync()
+    private Task OpenFolderAsync(bool brand)
     {
         Process? request = null;
         try
         {
-            var directory = GetFirmwareDirectory();
-            Directory.CreateDirectory(directory);
+            var root = EmulationStoragePathFunctions.ModuleDirectory(StoragePaths.DataDirectory, _module.Id);
+            var directory = EmulationStoragePathFunctions.CreateFirmwareDirectory(brand ? root
+                : EmulationStoragePathFunctions.MachineDirectory(root, _getConfiguration().MachineId));
             request = Process.Start(new ProcessStartInfo(directory) { UseShellExecute = true });
         }
         finally

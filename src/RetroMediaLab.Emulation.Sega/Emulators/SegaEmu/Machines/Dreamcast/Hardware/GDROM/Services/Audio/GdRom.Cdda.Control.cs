@@ -13,7 +13,6 @@ internal sealed unsafe partial class GdRom
         InvalidateCddaSector();
     }
 
-    internal bool CddaPaused => _cdda.Status == CddaStatus.Paused;
     internal bool CddaPlaying => _cdda.Status == CddaStatus.Playing;
     internal bool CddaNoInfo => _cdda.Status == CddaStatus.NoInfo;
 

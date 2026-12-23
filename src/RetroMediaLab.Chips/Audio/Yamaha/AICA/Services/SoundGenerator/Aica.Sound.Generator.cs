@@ -103,6 +103,4 @@ internal sealed unsafe partial class AicaSoundGenerator
 
     internal void WriteChannelReg(uint channel, uint register, int size) => Channels[channel].RegWrite(register, size);
 
-    private const int SaveVersion28 = 823;
-    private const int SaveVersion56 = 851;
 }

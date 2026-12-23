@@ -634,3 +634,5 @@ Scénario : Dreamcast PAL, SH-4 200 MHz, RAM 16 Mio ; Mortal Kombat Gold Europe 
 | Référence | 36107b1f9 + worktree | 6.310 | 1.248 | 34.074 | 7.716 | 34.239 | 5.829 |
 | Blocs 16 | 7192486ef + worktree | 9.732 | 20.292 | 84.706 | 58.869 | 87.378 | 57.022 |
 | Optimisation 1 | af521cc5b + worktree | 10.683 | 30.671 | 85.509 | 84.398 | 90.802 | 90.864 |
+| Refonte ×1 | 7bded0dc77 + worktree | 2.373 | 30.123 | 25.652 | 94.977 | 24.615 | 99.356 |
+| Refonte ×8 | 7bded0dc77 + worktree | 10.763 | 104.586 | 96.871 | 348.631 | 96.838 | 353.188 |

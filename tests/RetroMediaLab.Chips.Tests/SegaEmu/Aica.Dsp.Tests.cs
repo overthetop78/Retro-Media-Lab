@@ -118,7 +118,7 @@ public sealed unsafe class AicaDspTests(ITestOutputHelper output) : IDisposable
 
             registers.CopyTo(_context.Core.Memory.RegisterBytes);
             state.Position = 0;
-            using (var reader = new BinaryReader(state, System.Text.Encoding.UTF8, true)) _context.Core.Dsp.State.Deserialize(reader, 851, rollback);
+            using (var reader = new BinaryReader(state, System.Text.Encoding.UTF8, true)) _context.Core.Dsp.State.Deserialize(reader);
             Assert.True(_context.Core.Dsp.State.Dirty);
             _context.Core.Dsp.Step();
             Assert.Equal(0x111100, ((AicaDsp.DspState*)_context.Core.Dsp.StateAddress)->MEMS[0]);

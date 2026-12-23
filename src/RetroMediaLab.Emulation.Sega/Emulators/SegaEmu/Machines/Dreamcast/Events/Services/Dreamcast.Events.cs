@@ -13,14 +13,6 @@ internal sealed class DreamcastEvents
             _callbacks[i] = [];
     }
 
-    internal void Listen(DreamcastEvent kind, Callback callback, nint argument = 0) =>
-        Register(kind, callback, argument);
-
-    internal void Unlisten(DreamcastEvent kind, Callback callback, nint argument = 0) =>
-        Unregister(kind, callback, argument);
-
-    internal void Broadcast(DreamcastEvent kind) => BroadcastInternal(kind);
-
     private Action<DreamcastEvent>? _machineReaction;
 
     internal void BindMachine(Action<DreamcastEvent> reaction) => _machineReaction = reaction;
@@ -31,13 +23,13 @@ internal sealed class DreamcastEvents
             _machineReaction = null;
     }
 
-    private void Register(DreamcastEvent kind, Callback callback, nint argument)
+    internal void Listen(DreamcastEvent kind, Callback callback, nint argument = 0)
     {
-        Unregister(kind, callback, argument);
+        Unlisten(kind, callback, argument);
         _callbacks[(int)kind].Add((callback, argument));
     }
 
-    private void Unregister(DreamcastEvent kind, Callback callback, nint argument)
+    internal void Unlisten(DreamcastEvent kind, Callback callback, nint argument = 0)
     {
         var callbacks = _callbacks[(int)kind];
         int index = callbacks.IndexOf((callback, argument));
@@ -45,7 +37,7 @@ internal sealed class DreamcastEvents
             callbacks.RemoveAt(index);
     }
 
-    private void BroadcastInternal(DreamcastEvent kind)
+    internal void Broadcast(DreamcastEvent kind)
     {
         _machineReaction?.Invoke(kind);
         foreach ((Callback callback, nint argument) in _callbacks[(int)kind])

@@ -36,7 +36,7 @@ internal sealed unsafe partial class AicaInterface
         _aica.SoundGenerator.SerializeChannels(writer);
     }
 
-    internal partial void Deserialize(BinaryReader reader, int version, bool rollback)
+    internal partial void Deserialize(BinaryReader reader, bool rollback)
     {
         _aica.ArmMemory.AicaInterrupt = reader.ReadBoolean();
         _aica.ArmMemory.AicaRegisterL = reader.ReadUInt32();
@@ -48,12 +48,9 @@ internal sealed unsafe partial class AicaInterface
         _aica.Arm.ArmFiqEnable = reader.ReadBoolean();
         _aica.Arm.ArmMode = reader.ReadInt32();
         _aica.Arm.Enabled = reader.ReadBoolean();
-        if (version >= 814)
-            _aica.Arm.Arm7ClockTicks = reader.ReadInt32();
-        else
-            _aica.Arm.Arm7ClockTicks = 0;
+        _aica.Arm.Arm7ClockTicks = reader.ReadInt32();
 
-        _aica.Dsp.State.Deserialize(reader, version, rollback);
+        _aica.Dsp.State.Deserialize(reader);
         for (int i = 0; i < 3; i++)
         {
             _aica.Timers[i].CStep = reader.ReadInt32();
@@ -61,18 +58,13 @@ internal sealed unsafe partial class AicaInterface
         }
 
         if (!rollback)
-        {
             RamRegion.Deserialize(reader);
-            int padding = _aica.Configuration.Host.LegacyStatePadding(version);
-            if (padding != 0)
-                reader.BaseStream.ReadExactly(new byte[padding]);
-        }
 
         _vreg = reader.ReadUInt32();
         _armReset = reader.ReadUInt32();
         _aica.Rtc.Deserialize(reader);
         reader.BaseStream.ReadExactly(_aica.Memory.RegisterBytes);
-        _aica.SoundGenerator.DeserializeChannels(reader, version);
+        _aica.SoundGenerator.DeserializeChannels(reader);
         _aica.ResynchronizeMainInterrupt();
     }
 }

@@ -1,5 +1,6 @@
 using RetroMediaLab.App.Functions.Emulation.Storage;
 using RetroMediaLab.App.Services.Dialogs;
+using RetroMediaLab.App.Services.Storage;
 using RetroMediaLab.App.Constants.Emulation;
 using RetroMediaLab.App.Constants.Controls.Visual;
 using RetroMediaLab.App.Constants.Localization;
@@ -135,7 +136,8 @@ public sealed class HardDiskDriveConfigurationDialog : Window
         _imageFormat.ItemsSource = formats;
         _imageFormat.SelectedItem = HardDiskConfigurationFunctions.FindExistingFormat(formats, currentPath) ?? formats[0];
         _newName.Text = defaultImageFileName ?? $"{identifier.TrimEnd(':')}{SelectedFormat.Extension}";
-        if (_fixedImageSizeBytes is not null) _newName.Text = Path.GetFileNameWithoutExtension(_newName.Text);
+        _newName.Text = FileSelectionFiles.NextAvailableNumberedName(_imageDirectory, _newName.Text, SelectedFormat.Extension);
+        if (_fixedImageSizeBytes is null) _newName.Text += SelectedFormat.Extension;
         interfaceChoice.Text = _fixedImageSizeBytes is not null ? LocExtension.Get("Emulation.Storage.MemoryCard.Device") : SelectedFormat.InterfaceName;
         _imageFormat.SelectionChanged += (_, _) =>
         {
@@ -326,16 +328,24 @@ public sealed class HardDiskDriveConfigurationDialog : Window
 
     private void BrowseExisting()
     {
-        var dialog = new OpenFileDialog
+        try
         {
-            Filter = string.Join('|', _formats.Select(format => $"{format.DisplayName}|*{format.Extension}")),
-            InitialDirectory = FileSelectionFiles.ExistingDirectoryOrEmpty(_imageDirectory),
-            ClientGuid = _clientGuid
-        };
-        if (WpfFileDialogService.ShowFileDialog(dialog, this) == true)
+            StoragePaths.EnsureDirectory(_imageDirectory);
+            var dialog = new OpenFileDialog
+            {
+                Filter = string.Join('|', _formats.Select(format => $"{format.DisplayName}|*{format.Extension}")),
+                InitialDirectory = _imageDirectory,
+                ClientGuid = _clientGuid
+            };
+            if (WpfFileDialogService.ShowFileDialog(dialog, this) == true)
+            {
+                _existingPath.Text = dialog.FileName;
+                _imageFormat.SelectedItem = HardDiskConfigurationFunctions.FindExistingFormat(_formats, dialog.FileName, allowExtensionFallback: true);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            _existingPath.Text = dialog.FileName;
-            _imageFormat.SelectedItem = HardDiskConfigurationFunctions.FindExistingFormat(_formats, dialog.FileName, allowExtensionFallback: true);
+            ShowError(error.Message);
         }
     }
 
@@ -372,6 +382,15 @@ public sealed class HardDiskDriveConfigurationDialog : Window
             _imageDirectory, _newName.Text, _identifier, formatToCreate, _fixedImageSizeBytes, size,
             _preallocate.IsChecked == true, _preparation.SelectedValue is HardDiskPreparation preparation ? preparation : HardDiskPreparation.Blank,
             (_cylinders.Text, _heads.Text, _sectors.Text, _bytesPerSector.Text));
+        if (error == HardDiskConfigurationFunctions.NewImageError.AlreadyExists)
+        {
+            if (WpfMessageDialogService.ShowMessage(this, LocExtension.Get("FileDialog.OverwriteConfirm", path!), Title,
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            (error, path) = HardDiskConfigurationFunctions.CreateImage(
+                _imageDirectory, _newName.Text, _identifier, formatToCreate, _fixedImageSizeBytes, size,
+                _preallocate.IsChecked == true, _preparation.SelectedValue is HardDiskPreparation selectedPreparation ? selectedPreparation : HardDiskPreparation.Blank,
+                (_cylinders.Text, _heads.Text, _sectors.Text, _bytesPerSector.Text), overwrite: true);
+        }
         switch (error)
         {
             case HardDiskConfigurationFunctions.NewImageError.InvalidFormat:

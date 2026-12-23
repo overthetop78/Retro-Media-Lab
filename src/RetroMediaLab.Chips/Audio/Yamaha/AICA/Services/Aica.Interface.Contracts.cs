@@ -27,7 +27,7 @@ internal sealed partial class AicaInterface
     internal void Reset(bool hard) => _aica.Reset(hard);
     internal void Term() => _aica.Term();
     internal partial void Serialize(BinaryWriter writer, bool rollback);
-    internal partial void Deserialize(BinaryReader reader, int version, bool rollback);
+    internal partial void Deserialize(BinaryReader reader, bool rollback);
 
     internal void SetMidiReceiver(Action<byte>? handler) => _aica.Memory.SetMidiReceiver(handler);
     internal void MidiSend(byte data) => _aica.MidiSend(data);

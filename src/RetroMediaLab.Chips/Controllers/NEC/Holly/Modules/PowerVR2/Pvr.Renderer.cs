@@ -610,16 +610,13 @@ internal sealed partial class PvrRenderer
         serializer.Write(FramebufferWatchEnd);
     }
 
-    internal partial void Deserialize(BinaryReader deserializer, int version)
+    internal partial void Deserialize(BinaryReader deserializer)
     {
         _framebufferWriteCurrent = deserializer.ReadUInt32();
-        if (version >= 20)
-        {
-            _renderCalled = deserializer.ReadBoolean();
-            FramebufferDirty = deserializer.ReadBoolean();
-            FramebufferWatchStart = deserializer.ReadUInt32();
-            FramebufferWatchEnd = deserializer.ReadUInt32();
-        }
+        _renderCalled = deserializer.ReadBoolean();
+        FramebufferDirty = deserializer.ReadBoolean();
+        FramebufferWatchStart = deserializer.ReadUInt32();
+        FramebufferWatchEnd = deserializer.ReadUInt32();
         _renderPending = false;
         FramebufferAddressHistory[0] = 1;
         FramebufferAddressHistory[1] = 1;

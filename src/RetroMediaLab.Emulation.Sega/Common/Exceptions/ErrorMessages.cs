@@ -3,6 +3,19 @@ namespace RetroMediaLab.Emulation.Sega.Common.Exceptions;
 /// <summary>Messages de validation et d'exécution du module, résolus par ExceptionText.</summary>
 internal static class ErrorMessages
 {
+    internal static string BbaInvalidReceiveQueueCount() => ExceptionText.Get(CoreErrorResourceKeys.BbaInvalidReceiveQueueCount);
+    internal static string BbaInvalidFrameLength() => ExceptionText.Get(CoreErrorResourceKeys.BbaInvalidFrameLength);
+    internal static string GamePatchProductId(string productId) => ExceptionText.Get(CoreErrorResourceKeys.GamePatchProductId, productId);
+    internal static string DreamcastVideoDeviceContextFailed() => ExceptionText.Get(CoreErrorResourceKeys.DreamcastVideoDeviceContextFailed);
+    internal static string DreamcastVideoPixelFormatFailed() => ExceptionText.Get(CoreErrorResourceKeys.DreamcastVideoPixelFormatFailed);
+    internal static string DreamcastVideoContextFailed() => ExceptionText.Get(CoreErrorResourceKeys.DreamcastVideoContextFailed);
+    internal static string InvalidVmuDefaultImage() => ExceptionText.Get(CoreErrorResourceKeys.InvalidVmuDefaultImage);
+    internal static string VmuStorageError(string port, string error) => ExceptionText.Get(CoreErrorResourceKeys.VmuStorageError, port, error);
+    internal static string VmuInitializeEmpty(string port) => ExceptionText.Get(CoreErrorResourceKeys.VmuInitializeEmpty, port);
+    internal static string DreamcastLoadingGame(string path) => ExceptionText.Get(CoreErrorResourceKeys.DreamcastLoadingGame, path);
+    internal static string DreamcastBiosMissing(string path) => ExceptionText.Get(CoreErrorResourceKeys.DreamcastBiosMissing, path);
+    internal static string DreamcastUsingHle() => ExceptionText.Get(CoreErrorResourceKeys.DreamcastUsingHle);
+    internal static string DreamcastRealBiosRequired() => ExceptionText.Get(CoreErrorResourceKeys.DreamcastRealBiosRequired);
 
     internal static string CoreNotInitialized() => ExceptionText.Get(CoreErrorResourceKeys.CoreNotInitialized);
     internal static string MediaNotFound() => ExceptionText.Get(CoreErrorResourceKeys.MediaNotFound);
@@ -35,6 +48,23 @@ internal static class ErrorMessages
     internal static string UnsupportedContentExtension(string extension) => ExceptionText.Get(CoreErrorResourceKeys.UnsupportedContentExtension, extension);
     internal static string InvalidStateSize(nuint size) => ExceptionText.Get(CoreErrorResourceKeys.InvalidStateSize, size);
 
+    internal static string DestinationTooShort() => ExceptionText.Get(CoreErrorResourceKeys.DestinationTooShort);
+    internal static string OverlappingBuffers() => ExceptionText.Get(CoreErrorResourceKeys.OverlappingBuffers);
+    internal static string BootFileIncomplete() => ExceptionText.Get(CoreErrorResourceKeys.BootFileIncomplete);
+    internal static string BootDiscMissing() => ExceptionText.Get(CoreErrorResourceKeys.BootDiscMissing);
+    internal static string BootRootMissing() => ExceptionText.Get(CoreErrorResourceKeys.BootRootMissing);
+    internal static string BootFileMissing(string name) => ExceptionText.Get(CoreErrorResourceKeys.BootFileMissing, name);
+    internal static string BootFileTooLarge(uint size) => ExceptionText.Get(CoreErrorResourceKeys.BootFileTooLarge, size);
+    internal static string BootFlashSettingsMissing() => ExceptionText.Get(CoreErrorResourceKeys.BootFlashSettingsMissing);
+    internal static string WorkerState() => ExceptionText.Get(CoreErrorResourceKeys.WorkerState);
+    internal static string StartState(int state) => ExceptionText.Get(CoreErrorResourceKeys.StartState, state);
+    internal static string UnsupportedGdRomOperation(string operation) => ExceptionText.Get(CoreErrorResourceKeys.UnsupportedGdRomOperation, operation);
+    internal static string FlashSettingsSaveFailed(string block) => ExceptionText.Get(CoreErrorResourceKeys.FlashSettingsSaveFailed, block);
+    internal static string FlashSaveMissing() => ExceptionText.Get(CoreErrorResourceKeys.FlashSaveMissing);
+    internal static string VmuFileMissing(string path) => ExceptionText.Get(CoreErrorResourceKeys.VmuFileMissing, path);
+    internal static string VmuReadFailed(string path) => ExceptionText.Get(CoreErrorResourceKeys.VmuReadFailed, path);
+    internal static string VmuCreateFailed(string path) => ExceptionText.Get(CoreErrorResourceKeys.VmuCreateFailed, path);
+    internal static string RebootToBios() => ExceptionText.Get(CoreErrorResourceKeys.RebootToBios);
 }
 
 

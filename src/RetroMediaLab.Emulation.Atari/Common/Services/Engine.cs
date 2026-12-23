@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Functions;
 using RetroMediaLab.Emulation;
 
 using RetroMediaLab.Emulation.Interfaces;
@@ -12,12 +13,12 @@ internal sealed class Engine
     /// <summary>Construit le module depuis le contexte fourni par l’hôte.</summary>
     /// <param name="context">Racine des données, dossier du module et client HTTP emprunté.</param>
     /// <returns>Façade utilisant les services Common, prête à décrire les machines sans démarrer de cœur.</returns>
-    /// <remarks>La construction conserve les emplacements de configuration et de firmware ainsi que
-    /// leur ordre de préparation. Le client HTTP reste sous la responsabilité de son propriétaire.
+    /// <remarks>Le SDK prépare les dossiers à partir des machines déclarées.
+    /// Le client HTTP reste sous la responsabilité de son propriétaire.
     /// La machine et les ressources du cœur sont créées séparément lors du lancement du runtime.</remarks>
     public static IEmulationModule Create(EmulationModuleContext context) {
         ArgumentNullException.ThrowIfNull(context);
-        return new AtariEmulationModule(Path.Combine(context.ModuleDirectory, "Configurations"), context.DataDirectory, context.HttpClient, Path.Combine(context.ModuleDirectory, "Core"));
+        return new AtariEmulationModule(context.ModuleDirectory, context.DataDirectory, context.HttpClient, Path.Combine(context.ModuleDirectory, "Core"));
     }
 
     private readonly IReadOnlyDictionary<string, IEmulatorAdapter> _adapters;
@@ -59,14 +60,14 @@ internal sealed class Engine
     private readonly ConfigurationStore _store = null !;
     private readonly HttpClient _httpClient = null !;
     private readonly string _coreDirectory = null !;
-    private readonly string _firmwareDirectory = null !;
+    private readonly string _firmwareDirectory = null!;
     /// <summary>Configure les opérations du module avec ses chemins et son client HTTP emprunté ; la construction sans paramètres conserve le parcours de catalogue.</summary>
     public Engine(string configurationDirectory, string pathBase, HttpClient httpClient, string coreDirectory) : this()
     {
         _store = new ConfigurationStore(configurationDirectory, pathBase);
         _httpClient = httpClient;
         _coreDirectory = coreDirectory;
-        _firmwareDirectory = Path.Combine(pathBase, EmulationPathConstants.RootDirectoryName, EmulationPathConstants.MachinesDirectoryName, FirmwareConstants.DirectoryName, EmulationPathConstants.FirmwareDirectoryName);
+        _firmwareDirectory = EmulationStoragePathFunctions.ModuleDirectory(pathBase, EmulationModuleConstants.ModuleId);
     }
 
     public string Id => EmulationModuleConstants.ModuleId;
@@ -309,19 +310,16 @@ internal sealed class Engine
 
     public string GetFirmwareDirectory(string machineId)
     {
-        var family = ConfigurationFunctions.GetFamily(ModelCatalog.Parse(machineId));
-        return Path.Combine(_firmwareDirectory, FirmwareScanFunctions.FamilyDirectoryName(family));
+        _ = ModelCatalog.Parse(machineId);
+        return EmulationStoragePathFunctions.FirmwareDirectory(EmulationStoragePathFunctions.MachineDirectory(_firmwareDirectory, machineId));
     }
 
-    public async ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareAsync(string machineId, IEmulationConfiguration configuration, CancellationToken cancellationToken = default)
+    public ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareAsync(string machineId, IEmulationConfiguration configuration, CancellationToken cancellationToken = default)
     {
-        var atari = configuration as MachineConfiguration ?? throw new ArgumentException(nameof(configuration));
-        if (SelectedAdapter(atari) is { } adapter) return await adapter.ScanFirmwareAsync(atari, GetFirmwareDirectory(machineId), cancellationToken).ConfigureAwait(false);
-        var paths = FirmwareScanFunctions.EnumerateCandidates(_firmwareDirectory).Where(path => string.Equals(Path.GetDirectoryName(path), GetFirmwareDirectory(machineId), StringComparison.OrdinalIgnoreCase));
-        var entries = new List<EmulationFirmwareCandidate>();
-        foreach (var path in paths)
-            entries.AddRange(await ScanFirmwareFileAsync(atari, path, cancellationToken).ConfigureAwait(false));
-        return entries;
+        if (configuration is not MachineConfiguration current) throw new ArgumentException(nameof(configuration));
+        var adapter = this.Adapter(current);
+        return EmulationFirmwareScanFunctions.ScanAsync(_firmwareDirectory, machineId,
+            (path, token) => adapter.ScanFirmwareFileAsync(current, path, token), cancellationToken);
     }
 
     /// <summary>Inspecte un fichier par les catalogues existants et conserve sa projection vers le champ de firmware.</summary>
@@ -366,7 +364,7 @@ internal sealed class Engine
         var creationContext = new EmulatorCreationContext(services.SessionsDirectory, corePath,
             services.HostExecutablePath,
             () => services.CreateAudioOutput(audio.OutputDeviceId, audio.LatencyMilliseconds),
-            value => Path.Combine(services.StatesDirectory, value.Id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat)));
+            value => _store.GetDirectory(value));
         var storage = DescribeStorageSettings(atari);
         var devices = storage.AvailableDevices.Where(device => storage.ConfiguredSlots.Contains(device.Slot)).ToArray();
         var mounted = atari.Media.Select(EmulationMediaConversionFunctions.ToCommon).OfType<EmulationMedia>().ToArray();

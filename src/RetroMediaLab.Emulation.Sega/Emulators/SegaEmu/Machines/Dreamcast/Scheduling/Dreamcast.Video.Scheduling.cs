@@ -5,18 +5,18 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed partial class DreamcastEmulator
 {
-    internal partial bool Render()
+    internal bool Render()
     {
         if (!Options.ThreadedRendering.Value || !Options.VblankPacing.Value)
-            StopVblankProducer();
+            StopProducer(ref _vblankProducer);
         if (!Options.ThreadedRendering.Value)
         {
-            StopContinuousProducer();
+            StopProducer(ref _continuousProducer);
             if (_stopRequested)
             {
                 _stopRequested = false;
                 AudioOutput.Reset();
-                FirmwareStorage.SaveFiles();
+                NvMemory.SaveFiles();
                 Events.Broadcast(DreamcastEvent.Pause);
                 return false;
             }
@@ -57,53 +57,48 @@ internal sealed partial class DreamcastEmulator
             producer = _vblankProducer;
             generation = producer.Request();
         }
-        Exception? renderFailure = null;
+        Exception? failure = null;
         try
         {
             Holly.GraphicsRenderUntilProducerStops(() => producer.IsCompleted(generation));
         }
         catch (Exception error)
         {
-            renderFailure = error;
+            failure = error;
             _state = State.Error;
-            CancelVblankExecution();
-            throw;
+            Release(ref failure, CancelVblankExecution);
         }
         finally
         {
-            bool producerFailed = true;
-            try
+            try { producer.Complete(generation); }
+            catch (Exception error)
             {
-                producer.Complete(generation);
-                producerFailed = false;
-            }
-            catch (Exception executionFailure) when (renderFailure is not null)
-            {
-                throw new AggregateException(renderFailure, executionFailure);
+                failure = failure is null ? error : new AggregateException(failure, error);
             }
             finally
             {
-                if (producerFailed || renderFailure is not null || _state == State.Error)
+                if (failure is not null || _state == State.Error)
                 {
                     _state = State.Error;
-                    StopVblankProducer();
+                    Release(ref failure, () => StopProducer(ref _vblankProducer));
                 }
             }
         }
+        if (failure is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
 
         return true;
     }
 
-    internal partial void VBlank()
+    internal void VBlank()
     {
+        NvMemory.SaveFiles();
         Events.Broadcast(DreamcastEvent.VBlank);
         _runner.ExecuteTasks();
         if (!Options.VblankPacing.Value
             && unchecked(Sh4.GetClockCycles() - _startTime) <= DreamcastVideoSchedulingConstants.UnpacedVblankBudgetMilliseconds * (Sh4Machine.MainClock / 1000))
             return;
-        if (Netplay.Active())
-            Netplay.EndOfFrame();
-        else if (!Options.ThreadedRendering.Value || Options.VblankPacing.Value)
+        if (!Options.ThreadedRendering.Value || Options.VblankPacing.Value)
             GetSh4Executor().Stop();
     }
 }

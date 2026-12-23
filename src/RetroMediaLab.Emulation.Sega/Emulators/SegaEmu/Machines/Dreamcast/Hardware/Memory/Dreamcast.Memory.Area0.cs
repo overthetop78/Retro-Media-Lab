@@ -1,8 +1,8 @@
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Chips.Controllers.NEC.Holly;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Naomi.Hardware.Serial;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Arcade;
+using RetroMediaLab.Emulation.Sega.Common.Exceptions;
+using RetroMediaLab.Emulation.Sega.Common.Constants;
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -20,21 +20,16 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
     private readonly DreamcastNvMemory _nvMemory;
     private readonly DreamcastNetwork _network;
     private readonly DreamcastOptions _options;
-    private readonly DreamcastArcadeDevices _arcadeDevices;
     private readonly AicaMachine _aica;
     private readonly Action _synchronizeAudio;
-    private readonly NaomiSerialIds serialIds;
 
-    internal DreamcastMemoryMap(Sh4Machine sh4, NaomiSerialIds serialIds, AicaMachine aica, DreamcastNvMemory nvMemory, DreamcastNetwork network, DreamcastOptions options, DreamcastArcadeDevices arcadeDevices, Action synchronizeAudio)
+    internal DreamcastMemoryMap(Sh4Machine sh4, AicaMachine aica, DreamcastNvMemory nvMemory, DreamcastNetwork network, DreamcastOptions options, Action synchronizeAudio)
     {
         ArgumentNullException.ThrowIfNull(sh4);
-        ArgumentNullException.ThrowIfNull(serialIds);
         ArgumentNullException.ThrowIfNull(aica);
         ArgumentNullException.ThrowIfNull(nvMemory);
         ArgumentNullException.ThrowIfNull(network);
         ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(arcadeDevices);
-        _arcadeDevices = arcadeDevices;
         _options = options;
         _network = network;
         _nvMemory = nvMemory;
@@ -42,10 +37,8 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
         _aica = aica;
         ArgumentNullException.ThrowIfNull(synchronizeAudio);
         _synchronizeAudio = synchronizeAudio;
-        this.serialIds = serialIds;
         Vram = new VramWatcher(this);
         Aram = new AicaRamWatcher(this);
-        ElanRam = new ElanRamWatcher(this);
     }
 
     private HollyChip _holly = null!;
@@ -63,7 +56,7 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
         return _nvMemory.TryReadRomLiteral(address & 0x00FFFFFF, size, out value);
     }
 
-    private T ReadArea0<T>(uint physicalAddress, Sh4PlatformSystem system, bool mirror)
+    private T ReadArea0<T>(uint physicalAddress, bool mirror)
         where T : unmanaged, IBinaryInteger<T>
     {
         uint size = (uint)sizeof(T);
@@ -73,11 +66,11 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
         switch (area)
         {
             case 0:
-                if (address < (system == Sh4PlatformSystem.Atomiswave ? 0x20000u : 0x200000u))
+                if (address < 0x200000u)
                 {
                     if (mirror)
                     {
-                        Trace.TraceInformation($"Read from area0 BIOS mirror [Unassigned], addr={address:x}");
+                        Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.MemoryBiosMirrorRead, address));
                         return T.Zero;
                     }
                     return T.CreateTruncating(_nvMemory.ReadBios(address, size));
@@ -85,11 +78,11 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
                 break;
 
             case 1:
-                if (system != Sh4PlatformSystem.SystemSp && address < 0x00200000 + _sh4.Platform.FlashSize)
+                if (address < 0x00200000 + _sh4.Platform.FlashSize)
                 {
                     if (mirror)
                     {
-                        Trace.TraceInformation($"Read from area0 Flash mirror [Unassigned], addr={address:x}");
+                        Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.MemoryFlashMirrorRead, address));
                         return T.Zero;
                     }
                     return T.CreateTruncating(_nvMemory.ReadFlash(address, size));
@@ -99,9 +92,7 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
             case 2:
                 if (address >= 0x005f7000 && address <= 0x005f70ff)
                 {
-                    if (system == Sh4PlatformSystem.Dreamcast)
-                        return T.CreateTruncating(_holly.ReadG1DeviceRegister(address, size));
-                    return T.CreateTruncating(_arcadeDevices.Require(system).ReadGdPort(address, size));
+                    return T.CreateTruncating(_holly.ReadG1DeviceRegister(address, size));
                 }
                 if (address >= 0x005f6800 && address <= 0x005f7cff)
                     return T.CreateTruncating(_holly.Read(physicalAddress));
@@ -116,14 +107,9 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
             case 3:
                 if (address <= 0x006007ff)
                 {
-                    if (system == Sh4PlatformSystem.Dreamcast)
-                    {
-                        if (!_options.EmulateBba.Value)
-                            return T.CreateTruncating(_network.Modem.Read(address, size));
-                        return T.Zero;
-                    }
-                    if (system == Sh4PlatformSystem.Atomiswave)
-                        return T.CreateTruncating(_arcadeDevices.Require(system).ReadModemPort(address, size));
+                    if (!_options.EmulateBba.Value)
+                        return T.CreateTruncating(_network.Modem.Read(address, size));
+                    return T.Zero;
                 }
                 if (address >= 0x00700000 && address <= 0x00707fff)
                 {
@@ -142,19 +128,15 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
                 return Unsafe.ReadUnaligned<T>(_aica.Ram + (address & _sh4.Platform.AramMask & ~(size - 1)));
 
             default:
-                if (system is Sh4PlatformSystem.Naomi or Sh4PlatformSystem.Naomi2)
-                    return T.CreateTruncating(_arcadeDevices.Require(system).ReadExternalMemory(address, size));
-                if (system == Sh4PlatformSystem.SystemSp)
-                    return T.CreateTruncating(_arcadeDevices.Require(system).ReadExternalMemory(address, size));
                 if (_options.EmulateBba.Value)
                     return T.CreateTruncating(_network.ReadBroadbandMemory(address, size));
                 return T.Zero;
         }
-        Trace.TraceInformation($"Read from area0<{size}> not implemented [Unassigned], addr={address:x}");
+        Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.MemoryArea0Read, size, address));
         return T.Zero;
     }
 
-    private void WriteArea0<T>(uint physicalAddress, T data, Sh4PlatformSystem system, bool mirror)
+    private void WriteArea0<T>(uint physicalAddress, T data, bool mirror)
         where T : unmanaged, IBinaryInteger<T>
     {
         uint size = (uint)sizeof(T);
@@ -167,18 +149,9 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
             case 0:
                 if (!mirror)
                 {
-                    if (system == Sh4PlatformSystem.Atomiswave)
+                    if (address < 0x200000)
                     {
-                        if (address < 0x20000)
-                        {
-                            _sh4.NotifyInstructionWrite(0, _sh4.Platform.BiosSize);
-                            _nvMemory.WriteAwBios(address, value, size);
-                            return;
-                        }
-                    }
-                    else if (address < 0x200000)
-                    {
-                        Trace.TraceInformation($"Write to [Boot ROM] is not possible, addr={address:x}, data={value:x}, size={size}");
+                        Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.MemoryBootRomWrite, address, value, size));
                         return;
                     }
                 }
@@ -196,10 +169,7 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
             case 2:
                 if (address >= 0x005f7000 && address <= 0x005f70ff)
                 {
-                    if (system == Sh4PlatformSystem.Dreamcast)
-                        _holly.WriteG1DeviceRegister(address, value, size);
-                    else
-                        _arcadeDevices.Require(system).WriteGdPort(address, value, size);
+                    _holly.WriteG1DeviceRegister(address, value, size);
                     return;
                 }
                 if (address >= 0x005f6800 && address <= 0x005f7cff)
@@ -217,17 +187,9 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
             case 3:
                 if (address <= 0x006007ff)
                 {
-                    if (system == Sh4PlatformSystem.Dreamcast)
-                    {
-                        if (!_options.EmulateBba.Value)
-                            _network.Modem.Write(address, value, size);
-                        return;
-                    }
-                    if (system == Sh4PlatformSystem.Atomiswave)
-                    {
-                        _arcadeDevices.Require(system).WriteModemPort(address, value, size);
-                        return;
-                    }
+                    if (!_options.EmulateBba.Value)
+                        _network.Modem.Write(address, value, size);
+                    return;
                 }
                 if (address >= 0x00700000 && address <= 0x00707fff)
                 {
@@ -251,41 +213,16 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
                 return;
 
             default:
-                if (system is Sh4PlatformSystem.Naomi or Sh4PlatformSystem.Naomi2)
-                    _arcadeDevices.Require(system).WriteExternalMemory(address, value, size);
-                else if (system == Sh4PlatformSystem.SystemSp)
-                    _arcadeDevices.Require(system).WriteExternalMemory(address, value, size);
-                else if (_options.EmulateBba.Value)
+                if (_options.EmulateBba.Value)
                     _network.WriteBroadbandMemory(address, value, size);
                 return;
         }
-        Trace.TraceInformation($"Write to area0_32 not implemented [Unassigned], addr={address:x},data={value:x},size={size}");
+        Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.MemoryArea0Write, address, value, size));
     }
-
-    private void InitializeExternalPorts()
-    {
-        serialIds.Initialize();
-        _arcadeDevices.Find(_sh4.Platform.System)?.InitRegisters();
-    }
-
-    private void ResetExternalPorts(bool hard)
-    {
-        if (_sh4.Platform.IsConsole)
-            _holly.ResetG1Device(hard);
-        else
-        {
-            _arcadeDevices.Require(_sh4.Platform.System).ResetRegisters(hard);
-            if (hard)
-                serialIds.Reset();
-        }
-    }
-
-    private void TerminateExternalPorts() =>
-        _arcadeDevices.Find(_sh4.Platform.System)?.TerminateRegisters();
 
     public void Initialize()
     {
-        _holly.Initialize(InitializeExternalPorts);
+        _holly.Initialize();
         _nvMemory.Init();
     }
 
@@ -301,7 +238,7 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
         {
             _nvMemory.Reset();
         }
-        _holly.Reset(hard, ResetExternalPorts);
+        _holly.Reset(hard, _holly.ResetG1Device);
     }
 
     public void Terminate()
@@ -312,56 +249,31 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
         }
         finally
         {
-            _holly.Terminate(TerminateExternalPorts);
+            _holly.Terminate();
         }
     }
 
     public void InitializeMap()
     {
-        switch (_sh4.Platform.System)
-        {
-            default:
-            case Sh4PlatformSystem.Dreamcast:
-                _area0Handler = RegisterArea0Handler(Sh4PlatformSystem.Dreamcast, false);
-                _area0MirrorHandler = RegisterArea0Handler(Sh4PlatformSystem.Dreamcast, true);
-                break;
-
-            case Sh4PlatformSystem.Naomi:
-                _area0Handler = RegisterArea0Handler(Sh4PlatformSystem.Naomi, false);
-                _area0MirrorHandler = RegisterArea0Handler(Sh4PlatformSystem.Naomi, true);
-                break;
-
-            case Sh4PlatformSystem.Naomi2:
-                _area0Handler = RegisterArea0Handler(Sh4PlatformSystem.Naomi2, false);
-                _area0MirrorHandler = RegisterArea0Handler(Sh4PlatformSystem.Naomi2, true);
-                break;
-
-            case Sh4PlatformSystem.Atomiswave:
-                _area0Handler = RegisterArea0Handler(Sh4PlatformSystem.Atomiswave, false);
-                _area0MirrorHandler = RegisterArea0Handler(Sh4PlatformSystem.Atomiswave, true);
-                break;
-
-            case Sh4PlatformSystem.SystemSp:
-                _area0Handler = RegisterArea0Handler(Sh4PlatformSystem.SystemSp, false);
-                _area0MirrorHandler = RegisterArea0Handler(Sh4PlatformSystem.SystemSp, true);
-                break;
-        }
+        if (_sh4.Platform.System != Sh4PlatformSystem.Dreamcast)
+            throw new NotSupportedException(ErrorMessages.ContentRefused());
+        _area0Handler = RegisterArea0Handler(false);
+        _area0MirrorHandler = RegisterArea0Handler(true);
         InitializeArea1Map();
         _holly.InitializeGeometryMemoryMap(this);
-        InitializeArea3Map();
         InitializeArea4Map();
         InitializeArea5Map();
     }
 
-    private int RegisterArea0Handler(Sh4PlatformSystem system, bool mirror)
+    private int RegisterArea0Handler(bool mirror)
     {
         return _sh4.RegisterMemoryHandler(
-            address => ReadArea0<byte>(address, system, mirror),
-            address => ReadArea0<ushort>(address, system, mirror),
-            address => ReadArea0<uint>(address, system, mirror),
-            (address, data) => WriteArea0(address, data, system, mirror),
-            (address, data) => WriteArea0(address, data, system, mirror),
-            (address, data) => WriteArea0(address, data, system, mirror));
+            address => ReadArea0<byte>(address, mirror),
+            address => ReadArea0<ushort>(address, mirror),
+            address => ReadArea0<uint>(address, mirror),
+            (address, data) => WriteArea0(address, data, mirror),
+            (address, data) => WriteArea0(address, data, mirror),
+            (address, data) => WriteArea0(address, data, mirror));
     }
 
     public void Map(uint baseAddress)

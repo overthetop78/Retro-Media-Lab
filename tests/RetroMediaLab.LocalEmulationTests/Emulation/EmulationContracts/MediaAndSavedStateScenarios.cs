@@ -19,7 +19,7 @@ internal static class MediaAndSavedStateScenarios
             else throw new InvalidOperationException(method.Name);
             return ValueTask.CompletedTask;
         })).ToArray();
-        var states=new RetroMediaLab.App.Services.Emulation.MachineQuickStates(()=>services[selected],"virtual/state",files.ContainsKey,folders.Add);
+        var states=new RetroMediaLab.App.Services.Emulation.MachineSavedStates(()=>services[selected],"virtual/state",files.ContainsKey,folders.Add);
         Assert.False(states.IsAvailable); Assert.False(await states.LoadAsync()); Assert.Empty(calls);
         if(!supported) { Assert.False(await states.SaveAsync()); Assert.Empty(folders); Assert.Empty(files); return; }
         if(fail) { await Assert.ThrowsAsync<IOException>(()=>states.SaveAsync()); Assert.False(states.IsAvailable); error=false; }

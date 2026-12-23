@@ -11,7 +11,7 @@ internal interface IPvrElan
     void Reset(bool hard);
     void Term();
     void Serialize(BinaryWriter writer, bool rollback);
-    void Deserialize(BinaryReader reader, int version, bool rollback);
+    void Deserialize(BinaryReader reader, bool rollback);
 }
 
 internal sealed unsafe class PvrElan

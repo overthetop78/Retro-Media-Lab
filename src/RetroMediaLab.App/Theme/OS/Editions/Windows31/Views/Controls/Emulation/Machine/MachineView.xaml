@@ -1,4 +1,4 @@
-﻿<common:EmulationMachinePresentation x:Class="RetroMediaLab.App.Theme.OS.Editions.Windows31.Views.MachineView"
+<common:EmulationMachinePresentation x:Class="RetroMediaLab.App.Theme.OS.Editions.Windows31.Views.MachineView"
              x:ClassModifier="internal"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -16,6 +16,8 @@
                 <Separator/>
                 <MenuItem x:Name="QuickSaveCommand" Header="{l:Loc Emulation.Shortcut.QuickSave}"/>
                 <MenuItem x:Name="QuickLoadCommand" Header="{l:Loc Emulation.Shortcut.QuickLoad}"/>
+    <MenuItem x:Name="SaveStateCommand" Header="{l:Loc Emulation.Shortcut.SaveState}" Margin="0,0,8,0"/>
+    <MenuItem x:Name="LoadStateCommand" Header="{l:Loc Emulation.Shortcut.LoadState}" Margin="0,0,8,0"/>
                 <Separator/>
                 <MenuItem x:Name="AudioCommand" Header="{l:Loc Emulation.Shortcut.Mute}"/>
                 <MenuItem x:Name="PointerCommand" Header="{l:Loc Emulation.Controller.Action.SwitchJoystickMouse}"/>

@@ -12,6 +12,8 @@
     <v:OrbitCommandToggleButton Style="{StaticResource {x:Type ToggleButton}}" x:Name="PauseCommand" Content="{l:Loc Emulation.Shortcut.PauseResume}" Margin="0,0,8,6"/>
     <Button x:Name="QuickSaveCommand" Content="{l:Loc Emulation.Shortcut.QuickSave}" Margin="0,0,8,6"/>
     <Button x:Name="QuickLoadCommand" Content="{l:Loc Emulation.Shortcut.QuickLoad}" Margin="0,0,8,6"/>
+    <Button x:Name="SaveStateCommand" Content="{l:Loc Emulation.Shortcut.SaveState}" Margin="0,0,8,0"/>
+    <Button x:Name="LoadStateCommand" Content="{l:Loc Emulation.Shortcut.LoadState}" Margin="0,0,8,0"/>
    </WrapPanel>
    <WrapPanel Grid.Column="1" VerticalAlignment="Top">
     <Button x:Name="CaptureCommand" Content="{l:Loc Emulation.Shortcut.Screenshot}" Margin="0,0,8,6"/>

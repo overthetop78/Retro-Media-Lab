@@ -12,5 +12,5 @@ internal static partial class PvrCore
 
     internal static partial void Serialize(PvrYuvDecoder yuv, BinaryWriter writer, bool rollback, bool dryRun = false);
 
-    internal static partial void Deserialize(PvrYuvDecoder yuv, BinaryReader reader, int version, bool rollback);
+    internal static partial void Deserialize(PvrYuvDecoder yuv, BinaryReader reader, bool rollback);
 }

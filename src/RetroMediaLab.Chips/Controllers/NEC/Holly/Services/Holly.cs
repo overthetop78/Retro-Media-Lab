@@ -63,5 +63,5 @@ public sealed partial class Holly : IDisposable
     public void SetGdRomDmaStartAddress(uint address) => this.SB_GDSTARD = address;
     public void SetLevel2NormalInterruptMask(uint mask) => this.SB_IML2NRM = mask;
     public void CaptureMapleDma(BinaryWriter writer) => MapleDma.Serialize(writer);
-    public void RestoreMapleDma(BinaryReader reader, int version) => MapleDma.Deserialize(reader, version);
+    public void RestoreMapleDma(BinaryReader reader) => MapleDma.Deserialize(reader);
 }

@@ -66,4 +66,6 @@
   <data name="Emulation.Option.segaemu.FmEngine.Cycle"><value>Cycle</value></data>
   <data name="Emulation.Option.segaemu.FmVariant.Ym2612"><value>YM2612 NMOS</value></data>
   <data name="Emulation.Option.segaemu.FmVariant.Ym3438"><value>YM3438 CMOS</value></data>
+  <data name="Emulation.Option.segaemu.DreamcastCpuCycleRatio"><value>CPU / bus ratio</value></data>
+  <data name="Emulation.Option.segaemu.DreamcastCpuCycleRatio.Description"><value>SH-4 cycle multiplier for both interpreter and dynarec. Higher values lower the effective CPU and bus frequency. Machine restart required.</value></data>
 </root>

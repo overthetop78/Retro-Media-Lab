@@ -6,6 +6,7 @@ internal sealed partial class Sh4Cycles
     internal void Initialize(Sh4Context context)
     {
         _context = context;
+        _cpuCycleRatio = context.AddressSpace.Configuration.CpuCycleRatio;
     }
 
     internal void ExecuteCycles(Sh4OpcodeDescriptor opcode)
@@ -41,13 +42,16 @@ internal sealed partial class Sh4Cycles
 
     internal int ReadAccessCycles(uint address, uint size)
     {
-        return ReadExternalAccessCycles(address, size) * 2;
+        return ReadExternalAccessCycles(address, size) * 2 * _cpuCycleRatio;
     }
 
     internal int WriteAccessCycles(uint address, uint size)
     {
-        return WriteExternalAccessCycles(address, size) * 2;
+        return WriteExternalAccessCycles(address, size) * 2 * _cpuCycleRatio;
     }
+
+    internal int CpuCycleRatio => _cpuCycleRatio;
+    private int _cpuCycleRatio = DefaultCpuCycleRatio;
 
     private Sh4ExecutionUnit _lastUnit = Sh4ExecutionUnit.CO;
     private int _memoryOperations;

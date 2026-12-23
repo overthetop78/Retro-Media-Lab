@@ -63,7 +63,7 @@ internal partial class Sh4Interpreter
                 catch (Sh4InstructionException exception)
                 {
                     RaiseException(exception.ProgramCounter, exception.Event);
-                    _cycles.AddCycles(5);
+                    _cycles.AddCycles(5 * _cycles.CpuCycleRatio);
                 }
             } while (data.CpuRunning != 0);
         }
@@ -94,7 +94,7 @@ internal partial class Sh4Interpreter
         catch (Sh4InstructionException exception)
         {
             RaiseException(exception.ProgramCounter, exception.Event);
-            _cycles.AddCycles(5);
+            _cycles.AddCycles(5 * _cycles.CpuCycleRatio);
         }
         catch (Sh4DebuggerStopException)
         {

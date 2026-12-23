@@ -195,5 +195,5 @@ internal sealed partial class EmulationModuleSettingsSection
 
     private string DefaultFolder(EmulationDefaultFolderCategory? category) =>
         StoragePaths.EmulationModuleDirectory(_module.Id, _configuration.MachineId, category,
-            category == EmulationDefaultFolderCategory.Firmware ? _firmwareManagement?.GetFirmwareDirectory() : null);
+            category == EmulationDefaultFolderCategory.Firmware ? _firmwareManagement?.GetFirmwareDirectory() : null, _configuration.Id);
 }

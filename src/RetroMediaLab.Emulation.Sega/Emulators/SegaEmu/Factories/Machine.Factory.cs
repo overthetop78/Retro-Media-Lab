@@ -51,6 +51,10 @@ internal sealed partial class MachineFactory : CoreMachineFactory, IEmulatorCapa
         {
             Fields = block.Fields.Select(field => configuration.Model == ModelConstants.Dreamcast && OptionConstants.IsLegacyVideoOption(field.Id)
                 ? field with { IsVisible = false }
+                : field.Id == OptionConstants.DreamcastCpuCycleRatioKey
+                    || field.Id == OptionConstants.DreamcastDspKey
+                    || field.Id == OptionConstants.AudioFilterKey
+                    ? field with { UseRadioButtons = true }
                 : field.Id == PointerConstants.PortKey(0) || field.Id == PointerConstants.PortKey(1)
                 ? field with { ControllerPortNumber = field.Id == PointerConstants.PortKey(0) ? 1 : 2,
                     AppliesToControllerIds = PointerConstants.ControllerIds, AutomaticValue = PointerConstants.Automatic }
@@ -73,7 +77,7 @@ internal sealed partial class MachineFactory : CoreMachineFactory, IEmulatorCapa
                 new(OptionConstants.DcNetServerKey, block.Tab, block.Id, OptionConstants.DcNetServerLabel,
                     EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DcNetServerKey),
                     RequiresRestart: true),
-                new(OptionConstants.DreamcastMacAddressKey, block.Tab, block.Id, DreamcastNetworkIdentity.MacLabel,
+                new(OptionConstants.DreamcastMacAddressKey, block.Tab, block.Id, DreamcastConfigurationConstants.NetworkMacLabel,
                     EmulationSettingsEditor.Text, DreamcastNetworkIdentity.Resolve(configuration),
                     RequiresRestart: true),
                 new(OptionConstants.DreamcastEthernetSwitchKey, block.Tab, block.Id, "Emulation.Network.Value.Switch",

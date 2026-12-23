@@ -22,8 +22,8 @@ public sealed record HardDiskImageFormat(string Id, string Extension, string Int
     public bool SupportsExplicitGeometry { get; init; }
 
     /// <summary>Créateur du profil lorsque son conteneur nécessite une publication particulière, notamment multifichier.</summary>
-    /// <remarks>Le créateur publie ses fichiers sans remplacer de destination existante et libère ses ressources.</remarks>
-    public Action<string, long, bool, HardDiskPreparation, DiskImageGeometry?>? ImageCreator { get; init; }
+    /// <remarks>Le créateur libère ses ressources et ne remplace une destination que si le dernier argument l’autorise explicitement.</remarks>
+    public Action<string, long, bool, HardDiskPreparation, DiskImageGeometry?, bool>? ImageCreator { get; init; }
 
     public DiskFormatOperations Operations { get; init; } = DiskFormatOperations.Create | DiskFormatOperations.Read;
 

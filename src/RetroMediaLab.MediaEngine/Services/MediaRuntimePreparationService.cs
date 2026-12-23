@@ -68,11 +68,11 @@ internal sealed class MediaRuntimePreparationService : IMediaRuntimePreparation,
     private static readonly Lazy<MediaEngineComposition> Conversion = new(MediaEngineComposition.CreateDefault);
 
     /// <inheritdoc/>
-    public Task CreateHardDiskAsync(string path, string formatId, HardDiskGeometry geometry, string? fileSystemId = null, CancellationToken cancellationToken = default, bool preallocate = false)
+    public Task CreateHardDiskAsync(string path, string formatId, HardDiskGeometry geometry, string? fileSystemId = null, CancellationToken cancellationToken = default, bool preallocate = false, bool overwrite = false)
     {
         ArgumentNullException.ThrowIfNull(geometry); cancellationToken.ThrowIfCancellationRequested();
         if (formatId == HardDiskImageFormatIds.MfmEmu)
-            return Images.Formats.HardDisk.MfmEmu.MfmEmuCreation.CreateAsync(path, geometry, fileSystemId, cancellationToken, preallocate);
+            return Images.Formats.HardDisk.MfmEmu.MfmEmuCreation.CreateAsync(path, geometry, fileSystemId, cancellationToken, preallocate, overwrite);
         if (formatId != HardDiskImageFormatIds.AcornWinchester) throw new NotSupportedException("No runtime HDD creator is registered for this format.");
         if (!RetroMediaLab.MediaEngine.Images.Formats.HardDisk.Acorn.AcornWinchesterFormat.SupportsGeometry(geometry)) throw new ArgumentException("Acorn Winchester requires a supported DSC geometry.", nameof(geometry));
         var ranges = new List<MediaDataRange>();
@@ -87,7 +87,7 @@ internal sealed class MediaRuntimePreparationService : IMediaRuntimePreparation,
         if (position < geometry.Capacity) ranges.Add(new(position, geometry.Capacity - position, MediaDataRangeKind.Zero));
         var representation = new RetroMediaLab.MediaEngine.Images.Models.Blocks.BlockMediaImageRepresentation(geometry.Capacity, geometry.SectorSize, ranges, geometry);
         var document = MediaImageDocument.CreateUnexplored(new(path, []), formatId, MediaKind.HardDisk, representation, [], new Dictionary<string, string>());
-        return new RetroMediaLab.MediaEngine.Images.Formats.HardDisk.Acorn.AcornWinchesterWriter().CreateAsync(document, path, formatId, cancellationToken, preallocate);
+        return new RetroMediaLab.MediaEngine.Images.Formats.HardDisk.Acorn.AcornWinchesterWriter().CreateAsync(document, path, formatId, cancellationToken, preallocate, overwrite);
     }
 
     /// <inheritdoc/>

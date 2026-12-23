@@ -3,12 +3,11 @@ using System.IO;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Bba;
 
-public interface IBbaHost
+internal interface IBbaHost
 {
     long NowNanoseconds { get; }
     int NanosecondsToCycles(long delay);
     bool Enabled { get; }
-    bool IsSupported { get; }
     INetworkSession? Transport { get; }
     int Register(int tag, Func<int, int, int, nint, int> callback);
     void Request(int id, int cycles);

@@ -162,15 +162,4 @@ public sealed class DreamcastModemTests
         Assert.Equal(0, otherHost.RegistrationCount);
     }
 
-    [Theory]
-    [InlineData(811)]
-    [InlineData(859)]
-    public void LegacyDreamcastStateVersionIsRejectedBeforeRestoringHardware(int version)
-    {
-        byte[] bytes = BitConverter.GetBytes(version);
-        Assert.Throws<RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastStateException>(() =>
-        {
-            using var state = new RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastStateDeserializer(bytes);
-        });
-    }
 }

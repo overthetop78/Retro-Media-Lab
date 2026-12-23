@@ -1,3 +1,4 @@
+using System.IO;
 using RetroMediaLab.MediaEngine.Images.Reading.Optical;
 
 namespace RetroMediaLab.Emulation.Services;
@@ -22,6 +23,7 @@ internal sealed partial class EmulationMediaProcessingService
 
     private sealed class GdRom(GdRomDisc session) : IEmulationGdRomDisc
     {
+        public Stream? OpenRootFile(int volumeFrameAddress, string name) => session.OpenRootFile(volumeFrameAddress, name);
         public bool IsGdRom => session.IsGdRom;
         public bool IsXa => session.IsXa;
         public IReadOnlyList<IEmulationOpticalTrack> Tracks { get; } = session.Tracks.Select(track => (IEmulationOpticalTrack)new OpticalTrack(track)).ToArray();

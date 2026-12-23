@@ -48,4 +48,6 @@
   <data name="Emulation.Shortcut.OsdBackHint"><value>Mene takaisin.</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Näytä tai piilota emulointitilastot koko näytön tilassa</value></data>
   <data name="Emulation.Shortcut.PeripheralScreens"><value>Näytä tai piilota VMU-näytöt</value></data>
+  <data name="Emulation.Shortcut.SaveState"><value>Tallenna tila</value></data>
+  <data name="Emulation.Shortcut.LoadState"><value>Kuormitustila</value></data>
 </root>

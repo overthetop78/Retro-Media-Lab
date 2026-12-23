@@ -11,7 +11,7 @@ public sealed partial class MapleMachine
 
     public void SerializeDevices(BinaryWriter writer, Action<BinaryWriter>? captureController = null) => this.Configuration.SerializeDevices(writer, captureController);
 
-    public void DeserializeDevices(BinaryReader reader, int version, bool rollback, Action<BinaryReader, int>? restoreController = null) =>
-        this.Configuration.DeserializeDevices(reader, version, rollback, restoreController);
+    public void DeserializeDevices(BinaryReader reader, bool rollback, Action<BinaryReader>? restoreController = null) =>
+        this.Configuration.DeserializeDevices(reader, rollback, restoreController);
 
 }

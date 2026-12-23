@@ -2,9 +2,14 @@
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:l="clr-namespace:RetroMediaLab.App.Localization.Extensions" Background="{DynamicResource Orbit.Window}" Foreground="{DynamicResource Orbit.Text}" UseLayoutRounding="True">
  <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <DockPanel Margin="0,0,0,18"><WrapPanel DockPanel.Dock="Right"><Button x:Name="Open" Content="{l:Loc Emulation.Firmware.Rom.OpenFolder}" Margin="0,0,8,0"/><Button x:Name="Refresh" Content="{l:Loc Common.Refresh}"/></WrapPanel>
+  <StackPanel><DockPanel Margin="0,0,0,12"><WrapPanel DockPanel.Dock="Right"><Button x:Name="Open" Content="{l:Loc Emulation.Firmware.Rom.OpenFolder}" Margin="0,0,8,0"/><Button x:Name="Refresh" Content="{l:Loc Common.Refresh}"/></WrapPanel>
    <TextBlock x:Name="Destination" FontSize="20" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
   </DockPanel>
+  <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="8,0,8,8">
+   <RadioButton x:Name="SourceMachine" GroupName="FirmwareSource" Content="{l:Loc Emulation.Configuration.Machine}" Margin="0,0,16,0"/>
+   <RadioButton x:Name="SourceBrand" GroupName="FirmwareSource" Content="{l:Loc Emulation.Configuration.Brand}" Margin="0,0,16,0"/>
+   <RadioButton x:Name="SourceAll" GroupName="FirmwareSource" Content="{l:Loc FileDialog.AllFiles}"/>
+  </StackPanel></StackPanel>
   <Grid Grid.Row="1"><ListView x:Name="Candidates" Background="Transparent" ToolTip="{Binding SelectedItem.Path,RelativeSource={RelativeSource Self}}"><ListView.View><GridView>
    <GridViewColumn Header="{l:Loc Explorer.Name}" DisplayMemberBinding="{Binding Name}" Width="240"/>
    <GridViewColumn Header="{l:Loc Read.FileName}" DisplayMemberBinding="{Binding File}" Width="180"/>

@@ -24,12 +24,11 @@ internal sealed class Jvs83713938CrackinDj(byte nodeId, MapleMieImpl parent, int
             writer.Write(rotation);
     }
 
-    public override void Deserialize(BinaryReader reader, int version)
+    public override void Deserialize(BinaryReader reader)
     {
-        base.Deserialize(reader, version);
-        if (version >= 841)
-            for (int i = 0; i < _motorRotation.Length; i++)
-                _motorRotation[i] = reader.ReadInt16();
+        base.Deserialize(reader);
+        for (int i = 0; i < _motorRotation.Length; i++)
+            _motorRotation[i] = reader.ReadInt16();
     }
 
     protected override short ReadRotaryEncoders(int channel, short relX, short relY)

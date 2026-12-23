@@ -10,19 +10,18 @@ internal sealed class EmulationSessionDirectoryFunctions : IEmulationSessionDire
     public void DeleteSessionDirectory(string sessionDirectory)
         => DeleteSessionDirectory(sessionDirectory, static path =>
         {
-            if (Directory.Exists(path) && !string.IsNullOrWhiteSpace(Path.GetFileName(path)))
-                Directory.Delete(path, recursive: true);
-        });
-
-    /// <summary>Supprime une session générée à nom GUID après retrait des attributs lecture seule de ses fichiers ordinaires.</summary>
-    public void DeleteGeneratedSessionDirectory(string sessionDirectory)
-        => DeleteSessionDirectory(sessionDirectory, static path =>
-        {
-            if (!Directory.Exists(path) || !Guid.TryParse(Path.GetFileName(path), out _)) return;
+            if (!Directory.Exists(path) || string.IsNullOrWhiteSpace(Path.GetFileName(path))) return;
             foreach (var file in Directory.EnumerateFiles(path, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
                 File.SetAttributes(file, File.GetAttributes(file) & ~FileAttributes.ReadOnly);
             Directory.Delete(path, recursive: true);
         });
+
+    /// <summary>Supprime une session générée à nom GUID après retrait des attributs lecture seule de ses fichiers ordinaires.</summary>
+    public void DeleteGeneratedSessionDirectory(string sessionDirectory)
+    {
+        if (Guid.TryParse(Path.GetFileName(Path.TrimEndingDirectorySeparator(sessionDirectory)), out _))
+            DeleteSessionDirectory(sessionDirectory);
+    }
 
     private static void DeleteSessionDirectory(string sessionDirectory, Action<string> deleteDirectory)
     {

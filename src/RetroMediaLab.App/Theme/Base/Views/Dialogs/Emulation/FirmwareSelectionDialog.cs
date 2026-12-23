@@ -9,6 +9,8 @@ using RetroMediaLab.App.Factories.Views.Common;
 using RetroMediaLab.App.Functions.Views.Emulation.Settings;
 using RetroMediaLab.App.Localization.Extensions;
 using RetroMediaLab.Emulation;
+using System.IO;
+using RetroMediaLab.Infrastructure.Settings.Emulation;
 
 namespace RetroMediaLab.App.Views.Dialogs.Emulation;
 
@@ -27,6 +29,16 @@ internal sealed class FirmwareSelectionDialog : Window, IAsyncDisposable
     private Task _refreshTask = Task.CompletedTask;
     private bool _busy;
     private bool _disposed;
+    private readonly RadioButton _machineSource = new() { GroupName = "FirmwareSource", Margin = new Thickness(0, 0, 16, 0) };
+    private readonly RadioButton _brandSource = new() { GroupName = "FirmwareSource", Margin = new Thickness(0, 0, 16, 0) };
+    private readonly RadioButton _allSources = new() { GroupName = "FirmwareSource" };
+    private IReadOnlyList<EmulationFirmwareCandidate> _entries = [];
+    private Task _sourceSaveTask = Task.CompletedTask;
+    private ContextMenu? _folderMenu;
+
+    internal RadioButton PresentationMachineSource => _machineSource;
+    internal RadioButton PresentationBrandSource => _brandSource;
+    internal RadioButton PresentationAllSources => _allSources;
 
     internal EmulationFirmwareCandidate? SelectedFirmware { get; private set; }
 
@@ -57,6 +69,15 @@ internal sealed class FirmwareSelectionDialog : Window, IAsyncDisposable
     internal FirmwareSelectionDialog(EmulationFirmwareSettingsContent settings, Window? owner)
     {
         _settings = settings;
+        _machineSource.Content = LocExtension.Get("Emulation.Configuration.Machine");
+        _brandSource.Content = LocExtension.Get("Emulation.Configuration.Brand");
+        _allSources.Content = LocExtension.Get("FileDialog.AllFiles");
+        _brandSource.IsChecked = settings.Source == EmulationFirmwareSource.Brand;
+        _allSources.IsChecked = settings.Source == EmulationFirmwareSource.All;
+        _machineSource.IsChecked = _brandSource.IsChecked != true && _allSources.IsChecked != true;
+        _machineSource.Checked += SourceChanged;
+        _brandSource.Checked += SourceChanged;
+        _allSources.Checked += SourceChanged;
         Title = LocExtension.Get("Emulation.Firmware.Select");
         if (owner?.IsVisible == true) Owner = owner;
         ShowInTaskbar = false;
@@ -76,11 +97,7 @@ internal sealed class FirmwareSelectionDialog : Window, IAsyncDisposable
         _open = ControlUiFactory.IconTextButton(EmulationFirmwareSettingsConstants.OpenFolderIcon, LocExtension.Get("Emulation.Firmware.Rom.OpenFolder"));
         CompactButton(_open);
         CompactButton(_refresh);
-        _open.Click += async (_, _) =>
-        {
-            try { await _settings.OpenFolder(); }
-            catch (Exception error) { _settings.ShowError(error); }
-        };
+        _open.Click += OpenClicked;
         var actions = new DockPanel { Margin = new Thickness(0, 8, 0, 10), LastChildFill = false };
         DockPanel.SetDock(_refresh, Dock.Right);
         actions.Children.Add(_refresh);
@@ -119,7 +136,14 @@ internal sealed class FirmwareSelectionDialog : Window, IAsyncDisposable
         root.RowDefinitions.Add(new RowDefinition());
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.Children.Add(heading);
-        Grid.SetRow(actions, 1); root.Children.Add(actions);
+        var sourceChoices = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        sourceChoices.Children.Add(_machineSource);
+        sourceChoices.Children.Add(_brandSource);
+        sourceChoices.Children.Add(_allSources);
+        var toolbar = new StackPanel();
+        toolbar.Children.Add(actions);
+        toolbar.Children.Add(sourceChoices);
+        Grid.SetRow(toolbar, 1); root.Children.Add(toolbar);
         Grid.SetRow(list, 2); root.Children.Add(list);
         Grid.SetRow(footer, 3); root.Children.Add(footer);
         Content = root;
@@ -151,24 +175,10 @@ internal sealed class FirmwareSelectionDialog : Window, IAsyncDisposable
         UpdateSelection();
         try
         {
-            var selected = (_firmwares.SelectedItem as ListBoxItem)?.Tag as EmulationFirmwareCandidate;
             var entries = await _settings.Refresh(_lifetime.Token);
             if (_lifetime.IsCancellationRequested) return;
-            _firmwares.Items.Clear();
-            foreach (var candidate in entries)
-            {
-                var item = new ListBoxItem
-                {
-                    Tag = candidate, Padding = new Thickness(0), Margin = new Thickness(0), FontSize = 12, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    MinHeight = 34
-                };
-                item.Loaded += CandidateLoaded;
-                item.Unloaded += CandidateUnloaded;
-                _firmwares.Items.Add(item);
-                if (string.Equals(candidate.Path, selected?.Path ?? _settings.CurrentPath, StringComparison.OrdinalIgnoreCase))
-                    _firmwares.SelectedItem = item;
-            }
-            _empty.Visibility = entries.All(candidate => string.IsNullOrEmpty(candidate.Path)) ? Visibility.Visible : Visibility.Collapsed;
+            _entries = entries;
+            ApplySourceFilter();
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception error)
@@ -182,6 +192,79 @@ internal sealed class FirmwareSelectionDialog : Window, IAsyncDisposable
             UpdateSelection();
             PresentationChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    private EmulationFirmwareSource Source => _brandSource.IsChecked == true ? EmulationFirmwareSource.Brand
+        : _allSources.IsChecked == true ? EmulationFirmwareSource.All : EmulationFirmwareSource.Machine;
+
+    private void SourceChanged(object sender, RoutedEventArgs args)
+    {
+        if (_disposed) return;
+        ApplySourceFilter();
+        PresentationChanged?.Invoke(this, EventArgs.Empty);
+        _sourceSaveTask = SaveSourceAsync(_sourceSaveTask, Source);
+    }
+
+    private async Task SaveSourceAsync(Task previous, EmulationFirmwareSource source)
+    {
+        try
+        {
+            await previous;
+            if (_settings.SaveSource is not null) await _settings.SaveSource(source);
+        }
+        catch (Exception error) { _settings.ShowError(error); }
+    }
+
+    private void ApplySourceFilter()
+    {
+        string? selected = (_firmwares.SelectedItem as ListBoxItem)?.Tag is EmulationFirmwareCandidate current
+            ? current.Path : _settings.CurrentPath;
+        string? directory = Source == EmulationFirmwareSource.Brand ? _settings.BrandDirectory
+            : Source == EmulationFirmwareSource.Machine ? _settings.MachineDirectory : null;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var entries = _entries.Where(candidate => string.IsNullOrEmpty(candidate.Path) || directory is null
+            || string.Equals(Path.GetDirectoryName(candidate.Path), directory, comparison)).ToArray();
+        _firmwares.Items.Clear();
+        foreach (var candidate in entries)
+        {
+            var item = new ListBoxItem
+            {
+                Tag = candidate, Padding = new Thickness(0), Margin = new Thickness(0), FontSize = 12,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 34
+            };
+            item.Loaded += CandidateLoaded;
+            item.Unloaded += CandidateUnloaded;
+            _firmwares.Items.Add(item);
+            if (string.Equals(candidate.Path, selected, comparison)) _firmwares.SelectedItem = item;
+        }
+        _empty.Visibility = entries.All(candidate => string.IsNullOrEmpty(candidate.Path)) ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSelection();
+    }
+
+    private async void OpenClicked(object sender, RoutedEventArgs args)
+    {
+        if (Source != EmulationFirmwareSource.All)
+        {
+            await OpenFolderAsync(Source);
+            return;
+        }
+        if (_folderMenu is not null) _folderMenu.IsOpen = false;
+        _folderMenu = new ContextMenu { Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
+        foreach (var (label, source) in new[]
+                 { ("Emulation.Configuration.Machine", EmulationFirmwareSource.Machine), ("Emulation.Configuration.Brand", EmulationFirmwareSource.Brand) })
+        {
+            var item = new MenuItem { Header = LocExtension.Get(label) };
+            item.Click += async (_, _) => await OpenFolderAsync(source);
+            _folderMenu.Items.Add(item);
+        }
+        _folderMenu.IsOpen = true;
+    }
+
+    private async Task OpenFolderAsync(EmulationFirmwareSource source)
+    {
+        try { await (source == EmulationFirmwareSource.Brand && _settings.OpenBrandFolder is not null
+            ? _settings.OpenBrandFolder() : _settings.OpenFolder()); }
+        catch (Exception error) { _settings.ShowError(error); }
     }
 
     private void CandidateLoaded(object sender, RoutedEventArgs args)
@@ -224,12 +307,19 @@ internal sealed class FirmwareSelectionDialog : Window, IAsyncDisposable
             Close();
             _lifetime.Cancel();
             await _refreshTask;
+            await _sourceSaveTask;
         }
         finally
         {
             Loaded -= OnLoaded;
             Closed -= OnClosed;
             _refresh.Click -= RefreshClicked;
+            _open.Click -= OpenClicked;
+            _machineSource.Checked -= SourceChanged;
+            _brandSource.Checked -= SourceChanged;
+            _allSources.Checked -= SourceChanged;
+            if (_folderMenu is not null) { _folderMenu.IsOpen = false; _folderMenu.Items.Clear(); _folderMenu = null; }
+            _entries = [];
             _save.Click -= SaveClicked;
             _firmwares.SelectionChanged -= SelectionChanged;
             _firmwares.Items.Clear();

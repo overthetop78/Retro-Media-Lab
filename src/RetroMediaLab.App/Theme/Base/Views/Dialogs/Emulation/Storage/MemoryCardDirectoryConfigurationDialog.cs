@@ -33,8 +33,13 @@ internal sealed class MemoryCardDirectoryConfigurationDialog : Window
         _path.Text = currentPath ?? defaultFolder;
         var field = StorageDialogUi.PathField(LocExtension.Get("Emulation.Storage.File.DestinationFolder"), _path, () =>
         {
-            var browse = new OpenFolderDialog { InitialDirectory = _path.Text, Title = Title };
-            if (WpfFileDialogService.ShowFolderDialog(browse, this) == true) _path.Text = browse.FolderName;
+            try
+            {
+                var browse = new OpenFolderDialog { InitialDirectory = StoragePaths.PrepareMemoryCardDirectory(_path.Text), Title = Title };
+                if (WpfFileDialogService.ShowFolderDialog(browse, this) == true) _path.Text = browse.FolderName;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+            { WpfMessageDialogService.ShowMessage(this, error.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning); }
         });
         PresentationBrowse = field.Children.OfType<Button>().Single();
         var footer = StorageDialogUi.Footer(this, LocExtension.Get("Common.Save"), () =>

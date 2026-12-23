@@ -15,5 +15,4 @@ internal sealed partial class DreamcastModem
     private const int ResetRegister = RegisterCount;
     private const int ContextVersion = 1;
     private const ulong NanosecondsPerSecond = 1_000_000_000;
-    internal const string UnsupportedDspAccess = "R6785 DSP access not represented: address {0:X}, width {1}.";
 }

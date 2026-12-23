@@ -25,12 +25,12 @@ internal sealed partial class ManagedCore
         else if (_dreamcast!.Options.EmulateBba.Value && !string.IsNullOrWhiteSpace(modeValue))
         {
             if (!Enum.TryParse(modeValue, out NetworkMode selectedMode) || !Enum.IsDefined(selectedMode))
-                throw new ArgumentException("Invalid Dreamcast Ethernet mode.", nameof(modeValue));
+                throw new ArgumentException(DreamcastNetworkDiagnostics.InvalidEthernetMode, nameof(modeValue));
             mode = selectedMode;
         }
         string ethernetSwitch = GetOption(OptionConstants.DreamcastEthernetSwitch);
         if (mode is not (null or NetworkMode.Disconnected) && string.IsNullOrWhiteSpace(ethernetSwitch))
-            throw new InvalidOperationException("The selected Ethernet mode requires a switch.");
+            throw new InvalidOperationException(DreamcastNetworkDiagnostics.EthernetSwitchRequired);
         _dreamcast!.Network.ConfigureDcNet(machine.SetNetworkState, () => _dreamcast!.Options.DCNetServer.Value,
             localAddress,
             GetOption(OptionConstants.DreamcastMacAddress), ethernetSwitch,
@@ -42,17 +42,17 @@ internal sealed partial class ManagedCore
         bool listensTcp = !tunnelsUdp && (mode is null or NetworkMode.Tunnel) && !string.IsNullOrWhiteSpace(tcpListen);
         bool bridgesLan = mode == NetworkMode.Bridge || mode is null && !string.IsNullOrWhiteSpace(bridgeAdapter);
         if (mode == NetworkMode.Tunnel && !tunnelsUdp && !connectsTcp && !listensTcp)
-            throw new InvalidOperationException("The TCP tunnel requires an address.");
+            throw new InvalidOperationException(DreamcastNetworkDiagnostics.TunnelPeerRequired);
         string gateway = GetOption(OptionConstants.DreamcastGateway);
         if (mode == NetworkMode.Nat && string.IsNullOrWhiteSpace(gateway))
-            throw new InvalidOperationException("NAT requires an IPv4 gateway.");
+            throw new InvalidOperationException(DreamcastNetworkDiagnostics.GatewayRequired);
         if (tunnelsUdp)
             _dreamcast!.Network.ConfigureUdpTunnel(GetOption(OptionConstants.DreamcastUdpLocal),
                 GetOption(OptionConstants.DreamcastUdpPeer), _lifetime.Token);
         else if (_dreamcast!.Options.EmulateBba.Value && (connectsTcp || listensTcp))
         {
             if (bridgesLan || connectsTcp && listensTcp)
-                throw new InvalidOperationException("Choose one Ethernet uplink per switch.");
+                throw new InvalidOperationException(DreamcastNetworkDiagnostics.UplinkChoice);
             if (connectsTcp)
                 _dreamcast!.Network.ConfigureTcpTunnel(tcpPeer, _lifetime.Token);
             else

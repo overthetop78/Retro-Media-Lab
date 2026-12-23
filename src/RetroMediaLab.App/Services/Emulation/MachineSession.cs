@@ -11,6 +11,10 @@ internal sealed class MachineSession : IAsyncDisposable
     private readonly Func<IReadOnlyList<EmulationMedia>, Task>? _persistMountedMedia;
     private IEmulatedMachine _machine;
     private bool _disposed;
+    private bool _powered;
+    private readonly SemaphoreSlim _operationGate = new(1, 1);
+    private Task? _disposeTask;
+    private long _failedPowerOnVersion;
     private bool _hasLiveMachine = true;
     private bool _recreateOnPowerOn;
 
@@ -33,45 +37,55 @@ internal sealed class MachineSession : IAsyncDisposable
     internal Guid ConfigurationId { get; }
     internal string DisplayName { get; }
     internal IEmulatedMachine Machine => _machine;
-    internal bool IsPowered { get; private set; }
+    internal bool IsPowered => _powered && _machine.State is EmulationMachineState.Starting
+        or EmulationMachineState.Running or EmulationMachineState.Paused or EmulationMachineState.Stopping;
     internal IReadOnlyList<EmulationMedia> MountedMedia => _mountedMedia;
     internal event EventHandler<IEmulatedMachine>? MachineChanged;
 
-    internal async Task PowerOnAsync()
+    internal Task PowerOnAsync() => RequestPowerAsync(toggle: false);
+
+    private Task RequestPowerAsync(bool toggle)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        long failureVersion = _failedPowerOnVersion;
+        return RunExclusiveAsync(async () =>
+        {
+            if (toggle && IsPowered) await PowerOffCoreAsync();
+            else if (failureVersion == _failedPowerOnVersion) await PowerOnCoreAsync();
+        });
+    }
+
+    private async Task PowerOnCoreAsync()
+    {
         if (IsPowered) return;
-        if (_recreateOnPowerOn) await DisposeCurrentMachineAsync();
-        if (!_hasLiveMachine) CreateMachine();
         try
         {
+            if (_recreateOnPowerOn || (_powered && !IsPowered)) await DisposeCurrentMachineAsync();
+            if (!_hasLiveMachine) CreateMachine();
             await _machine.Lifecycle.StartAsync();
-            IsPowered = true;
+            _powered = true;
         }
         catch
         {
+            _failedPowerOnVersion++;
             await DisposeCurrentMachineAsync();
             throw;
         }
     }
 
-    internal async Task PowerOffAsync()
+    internal Task PowerOffAsync() => RunExclusiveAsync(PowerOffCoreAsync);
+
+    private async Task PowerOffCoreAsync()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!IsPowered) return;
+        if (!_hasLiveMachine) return;
         await DisposeCurrentMachineAsync();
-        IsPowered = false;
     }
 
-    internal async Task TogglePowerAsync()
-    {
-        if (IsPowered) await PowerOffAsync();
-        else await PowerOnAsync();
-    }
+    internal Task TogglePowerAsync() => RequestPowerAsync(toggle: true);
 
-    internal async Task TogglePauseAsync()
+    internal Task TogglePauseAsync() => RunExclusiveAsync(TogglePauseCoreAsync);
+
+    private async Task TogglePauseCoreAsync()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
         if (!IsPowered) return;
         if (_machine.State == EmulationMachineState.Running)
             await _machine.Lifecycle.PauseAsync();
@@ -79,9 +93,10 @@ internal sealed class MachineSession : IAsyncDisposable
             await _machine.Lifecycle.ResumeAsync();
     }
 
-    internal async Task RecreateRunningMachineAsync()
+    internal Task RecreateRunningMachineAsync() => RunExclusiveAsync(RecreateRunningMachineCoreAsync);
+
+    private async Task RecreateRunningMachineCoreAsync()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
         var wasPowered = IsPowered;
         await DisposeCurrentMachineAsync();
         CreateMachine();
@@ -89,57 +104,80 @@ internal sealed class MachineSession : IAsyncDisposable
         try
         {
             await _machine.Lifecycle.StartAsync();
-            IsPowered = true;
+            _powered = true;
         }
         catch
         {
             await DisposeCurrentMachineAsync();
-            IsPowered = false;
             throw;
         }
     }
 
     internal Task UpdateMachineFactoryAsync(Func<IReadOnlyList<EmulationMedia>, IEmulatedMachine> machineFactory, IReadOnlyList<EmulationMediaDevice> mediaDevices, IReadOnlyList<EmulationMedia> mountedMedia)
+        => RunExclusiveAsync(() =>
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
         _machineFactory = machineFactory;
         var next = mountedMedia.Where(media => media.IsInserted
             && mediaDevices.Any(device => device.Slot == media.Slot && device.MediaType == media.Type)).ToArray();
         ReplaceMountedMedia(next);
         if (!IsPowered) _recreateOnPowerOn = true;
         return Task.CompletedTask;
-    }
+    });
 
-    internal async Task InsertAsync(EmulationMedia media, bool requiresMachineRecreation)
+    internal Task InsertAsync(EmulationMedia media, bool requiresMachineRecreation) => RunExclusiveAsync(async () =>
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
         var next = _mountedMedia.Where(item => item.Slot != media.Slot).Append(media).ToArray();
         if (IsPowered && requiresMachineRecreation) await RecreateRunningMachineAsync(next);
         else if (IsPowered) await _machine.Media.InsertAsync(media);
         else _recreateOnPowerOn = true;
         ReplaceMountedMedia(next);
         if (_persistMountedMedia is not null) await _persistMountedMedia(next);
-    }
+    });
 
-    internal async Task EjectAsync(EmulationMediaSlot slot, bool requiresMachineRecreation)
+    internal Task EjectAsync(EmulationMediaSlot slot, bool requiresMachineRecreation) => RunExclusiveAsync(async () =>
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
         var next = _mountedMedia.Where(item => item.Slot != slot).ToArray();
         if (IsPowered && requiresMachineRecreation) await RecreateRunningMachineAsync(next);
         else if (IsPowered) await _machine.Media.EjectAsync(slot);
         else _recreateOnPowerOn = true;
         ReplaceMountedMedia(next);
         if (_persistMountedMedia is not null) await _persistMountedMedia(next);
+    });
+
+    internal Task SoftResetAsync() => RunExclusiveAsync(async () =>
+    {
+        if (IsPowered) await _machine.Lifecycle.SoftResetAsync();
+    });
+
+    internal Task HardResetAsync() => RunExclusiveAsync(async () =>
+    {
+        if (IsPowered) await _machine.Lifecycle.HardResetAsync();
+    });
+
+    private async Task RunExclusiveAsync(Func<Task> operation)
+    {
+        ObjectDisposedException.ThrowIf(_disposed || _disposeTask is not null, this);
+        await _operationGate.WaitAsync();
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            await operation();
+        }
+        finally { _operationGate.Release(); }
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+
+    private async Task DisposeCoreAsync()
     {
-        if (_disposed) return;
+        await _operationGate.WaitAsync();
         try { await DisposeCurrentMachineAsync(); }
         finally
         {
             _disposed = true;
             OpenSessions.Remove(this);
+            _operationGate.Release();
+            _operationGate.Dispose();
         }
     }
 
@@ -160,12 +198,11 @@ internal sealed class MachineSession : IAsyncDisposable
         try
         {
             await _machine.Lifecycle.StartAsync();
-            IsPowered = true;
+            _powered = true;
         }
         catch
         {
             await DisposeCurrentMachineAsync();
-            IsPowered = false;
             throw;
         }
     }
@@ -182,9 +219,12 @@ internal sealed class MachineSession : IAsyncDisposable
         try { await _machine.Lifecycle.StopAsync(); }
         finally
         {
-            await _machine.DisposeAsync();
-            _hasLiveMachine = false;
-            IsPowered = false;
+            try { await _machine.DisposeAsync(); }
+            finally
+            {
+                _hasLiveMachine = false;
+                _powered = false;
+            }
         }
     }
 }

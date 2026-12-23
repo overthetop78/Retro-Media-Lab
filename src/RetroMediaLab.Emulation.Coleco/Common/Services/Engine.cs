@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Functions;
 using RetroMediaLab.Emulation;
 
 using RetroMediaLab.Emulation.Interfaces;
@@ -14,13 +15,13 @@ internal sealed class Engine
     /// <summary>Construit le module depuis le contexte fourni par l’hôte.</summary>
     /// <param name="context">Racine des données, dossier du module et client HTTP emprunté.</param>
     /// <returns>Façade utilisant les services Common, prête à décrire les machines sans démarrer de cœur.</returns>
-    /// <remarks>La construction conserve les emplacements de configuration et de firmware ainsi que
-    /// leur ordre de préparation. Le client HTTP reste sous la responsabilité de son propriétaire.
+    /// <remarks>Le SDK prépare les dossiers à partir des machines déclarées.
+    /// Le client HTTP reste sous la responsabilité de son propriétaire.
     /// La machine et les ressources du cœur sont créées séparément lors du lancement du runtime.</remarks>
     public static IEmulationModule Create(EmulationModuleContext context) {
         ArgumentNullException.ThrowIfNull(context);
         return new ColecoEmulationModule(
-            Path.Combine(context.ModuleDirectory, EmulationModuleConstants.ConfigurationsDirectoryName),
+            context.ModuleDirectory,
             context.DataDirectory, context.HttpClient,
             Path.Combine(context.ModuleDirectory, EmulationModuleConstants.CoreDirectoryName));
     }
@@ -60,13 +61,13 @@ internal sealed class Engine
     private static readonly IEmulationModuleLocalization Localization = CommonCoreHostFunctions.CreateLocalization(typeof(ColecoEmulationModule).Assembly, EmulationModuleConstants.LocalizationResourceName);
     private readonly ConfigurationStore _store = null !;
     private readonly EmulatorManagementContext _managementContext = null !;
-    private readonly string _firmwareDirectory = null !;
+    private readonly string _firmwareDirectory = null!;
     /// <summary>Configure les opérations du module avec ses chemins et son client HTTP emprunté ; la construction sans paramètres conserve le parcours de catalogue.</summary>
     public Engine(string configurationDirectory, string pathBase, HttpClient httpClient, string coreDirectory) : this()
     {
         _store = new ConfigurationStore(configurationDirectory, pathBase);
         _managementContext = new EmulatorManagementContext(httpClient, coreDirectory);
-        _firmwareDirectory = Path.Combine(pathBase, EmulationPathConstants.RootDirectoryName, EmulationPathConstants.MachinesDirectoryName, EmulationModuleConstants.ModuleId, EmulationPathConstants.FirmwareDirectoryName);
+        _firmwareDirectory = EmulationStoragePathFunctions.ModuleDirectory(pathBase, EmulationModuleConstants.ModuleId);
     }
 
     public string Id => EmulationModuleConstants.ModuleId;
@@ -252,7 +253,7 @@ internal sealed class Engine
         var audio = adapter.GetAudioConfiguration(current);
         var context = new EmulatorCreationContext(services.SessionsDirectory, corePath,
             services.HostExecutablePath, () => services.CreateAudioOutput(audio.OutputDeviceId, audio.LatencyMilliseconds),
-            value => value.Folders.Saves ?? Path.Combine(services.StatesDirectory, EmulationModuleConstants.SavesDirectoryName, value.Id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat)));
+            value => value.Folders.Saves ?? _store.GetDirectory(value));
         var storage = DescribeStorageSettings(current);
         return new EmulationMachineRuntime(current, media =>
         {
@@ -273,20 +274,15 @@ internal sealed class Engine
     public string GetFirmwareDirectory(string machineId)
     {
         _ = ModelCatalog.Parse(machineId);
-        return _firmwareDirectory;
+        return EmulationStoragePathFunctions.FirmwareDirectory(EmulationStoragePathFunctions.MachineDirectory(_firmwareDirectory, machineId));
     }
 
-    public async ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareAsync(string machineId, IEmulationConfiguration configuration, CancellationToken cancellationToken = default)
+    public ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareAsync(string machineId, IEmulationConfiguration configuration, CancellationToken cancellationToken = default)
     {
-        var current = Require(configuration);
-        if (current.Model != ModelCatalog.Parse(machineId)) throw new ArgumentException(nameof(machineId));
-
-        var directory = GetFirmwareDirectory(machineId);
-        var adapter = SelectedAdapter(current);
-        if (adapter is not null) return await adapter.ScanFirmwareAsync(current, directory, cancellationToken).ConfigureAwait(false);
-        var candidates = await CommonCoreHostFunctions.FirmwareProcessing.ScanDirectoryAsync<IReadOnlyList<EmulationFirmwareCandidate>>(directory,
-            async (path, token) => [await FirmwareFunctions.ScanFileAsync(path, current.Model, token).ConfigureAwait(false)], cancellationToken).ConfigureAwait(false);
-        return candidates.SelectMany(candidateSet => candidateSet).ToArray();
+        if (configuration is not MachineConfiguration current) throw new ArgumentException(nameof(configuration));
+        var adapter = this.Adapter(current);
+        return EmulationFirmwareScanFunctions.ScanAsync(_firmwareDirectory, machineId,
+            (path, token) => adapter.ScanFirmwareFileAsync(current, path, token), cancellationToken);
     }
 
     public IEmulationConfiguration UseFirmware(IEmulationConfiguration configuration, EmulationFirmwareCandidate firmware)

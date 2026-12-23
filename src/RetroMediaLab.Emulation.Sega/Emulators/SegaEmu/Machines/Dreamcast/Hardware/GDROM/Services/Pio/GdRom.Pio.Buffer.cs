@@ -17,22 +17,17 @@ internal sealed unsafe partial class GdRom
             writer.Write(PhaseLimit);
         }
 
-        internal void Deserialize(BinaryReader reader, int version)
+        internal void Deserialize(BinaryReader reader)
         {
             NextState = (DriveState)reader.ReadInt32();
             _index = reader.ReadUInt32();
             _size = reader.ReadUInt32();
-            uint storedSize = _size;
-            if (version < PioByteSizeContextVersion)
-                _size = checked(storedSize * sizeof(ushort));
             if (_size > Capacity || _index > WordCount)
                 throw new InvalidDataException(GdRomDiagnostics.InvalidGDROMPIOBufferState);
             Span<byte> data = MemoryMarshal.AsBytes(_data.AsSpan());
             data.Clear();
-            reader.BaseStream.ReadExactly(version < PioPayloadContextVersion ? data : data[..(int)storedSize]);
-            if (version is >= PioPayloadContextVersion and < PioByteSizeContextVersion && storedSize != 0)
-                Trace.TraceWarning(string.Format(GdRomDiagnostics.GDROMPIOLegacyStateOnlyOf, storedSize, _size));
-            PhaseLimit = version >= PioByteSizeContextVersion ? reader.ReadUInt16() : (ushort)0;
+            reader.BaseStream.ReadExactly(data[..(int)_size]);
+            PhaseLimit = reader.ReadUInt16();
         }
 
         internal const uint Capacity = 64 * 1024;

@@ -62,7 +62,7 @@ public sealed class AcornEmuTests
     {
         var engine = new Engine();
         var configuration = new MachineConfiguration(MachineModel.BbcMicroModelA, core: Emulator.AcornEmu);
-        var services = new EmulationRuntimeServices("sessions", "states", "converted", "host", (_, _) => throw new InvalidOperationException("Aucun cœur ne doit démarrer."));
+        var services = new EmulationRuntimeServices("sessions", "converted", "host", (_, _) => throw new InvalidOperationException("Aucun cœur ne doit démarrer."));
         var storage = engine.DescribeStorageSettings(configuration);
         Assert.Empty(storage.ConfiguredSlots);
         Assert.NotEmpty(storage.AvailableDevices);

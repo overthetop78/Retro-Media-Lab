@@ -27,9 +27,14 @@ internal sealed unsafe partial class GdRom
     private void ProcessSpiSetMode(byte* packet)
     {
         {
-            Debug.WriteLine(GdRomDiagnostics.SPISETMODE);
+            Debug.WriteLine(nameof(SPI_SET_MODE));
             uint offset = packet[2];
-            uint count = Math.Min((uint)packet[4], 10u - offset);
+            if (offset > ModeWritableByteCount)
+            {
+                RejectSpiParameter();
+                return;
+            }
+            uint count = Math.Min((uint)packet[4], ModeWritableByteCount - offset);
             _setModeOffset = offset;
             EndSpiPioRead(count, DriveState.ProcessSetMode);
             return;

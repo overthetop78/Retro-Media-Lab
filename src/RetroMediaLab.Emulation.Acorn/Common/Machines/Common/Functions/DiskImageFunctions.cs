@@ -12,17 +12,17 @@ internal static class AcornDiskFunctions
     internal static IDiskSector Read(IEmulationDiskImage image, long sector) => image.ReadSectorAsync(sector).GetAwaiter().GetResult();
     internal static void Save(IEmulationDiskImage image) => image.FlushAsync().GetAwaiter().GetResult();
     /// <summary>Réutilise la publication du conteneur et la préparation de volume fournies par le SDK.</summary>
-    internal static void CreateWinchester(string path, long bytes, bool fixedSize, HardDiskPreparation preparation, DiskImageGeometry? geometry)
-        => CreateWinchester(path, bytes, fixedSize, preparation, geometry, MediaConstants.WinchesterFormatId);
+    internal static void CreateWinchester(string path, long bytes, bool fixedSize, HardDiskPreparation preparation, DiskImageGeometry? geometry, bool overwrite = false)
+        => CreateWinchester(path, bytes, fixedSize, preparation, geometry, MediaConstants.WinchesterFormatId, overwrite);
 
-    internal static void CreatePhysicalWinchester(string path, long bytes, bool fixedSize, HardDiskPreparation preparation, DiskImageGeometry? geometry)
-        => CreateWinchester(path, bytes, fixedSize, preparation, geometry, MediaConstants.WinchesterPhysicalFormatId);
+    internal static void CreatePhysicalWinchester(string path, long bytes, bool fixedSize, HardDiskPreparation preparation, DiskImageGeometry? geometry, bool overwrite = false)
+        => CreateWinchester(path, bytes, fixedSize, preparation, geometry, MediaConstants.WinchesterPhysicalFormatId, overwrite);
 
     private static void CreateWinchester(string path, long bytes, bool fixedSize, HardDiskPreparation preparation,
-        DiskImageGeometry? geometry, string formatId)
+        DiskImageGeometry? geometry, string formatId, bool overwrite)
     {
         if (geometry is null || geometry.Capacity != bytes || preparation is not (HardDiskPreparation.Blank or HardDiskPreparation.AcornAdfs)) throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(geometry));
-        CommonHost.MediaProcessing.CreateHardDiskAsync(path, formatId, geometry, preparation == HardDiskPreparation.AcornAdfs ? MediaConstants.AcornAdfsFileSystemId : null, preallocate: fixedSize).GetAwaiter().GetResult();
+        CommonHost.MediaProcessing.CreateHardDiskAsync(path, formatId, geometry, preparation == HardDiskPreparation.AcornAdfs ? MediaConstants.AcornAdfsFileSystemId : null, preallocate: fixedSize, overwrite: overwrite).GetAwaiter().GetResult();
     }
 
 }

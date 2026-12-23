@@ -65,7 +65,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
     public IReadOnlySet<string> SupportedContentExtensions { get; } = CoreConstants.Definition.Extensions.ToHashSet(StringComparer.OrdinalIgnoreCase);
     public bool SupportsPointerCapture => true;
     public bool SupportsSaveStates => _dreamcast is not null
-        ? _dreamcast!.StateFiles.CanSave()
+        ? _dreamcast!.CanSaveState
         : _system is not null
             && _sc3000Tape is null;
     internal EmulationTapeState TapeState => (_system as ISegaComputer)?.TapeState ?? EmulationTapeState.Empty;
@@ -603,7 +603,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
     {
         if (!SupportsSaveStates) throw new NotSupportedException();
         if (_dreamcast is not null)
-            return _dreamcast!.StateFiles.Capture();
+            return _dreamcast!.CaptureState();
         byte[] bytes = new byte[_system!.StateSize];
         int length = _system.SaveState(bytes);
         if (length != bytes.Length) Array.Resize(ref bytes, length);
@@ -614,10 +614,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
         if (!SupportsSaveStates) throw new NotSupportedException();
         if (_dreamcast is { } dreamcast)
         {
-            if (_dreamcast!.Settings.RaHardcoreMode)
-                throw new NotSupportedException();
             _dreamcastVideo?.InvalidateFrameReadbacks();
-            dreamcast.StateFiles.Restore(state.ToArray());
+            dreamcast.RestoreState(state.ToArray());
         }
         else if (_system!.LoadState(state.ToArray()) == 0)
             throw MachineExceptions.SavedStateIncompatible();

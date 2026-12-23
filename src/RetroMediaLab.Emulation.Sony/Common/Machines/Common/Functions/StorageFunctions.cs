@@ -27,7 +27,7 @@ internal static class StorageSettingsFunctions
                 ModelResourceKey: StorageSettingsFunctionsConstants.MemoryStickModelResource,
                 DisplayLabelResourceKey: StorageSettingsFunctionsConstants.MemoryStickModelResource,
                 ConfigurationKind: EmulationStorageConfigurationKind.None,
-                UsesDirectory: true, DefaultImageSubdirectory: StorageSettingsFunctionsConstants.MemoryStickSubdirectory));
+                UsesDirectory: true, DefaultImageSubdirectory: StorageSettingsFunctionsConstants.MemoryStickDirectoryName));
         if (mediaAdapter?.HasFixedMemoryCardDirectories == true)
             for (var index = 0; index < StorageSettingsFunctionsConstants.MemoryCardCount; index++)
                 devices.Add(new EmulationMediaDevice(new EmulationMediaSlot(EmulationMediaCategory.MemoryCard, index),
@@ -195,7 +195,7 @@ internal static class StorageSettingsFunctions
             MinimumBytes = size,
             InitializeBlankImage = ps2 ? InitializeBlankPs2Card : PlayStationMemoryCard.InitializeBlank
         }).ToArray(),
-        DefaultImageSubdirectory: Path.Combine("Memory Card", "Sony", ps2 ? ModelConstants.PlayStation2 : ModelConstants.PlayStation));
+        DefaultImageSubdirectory: StorageSettingsFunctionsConstants.MemoryCardDirectoryName);
     }
 
     internal static void InitializeBlankPs2Card(Stream image)

@@ -17,7 +17,7 @@ internal sealed unsafe partial class GdRom
             switch ((uint)packet[0])
             {
                 case SPI_TEST_UNIT:
-                    Debug.WriteLine(GdRomDiagnostics.SPITESTUNIT);
+                    Debug.WriteLine(nameof(SPI_TEST_UNIT));
                     _status.Check = _sectorNumber.Status == GD_BUSY ? 1u : 0u;
                     SetState(DriveState.ProcessPacketDone);
                     break;

@@ -6,10 +6,6 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed partial class Sh4Scheduler(Sh4Context context)
 {
-    private const int SaveVersion19 = 814;
-    private const int SaveVersion31 = 826;
-    internal const int SaveVersion58 = 853;
-    internal const int Channel2SaveVersion = 856;
 
     private record struct Entry(ChipSchedulerCallback? Callback, nint Argument, int Tag, int Start, int End, ulong Generation);
 
@@ -217,37 +213,21 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
         writer.Write(dma.Channel2StopRequested);
     }
 
-    internal void DeserializeState(BinaryReader reader, int version)
+    internal void DeserializeState(BinaryReader reader)
     {
         _eventsChanged = true;
         _futureBase = reader.ReadUInt64();
-        if (version is >= SaveVersion19 and <= SaveVersion31)
-            reader.ReadUInt32();
 
         Deserialize(reader, SaveSlots.Audio);
         Deserialize(reader, SaveSlots.AudioRtc);
         Deserialize(reader, SaveSlots.Media);
         Deserialize(reader, SaveSlots.Input);
         Deserialize(reader, SaveSlots.PeripheralDma);
-        if (version < SaveVersion58)
-        {
-            foreach (int id in context.AddressSpace.TimerRegisters.SchedulerIds)
-                Deserialize(reader, id);
-        }
 
         Deserialize(reader, SaveSlots.RenderEnd);
         Deserialize(reader, SaveSlots.VideoSync);
         var dma = context.AddressSpace.DmaRegisters;
-        if (version >= Channel2SaveVersion)
-        {
-            Deserialize(reader, dma.Channel2ScheduleId);
-            dma.Channel2StopRequested = reader.ReadBoolean();
-        }
-        else
-        {
-            ref Entry entry = ref CollectionsMarshal.AsSpan(_entries)[dma.Channel2ScheduleId];
-            entry.Start = entry.End = -1;
-            dma.Channel2StopRequested = false;
-        }
+        Deserialize(reader, dma.Channel2ScheduleId);
+        dma.Channel2StopRequested = reader.ReadBoolean();
     }
 }

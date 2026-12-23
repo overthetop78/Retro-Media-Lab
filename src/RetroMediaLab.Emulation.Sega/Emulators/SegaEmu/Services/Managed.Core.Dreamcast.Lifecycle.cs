@@ -29,9 +29,7 @@ internal sealed partial class ManagedCore
         {
             DreamcastEmulator machine = new();
             _dreamcast = machine;
-            machine.DiscDrive.PrecacheEnabled = () => GetOption(OptionConstants.CdPrecache) == EmulationSettingConstants.Enabled;
-            machine.Sh4.BindContent(() =>
-                (_dreamcast!.Settings.Content.Path, _dreamcast!.Settings.Content.GameId, _dreamcast!.Settings.Content.FileName));
+            machine.DiscSession.PrecacheEnabled = () => GetOption(OptionConstants.CdPrecache) == EmulationSettingConstants.Enabled;
             BindDreamcastInput();
             var network = ConfigureDreamcastNetwork(machine);
             ConfigureDreamcastExecution();
@@ -39,7 +37,6 @@ internal sealed partial class ManagedCore
             machine.AudioOutput.Bind(CollectDreamcastAudio);
             ConfigureDreamcastPorts();
             _dreamcast.LoadGame(DreamcastDiscPath);
-            _dreamcast.Holly.GraphicsBindFrameSynchronization(_dreamcast!.Netplay.Active, _dreamcast!.Netplay.EndOfFrame);
             CompleteDreamcastNetwork(network);
             InitializeDreamcastVideo();
             _dreamcast.Start();
@@ -61,7 +58,6 @@ internal sealed partial class ManagedCore
         {
             machine.UnloadGame();
             machine.LoadGame(DreamcastDiscPath);
-            machine.Holly.GraphicsBindFrameSynchronization(_dreamcast!.Netplay.Active, _dreamcast!.Netplay.EndOfFrame);
             _dreamcast!.Network.WriteBridgeIpv4();
             _dreamcast!.Network.UpdateForwardProfile(DreamcastDiscPath is null ? null : _dreamcast!.Settings.Content.GameId);
         }
@@ -110,7 +106,7 @@ internal sealed partial class ManagedCore
                 }
                 finally
                 {
-                    machine.DiscDrive.PrecacheEnabled = null;
+                    machine.DiscSession.PrecacheEnabled = null;
                     machine.Host.RequestShutdown = null;
                     machine.AudioOutput.Bind(null);
                     machine.AicaChip.ConfigureArm7(true);
@@ -121,7 +117,6 @@ internal sealed partial class ManagedCore
                     lock (_dreamcastVibrationGate)
                         Array.Clear(_dreamcastVibration);
                     machine.Maple.BindPeripherals(null);
-                    machine.Maple.BindArcadeSettings(null);
                     machine.Network.Release();
                 }
             }

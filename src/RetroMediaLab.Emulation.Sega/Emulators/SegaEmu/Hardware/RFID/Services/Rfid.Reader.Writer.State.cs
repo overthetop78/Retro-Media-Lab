@@ -25,9 +25,9 @@ internal sealed unsafe partial class MapleRfidReaderWriterImpl
     }
 
 
-    public override void Deserialize(BinaryReader reader, int version)
+    public override void Deserialize(BinaryReader reader)
     {
-        base.Deserialize(reader, version);
+        base.Deserialize(reader);
         reader.BaseStream.ReadExactly(_cardData);
         _d4Seen = reader.ReadBoolean();
         _cardInserted = reader.ReadBoolean();

@@ -48,4 +48,6 @@
   <data name="Emulation.Shortcut.OsdBackHint"><value>Geh zurück</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Umschalten von Vollbild-Emulationsstatistiken</value></data>
   <data name="Emulation.Shortcut.PeripheralScreens"><value>VMU-Bildschirme ein- oder ausblenden</value></data>
+  <data name="Emulation.Shortcut.SaveState"><value>Save State</value></data>
+  <data name="Emulation.Shortcut.LoadState"><value>Ladezustand</value></data>
 </root>

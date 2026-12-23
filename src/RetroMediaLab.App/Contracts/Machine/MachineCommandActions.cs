@@ -11,4 +11,6 @@ internal sealed record MachineCommandActions(
     Func<Task> ToggleFullscreen,
     Func<Task> ToggleAudio,
     Func<Task>? SwitchControllerPointer = null,
-    Func<Task>? OpenSettings = null);
+    Func<Task>? OpenSettings = null,
+    Func<Task>? SaveState = null,
+    Func<Task>? LoadState = null);

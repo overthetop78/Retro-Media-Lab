@@ -15,7 +15,7 @@ namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 public sealed partial class DreamcastBootTests
 {
     [Fact]
-    public void BootstrapFirmwareProvidesFormattedSystemPreferencesWithoutAFlashImage()
+    public void BootstrapFirmwareLeavesSystemPreferencesUnconfiguredWithoutAFlashImage()
     {
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
@@ -24,23 +24,10 @@ public sealed partial class DreamcastBootTests
             for (int i = 0; i < 16; i++)
                 Assert.Equal("KATANA_FLASH____"u8[i], bus.ReadMemory8(user + (uint)i));
             Assert.Equal((byte)2, bus.ReadMemory8(user + 16));
-            Assert.Equal((ushort)5, bus.ReadMemory16(user + 64));
-            Assert.Equal((byte)1, bus.ReadMemory8(user + 64 + 7));
-            const uint preferences = user + 64;
-            ushort crc = 0xFFFF;
-            for (uint offset = 0; offset < 62; offset++)
-            {
-                byte data = bus.ReadMemory8(preferences + offset);
-                for (int bit = 7; bit >= 0; bit--)
-                {
-                    bool feedback = ((crc >> 15) ^ ((data >> bit) & 1)) != 0;
-                    crc = unchecked((ushort)(crc << 1));
-                    if (feedback)
-                        crc ^= 0x1021;
-                }
-            }
-            Assert.Equal(unchecked((ushort)~crc), bus.ReadMemory16(preferences + 62));
-            Assert.Equal(0, bus.ReadMemory8(0xA021FFC0) & 0x80);
+            // The BIOS must not find a system-settings block before the user configures it.
+            for (uint offset = 0; offset < 64; offset++)
+                Assert.Equal((byte)0xff, bus.ReadMemory8(user + 64 + offset));
+            Assert.Equal(0x80, bus.ReadMemory8(0xA021FFC0) & 0x80);
         }, supplyFlash: false);
     }
 
@@ -91,7 +78,7 @@ public sealed partial class DreamcastBootTests
                     MapleMachine.SerializeDevices(writer);
                 pendingState.Position = 0;
                 using var reader = new BinaryReader(pendingState, System.Text.Encoding.UTF8, leaveOpen: true);
-                MapleMachine.DeserializeDevices(reader, (int)DreamcastStateVersion.Current, rollback: true);
+                MapleMachine.DeserializeDevices(reader, rollback: true);
                 Assert.Equal(1u, bus.ReadMemory32(0xA05F6C18));
                 Assert.Equal(0u, bus.ReadMemory32(reply));
             }
@@ -846,7 +833,7 @@ public sealed partial class DreamcastBootTests
     }
 
     [Fact]
-    public void Channel2SchedulerRestoresThePendingStopAndReadsLegacyState()
+    public void Channel2SchedulerRestoresThePendingStop()
     {
         WithSyntheticBoot([0xAFFE, 0x0009], false, core =>
         {
@@ -866,10 +853,7 @@ public sealed partial class DreamcastBootTests
             writer.Flush();
             using var reader = new BinaryReader(state);
             state.Position = 0;
-            DreamcastBoard.Instance.Sh4.DeserializeRegisters(reader, (int)DreamcastStateVersion.V60, rollback: true);
-            Assert.Equal(state.Length - (3 * sizeof(int) + sizeof(bool)), state.Position);
-            state.Position = 0;
-            DreamcastBoard.Instance.Sh4.DeserializeRegisters(reader, (int)DreamcastStateVersion.V61, rollback: true);
+            DreamcastBoard.Instance.Sh4.DeserializeRegisters(reader, rollback: true);
             Assert.Equal(state.Length, state.Position);
             core.RunFrame();
             Assert.Equal(0u, cpu.ReadMemory32(0xA05F6808));
@@ -1937,7 +1921,7 @@ public sealed partial class DreamcastBootTests
                             Assert.Equal(0x1212, bus.ReadMemory16(data));
                             state.Position = 0;
                             using var reader = new BinaryReader(state);
-                            GdRomFirmware.Deserialize(reader, (int)DreamcastStateVersion.Current);
+                            GdRomFirmware.Deserialize(reader);
                             Assert.Equal(0xFE, bus.ReadMemory8(byteCountLow));
                         }
                     }

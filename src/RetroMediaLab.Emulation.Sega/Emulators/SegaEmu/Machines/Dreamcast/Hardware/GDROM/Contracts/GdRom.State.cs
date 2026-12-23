@@ -8,7 +8,7 @@ internal sealed unsafe partial class GdRom
 {
     private readonly short[] CddaSector = new short[CddaSize];
     private uint _cddaIndex = CddaSize;
-    private int _schedulerId;
+    private int _schedulerId = -1;
     internal int SenseAsc;
     internal int SenseAscq;
     internal int SenseKey;

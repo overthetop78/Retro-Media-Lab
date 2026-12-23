@@ -63,9 +63,4 @@ internal static class HollyBusConstants
     internal const int UndocumentedRegister005F78B0 = 0x005f78b0;
     internal const int UndocumentedRegister005F78B4 = 0x005f78b4;
     internal const int UndocumentedRegister005F78B8 = 0x005f78b8;
-    internal const int SecondaryInterruptContextVersion = 819;
-    internal const int LegacyDmaContextVersion = 825;
-    internal const int RegisterBankContextVersion = 828;
-    internal const int MapleRepliesContextVersion = 818;
-    internal const int MapleOccupancyContextVersion = 842;
 }

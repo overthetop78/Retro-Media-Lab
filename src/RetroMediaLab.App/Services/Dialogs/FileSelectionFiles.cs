@@ -7,6 +7,20 @@ namespace RetroMediaLab.App.Services.Dialogs;
 
 internal static class FileSelectionFiles
 {
+    internal static string NextAvailableNumberedName(string folder, string initialName, string extension)
+    {
+        string stem = Path.GetFileNameWithoutExtension(initialName);
+        int end = stem.Length;
+        while (end > 0 && char.IsAsciiDigit(stem[end - 1])) end--;
+        string prefix = end == 0 ? stem : stem[..end];
+        for (int number = 1; ; number++)
+        {
+            string name = prefix + number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string path = Path.Combine(folder, name + extension);
+            if (!File.Exists(path) && !Directory.Exists(path)) return name;
+        }
+    }
+
     internal enum SelectionAction { Select, Navigate, Filter, InvalidName }
 
     internal sealed record Selection(SelectionAction Action, string Path, string? Pattern = null, bool ConfirmOverwrite = false);

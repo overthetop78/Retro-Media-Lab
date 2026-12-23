@@ -19,7 +19,7 @@ internal sealed partial class Bba
         Span<byte> packet =
             stackalloc byte[MaxEthernetFrameSize];
 
-        while (device.CanReceive())
+        for (int delivered = 0; delivered < RxQueueMax && device.CanReceive(); delivered++)
         {
             int length;
             uint generation;

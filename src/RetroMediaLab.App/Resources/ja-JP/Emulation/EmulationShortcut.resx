@@ -48,4 +48,6 @@
   <data name="Emulation.Shortcut.OsdBackHint"><value>戻る</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>フルスクリーンエミュレーション統計をトグル</value></data>
   <data name="Emulation.Shortcut.PeripheralScreens"><value>VMU 画面の表示切り替え</value></data>
+  <data name="Emulation.Shortcut.SaveState"><value>ステートの保存</value></data>
+  <data name="Emulation.Shortcut.LoadState"><value>負荷状態</value></data>
 </root>

@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Net.Http;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Services;
+using RetroMediaLab.Emulation.Functions;
 using RetroMediaLab.App.Services.Logging;
 
 namespace RetroMediaLab.App.Services.Emulation;
@@ -52,10 +53,11 @@ internal static class EmulationModuleRegistry
             var factory = (IEmulationModuleFactory)Activator.CreateInstance(factories[0])!;
             if (!string.Equals(factory.Id, manifest.Id, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Manifest id '{manifest.Id}' does not match factory id '{factory.Id}'.");
-            var root = Path.Combine(dataDirectory, "Emulation", "Machines", factory.Id);
+            var root = EmulationStoragePathFunctions.ModuleDirectory(dataDirectory, factory.Id);
             var module = factory.Create(new EmulationModuleContext(dataDirectory, root, HttpClient));
             if (module is null || !string.Equals(module.Id, manifest.Id, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Manifest id '{manifest.Id}' does not match the created module id '{module?.Id}'.");
+            EmulationStoragePathFunctions.CreateFirmwareDirectory(root);
             modules.Add(manifest.Id, new LoadedEmulationModule(module, manifest, Path.GetFullPath(directory)));
             diagnostic($"Loaded emulation module '{module.Id}' version {manifest.ModuleVersion} from '{path}' " + $"(host API {EmulationHostApi.CurrentVersion}).", null);
         }

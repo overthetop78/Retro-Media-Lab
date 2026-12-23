@@ -8,7 +8,7 @@ public interface IMediaRuntimePreparation : RetroMediaLab.Audio.Contracts.IMecha
     /// <summary>Crée un disque vierge au format demandé par la fabrique et l'écrivain du catalogue.</summary>
     Task CreateBlankDiskAsync(string path, string formatId, CancellationToken cancellationToken = default);
     /// <summary>Crée le conteneur HDD et ses annexes, sans écraser une destination existante.</summary>
-    Task CreateHardDiskAsync(string path, string formatId, RetroMediaLab.MediaEngine.Contracts.HardDiskGeometry geometry, string? fileSystemId = null, CancellationToken cancellationToken = default, bool preallocate = false);
+    Task CreateHardDiskAsync(string path, string formatId, RetroMediaLab.MediaEngine.Contracts.HardDiskGeometry geometry, string? fileSystemId = null, CancellationToken cancellationToken = default, bool preallocate = false, bool overwrite = false);
     /// <summary>Ouvre une image disque par ses lecteurs existants ; le consommateur possède et libère le résultat.</summary>
     Task<IMediaRuntimeDisk> OpenDiskAsync(string path, bool writable = false, string? formatId = null, CancellationToken cancellationToken = default, IMediaDriveMechanics? mechanics = null);
 

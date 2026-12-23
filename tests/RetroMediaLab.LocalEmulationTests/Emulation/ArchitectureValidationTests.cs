@@ -3306,7 +3306,7 @@ public sealed class ArchitectureValidationTests
                 registrations.Add("runtime-probe", runtimeAdapter);
                 try
                 {
-                    var services = new EmulationRuntimeServices("session-path-not-created", "state-path-not-created", "conversion-path-not-created", "host-path-not-opened", (_, _) => throw new InvalidOperationException("The runtime must defer audio creation."));
+                    var services = new EmulationRuntimeServices("session-path-not-created", "conversion-path-not-created", "host-path-not-opened", (_, _) => throw new InvalidOperationException("The runtime must defer audio creation."));
                     var runtime = await (ValueTask<EmulationMachineRuntime>)engineType.GetMethod("CreateRuntimeAsync")!.Invoke(runtimeEngine, [runtimeConfiguration, services, CancellationToken.None])!;
                     Assert.Same(runtimeConfiguration, runtime.Configuration);
                     Assert.Contains("PrepareRuntimeConfigurationAsync", probe.Calls);

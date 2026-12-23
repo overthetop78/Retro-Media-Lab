@@ -1,6 +1,12 @@
 namespace RetroMediaLab.Tests.Emulation.EmulationContracts;
 public class EmulationContractsTests
 {
+    [Fact] public Task FailedStartDoesNotAutomaticallyRetryQueuedPowerOn() => SessionLifecycleScenarios.FailedStartDoesNotReplayQueuedPowerOn();
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public Task FailedStartRemainsOffEvenWhenCleanupFails(bool disposeFails) => SessionLifecycleScenarios.FailedStartStaysOffWhenCleanupFails(disposeFails);
+    [Fact] public Task ResetsPreserveTheCurrentMachineAndPause() => SessionLifecycleScenarios.ResetRoutesStayOnTheCurrentPausedMachine();
+    [Fact] public Task FaultedSessionCanBePoweredOnAgain() => SessionLifecycleScenarios.FaultedMachineCanBePoweredOnAgain();
+    [Fact] public Task PowerTransitionsDoNotOverlap() => SessionLifecycleScenarios.PowerOffWaitsForAnInProgressPowerOn();
     [Fact] public Task StoppedMediaChangesWaitForPowerOnAndCanRecoverFromValidationFailure() => SessionLifecycleScenarios.StoppedMediaValidationCanBeRetriedAfterEjection();
     [Fact] public Task CancelledSessionDoesNotAffectOtherSessionAndCanRetry() => SessionLifecycleScenarios.CancellationAndIsolation();
     [Theory]

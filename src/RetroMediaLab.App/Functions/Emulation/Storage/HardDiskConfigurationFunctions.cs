@@ -47,14 +47,14 @@ internal static class HardDiskConfigurationFunctions
 
     internal static (NewImageError Error, string? Path) CreateImage(
         string folder, string name, string identifier, HardDiskImageFormat format, int? fixedSize, long? byteSize,
-        bool preallocate, HardDiskPreparation preparation, (string Cylinders, string Heads, string Sectors, string SectorSize) geometry)
+        bool preallocate, HardDiskPreparation preparation, (string Cylinders, string Heads, string Sectors, string SectorSize) geometry, bool overwrite = false)
     {
         var (path, alreadyExists) = PrepareImagePath(folder, name, identifier, format.Extension, fixedSize is not null);
         if (path is null) return (NewImageError.InvalidFormat, null);
-        if (alreadyExists) return (NewImageError.AlreadyExists, null);
+        if (alreadyExists && !overwrite) return (NewImageError.AlreadyExists, path);
         if (fixedSize is { } size)
         {
-            BlankMediaFile.Create(path, size, format.InitializeBlankImage);
+            BlankMediaFile.Create(path, size, format.InitializeBlankImage, overwrite);
             return (NewImageError.None, path);
         }
 
@@ -69,7 +69,7 @@ internal static class HardDiskConfigurationFunctions
             explicitGeometry = new(cylinders, heads, sectors, sectorSize);
         }
 
-        HardDiskImageCreation.Create(path, capacity, format, format.SupportsFixedAllocation && preallocate, preparation, explicitGeometry);
+        HardDiskImageCreation.Create(path, capacity, format, format.SupportsFixedAllocation && preallocate, preparation, explicitGeometry, overwrite);
         return (NewImageError.None, path);
     }
 
@@ -77,7 +77,7 @@ internal static class HardDiskConfigurationFunctions
     {
         var fileName = Path.GetFileName(name.Trim());
         if (string.IsNullOrWhiteSpace(fileName)) fileName = identifier.TrimEnd(':');
-        if (fixedSize) fileName += extension;
+        if (fixedSize && !fileName.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) fileName += extension;
         if (string.IsNullOrEmpty(Path.GetExtension(fileName))) fileName += extension;
         if (!string.Equals(Path.GetExtension(fileName), extension, StringComparison.OrdinalIgnoreCase)) return (null, false);
         StoragePaths.EnsureDirectory(folder);

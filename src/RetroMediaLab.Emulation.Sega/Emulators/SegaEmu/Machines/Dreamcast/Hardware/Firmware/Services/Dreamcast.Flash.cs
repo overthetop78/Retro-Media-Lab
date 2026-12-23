@@ -1,105 +1,18 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using System.IO;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Emulation.Sega.Common.Constants;
+using RetroMediaLab.Emulation.Sega.Common.Exceptions;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
 
-internal abstract partial class DreamcastMemoryChip
-{
-    internal partial bool Load(string file)
-    {
-        FileStream stream;
-        try
-        {
-            stream = File.OpenRead(file);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-
-        bool loaded;
-        try
-        {
-            Span<byte> data = Data[(int)WriteProtectSize..];
-            loaded = stream.ReadAtLeast(data, data.Length, false) == data.Length;
-        }
-        finally
-        {
-            stream.Dispose();
-        }
-        if (loaded)
-            LoadFilename = file;
-        return loaded;
-    }
-
-    internal partial void Load(ReadOnlySpan<byte> data)
-    {
-        Sh4Machine.Verify(data.Length == Size - WriteProtectSize);
-        data.CopyTo(Data[(int)WriteProtectSize..]);
-    }
-
-    internal partial bool Load(string prefix, string names, string title, Func<string, string, string?> findFlash)
-    {
-        string? path = findFlash(prefix, names);
-        if (!string.IsNullOrEmpty(path) && Load(path))
-        {
-            Trace.TraceInformation($"Loaded {path} as {title}");
-            return true;
-        }
-        return false;
-    }
-
-    internal partial void Digest(Span<byte> digest) => MD5.HashData(Data[(int)WriteProtectSize..], digest);
-}
-
-internal abstract partial class DreamcastWritableChip
-{
-    internal partial void Save(string file)
-    {
-        FileStream stream;
-        try
-        {
-            stream = File.Create(file);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Trace.TraceError($"Cannot save flash/nvmem to file '{file}'");
-            return;
-        }
-
-        try
-        {
-            stream.Write(Data[(int)WriteProtectSize..]);
-        }
-        catch (IOException)
-        {
-            Trace.TraceError($"Failed or truncated write to flash file '{file}'");
-        }
-        finally
-        {
-            stream.Dispose();
-        }
-    }
-
-    internal partial void Save(string prefix, string name, string title, Func<string, string, string> getSavePath)
-    {
-        string path = getSavePath(prefix, name);
-        Save(path);
-        Trace.TraceInformation($"Saved {path} as {title}");
-    }
-}
-
 internal sealed partial class DreamcastFlashChip
 {
-    internal override partial void Write(uint address, uint value, uint size)
+    internal override void Write(uint address, uint value, uint size)
     {
         if (size != 1)
         {
-            Trace.TraceInformation($"invalid access size {size} addr {address:x}");
+            Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.FlashInvalidAccessSize, size, address));
             return;
         }
 
@@ -118,7 +31,7 @@ internal sealed partial class DreamcastFlashChip
                             _state = FlashState.ReadAmdId1;
                         break;
                     default:
-                        Trace.TraceInformation($"Unknown FlashWrite mode: {value:x}");
+                        Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.FlashUnknownWriteMode, value));
                         break;
                 }
                 break;
@@ -133,7 +46,7 @@ internal sealed partial class DreamcastFlashChip
                 else
                 {
                     if (value != 0xf0)
-                        Trace.TraceWarning($"FlashRom: ReadAMDID1 unexpected write @ {address:x}: {value:x}");
+                        Trace.TraceWarning(ExceptionText.Get(CoreErrorResourceKeys.FlashUnexpectedWrite, nameof(FlashState.ReadAmdId1), address, value));
                     _state = FlashState.Normal;
                 }
                 break;
@@ -156,14 +69,21 @@ internal sealed partial class DreamcastFlashChip
                 else
                 {
                     if (value != 0xf0)
-                        Trace.TraceWarning($"FlashRom: ReadAMDID2 unexpected write @ {address:x}: {value:x}");
+                        Trace.TraceWarning(ExceptionText.Get(CoreErrorResourceKeys.FlashUnexpectedWrite, nameof(FlashState.ReadAmdId2), address, value));
                     _state = FlashState.Normal;
                 }
                 break;
 
             case FlashState.ByteProgram:
-                if ((address & 0x1e000) != 0x1a000 && address >= WriteProtectSize)
-                    Data[(int)address] &= (byte)value;
+                if ((address & 0x1e000) != 0x1a000)
+                {
+                    byte programmed = (byte)(Data[(int)address] & value);
+                    if (Data[(int)address] != programmed)
+                    {
+                        Data[(int)address] = programmed;
+                        MarkModified();
+                    }
+                }
                 _state = FlashState.Normal;
                 break;
 
@@ -175,7 +95,7 @@ internal sealed partial class DreamcastFlashChip
                 else
                 {
                     if (value != 0xf0)
-                        Trace.TraceWarning($"FlashRom: EraseAMD1 unexpected write @ {address:x}: {value:x}");
+                        Trace.TraceWarning(ExceptionText.Get(CoreErrorResourceKeys.FlashUnexpectedWrite, nameof(FlashState.EraseAmd1), address, value));
                     _state = FlashState.Normal;
                 }
                 break;
@@ -190,7 +110,7 @@ internal sealed partial class DreamcastFlashChip
                 else
                 {
                     if (value != 0xf0)
-                        Trace.TraceWarning($"FlashRom: EraseAMD2 unexpected write @ {address:x}: {value:x}");
+                        Trace.TraceWarning(ExceptionText.Get(CoreErrorResourceKeys.FlashUnexpectedWrite, nameof(FlashState.EraseAmd2), address, value));
                     _state = FlashState.Normal;
                 }
                 break;
@@ -199,43 +119,44 @@ internal sealed partial class DreamcastFlashChip
                 if (((address & 0xfff) == 0x555 && (value & 0xff) == 0x10)
                     || ((address & 0xfff) == 0xaaa && (value & 0xff) == 0x10))
                 {
-                    Trace.TraceInformation("Erasing Chip!");
+                    Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.FlashEraseChip));
                     Span<byte> saved = stackalloc byte[0x2000];
                     Data.Slice(0x1a000, 0x2000).CopyTo(saved);
-                    Data[(int)WriteProtectSize..].Fill(0xff);
+                    Data.Fill(0xff);
                     saved.CopyTo(Data[0x1a000..]);
+                    MarkModified();
                 }
                 else if ((value & 0xff) == 0x30)
                 {
-                    if (address >= WriteProtectSize)
+                    (int offset, int count) = address switch
                     {
-                        (int offset, int count) = address switch
-                        {
-                            < 0x10000 => (0, 0x10000),
-                            < 0x18000 => (0x10000, 0x8000),
-                            < 0x1a000 => (0x18000, 0x2000),
-                            < 0x1c000 => (0, 0),
-                            < 0x20000 => (0x1c000, 0x4000),
-                            _ => (0, 0),
-                        };
-                        Trace.TraceInformation($"Erase Sector {address:X8}!");
-                        if (count != 0)
-                            Data.Slice(offset, count).Fill(0xff);
+                        < 0x10000 => (0, 0x10000),
+                        < 0x18000 => (0x10000, 0x8000),
+                        < 0x1a000 => (0x18000, 0x2000),
+                        < 0x1c000 => (0, 0),
+                        < 0x20000 => (0x1c000, 0x4000),
+                        _ => (0, 0),
+                    };
+                    Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.FlashEraseSector, address));
+                    if (count != 0)
+                    {
+                        Data.Slice(offset, count).Fill(0xff);
+                        MarkModified();
                     }
                 }
                 else if (value != 0xf0)
-                    Trace.TraceWarning($"FlashRom: EraseAMD3 unexpected write @ {address:x}: {value:x}");
+                    Trace.TraceWarning(ExceptionText.Get(CoreErrorResourceKeys.FlashUnexpectedWrite, nameof(FlashState.EraseAmd3), address, value));
                 _state = FlashState.Normal;
                 break;
 
             default:
-                Trace.TraceWarning($"FlashRom: invalid state. write @ {address:x}: {value:x}");
+                Trace.TraceWarning(ExceptionText.Get(CoreErrorResourceKeys.FlashInvalidStateWrite, address, value));
                 _state = FlashState.Normal;
                 break;
         }
     }
 
-    internal partial int WriteBlock<T>(uint partition, uint block, in T data) where T : unmanaged
+    internal int WriteBlock<T>(uint partition, uint block, in T data) where T : unmanaged
     {
         GetPartitionInfo((int)partition, out int offset, out int size);
         if (!ValidateHeader(offset, partition))
@@ -254,10 +175,11 @@ internal sealed partial class DreamcastFlashChip
         BinaryPrimitives.WriteUInt16LittleEndian(user, (ushort)block);
         BinaryPrimitives.WriteUInt16LittleEndian(user[62..], CrcBlock(user));
         WritePhysicalBlock(offset, physical, user);
+        MarkModified();
         return 1;
     }
 
-    internal partial int ReadBlock<T>(uint partition, uint block, ref T data) where T : unmanaged
+    internal int ReadBlock<T>(uint partition, uint block, ref T data) where T : unmanaged
     {
         GetPartitionInfo((int)partition, out int offset, out int size);
         if (!ValidateHeader(offset, partition))
@@ -271,7 +193,7 @@ internal sealed partial class DreamcastFlashChip
         return 1;
     }
 
-    internal partial void Validate()
+    internal void Validate()
     {
         bool valid = true;
         Span<byte> systemInfo = stackalloc byte[16];
@@ -285,7 +207,7 @@ internal sealed partial class DreamcastFlashChip
 
         if (!valid)
         {
-            Trace.TraceInformation("DCFlashChip::Validate resetting FLASH_PT_FACTORY");
+            Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.FlashResetPartition, FactoryPartition));
             "00000Dreamcast  "u8.CopyTo(systemInfo);
             ErasePartition(FactoryPartition);
             systemInfo.CopyTo(Data[0x1a000..]);
@@ -296,27 +218,27 @@ internal sealed partial class DreamcastFlashChip
 
         if (!ValidateHeader(UserPartition))
         {
-            Trace.TraceInformation("DCFlashChip::Validate resetting FLASH_PT_USER");
+            Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.FlashResetPartition, UserPartition));
             ErasePartition(UserPartition);
             WriteHeader(UserPartition);
         }
 
         if (!ValidateHeader(GamePartition))
         {
-            Trace.TraceInformation("DCFlashChip::Validate resetting FLASH_PT_GAME");
+            Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.FlashResetPartition, GamePartition));
             ErasePartition(GamePartition);
             WriteHeader(GamePartition);
         }
 
         if (!ValidateHeader(UnknownPartition))
         {
-            Trace.TraceInformation("DCFlashChip::Validate resetting FLASH_PT_UNKNOWN");
+            Trace.TraceInformation(ExceptionText.Get(CoreErrorResourceKeys.FlashResetPartition, UnknownPartition));
             ErasePartition(UnknownPartition);
             WriteHeader(UnknownPartition);
         }
     }
 
-    private partial int AllocateBlock(int offset, int size)
+    private int AllocateBlock(int offset, int size)
     {
         Span<byte> bitmap = stackalloc byte[BlockSize];
         int blocks = NumUserBlocks(size);
@@ -339,7 +261,7 @@ internal sealed partial class DreamcastFlashChip
 
         if (physical >= physicalEnd)
         {
-            Trace.TraceWarning("Cannot allocate block in flash. Full?");
+            Trace.TraceWarning(ExceptionText.Get(CoreErrorResourceKeys.FlashAllocationFull));
             return 0;
         }
 
@@ -348,7 +270,7 @@ internal sealed partial class DreamcastFlashChip
         return physical;
     }
 
-    private partial int LookupBlock(int offset, int size, uint block)
+    private int LookupBlock(int offset, int size, uint block)
     {
         Span<byte> bitmap = stackalloc byte[BlockSize];
         int blocks = NumUserBlocks(size);
@@ -370,7 +292,7 @@ internal sealed partial class DreamcastFlashChip
             if (BinaryPrimitives.ReadUInt16LittleEndian(user) == block)
             {
                 if (!ValidateCrc(user))
-                    Trace.TraceWarning($"flash_lookup_block physical block {physical} has an invalid crc");
+                    Trace.TraceWarning(ExceptionText.Get(CoreErrorResourceKeys.FlashInvalidBlockCrc, physical));
                 else
                     result = physical;
             }

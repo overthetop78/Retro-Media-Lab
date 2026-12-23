@@ -1,4 +1,5 @@
 using System.IO;
+using RetroMediaLab.Emulation.Functions;
 using RetroMediaLab.Chips.Controllers.Common.Interfaces;
 using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.MediaEngine.Interfaces;
@@ -9,12 +10,19 @@ namespace RetroMediaLab.Emulation.Services;
 internal sealed partial class EmulationMediaProcessingService
 {
     /// <inheritdoc/>
-    public Task CreateBlankDiskAsync(string path, string formatId, CancellationToken cancellationToken = default) => Preparation.CreateBlankDiskAsync(path, formatId, cancellationToken);
+    public Task CreateBlankDiskAsync(string path, string formatId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        EmulationStoragePathFunctions.EnsureDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        return Preparation.CreateBlankDiskAsync(path, formatId, cancellationToken);
+    }
 
-    public Task CreateHardDiskAsync(string path, string formatId, RetroMediaLab.Emulation.HardDisks.DiskImageGeometry geometry, string? fileSystemId = null, CancellationToken cancellationToken = default, bool preallocate = false)
+    public Task CreateHardDiskAsync(string path, string formatId, RetroMediaLab.Emulation.HardDisks.DiskImageGeometry geometry, string? fileSystemId = null, CancellationToken cancellationToken = default, bool preallocate = false, bool overwrite = false)
     {
         ArgumentNullException.ThrowIfNull(geometry);
-        return Preparation.CreateHardDiskAsync(path, formatId, new RetroMediaLab.MediaEngine.Contracts.HardDiskGeometry(geometry.Cylinders, geometry.Heads, geometry.SectorsPerTrack, geometry.SectorSize), fileSystemId, cancellationToken, preallocate);
+        cancellationToken.ThrowIfCancellationRequested();
+        EmulationStoragePathFunctions.EnsureDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        return Preparation.CreateHardDiskAsync(path, formatId, new RetroMediaLab.MediaEngine.Contracts.HardDiskGeometry(geometry.Cylinders, geometry.Heads, geometry.SectorsPerTrack, geometry.SectorSize), fileSystemId, cancellationToken, preallocate, overwrite);
     }
     public async Task<IEmulationDiskImage> OpenDiskAsync(string path, bool writable = false, string? formatId = null, CancellationToken cancellationToken = default, IEmulationDriveMechanics? mechanics = null)
     {

@@ -420,19 +420,19 @@ public sealed partial class DreamcastBootTests
     [InlineData(true)]
     public void SaveStateRestoresSh4RegistersProgramCounterAndMainRam(bool useDynarec)
     {
-        WithSyntheticBoot([0xAFFE, 0x0009], useDynarec, _ =>
+        WithSyntheticBoot([0xAFFE, 0x0009], useDynarec, core =>
         {
             const uint address = 0x8C000100;
             var cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             cpu.Registers[0] = 0x12345678;
             cpu.WriteMemory32(address, 0x89ABCDEF);
             uint programCounter = cpu.ProgramCounter;
-            byte[] saved = DreamcastStateFiles.Capture();
+            byte[] saved = core.SaveState();
 
             cpu.Registers[0] = 0;
             cpu.ProgramCounter += 2;
             cpu.WriteMemory32(address, 0);
-            DreamcastStateFiles.Restore(DreamcastEmulator.Instance, saved);
+            core.LoadState(saved);
 
             cpu = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(0x12345678u, cpu.Registers[0]);
@@ -2326,7 +2326,7 @@ public sealed partial class DreamcastBootTests
             Assert.InRange(savedLine, 0u, 31u);
             uint savedField = (bus.ReadMemory32(scanStatus) >> 10) & 1;
             uint savedTrigger = bus.ReadMemory32(triggerPosition);
-            byte[] saved = DreamcastStateFiles.Capture();
+            byte[] saved = core.SaveState();
             core.RunFrame();
             var continuous = ((bus.ReadMemory32(scanStatus) >> 10) & 1,
                 bus.ReadMemory32(normalInterrupts) & (allScanInterrupts | renderInterrupts),
@@ -2336,7 +2336,7 @@ public sealed partial class DreamcastBootTests
             Assert.NotEqual(savedTrigger, continuous.Item3);
             Assert.Equal(0xFFFFu, (uint)pendingLine.GetValue(null)!);
 
-            DreamcastStateFiles.Restore(DreamcastEmulator.Instance, saved);
+            core.LoadState(saved);
             Assert.Equal(threadedRendering, DreamcastOptions.ThreadedRendering.Value);
             bus = DreamcastBoard.Instance.Sh4.FirmwareContext;
             Assert.Equal(savedField, (bus.ReadMemory32(scanStatus) >> 10) & 1);

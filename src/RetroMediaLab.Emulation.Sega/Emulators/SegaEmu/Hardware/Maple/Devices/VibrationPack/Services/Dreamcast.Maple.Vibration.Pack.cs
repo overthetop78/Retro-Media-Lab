@@ -20,7 +20,7 @@ internal sealed class DreamcastMapleVibrationPack(Action<uint, float, float, uin
         writer.Write(_vibset);
     }
 
-    public void Deserialize(BinaryReader reader, int version)
+    public void Deserialize(BinaryReader reader)
     {
         _ast = reader.ReadUInt16();
         _astMs = reader.ReadUInt16();

@@ -48,4 +48,6 @@
   <data name="Emulation.Shortcut.OsdBackHint"><value>Menj vissza!</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Teljes képernyős emulációs statisztika ki- be kapcsolása</value></data>
   <data name="Emulation.Shortcut.PeripheralScreens"><value>VMU-képernyők megjelenítése vagy elrejtése</value></data>
+  <data name="Emulation.Shortcut.SaveState"><value>Az állam mentése</value></data>
+  <data name="Emulation.Shortcut.LoadState"><value>Terhelési állapot</value></data>
 </root>

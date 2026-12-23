@@ -235,24 +235,17 @@ internal sealed partial class Sh4TimerRegisters
             _scheduler.Serialize(writer, schedulerId);
     }
 
-    internal void Deserialize(BinaryReader reader, int version)
+    internal void Deserialize(BinaryReader reader)
     {
         for (int channel = 0; channel < 3; channel++)
             _shift[channel] = reader.ReadUInt32();
-        if (version < Sh4Scheduler.SaveVersion58)
-            for (int channel = 0; channel < 3; channel++)
-                reader.ReadUInt32();
         for (int channel = 0; channel < 3; channel++)
             _mask[channel] = reader.ReadUInt64();
         for (int channel = 0; channel < 3; channel++)
             _oldMode[channel] = reader.ReadUInt32();
-        if (version < Sh4Scheduler.SaveVersion58)
-            for (int channel = 0; channel < 3; channel++)
-                reader.ReadUInt32();
         for (int channel = 0; channel < 3; channel++)
             _channelBase[channel] = reader.ReadInt64();
-        if (version >= Sh4Scheduler.SaveVersion58)
-            foreach (int schedulerId in _schedulerIds)
-                _scheduler.Deserialize(reader, schedulerId);
+        foreach (int schedulerId in _schedulerIds)
+            _scheduler.Deserialize(reader, schedulerId);
     }
 }

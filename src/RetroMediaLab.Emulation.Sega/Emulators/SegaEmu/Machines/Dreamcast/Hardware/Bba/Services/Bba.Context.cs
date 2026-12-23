@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Sega.Common.Exceptions;
 using System.IO;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Bba;
@@ -23,32 +24,29 @@ internal sealed partial class Bba
         }
     }
 
-    public void Deserialize(BinaryReader reader, int version)
+    public void Deserialize(BinaryReader reader)
     {
         if (_device is null) return;
         _gaps.Deserialize(reader);
-        bool receiveEnabled = _device.Deserialize(reader, version);
+        bool receiveEnabled = _device.Deserialize(reader);
         ClearReceive();
-        if (version >= (int)DreamcastStateVersion.V63)
+        int count = reader.ReadInt32();
+        if ((uint)count > RxQueueMax)
+            throw new InvalidDataException(ErrorMessages.BbaInvalidReceiveQueueCount());
+        lock (RxLock)
         {
-            int count = reader.ReadInt32();
-            if ((uint)count > RxQueueMax)
-                throw new InvalidDataException("Invalid BBA receive queue count.");
-            lock (RxLock)
+            for (int i = 0; i < count; i++)
             {
-                for (int i = 0; i < count; i++)
-                {
-                    int length = reader.ReadInt32();
-                    if (length < 6 || length > MaxEthernetFrameSize)
-                        throw new InvalidDataException("Invalid BBA frame length.");
-                    byte[] buffer = _rxBuffers[i] ??= new byte[MaxEthernetFrameSize];
-                    reader.BaseStream.ReadExactly(buffer.AsSpan(0, length));
-                    _rxLengths[i] = length;
-                }
-                _rxCount = count;
-                Volatile.Write(ref _rxPending, count != 0);
-                _host.Deserialize(reader, _rxSchedulerId);
+                int length = reader.ReadInt32();
+                if (length < EthernetAddressLength || length > MaxEthernetFrameSize)
+                    throw new InvalidDataException(ErrorMessages.BbaInvalidFrameLength());
+                byte[] buffer = _rxBuffers[i] ??= new byte[MaxEthernetFrameSize];
+                reader.BaseStream.ReadExactly(buffer.AsSpan(0, length));
+                _rxLengths[i] = length;
             }
+            _rxCount = count;
+            Volatile.Write(ref _rxPending, count != 0);
+            _host.Deserialize(reader, _rxSchedulerId);
         }
         if (receiveEnabled) _host.Transport?.Start();
     }

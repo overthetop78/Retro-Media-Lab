@@ -315,7 +315,6 @@ internal sealed unsafe partial class PvrScanGenerator
         Scheduler.Request(RenderEndScheduleId, cycles);
     }
 
-    private const int SaveVersion30 = 825;
 
     internal partial void Serialize(BinaryWriter writer)
     {
@@ -329,10 +328,8 @@ internal sealed unsafe partial class PvrScanGenerator
         writer.Write(_lightgunHPosition);
     }
 
-    internal partial void Deserialize(BinaryReader reader, int version)
+    internal partial void Deserialize(BinaryReader reader)
     {
-        if (version < SaveVersion30)
-            reader.ReadUInt32();
         _elapsedScanlineCycles = reader.ReadUInt32();
         _mapleInterruptPending = reader.ReadBoolean();
         _scanlineCount = reader.ReadUInt32();

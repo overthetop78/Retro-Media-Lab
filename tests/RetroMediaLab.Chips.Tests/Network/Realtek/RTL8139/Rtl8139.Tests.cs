@@ -101,7 +101,7 @@ public sealed class Rtl8139Tests
         for(int repeat=0;repeat<3;repeat++)
         {
             using var input=new MemoryStream(checkpoint,false);using var reader=new BinaryReader(input);
-            bus.Memory.Deserialize(reader);Assert.True(chip.Deserialize(reader,1000));Assert.Equal(input.Length,input.Position);
+            bus.Memory.Deserialize(reader);Assert.True(chip.Deserialize(reader));Assert.Equal(input.Length,input.Position);
             Assert.Equal(checkpoint,Save(chip,bus));chip.Receive(frame);Assert.Equal(continuous,Save(chip,bus));
         }
     }
@@ -141,14 +141,14 @@ public sealed class Rtl8139Tests
         chip.WritePort(0x3e, 0x4000, 2); Assert.Equal(0, bus.Level);
         bus.NowNanoseconds = 3060;
         using(var input = new MemoryStream(checkpoint, false)) using(var reader = new BinaryReader(input))
-        {bus.Memory.Deserialize(reader);chip.Deserialize(reader,1000);Assert.Equal(input.Length,input.Position);}
+        {bus.Memory.Deserialize(reader);chip.Deserialize(reader);Assert.Equal(input.Length,input.Position);}
         Assert.Equal(18, bus.Pending[2]); Assert.Equal(checkpoint, Save(chip,bus));
         bus.NowNanoseconds += 90; bus.Fire(2);
         Assert.Equal(0x4000ul, chip.ReadPort(0x3e, 2) & 0x4000);
         byte[] pendingIrq = Save(chip,bus);
         chip.WritePort(0x3e,0x4000,2); Assert.Equal(0,bus.Level);
         using(var input=new MemoryStream(pendingIrq,false))using(var reader=new BinaryReader(input))
-        {bus.Memory.Deserialize(reader);chip.Deserialize(reader,1000);}
+        {bus.Memory.Deserialize(reader);chip.Deserialize(reader);}
         Assert.Equal(1,bus.Level);
         chip.WritePort(0x54, 0, 4); Assert.Equal(-1, bus.Pending[2]);
     }
@@ -210,7 +210,7 @@ public sealed class Rtl8139Tests
         byte[] saved=Save(chip,bus);
         for(int i=0;i<3;i++)
         {
-            using(var input=new MemoryStream(saved,false))using(var reader=new BinaryReader(input)){bus.Memory.Deserialize(reader);chip.Deserialize(reader,1000);}
+            using(var input=new MemoryStream(saved,false))using(var reader=new BinaryReader(input)){bus.Memory.Deserialize(reader);chip.Deserialize(reader);}
             for(int bit=7;bit>=0;bit--)EepromBit(chip,(0x2210>>bit)&1);
             EepromBegin(chip,0x80|7);Assert.Equal((ushort)0x2210,EepromReadWord(chip));
         }

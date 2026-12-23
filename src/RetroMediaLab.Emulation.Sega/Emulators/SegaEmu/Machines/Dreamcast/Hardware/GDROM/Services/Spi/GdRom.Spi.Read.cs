@@ -46,6 +46,13 @@ internal sealed unsafe partial class GdRom
             _readParameters.StartSector = start;
             _readParameters.RemainingSectors = count;
             _readParameters.SectorType = sectorSize;
+            if (count == 0)
+            {
+                Dma.Clear();
+                Pio.Clear();
+                SetState(DriveState.ProcessPacketDone);
+                return;
+            }
             Debug.WriteLine(string.Format(GdRomDiagnostics.SPICDREADSectorSizeDMA, _readParameters.StartSector, _readParameters.RemainingSectors, _readParameters.SectorType, _features.Dma));
             if (_features.Dma == 1)
             {

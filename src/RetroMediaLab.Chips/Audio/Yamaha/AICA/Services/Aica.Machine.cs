@@ -64,7 +64,6 @@ public sealed class AicaMachine
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(inputs.RollbackEnabled);
-        ArgumentNullException.ThrowIfNull(inputs.LegacyStatePadding);
         ArgumentNullException.ThrowIfNull(inputs.VerifyCondition);
         _core.Configuration.HostInputs = inputs;
     }
@@ -93,13 +92,13 @@ public sealed class AicaMachine
     }
     public void SerializeStatePrefix(BinaryWriter writer, bool rollback) => _core.Port.Serialize(writer, rollback);
     public void SerializeStateSuffix(BinaryWriter writer) => _core.SoundGenerator.SerializeTail(writer);
-    public void Deserialize(BinaryReader reader, int version, bool rollback)
+    public void Deserialize(BinaryReader reader, bool rollback)
     {
-        DeserializeStatePrefix(reader, version, rollback);
-        DeserializeStateSuffix(reader, version);
+        DeserializeStatePrefix(reader, rollback);
+        DeserializeStateSuffix(reader);
     }
-    public void DeserializeStatePrefix(BinaryReader reader, int version, bool rollback) => _core.Port.Deserialize(reader, version, rollback);
-    public void DeserializeStateSuffix(BinaryReader reader, int version) => _core.SoundGenerator.DeserializeTail(reader, version);
+    public void DeserializeStatePrefix(BinaryReader reader, bool rollback) => _core.Port.Deserialize(reader, rollback);
+    public void DeserializeStateSuffix(BinaryReader reader) => _core.SoundGenerator.DeserializeTail(reader);
 
     public void WriteInterruptConfiguration(ushort enable, byte level0, byte level1, byte level2)
     {

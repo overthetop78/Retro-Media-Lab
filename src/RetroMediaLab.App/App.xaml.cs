@@ -45,9 +45,6 @@ public partial class App : Application
         EmulationSdk.PeripheralHardwareCatalog = new PeripheralHardwareCatalogService();
         RetroMediaLab.Emulation.EmulationSdk.AudioSampleProcessing = new RetroMediaLab.AudioPresentation.AudioSampleProcessor();
         RetroMediaLab.MediaEngine.MediaEngineComposition.MechanicalAudio = new RetroMediaLab.AudioPresentation.MechanicalSounds.MechanicalAudioService();
-        ApplicationBrandMigration.Migrate(AppContext.BaseDirectory,
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
         _updateStartup = UpdateStartupCoordinator.FromArguments(e.Args);
         foreach (var module in EmulationModuleRegistry.Modules)
         {

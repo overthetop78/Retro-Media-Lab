@@ -45,11 +45,8 @@ internal sealed unsafe partial class AicaDsp
             writer.Write(MDEC_CT);
         }
 
-        internal void Deserialize(BinaryReader reader, int version, bool rollback = false)
+        internal void Deserialize(BinaryReader reader)
         {
-            const int saveVersion18 = 813;
-            if (version < saveVersion18)
-                Skip(reader, 4096 * 8);
             for (int i = 0; i < 128; i++)
                 TEMP[i] = reader.ReadInt32();
             for (int i = 0; i < 32; i++)
@@ -58,19 +55,10 @@ internal sealed unsafe partial class AicaDsp
                 MIXS[i] = reader.ReadInt32();
             RBP = reader.ReadUInt32();
             RBL = reader.ReadUInt32();
-            if (version < saveVersion18)
-                Skip(reader, 44);
             MDEC_CT = reader.ReadUInt32();
-            if (version < saveVersion18)
-                Skip(reader, 33596 - 4096 * 8 - sizeof(int) * (128 + 32 + 16) - 4 * 3 - 44);
             // Compiled instructions embed MPRO and ring parameters restored above.
             Dirty = true;
         }
 
-        private static void Skip(BinaryReader reader, int size)
-        {
-            if (reader.ReadBytes(size).Length != size)
-                throw new EndOfStreamException();
-        }
     }
 }

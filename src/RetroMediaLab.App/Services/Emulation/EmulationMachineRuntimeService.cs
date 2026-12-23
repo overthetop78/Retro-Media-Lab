@@ -6,6 +6,8 @@ using RetroMediaLab.AudioPresentation;
 using RetroMediaLab.Emulation;
 using System.IO;
 using System.Runtime.ExceptionServices;
+using RetroMediaLab.Emulation.Functions;
+using RetroMediaLab.App.Services.Storage;
 
 namespace RetroMediaLab.App.Services.Emulation;
 
@@ -22,13 +24,16 @@ internal static class EmulationMachineRuntimeService
         failure?.Throw();
     }
 
-    internal static async ValueTask<EmulationMachineRuntime> CreateAsync(string storageFolder, IEmulationModule module, IEmulationConfiguration configuration, CancellationToken cancellationToken = default)
+    internal static async ValueTask<EmulationMachineRuntime> CreateAsync(IEmulationModule module, IEmulationConfiguration configuration, CancellationToken cancellationToken = default)
     {
         configuration = EmulationVideoConfigurationFunctions.Apply(module, configuration,
             EmulationVideoPresentationProfiles.Store.Get(module.Id, configuration.Id).Renderer);
-        var moduleRoot = Path.Combine(storageFolder, module.Id);
+        var moduleRoot = EmulationStoragePathFunctions.ModuleDirectory(StoragePaths.DataDirectory, module.Id);
         var runtime = await module.CreateRuntimeAsync(configuration,
-            new EmulationRuntimeServices(Path.Combine(moduleRoot, "Sessions"), Path.Combine(moduleRoot, "States"), Path.Combine(moduleRoot, "Converted"), Environment.ProcessPath!, (device, latency) => new PresentedAudioOutput(new WasapiAudioOutput(device, latency), ownsOutput: true, () => EmulationAudioPresentationProfiles.Store.Get(module.Id, configuration.Id).ToSettings())), cancellationToken);
+            new EmulationRuntimeServices(
+                EmulationStoragePathFunctions.SessionsDirectory(moduleRoot, configuration.MachineId, configuration.Id),
+                EmulationStoragePathFunctions.ConvertedDirectory(moduleRoot, configuration.MachineId),
+                Environment.ProcessPath!, (device, latency) => new PresentedAudioOutput(new WasapiAudioOutput(device, latency), ownsOutput: true, () => EmulationAudioPresentationProfiles.Store.Get(module.Id, configuration.Id).ToSettings())), cancellationToken);
         var devices = (module as IEmulationStorageSettingsManager)?.DescribeStorageSettings(runtime.Configuration).DeviceSettings;
         return runtime with { MediaDevices = runtime.MediaDevices.Select(device => EmulationMediaIconFunctions.WithConfiguredModel(device, devices)).ToArray() };
     }

@@ -12,6 +12,14 @@ namespace RetroMediaLab.App.Views.Controls.Emulation.Machine;
 
 public sealed partial class EmulationSection
 {
+    private Task CloseDeletedConfigurationAsync(string moduleId, Guid configurationId)
+    {
+        var key = (moduleId, configurationId);
+        return _openMachines.TryGetValue(key, out var tab) && tab.Content is MachineController controller
+            ? CloseMachineAsync(key, tab, controller.StopAsync)
+            : Task.CompletedTask;
+    }
+
     private async void VideoConfigurationChanged(object? sender, EmulationConfigurationSavedEventArgs args) =>
         await ApplyToOpenMachineAsync(args.Configuration, videoOnly: true);
 

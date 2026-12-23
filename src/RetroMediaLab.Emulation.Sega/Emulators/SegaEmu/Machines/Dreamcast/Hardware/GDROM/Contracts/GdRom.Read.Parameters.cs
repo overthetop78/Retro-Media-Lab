@@ -1,7 +1,4 @@
-using System.IO;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Buffers;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 internal sealed unsafe partial class GdRom
@@ -17,14 +14,8 @@ internal sealed unsafe partial class GdRom
     [StructLayout(LayoutKind.Explicit, Size = 12)]
     private struct ReadBlock
     {
-        [FieldOffset(0)]
-        internal byte CommandCode;
         [FieldOffset(1)]
         private byte _parameters;
-        [FieldOffset(2)]
-        internal fixed byte Block[10];
-        [FieldOffset(0)]
-        internal fixed byte Bytes[12];
         internal readonly uint ParameterType => (uint)(_parameters & 1);
         internal readonly uint ExpectedDataType => (uint)(_parameters >> 1) & 7;
         internal readonly uint Other => (uint)(_parameters >> 4) & 1;

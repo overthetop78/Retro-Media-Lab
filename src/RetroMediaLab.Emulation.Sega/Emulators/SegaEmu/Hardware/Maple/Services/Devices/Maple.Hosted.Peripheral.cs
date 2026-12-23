@@ -18,10 +18,10 @@ public abstract unsafe partial class MapleHostedPeripheral(MapleDeviceType type)
     }
 
 
-    public sealed override void Deserialize(BinaryReader reader, int version)
+    public sealed override void Deserialize(BinaryReader reader)
     {
-        base.Deserialize(reader, version);
-        ReadState(reader, version);
+        base.Deserialize(reader);
+        ReadState(reader);
     }
 
 
@@ -33,7 +33,7 @@ public abstract unsafe partial class MapleHostedPeripheral(MapleDeviceType type)
 
     protected virtual void WriteState(BinaryWriter writer) { }
 
-    protected virtual void ReadState(BinaryReader reader, int version) { }
+    protected virtual void ReadState(BinaryReader reader) { }
 
 
     protected bool HasPhysicalLink => Machine.Links.GetMapleLink(BusId, BusPort) is not null;

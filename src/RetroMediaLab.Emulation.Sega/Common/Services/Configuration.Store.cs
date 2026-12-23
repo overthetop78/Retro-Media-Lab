@@ -29,11 +29,15 @@ internal sealed class ConfigurationStore
             value => ResolvePaths(MigrateMegaDrive(MigrateMasterSystem(value.EnsureId()))), cancellationToken);
 
     public Task SaveAsync(MachineConfiguration configuration, CancellationToken cancellationToken = default)
-        => CommonCoreHostFunctions.ConfigurationFiles.WriteDocumentAsync(SaveGate, _directory, configuration,
+        => CommonCoreHostFunctions.ConfigurationFiles.WriteDocumentAsync(SaveGate, Path.GetDirectoryName(GetDirectory(configuration))!, configuration,
             static value => value.EnsureId() with { SchemaVersion = ConfigurationStoreConstants.CurrentSchemaVersion },
             static value => value.Id, StorePaths, JsonOptions, cancellationToken);
 
-    public void Delete(Guid id) => CommonCoreHostFunctions.ConfigurationFiles.DeleteDirectoryIfExists(Path.Combine(_directory, id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat)), ConfigurationStoreConstants.RecursiveDirectoryDelete);
+    internal string GetDirectory(MachineConfiguration configuration) => EmulationStoragePathFunctions.ConfigurationDirectory(_directory, ((RetroMediaLab.Emulation.Interfaces.IEmulationConfiguration)configuration).MachineId, configuration.Id);
+
+    internal string GetDirectory(Guid id) => Path.GetDirectoryName(EmulationStoragePathFunctions.FindConfigurationFile(_directory, id)) ?? EmulationStoragePathFunctions.ConfigurationDirectory(_directory, id);
+
+    public void Delete(Guid id) => CommonCoreHostFunctions.ConfigurationFiles.DeleteDirectoryIfExists(GetDirectory(id), ConfigurationStoreConstants.RecursiveDirectoryDelete);
 
     internal static MachineConfiguration MigrateMasterSystem(MachineConfiguration configuration)
     {

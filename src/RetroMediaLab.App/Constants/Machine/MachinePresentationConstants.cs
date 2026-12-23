@@ -5,8 +5,9 @@ namespace RetroMediaLab.App.Constants.Machine;
 internal static class MachinePresentationConstants
 {
     internal const string CaptureFileExtension = ".png";
-    internal const string CaptureTimestampFormat = "yyyyMMdd-HHmmss";
-    internal const string CaptureStem = "capture";
+    internal const string StateFileExtension = ".rmlstate";
+    internal const string NamedStatePrefix = "SaveState";
+    internal const string CaptureTimestampFormat = "yyyy-MM-dd HH-mm-ss";
     internal const string FileNameSeparator = "-";
     internal const string Direct3D11Renderer = "Direct3D 11";
     internal const string WpfRenderer = "WPF";

@@ -37,30 +37,17 @@ internal class Jvs83713844Racing(byte nodeId, MapleMieImpl parent, int firstPlay
         base.Serialize(writer);
     }
 
-    public override void Deserialize(BinaryReader reader, int version)
+    public override void Deserialize(BinaryReader reader)
     {
-        _testMode = version >= 826 && reader.ReadBoolean();
-        if (version >= 846)
-        {
-            _damperHigh = reader.ReadByte();
-            _active = reader.ReadBoolean();
-            _motorPower = reader.ReadSingle();
-            _springSat = reader.ReadSingle();
-            _springSpeed = reader.ReadSingle();
-            _torque = reader.ReadSingle();
-            _damper = reader.ReadSingle();
-        }
-        else
-        {
-            _damperHigh = 8;
-            _active = false;
-            _motorPower = 1f;
-            _springSat = 0f;
-            _springSpeed = 0f;
-            _torque = 0f;
-            _damper = 0f;
-        }
-        base.Deserialize(reader, version);
+        _testMode = reader.ReadBoolean();
+        _damperHigh = reader.ReadByte();
+        _active = reader.ReadBoolean();
+        _motorPower = reader.ReadSingle();
+        _springSat = reader.ReadSingle();
+        _springSpeed = reader.ReadSingle();
+        _torque = reader.ReadSingle();
+        _damper = reader.ReadSingle();
+        base.Deserialize(reader);
         if (_active)
         {
             Parent.Machine.Haptics.SetSpring(0, _springSat, _springSpeed);

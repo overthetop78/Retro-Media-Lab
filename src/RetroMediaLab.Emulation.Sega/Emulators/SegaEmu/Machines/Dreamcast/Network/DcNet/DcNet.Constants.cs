@@ -1,0 +1,56 @@
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Network.DcNet;
+
+internal sealed partial class DcNetService
+{
+    private const string DefaultHost = "dcnet.flyca.st";
+    private const int PppPort = 7654;
+    private const int EthernetPort = 7655;
+    private const int PowerSmashPppPort = 7656;
+    private const int MaxEthernetFrameSize = 1514;
+    private const int MaxPppFrameSize = 1542;
+    private const int EthernetSendBufferSize = 1600;
+    private const string PowerSmashProductId0 = "HDR-0113";
+    private const string PowerSmashProductId1 = "HDR-0091";
+    private const string PowerSmashProductId2 = "HDR-0040";
+    private const string PowerSmashProductId3 = "T34201M";
+    private const string CaptureCompilationSymbol = "WIRESHARK_DUMP";
+    private static ReadOnlySpan<byte> EthernetHandshake => "DCNET\u0001"u8;
+    private const int EthernetHeaderSize = 14;
+    private const ushort EthernetIpv4Type = 0x0800;
+    private const int MinimumIpv4HeaderSize = 20;
+    private const int Ipv4Version = 4;
+    private const int Ipv4VersionShift = 4;
+    private const int Ipv4HeaderLengthMask = 15;
+    private const int Ipv4HeaderLengthUnit = 4;
+    private const int Ipv4LengthOffset = 2;
+    private const int Ipv4ProtocolOffset = 9;
+    private const int Ipv4FragmentOffset = 6;
+    private const ushort Ipv4FragmentMask = 0x3fff;
+    private const byte UdpProtocol = 17;
+    private const int UdpHeaderSize = 8;
+    private const int UdpLengthOffset = 4;
+    private const ushort DhcpClientPort = 68;
+    private const ushort DhcpServerPort = 67;
+    private const int DhcpHeaderSize = 240;
+    private const int DhcpCookieOffset = 236;
+    private const uint DhcpCookie = 0x63825363;
+    private const byte DhcpPaddingOption = 0;
+    private const byte DhcpEndOption = 0xff;
+    private const byte DhcpMessageTypeOption = 53;
+    private const byte DhcpReleaseMessage = 7;
+    private const uint DiscoveryMagic = 0xDC15C001;
+    private const byte Ping = 1;
+    private const byte Pong = 2;
+    private const byte Discover = 3;
+    private const int DiscoveryAttempts = 2;
+    private const int DiscoveryTimeoutMilliseconds = 500;
+    private const int DiscoveryHeaderSize = sizeof(uint) + sizeof(byte);
+    private const int DiscoveryTimedPacketSize = DiscoveryHeaderSize + sizeof(long);
+    private const int MaximumDiscoveryPacketSize = 512;
+    private const int DiscoveryReplyTarget = 5;
+    private const int InitialBestPing = 1000000;
+    private const int MinimumCapturedEthernetFrameSize = 32;
+    private const string PppCaptureFileName = "ppp.dump";
+    private const string EthernetCaptureFileName = "bba.pcapng";
+    private const string HomeEnvironmentVariable = "HOME";
+}

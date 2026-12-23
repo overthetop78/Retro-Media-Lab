@@ -14,8 +14,11 @@ internal sealed unsafe partial class GdRom
 
     internal void RegTerm()
     {
-        Bus.UnregisterEvent(_schedulerId);
+        if (_schedulerId < 0)
+            return;
+        int schedulerId = _schedulerId;
         _schedulerId = -1;
+        Bus.UnregisterEvent(schedulerId);
     }
 
     internal void RegReset(bool hard)
@@ -32,9 +35,9 @@ internal sealed unsafe partial class GdRom
                 hardware->StandbyLow = DefaultStandbyTime;
                 hardware->ReadFlags = DefaultReadFlags;
                 hardware->ReadRetry = DefaultReadRetry;
-                GdRomDiagnostics.DriveInformation.CopyTo(new Span<byte>(hardware->DriveInfo, 8));
-                GdRomDiagnostics.SystemVersion.CopyTo(new Span<byte>(hardware->SystemVersion, 8));
-                GdRomDiagnostics.SystemDate.CopyTo(new Span<byte>(hardware->SystemDate, 6));
+                DriveInformation.CopyTo(new Span<byte>(hardware->DriveInfo, 8));
+                SystemVersion.CopyTo(new Span<byte>(hardware->SystemVersion, 8));
+                SystemDate.CopyTo(new Span<byte>(hardware->SystemDate, 6));
             }
 
             Media.TermDrive();

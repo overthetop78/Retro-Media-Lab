@@ -68,15 +68,25 @@ internal sealed partial class MapleConfiguration
 
     internal void DestroyDevices(bool full = true)
     {
+        List<Exception>? failures = null;
         for (int bus = 0; bus < MapleBusConstants.PortCount; bus++)
         for (int port = 0; port <= 5; port++)
         {
             if (_owner.Interface.Devices[bus, port] is { } device && (full || device.DeviceType != NaomiJamma))
             {
                 _owner.Interface.Devices[bus, port] = null;
-                device.Dispose();
+                try
+                {
+                    device.Dispose();
+                }
+                catch (Exception error)
+                {
+                    (failures ??= []).Add(error);
+                }
             }
         }
+        if (failures is not null)
+            throw new AggregateException("Maple peripheral cleanup failed.", failures);
     }
 
 }

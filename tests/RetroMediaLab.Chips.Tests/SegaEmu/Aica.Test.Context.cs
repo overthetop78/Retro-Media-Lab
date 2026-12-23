@@ -45,7 +45,7 @@ internal sealed unsafe class AicaTestContext : IDisposable
         {
             Cpu.Runtime.BindMachine(_ => { }, () => 0,
                 () => throw new InvalidOperationException("This test does not execute a CPU."),
-                () => false, () => false, () => { }, () => false, () => { }, (_, _) => { });
+                () => { }, () => false, () => { }, (_, _) => { });
             Cpu.Runtime.Platform.AramSize = 2 * 1024 * 1024;
             Cpu.Runtime.Platform.AramMask = 2 * 1024 * 1024 - 1;
             Core.Port.ConfigureRam(2 * 1024 * 1024, 2 * 1024 * 1024 - 1);

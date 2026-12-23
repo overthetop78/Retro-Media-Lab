@@ -1,4 +1,5 @@
-using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
+using RetroMediaLab.Emulation.Sega.Common.Constants;
+using RetroMediaLab.Emulation.Sega.Common.Exceptions;
 using System.Diagnostics;
 using System.IO;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -18,5 +19,5 @@ internal sealed class DreamcastModemHost(DreamcastEmulator owner, DreamcastNetwo
     public void CaptureTimer(BinaryWriter writer, int id) => owner.Sh4.CapturePeripheralEvent(writer, id);
     public void RestoreTimer(BinaryReader reader, int id) => owner.Sh4.RestorePeripheralEvent(reader, id);
     public void SetInterrupt(bool asserted) => network.ExpansionInterruptChanged?.Invoke(asserted);
-    public void ReportUnsupportedDspAccess(int address, int width) => Trace.TraceWarning(DreamcastModem.UnsupportedDspAccess, address, width);
+    public void ReportUnsupportedDspAccess(int address, int width) => Trace.TraceWarning(ExceptionText.Get(CoreErrorResourceKeys.ModemUnsupportedDspAccess, address, width));
 }

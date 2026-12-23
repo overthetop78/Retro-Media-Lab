@@ -12,5 +12,7 @@ internal enum MachineCommandId
     Fullscreen,
     Audio,
     ControllerPointer,
-    CoreOptions
+    CoreOptions,
+    SaveState,
+    LoadState
 }

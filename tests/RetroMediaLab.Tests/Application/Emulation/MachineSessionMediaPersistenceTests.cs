@@ -20,15 +20,18 @@ public sealed class MachineSessionMediaPersistenceTests
         var ejected = newDisk with { IsInserted = false };
         IReadOnlyList<EmulationMedia>? supplied = null;
         var starts = 0;
+        var state = EmulationMachineState.Created;
         var lifecycle = ControlledDependencies.Simulate<IEmulationLifecycle>((method, _) =>
         {
-            if (method.Name == nameof(IEmulationLifecycle.StartAsync)) starts++;
-            else if (method.Name != nameof(IEmulationLifecycle.StopAsync)) throw new InvalidOperationException(method.Name);
+            if (method.Name == nameof(IEmulationLifecycle.StartAsync)) { starts++; state = EmulationMachineState.Running; }
+            else if (method.Name == nameof(IEmulationLifecycle.StopAsync)) state = EmulationMachineState.Stopped;
+            else throw new InvalidOperationException(method.Name);
             return ValueTask.CompletedTask;
         });
         IEmulatedMachine CreateMachine() => ControlledDependencies.Simulate<IEmulatedMachine>((method, _) => method.Name switch
         {
             "get_Lifecycle" => lifecycle,
+            "get_State" => state,
             nameof(IAsyncDisposable.DisposeAsync) => ValueTask.CompletedTask,
             _ => throw new InvalidOperationException(method.Name)
         });
@@ -80,6 +83,7 @@ public sealed class MachineSessionMediaPersistenceTests
         var saves = 0;
         var ejects = 0;
         var inserts = 0;
+        var state = EmulationMachineState.Created;
         var media = ControlledDependencies.Simulate<IEmulationMedia>((method, _) =>
         {
             switch (method.Name)
@@ -90,12 +94,20 @@ public sealed class MachineSessionMediaPersistenceTests
             }
         });
         var lifecycle = ControlledDependencies.Simulate<IEmulationLifecycle>((method, _) =>
-            method.Name is nameof(IEmulationLifecycle.StartAsync) or nameof(IEmulationLifecycle.StopAsync)
-                ? ValueTask.CompletedTask : throw new InvalidOperationException(method.Name));
+        {
+            state = method.Name switch
+            {
+                nameof(IEmulationLifecycle.StartAsync) => EmulationMachineState.Running,
+                nameof(IEmulationLifecycle.StopAsync) => EmulationMachineState.Stopped,
+                _ => throw new InvalidOperationException(method.Name)
+            };
+            return ValueTask.CompletedTask;
+        });
         IEmulatedMachine CreateMachine() => ControlledDependencies.Simulate<IEmulatedMachine>((method, _) => method.Name switch
         {
             "get_Lifecycle" => lifecycle,
             "get_Media" => media,
+            "get_State" => state,
             nameof(IAsyncDisposable.DisposeAsync) => ValueTask.CompletedTask,
             _ => throw new InvalidOperationException(method.Name)
         });

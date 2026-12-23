@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Functions;
 using CommonCoreHostFunctions = RetroMediaLab.Emulation.Example.Common.Functions.CoreHostFunctions;
 using System.IO;
 using RetroMediaLab.Emulation;
@@ -13,6 +14,10 @@ namespace RetroMediaLab.Emulation.Example.Common.Services;
     /// l’interface commune. Les médias restent empruntés et ne sont ni déplacés ni copiés par le magasin.</remarks>
 internal sealed class ConfigurationStore
 {
+    internal string GetDirectory(MachineConfiguration configuration) => EmulationStoragePathFunctions.ConfigurationDirectory(_directory, ((RetroMediaLab.Emulation.Interfaces.IEmulationConfiguration)configuration).MachineId, configuration.Id);
+
+    internal string GetDirectory(Guid id) => Path.GetDirectoryName(EmulationStoragePathFunctions.FindConfigurationFile(_directory, id)) ?? EmulationStoragePathFunctions.ConfigurationDirectory(_directory, id);
+
     /// <summary>Répertoire absolu contenant les sous-dossiers des machines.</summary>
     private readonly string _directory;
     /// <summary>Répertoire absolu servant à stocker et résoudre les chemins relatifs des contenus.</summary>
@@ -67,7 +72,7 @@ internal sealed class ConfigurationStore
             // Les contrôles de présence sont effectués sous le verrou, juste avant la projection et l’écriture du document.
             ConfigurationFunctions.ValidateForSave(configuration);
             var document = ConfigurationStoreFunctions.ToDocument(configuration, _pathBase);
-            var machineDirectory = Path.Combine(_directory, configuration.Id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat));
+            var machineDirectory = GetDirectory(configuration);
             return ConfigurationStoreFunctions.WriteDocumentAtomicallyAsync(Path.Combine(machineDirectory, ConfigurationStoreConstants.MachineFileName), document, cancellationToken);
         }, cancellationToken).ConfigureAwait(false);
     }
@@ -79,7 +84,7 @@ internal sealed class ConfigurationStore
     public void Delete(Guid id)
     {
         if (id == Guid.Empty) throw new ArgumentException(nameof(id));
-        CommonCoreHostFunctions.ConfigurationFiles.DeleteDirectoryIfExists(Path.Combine(_directory, id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat)), ConfigurationStoreConstants.RecursiveDirectoryDelete);
+        CommonCoreHostFunctions.ConfigurationFiles.DeleteDirectoryIfExists(GetDirectory(id), ConfigurationStoreConstants.RecursiveDirectoryDelete);
     }
 
 }

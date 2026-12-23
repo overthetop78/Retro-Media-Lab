@@ -10,6 +10,7 @@ using RetroMediaLab.App.Functions.Emulation.Storage;
 using RetroMediaLab.App.Constants.Localization;
 using RetroMediaLab.App.Services.Storage;
 using RetroMediaLab.App.Services.Windows;
+using RetroMediaLab.Emulation.Functions;
 
 
 namespace RetroMediaLab.App.Controllers.Emulation.Storage;
@@ -62,14 +63,18 @@ internal sealed class EmulationStorageSettingsController
         foreach (var device in _settings.AvailableDevices.Where(device => device.UsesDirectory && device.DefaultImageSubdirectory is not null))
         {
             var path = _settings.DeviceSettings?.FirstOrDefault(item => item.Slot == device.Slot)?.MemoryCardPath;
-            if (!string.IsNullOrWhiteSpace(path)) Directory.CreateDirectory(path);
+            if (!string.IsNullOrWhiteSpace(path)) EmulationStoragePathFunctions.EnsureDirectory(path);
         }
         return _manager.ApplyStorageSettings(configuration, _settings);
     }
 
     private string ImageDirectory(EmulationMediaDevice device) => device.ImageDirectory
         ?? (device.DefaultImageSubdirectory is { } subdirectory
-            ? Path.Combine(device.MediaType == EmulationMediaType.MemoryCard ? StoragePaths.EmulationStorageDirectory : _defaultFolder(EmulationDefaultFolderCategory.HardDisk), subdirectory)
+            ? Path.Combine(device.MediaType == EmulationMediaType.MemoryCard
+                ? EmulationStoragePathFunctions.MachineDirectory(
+                    EmulationStoragePathFunctions.ModuleDirectory(StoragePaths.DataDirectory, _moduleId),
+                    _configuration?.MachineId ?? throw new InvalidOperationException())
+                : _defaultFolder(EmulationDefaultFolderCategory.HardDisk), subdirectory)
             : _defaultFolder(EmulationDefaultFolderCategory.HardDisk));
 
     private void AddDevice(object? sender, EventArgs args)

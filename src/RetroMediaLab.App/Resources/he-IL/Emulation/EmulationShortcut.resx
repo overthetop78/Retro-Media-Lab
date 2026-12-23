@@ -48,4 +48,6 @@
   <data name="Emulation.Shortcut.OsdBackHint"><value>חזור</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>הצגה או הסתרה של נתוני ההדמיה במסך מלא</value></data>
   <data name="Emulation.Shortcut.PeripheralScreens"><value>הצגה או הסתרה של מסכי VMU</value></data>
+  <data name="Emulation.Shortcut.SaveState"><value>להציל את המדינה</value></data>
+  <data name="Emulation.Shortcut.LoadState"><value>המונחים:</value></data>
 </root>

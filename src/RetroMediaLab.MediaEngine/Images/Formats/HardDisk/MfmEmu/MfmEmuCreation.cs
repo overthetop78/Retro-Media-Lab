@@ -13,7 +13,7 @@ namespace RetroMediaLab.MediaEngine.Images.Formats.HardDisk.MfmEmu;
 internal static class MfmEmuCreation
 {
     internal static async Task CreateAsync(string path, HardDiskGeometry geometry, string? fileSystemId,
-        CancellationToken cancellationToken, bool preallocate)
+        CancellationToken cancellationToken, bool preallocate, bool overwrite = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!AcornWinchesterFormat.SupportsGeometry(geometry) || geometry.Cylinders > A.MaximumCylinders
@@ -27,6 +27,6 @@ internal static class MfmEmuCreation
                 AcornAdfsFormatter.CreateHeader(checked((int)geometry.LogicalSectorCount)));
         var document = MediaImageDocument.CreateUnexplored(new(path, []), HardDiskImageFormatIds.MfmEmu,
             MediaKind.HardDisk, new MfmEmuImageRepresentation(container), [], new Dictionary<string, string>());
-        await new MfmEmuWriter().CreateAsync(document, path, cancellationToken, preallocate).ConfigureAwait(false);
+        await new MfmEmuWriter().CreateAsync(document, path, cancellationToken, preallocate, overwrite).ConfigureAwait(false);
     }
 }

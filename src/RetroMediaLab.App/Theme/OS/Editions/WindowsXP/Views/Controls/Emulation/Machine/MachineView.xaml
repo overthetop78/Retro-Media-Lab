@@ -10,6 +10,8 @@
     <MenuItem x:Name="PauseCommand" Header="{l:Loc Emulation.Shortcut.PauseResume}"/>
     <Separator/><MenuItem x:Name="SoftResetCommand" Header="{l:Loc Emulation.Shortcut.SoftReset}"/><MenuItem x:Name="HardResetCommand" Header="{l:Loc Emulation.Shortcut.HardReset}"/>
     <Separator/><MenuItem x:Name="QuickSaveCommand" Header="{l:Loc Emulation.Shortcut.QuickSave}"/><MenuItem x:Name="QuickLoadCommand" Header="{l:Loc Emulation.Shortcut.QuickLoad}"/>
+    <MenuItem x:Name="SaveStateCommand" Header="{l:Loc Emulation.Shortcut.SaveState}" Margin="0,0,8,0"/>
+    <MenuItem x:Name="LoadStateCommand" Header="{l:Loc Emulation.Shortcut.LoadState}" Margin="0,0,8,0"/>
     <Separator/><MenuItem x:Name="AudioCommand" Header="{l:Loc Emulation.Shortcut.Mute}"/><MenuItem x:Name="PointerCommand" Header="{l:Loc Emulation.Controller.Action.SwitchJoystickMouse}"/><MenuItem x:Name="CoreCommand" Header="{l:Loc Emulation.Core.NameOptions}"/>
    </MenuItem>
    <MenuItem x:Name="SupportsMenu" Header="{l:Loc Emulation.Tab.Storage}" IsEnabled="False"/>

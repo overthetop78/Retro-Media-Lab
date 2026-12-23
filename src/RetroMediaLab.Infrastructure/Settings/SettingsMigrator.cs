@@ -112,8 +112,6 @@ public static class SettingsMigrator
         settings.Language = settings.Language?.Trim() ?? "";
         settings.DefaultImagesFolder ??= Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         settings.EmulationStorageFolder = string.IsNullOrWhiteSpace(settings.EmulationStorageFolder) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Retro Media Lab", "Emulation") : settings.EmulationStorageFolder.Trim();
-        settings.EmulationCaptureFolder = string.IsNullOrWhiteSpace(settings.EmulationCaptureFolder) ? Path.Combine(settings.EmulationStorageFolder, "Captures") : settings.EmulationCaptureFolder.Trim();
-        settings.EmulationStateFolder = string.IsNullOrWhiteSpace(settings.EmulationStateFolder) ? Path.Combine(settings.EmulationStorageFolder, "States") : settings.EmulationStateFolder.Trim();
         settings.EmulationShortcuts ??= [];
         settings.EmulationMediaFolders ??= [];
         settings.EmulationMediaFolders = settings.EmulationMediaFolders.Where(item => !string.IsNullOrWhiteSpace(item.ModuleId) && !string.IsNullOrWhiteSpace(item.MachineId) && !string.IsNullOrWhiteSpace(item.Folder))

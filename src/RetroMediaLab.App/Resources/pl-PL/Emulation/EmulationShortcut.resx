@@ -48,4 +48,6 @@
   <data name="Emulation.Shortcut.OsdBackHint"><value>Wracaj</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Włączenie / wyłączenie statystyki emulacji pełnoekranowej</value></data>
   <data name="Emulation.Shortcut.PeripheralScreens"><value>Pokaż lub ukryj ekrany VMU</value></data>
+  <data name="Emulation.Shortcut.SaveState"><value>Zapisz stan</value></data>
+  <data name="Emulation.Shortcut.LoadState"><value>Stan obciążenia</value></data>
 </root>

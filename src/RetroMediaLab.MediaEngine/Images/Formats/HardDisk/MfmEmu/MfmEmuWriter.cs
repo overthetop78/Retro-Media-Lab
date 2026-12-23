@@ -24,10 +24,10 @@ public sealed class MfmEmuWriter : IMediaImageWriter
     public Task<IReadOnlyList<string>> WriteAsync(MediaImageDocument document, string outputPath, string targetFormatId,
         CancellationToken cancellationToken = default) => WriteFilesAsync(document, outputPath, targetFormatId, true, false, cancellationToken);
 
-    /// <summary>Publie une nouvelle image sans remplacer un fichier existant, avec réservation physique optionnelle.</summary>
+    /// <summary>Publie une image avec réservation physique et remplacement transactionnel facultatifs.</summary>
     public Task<IReadOnlyList<string>> CreateAsync(MediaImageDocument document, string outputPath,
-        CancellationToken cancellationToken = default, bool preallocate = false) =>
-        WriteFilesAsync(document, outputPath, HardDiskImageFormatIds.MfmEmu, false, preallocate, cancellationToken);
+        CancellationToken cancellationToken = default, bool preallocate = false, bool overwrite = false) =>
+        WriteFilesAsync(document, outputPath, HardDiskImageFormatIds.MfmEmu, overwrite, preallocate, cancellationToken);
 
     private async Task<IReadOnlyList<string>> WriteFilesAsync(MediaImageDocument document, string outputPath, string targetFormatId,
         bool replaceExisting, bool preallocate, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using RetroMediaLab.Chips.Network.Realtek.RTL8139;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Bba;
@@ -6,7 +7,8 @@ internal sealed partial class Bba
 {
     private void Init()
     {
-        _device = new Rtl8139(_macAddress ?? [0x0c, 0x0a, 0x0f, 0x0e, 0, 0], this);
+        ReadOnlySpan<byte> macAddress = _macAddress is null ? DefaultMacAddress : _macAddress;
+        _device = new Rtl8139(macAddress, this);
         _gaps.Attach(this);
         _gaps.Reset();
         ClearReceive();
@@ -15,6 +17,7 @@ internal sealed partial class Bba
     }
     public void Term()
     {
+        Exception? failure = null;
         try
         {
             if (_device is { } device)
@@ -23,11 +26,16 @@ internal sealed partial class Bba
                 {
                     _host.Transport?.Stop();
                 }
+                catch (Exception error) { failure = error; }
                 finally
                 {
                     try
                     {
                         device.Dispose();
+                    }
+                    catch (Exception error)
+                    {
+                        failure = failure is null ? error : new AggregateException(failure, error);
                     }
                     finally
                     {
@@ -47,19 +55,24 @@ internal sealed partial class Bba
                     _rxSchedulerId = -1;
                 }
             }
+            catch (Exception error)
+            {
+                failure = failure is null ? error : new AggregateException(failure, error);
+            }
             finally
             {
                 ClearReceive(releaseBuffers: true);
             }
         }
+        if (failure is not null)
+            ExceptionDispatchInfo.Throw(failure);
     }
     public void Reset(bool hard)
     {
         if (hard)
         {
             Term();
-            var platform = _host;
-            if (_host.Enabled && (platform.IsSupported))
+            if (_host.Enabled)
                 Init();
         }
     }

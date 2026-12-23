@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using RetroMediaLab.MediaFileSystems;
 using MediaVolumeDescriptor = RetroMediaLab.MediaFileSystems.Contracts.MediaVolumeDescriptor;
 using System.Buffers.Binary;
@@ -35,8 +35,13 @@ public class Iso9660FileSystemReader : IMediaFileSystemReader
         IMediaImageDocument document, MediaVolumeDescriptor volume, CancellationToken cancellationToken = default) =>
         ReadVolume(document, volume, includeFileContents: false, cancellationToken);
 
+    /// <summary>Reads metadata with optional traversal of subdirectories.</summary>
+    public (FileSystemVolume Volume, IMediaOpticalTrack Extents) ReadCatalog(
+        IMediaImageDocument document, MediaVolumeDescriptor volume, bool includeSubdirectories,
+        CancellationToken cancellationToken = default) =>
+        ReadVolume(document, volume, includeFileContents: false, cancellationToken, includeSubdirectories);
     private (FileSystemVolume Volume, IMediaOpticalTrack Extents) ReadVolume(
-        IMediaImageDocument document, MediaVolumeDescriptor volume, bool includeFileContents, CancellationToken cancellationToken)
+        IMediaImageDocument document, MediaVolumeDescriptor volume, bool includeFileContents, CancellationToken cancellationToken, bool includeSubdirectories = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var descriptor = ReadDescriptor(document, volume);
@@ -48,7 +53,7 @@ public class Iso9660FileSystemReader : IMediaFileSystemReader
         var track = ResolveExtentTrack(document, ResolveTrack(document, volume), descriptor);
         var warnings = new List<string>();
         var visited = new HashSet<uint>();
-        var entries = ReadDirectory(track, root.Extent, root.Length, visited, warnings, includeFileContents, cancellationToken);
+        var entries = ReadDirectory(track, root.Extent, root.Length, visited, warnings, includeFileContents, cancellationToken, includeSubdirectories);
         var name = DecodeVolumeIdentifier(descriptor.AsSpan(Iso9660Constants.VolumeIdentifierOffset, Iso9660Constants.VolumeIdentifierLength));
         return (new FileSystemVolume(name, Id, checked((long)volumeBlocks * blockSize), 0, null, null,
             entries, warnings, freeSpaceKnown: false, attributes: ["ISO 9660"]), track);
@@ -87,7 +92,7 @@ public class Iso9660FileSystemReader : IMediaFileSystemReader
     }
 
     private IReadOnlyList<FileSystemEntry> ReadDirectory(IMediaOpticalTrack track, uint extent, uint length,
-        HashSet<uint> visited, ICollection<string> warnings, bool includeFileContents, CancellationToken cancellationToken)
+        HashSet<uint> visited, ICollection<string> warnings, bool includeFileContents, CancellationToken cancellationToken, bool includeSubdirectories)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!visited.Add(extent))
@@ -122,8 +127,8 @@ public class Iso9660FileSystemReader : IMediaFileSystemReader
                 if (!includeFileContents && ((record[Iso9660Constants.DirectoryFlagsOffset] & 0x80) != 0 ||
                     record[1] != 0 || record[26] != 0 || record[27] != 0 || childExtent > int.MaxValue))
                     throw new NotSupportedException("The ISO 9660 catalog contains a file section whose layout cannot be exported.");
-                var children = isDirectory
-                    ? ReadDirectory(track, childExtent, childLength, visited, warnings, includeFileContents, cancellationToken)
+                var children = isDirectory && includeSubdirectories
+                    ? ReadDirectory(track, childExtent, childLength, visited, warnings, includeFileContents, cancellationToken, includeSubdirectories)
                     : [];
                 IReadOnlyList<byte>? content = null;
                 if (includeFileContents && !isDirectory && childLength <= int.MaxValue)

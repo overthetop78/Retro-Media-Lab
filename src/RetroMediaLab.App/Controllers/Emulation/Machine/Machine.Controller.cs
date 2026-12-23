@@ -50,7 +50,7 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
     private ContentControl _presentationHost;
     private Func<EmulationMachinePresentation> _presentationFactory;
     private readonly MachineSession _session;
-    private readonly MachineQuickStates _quickStates;
+    private readonly MachineSavedStates _quickStates;
     private readonly MachineVideoPresenter _video;
     private readonly MachineCommandBar _commands;
     private readonly MachineInputController _input;
@@ -72,6 +72,7 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
     private bool _audioMuted;
     private float? _osdAudioVolume;
     private bool _disposed;
+    private Task? _stopTask;
 
     internal static async Task<MachineController> CreateAsync(MachineControllerOptions options)
     {
@@ -108,7 +109,7 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
             _mediaDevices = options.MediaDevices;
             _prepareMediaAsync = options.PrepareMediaAsync;
             _audioMuted = options.Machine.Audio.IsMuted;
-            _quickStates = new MachineQuickStates(() => _session.Machine.SavedStates, options.QuickStatePath);
+            _quickStates = new MachineSavedStates(() => _session.Machine.SavedStates, options.QuickStatePath);
             _video = new MachineVideoPresenter(_view, options.Machine, options.VideoRenderer, options.VideoProcessing);
             _video.FramePresented += FramePresented;
             _video.ShaderLoadingChanged += VideoShaderLoadingChanged;
@@ -225,7 +226,9 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
         }
     }
 
-    internal async Task StopAsync()
+    internal Task StopAsync() => _stopTask ??= StopCoreAsync();
+
+    private async Task StopCoreAsync()
     {
         if (_disposed) return;
         _disposed = true;
@@ -312,7 +315,7 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
     private MachineCommandActions CreateActions() => new(
         TogglePowerAsync,
         TogglePauseAsync,
-        () => _session.Machine.Lifecycle.SoftResetAsync().AsTask(),
+        SoftResetAsync,
         HardResetAsync,
         QuickSaveAsync,
         QuickLoadAsync,
@@ -320,7 +323,7 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
         ToggleFullscreenAsync,
         ToggleAudioAsync,
         _options.SwitchControllerPointer ?? (_session.Machine.Input.SupportsControllerPointerSwitch ? SwitchControllerPointerAsync : null),
-        _options.OpenSettings);
+        _options.OpenSettings, SaveNamedStateAsync, LoadNamedStateAsync);
 
     private async Task SwitchControllerPointerAsync()
     {
@@ -330,12 +333,20 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
 
     private async Task TogglePowerAsync()
     {
-        await _session.TogglePowerAsync();
+        try { await _session.TogglePowerAsync(); }
+        finally { RefreshPowerPresentation(); }
+    }
+
+    private void RefreshPowerPresentation()
+    {
+        if (_disposed) return;
+        bool powered = _session.IsPowered;
         _video.ResetFrameRate();
-        _input.SetPowered(_session.IsPowered);
-        _commands.SetPowered(_session.IsPowered);
-        _video.SetVisible(_session.IsPowered);
-        if (!_session.IsPowered)
+        _input.SetPowered(powered);
+        _commands.SetPowered(powered);
+        _commands.SetPaused(powered && _session.Machine.State == EmulationMachineState.Paused);
+        _video.SetVisible(powered);
+        if (!powered)
         {
             _commands.Status.Text = string.Empty;
             ResetStatistics();
@@ -343,10 +354,16 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
         RebuildMediaDevices();
     }
 
-    private Task HardResetAsync()
+    private async Task SoftResetAsync()
     {
-        var requiresRecreation = _mediaDevices.Any(device => device.RequiresMachineRecreation && _session.MountedMedia.Any(media => media.Slot == device.Slot));
-        return requiresRecreation ? _session.RecreateRunningMachineAsync() : _session.Machine.Lifecycle.HardResetAsync().AsTask();
+        try { await _session.SoftResetAsync(); }
+        finally { RefreshPowerPresentation(); }
+    }
+
+    private async Task HardResetAsync()
+    {
+        try { await _session.HardResetAsync(); }
+        finally { RefreshPowerPresentation(); }
     }
 
     private async Task TogglePauseAsync()
@@ -402,6 +419,43 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
     private async Task QuickLoadAsync()
     {
         await _quickStates.LoadAsync();
+    }
+
+    private async Task SaveNamedStateAsync()
+    {
+        if (!_session.IsPowered || !_quickStates.IsSupported) return;
+        CloseOsd();
+        string directory = Path.GetDirectoryName(_options.QuickStatePath)!;
+        StoragePaths.EnsureDirectory(directory);
+        var dialog = new SaveFileDialog
+        {
+            Title = LocExtension.Get(EmulationResourceKeys.SaveState),
+            InitialDirectory = directory,
+            FileName = FileSelectionFiles.NextAvailableNumberedName(directory, MachinePresentationConstants.NamedStatePrefix, MachinePresentationConstants.StateFileExtension),
+            DefaultExt = MachinePresentationConstants.StateFileExtension,
+            AddExtension = true, OverwritePrompt = true,
+            Filter = LocExtension.Get("Emulation.Shortcut.OsdSavedStates") + "|*" + MachinePresentationConstants.StateFileExtension,
+            ClientGuid = _options.ConfigurationId
+        };
+        if (WpfFileDialogService.ShowFileDialog(dialog, Window.GetWindow(this)) != true) return;
+        await _quickStates.SaveAsync(dialog.FileName);
+    }
+
+    private async Task LoadNamedStateAsync()
+    {
+        if (!_session.IsPowered || !_quickStates.IsSupported) return;
+        CloseOsd();
+        string directory = Path.GetDirectoryName(_options.QuickStatePath)!;
+        StoragePaths.EnsureDirectory(directory);
+        var dialog = new OpenFileDialog
+        {
+            Title = LocExtension.Get(EmulationResourceKeys.LoadState),
+            InitialDirectory = directory,
+            Filter = LocExtension.Get("Emulation.Shortcut.OsdSavedStates") + "|*" + MachinePresentationConstants.StateFileExtension,
+            CheckFileExists = true, ClientGuid = _options.ConfigurationId
+        };
+        if (WpfFileDialogService.ShowFileDialog(dialog, Window.GetWindow(this)) != true) return;
+        await _quickStates.LoadAsync(dialog.FileName);
     }
 
     private async Task CaptureScreenAsync()
@@ -676,6 +730,10 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
                 new(LocExtension.Get(EmulationResourceKeys.QuickSave), QuickSaveAsync, IsEnabled: () => IsPowered() && _quickStates.IsSupported,
                     Glyph: MachineCommandGlyphConstants.QuickSave),
                 new(LocExtension.Get(EmulationResourceKeys.QuickLoad), QuickLoadAsync, IsEnabled: () => IsPowered() && _quickStates.IsAvailable,
+                    Glyph: MachineCommandGlyphConstants.QuickLoad),
+                new(LocExtension.Get(EmulationResourceKeys.SaveState), SaveNamedStateAsync, IsEnabled: () => IsPowered() && _quickStates.IsSupported,
+                    Glyph: MachineCommandGlyphConstants.QuickSave),
+                new(LocExtension.Get(EmulationResourceKeys.LoadState), LoadNamedStateAsync, IsEnabled: () => IsPowered() && _quickStates.IsSupported,
                     Glyph: MachineCommandGlyphConstants.QuickLoad)
             ], Glyph: MachineCommandGlyphConstants.QuickSave),
             OsdVideoSettings(),
@@ -972,7 +1030,7 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
                 case EmulationShortcutDefaults.Power: await TogglePowerAsync(); break;
                 case EmulationShortcutDefaults.PauseResume: await TogglePauseAsync(); break;
                 case EmulationShortcutDefaults.SoftReset:
-                    await _session.Machine.Lifecycle.SoftResetAsync();
+                    await SoftResetAsync();
                     break;
                 case EmulationShortcutDefaults.HardReset:
                     await HardResetAsync();

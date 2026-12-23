@@ -63,10 +63,10 @@ internal sealed unsafe partial class MapleExternalStatefulPeripheral(
     }
 
 
-    public override void Deserialize(BinaryReader reader, int version)
+    public override void Deserialize(BinaryReader reader)
     {
-        base.Deserialize(reader, version);
-        device.Deserialize(reader, version);
+        base.Deserialize(reader);
+        device.Deserialize(reader);
     }
 
 }
