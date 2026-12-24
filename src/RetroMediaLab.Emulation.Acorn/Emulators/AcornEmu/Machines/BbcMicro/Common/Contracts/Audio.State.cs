@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Contracts;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN76489A.Contracts;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Contracts;
 

@@ -1,0 +1,129 @@
+
+namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN76489A.Services;
+
+public sealed partial class Sn76489A
+{
+    /// <summary>Périodes d'entrée avant le prochain front interne ou la fin du transfert en cours.</summary>
+    public int ClocksUntilNextEvent
+    {
+        get
+        {
+            var divided = ClockDivider - _divider;
+            return _transferClocks > 0 && _transferClocks < divided ? _transferClocks : divided;
+        }
+    }
+
+    // Internal only: the BBC public deadline still observes every /16 edge.
+    private int ClocksUntilGeneratorEvent
+    {
+        get
+        {
+            int steps = 1;
+            if (!_chipSelected || !_writeEnabled)
+                steps = Math.Max(1, Math.Min(Math.Min(_counts[0], _counts[1]), Math.Min(_counts[2], _counts[3])));
+            int clocks = steps * ClockDivider - _divider;
+            return _transferClocks > 0 ? Math.Min(clocks, _transferClocks) : clocks;
+        }
+    }
+
+    /// <summary>Avance d'une période d'entrée ; les compteurs internes travaillent après division par seize.</summary>
+    public void Tick()
+    {
+        if (_publishing) throw new InvalidOperationException();
+        if (!_advancingClockSource && _hasClockSource)
+        {
+            _ = checked(_inputClockCount + 1);
+            DetachClockSource();
+        }
+        _inputClockCount = checked(_inputClockCount + 1);
+        bool completed = _transferClocks == 1;
+        if (_transferClocks != 0)
+            --_transferClocks;
+        bool divided = ++_divider == ClockDivider;
+        bool outputMayChange = false;
+        if (divided) { _divider = 0; outputMayChange = ClockDivided(); }
+        if (completed) ResolveReady();
+        if (outputMayChange) UpdateOutput();
+        if (completed) { PublishReady(); PublishReadyDeadline(); }
+    }
+
+    /// <summary>Avance des périodes complètes sans entrée intermédiaire ; chaque front interne garde son ordre.</summary>
+    public void AdvanceClocks(int clocks)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(clocks);
+        if (_publishing && clocks != 0) throw new InvalidOperationException();
+        _ = checked(_inputClockCount + clocks);
+        if (!_advancingClockSource && clocks != 0) DetachClockSource();
+        if (clocks > ClockDivider)
+        {
+            AdvanceStableClocks(clocks);
+            return;
+        }
+        while (clocks > 0)
+        {
+            int distance = Math.Min(clocks, ClockDivider - _divider);
+            if (_transferClocks > 0) distance = Math.Min(distance, _transferClocks);
+            bool completed = _transferClocks > 0 && distance == _transferClocks;
+            _inputClockCount += distance;
+            if (_transferClocks > 0) _transferClocks -= distance;
+            clocks -= distance;
+            _divider += distance;
+            bool divided = _divider == ClockDivider;
+            bool outputMayChange = false;
+            if (divided) { _divider = 0; outputMayChange = ClockDivided(); }
+            if (completed) ResolveReady();
+            if (outputMayChange) UpdateOutput();
+            if (completed) { PublishReady(); PublishReadyDeadline(); }
+        }
+    }
+
+    private void AdvanceStableClocks(int clocks)
+    {
+        while (clocks > 0)
+        {
+            int distance = Math.Min(clocks, clocks > ClockDivider
+                ? ClocksUntilGeneratorEvent : ClockDivider - _divider);
+            if (_transferClocks > 0) distance = Math.Min(distance, _transferClocks);
+            bool completed = _transferClocks > 0 && distance == _transferClocks;
+            _inputClockCount += distance;
+            if (_transferClocks > 0) _transferClocks -= distance;
+            clocks -= distance;
+            _divider += distance;
+            bool divided = _divider >= ClockDivider;
+            bool outputMayChange = false;
+            if (divided)
+            {
+                if (_divider >= 2 * ClockDivider)
+                {
+                    int skipped = _divider / ClockDivider - 1;
+                    _divider %= ClockDivider;
+                    for (int channel = 0; channel < ChannelCount; channel++)
+                        _counts[channel] -= skipped;
+                }
+                else _divider -= ClockDivider;
+                outputMayChange = ClockDivided();
+            }
+            if (completed) ResolveReady();
+            if (outputMayChange) UpdateOutput();
+            if (completed) { PublishReady(); PublishReadyDeadline(); }
+        }
+    }
+
+    private bool ClockDivided()
+    {
+        --_counts[0];
+        --_counts[1];
+        --_counts[2];
+        bool changed = _counts[0] <= 0 || _counts[1] <= 0 || _counts[2] <= 0;
+        if (changed) ClockTones();
+        if (--_counts[NoiseChannel] <= 0)
+            changed |= ClockNoise();
+        if (_chipSelected && _writeEnabled)
+        {
+            ApplyData(_busData);
+            changed = true;
+        }
+        return changed;
+    }
+
+}

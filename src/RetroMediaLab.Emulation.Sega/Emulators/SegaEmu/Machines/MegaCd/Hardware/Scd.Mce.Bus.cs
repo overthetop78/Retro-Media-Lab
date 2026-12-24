@@ -74,8 +74,8 @@ internal sealed partial class Scd
     uint IMceBus.ReadMainBusWord(uint address) => m68k_read_bus_16(address);
     void IMceBus.WriteMainUnusedByte(uint address, uint data) => m68k_unused_8_w(address, data);
     void IMceBus.WriteMainUnusedWord(uint address, uint data) => m68k_unused_16_w(address, data);
-    byte IMceBus.ReadPcm(uint address, uint cycle) => pcm_read(address, cycle);
-    void IMceBus.WritePcm(uint address, byte value, uint cycle) => pcm_write(address, value, cycle);
+    byte IMceBus.ReadPcm(uint address, uint cycle) => _pcm.Read(address, cycle);
+    void IMceBus.WritePcm(uint address, byte value, uint cycle) => _pcm.Write(address, value, cycle);
     uint IMceBus.ReadSubOpenBusByte(uint address) => s68k_read_bus_8(address);
     void IMceBus.WriteSubUnusedByte(uint address, uint data) => s68k_unused_8_w(address, data);
 }

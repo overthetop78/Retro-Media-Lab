@@ -1,13 +1,13 @@
 using System.Buffers.Binary;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 using RetroMediaLab.Chips.Video.Sega.VDP32X;
-using RetroMediaLab.Chips.Audio.Sega.PWM32X;
+using RetroMediaLab.Chips.Controllers.Sega.Chip3155818;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.ThirtyTwoX.Hardware;
 
 internal sealed partial class Mega32X
 {
-    public const int ContextSize = 256 + 0x40000 + 256 + 2 * Sh7095.ContextSize + Vdp32X.ContextSize + Pwm32X.ContextSize;
+    public const int ContextSize = 256 + 0x40000 + 256 + 2 * Sh7095.ContextSize + Vdp32X.ContextSize + Sega3155818.ContextSize;
     public void SaveContext(Span<byte> data)
     {
         if (data.Length != ContextSize) throw new ArgumentException(nameof(data)); data.Clear();
@@ -27,7 +27,7 @@ internal sealed partial class Mega32X
         }
         int offset = 256; _sdram.CopyTo(data[offset..]); offset += _sdram.Length; _bios68k.CopyTo(data[offset..]); offset += _bios68k.Length;
         Master.SaveContext(data.Slice(offset, Sh7095.ContextSize)); offset += Sh7095.ContextSize; Slave.SaveContext(data.Slice(offset, Sh7095.ContextSize)); offset += Sh7095.ContextSize;
-        Video.SaveContext(data.Slice(offset, Vdp32X.ContextSize)); offset += Vdp32X.ContextSize; Pwm.SaveContext(data.Slice(offset, Pwm32X.ContextSize));
+        Video.SaveContext(data.Slice(offset, Vdp32X.ContextSize)); offset += Vdp32X.ContextSize; MarsInterface.SaveContext(data.Slice(offset, Sega3155818.ContextSize));
     }
     public static bool CanLoadContext(ReadOnlySpan<byte> data)
     {
@@ -39,7 +39,7 @@ internal sealed partial class Mega32X
         bool valid = Sh7095.CanLoadContext(data.Slice(offset, Sh7095.ContextSize)); offset += Sh7095.ContextSize;
         valid &= Sh7095.CanLoadContext(data.Slice(offset, Sh7095.ContextSize)); offset += Sh7095.ContextSize;
         valid &= Vdp32X.CanLoadContext(data.Slice(offset, Vdp32X.ContextSize)); offset += Vdp32X.ContextSize;
-        return valid && Pwm32X.CanLoadContext(data.Slice(offset, Pwm32X.ContextSize));
+        return valid && Sega3155818.CanLoadContext(data.Slice(offset, Sega3155818.ContextSize));
     }
     public void LoadContext(ReadOnlySpan<byte> data)
     {
@@ -63,7 +63,7 @@ internal sealed partial class Mega32X
         int offset = 256; data.Slice(offset, _sdram.Length).CopyTo(_sdram); _sdramEpoch++; offset += _sdram.Length; data.Slice(offset, _bios68k.Length).CopyTo(_bios68k); offset += _bios68k.Length;
         Master.LoadContext(data.Slice(offset, Sh7095.ContextSize)); offset += Sh7095.ContextSize; Slave.LoadContext(data.Slice(offset, Sh7095.ContextSize)); offset += Sh7095.ContextSize;
         Array.Clear(_sdramCodeWords);
-        Video.LoadContext(data.Slice(offset, Vdp32X.ContextSize)); offset += Vdp32X.ContextSize; Pwm.LoadContext(data.Slice(offset, Pwm32X.ContextSize));
+        Video.LoadContext(data.Slice(offset, Vdp32X.ContextSize)); offset += Vdp32X.ContextSize; MarsInterface.LoadContext(data.Slice(offset, Sega3155818.ContextSize));
         _syncing = false; Array.Clear(_running); UpdateInterrupts();
         CodeMappingChanged?.Invoke();
     }

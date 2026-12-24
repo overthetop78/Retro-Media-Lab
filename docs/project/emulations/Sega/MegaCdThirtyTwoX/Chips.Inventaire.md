@@ -19,7 +19,7 @@ Le Z80 utilisé par ce montage conserve son frontend `Instruction`. Les tables d
 | Audio | Rf5c164 — Ricoh RF5C164 | Canaux PCM et accès RAM audio. |
 | CPU | Deux Sh7095 — Hitachi SH-2 | Cœur SH-2 et périphériques internes de chaque processeur. |
 | Video | Vdp32X — bloc vidéo 32X ; référence de l’ASIC non établie ici | Framebuffer, palette et arbitrage vidéo. |
-| Audio | Pwm32X — bloc PWM 32X ; référence du propriétaire physique à établir | FIFOs et génération PWM. |
+| Audio | Sega3155818 — bloc PWM intégré au MARS I/F Sega 315-5818 / 315-5818A | FIFOs et génération PWM. |
 
 ## Corrections à effectuer
 
@@ -65,7 +65,7 @@ Analyse statique du montage et des responsabilités des unités. « Potentiel »
 | Rf5c164 — Ricoh RF5C164 | Intérêt potentiel en lot audio | Synthèse ou décodage regroupé en blocs d’échantillons ; éviter un rendez-vous par échantillon ou par registre. Gain isolé non mesuré. |
 | Deux Sh7095 — Hitachi SH-2 | Intérêt potentiel fort | Charge programmable distincte ; prévoir un propriétaire dédié et coordonner RAM partagée, interruptions, DMA et échéances avant exécution simultanée. |
 | Vdp32X — bloc vidéo 32X ; référence de l’ASIC non établie ici | Intérêt potentiel pour le rendu par lots | Rendu sur snapshots de VRAM, palette et registres ; garder les effets de registres, interruptions et DMA aux rendez-vous machine. Gain à mesurer. |
-| Pwm32X — bloc PWM 32X ; référence du propriétaire physique à établir | Intérêt potentiel en lot audio | Synthèse ou décodage regroupé en blocs d’échantillons ; éviter un rendez-vous par échantillon ou par registre. Gain isolé non mesuré. |
+| Sega3155818 — bloc PWM intégré au MARS I/F Sega 315-5818 / 315-5818A | Intérêt potentiel en lot audio | Synthèse ou décodage regroupé en blocs d’échantillons ; éviter un rendez-vous par échantillon ou par registre. Gain isolé non mesuré. |
 
 ## Sources du montage
 
@@ -175,3 +175,10 @@ La configuration du montage distingue le worker du sous-CPU Mega-CD et les deux 
 Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
 
 État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.
+
+## Identité du propriétaire du PWM
+
+Le PWM appartient au MARS I/F : le manuel matériel Sega décrit le PWM comme intégré à la puce I/F ; le manuel de service identifie IC4 comme 315-5818 / 315-5818A. Le type `Sega3155818` représente actuellement uniquement ce bloc PWM, pas tous les registres de cet ASIC. Le raccordement machine utilise `MarsInterface` ; les autres fonctions de l’adaptateur restent à examiner séparément.
+
+- [Sega 32X Hardware Manual 1994, §2 et §3.4](https://consolemods.org/wiki/images/e/e9/32X_Hardware_Manual_1994_Sega_text.pdf).
+- [Sega 32X Service Manual, liste des composants IC4](https://manuals.plus/m/430842c5761d32c28fca8a2720c8df5e0bbac4e42bfae25a968f1fd662824c1c).

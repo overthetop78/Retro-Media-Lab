@@ -8,22 +8,22 @@ public sealed partial class Ym3438
         unchecked
         {
             uint i = default;
-            uint slot = (chip.cycles % unchecked((uint)(12)));
+            uint slot = (chip.cycles % OperatorRegisterHalfCount);
             uint address = default;
             uint channel = chip.channel;
             if ((chip.write_fm_data != 0))
             {
-                if ((op_offset[(int)(slot)] == unchecked((uint)((unchecked((int)(chip.address)) & 263)))))
+                if ((OperatorRegisterOffsetTable[(int)(slot)] == unchecked((uint)((unchecked((int)(chip.address)) & OperatorAddressMatchMask)))))
                 {
-                    if (((unchecked((int)(chip.address)) & 8) != 0))
+                    if (((unchecked((int)(chip.address)) & OperatorSecondHalfBit) != 0))
                     {
-                        slot += unchecked((uint)(12));
+                        slot += OperatorRegisterHalfCount;
                     }
-                    address = unchecked((uint)((unchecked((int)(chip.address)) & 240)));
+                    address = unchecked((uint)((unchecked((int)(chip.address)) & OperatorGroupMask)));
                     switch (address)
                     {
-                        case 48:
-                            chip.multi[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & 15)));
+                        case DetuneMultiplierRegister:
+                            chip.multi[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & RegisterNibbleMask)));
                             if ((!(chip.multi[(int)(slot)] != 0)))
                             {
                                 chip.multi[(int)(slot)] = unchecked((byte)(1));
@@ -32,62 +32,62 @@ public sealed partial class Ym3438
                             {
                                 chip.multi[(int)(slot)] <<= 1;
                             }
-                            chip.dt[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 4) & 7)));
+                            chip.dt[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.data)) >> RegisterNibbleShift) & RegisterThreeBitMask)));
                             break;
-                        case 64:
-                            chip.tl[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & 127)));
+                        case TotalLevelRegister:
+                            chip.tl[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & RegisterSevenBitMask)));
                             break;
-                        case 80:
-                            chip.ar[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & 31)));
-                            chip.ks[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 6) & 3)));
+                        case AttackRateRegister:
+                            chip.ar[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & RegisterFiveBitMask)));
+                            chip.ks[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 6) & RegisterTwoBitMask)));
                             break;
-                        case 96:
-                            chip.dr[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & 31)));
+                        case DecayRateRegister:
+                            chip.dr[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & RegisterFiveBitMask)));
                             chip.am[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 7) & 1)));
                             break;
-                        case 112:
-                            chip.sr[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & 31)));
+                        case SustainRateRegister:
+                            chip.sr[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & RegisterFiveBitMask)));
                             break;
-                        case 128:
-                            chip.rr[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & 15)));
-                            chip.sl[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 4) & 15)));
+                        case ReleaseRateRegister:
+                            chip.rr[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & RegisterNibbleMask)));
+                            chip.sl[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.data)) >> RegisterNibbleShift) & RegisterNibbleMask)));
                             chip.sl[(int)(slot)] |= unchecked((byte)(((unchecked((int)(chip.sl[(int)(slot)])) + 1) & 16)));
                             break;
-                        case 144:
-                            chip.ssg_eg[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & 15)));
+                        case SsgEnvelopeRegister:
+                            chip.ssg_eg[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.data)) & RegisterNibbleMask)));
                             break;
                         default:
                             break;
                     }
                 }
-                if ((ch_offset[(int)(channel)] == unchecked((uint)((unchecked((int)(chip.address)) & 259)))))
+                if ((ChannelRegisterOffsetTable[(int)(channel)] == unchecked((uint)((unchecked((int)(chip.address)) & ChannelAddressMatchMask)))))
                 {
-                    address = unchecked((uint)((unchecked((int)(chip.address)) & 252)));
+                    address = unchecked((uint)((unchecked((int)(chip.address)) & ChannelGroupMask)));
                     switch (address)
                     {
-                        case 160:
-                            chip.fnum[(int)(channel)] = unchecked((ushort)(((unchecked((int)(chip.data)) & 255) | ((unchecked((int)(chip.reg_a4)) & 7) << 8))));
-                            chip.block[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.reg_a4)) >> 3) & 7)));
-                            chip.kcode[(int)(channel)] = unchecked((byte)((unchecked((uint)((unchecked((int)(chip.block[(int)(channel)])) << 2))) | fn_note[(int)((unchecked((int)(chip.fnum[(int)(channel)])) >> 7))])));
+                        case FrequencyLowRegister:
+                            chip.fnum[(int)(channel)] = unchecked((ushort)(((unchecked((int)(chip.data)) & RegisterByteMask) | ((unchecked((int)(chip.reg_a4)) & RegisterThreeBitMask) << FrequencyHighShift))));
+                            chip.block[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.reg_a4)) >> FrequencyBlockShift) & RegisterThreeBitMask)));
+                            chip.kcode[(int)(channel)] = unchecked((byte)((unchecked((uint)((unchecked((int)(chip.block[(int)(channel)])) << KeyCodeBlockShift))) | FrequencyKeyCodeTable[(int)((unchecked((int)(chip.fnum[(int)(channel)])) >> FrequencyNoteShift))])));
                             break;
-                        case 164:
-                            chip.reg_a4 = unchecked((byte)((unchecked((int)(chip.data)) & 255)));
+                        case FrequencyHighRegister:
+                            chip.reg_a4 = unchecked((byte)((unchecked((int)(chip.data)) & RegisterByteMask)));
                             break;
-                        case 168:
-                            chip.fnum_3ch[(int)(channel)] = unchecked((ushort)(((unchecked((int)(chip.data)) & 255) | ((unchecked((int)(chip.reg_ac)) & 7) << 8))));
-                            chip.block_3ch[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.reg_ac)) >> 3) & 7)));
-                            chip.kcode_3ch[(int)(channel)] = unchecked((byte)((unchecked((uint)((unchecked((int)(chip.block_3ch[(int)(channel)])) << 2))) | fn_note[(int)((unchecked((int)(chip.fnum_3ch[(int)(channel)])) >> 7))])));
+                        case SpecialFrequencyLowRegister:
+                            chip.fnum_3ch[(int)(channel)] = unchecked((ushort)(((unchecked((int)(chip.data)) & RegisterByteMask) | ((unchecked((int)(chip.reg_ac)) & RegisterThreeBitMask) << FrequencyHighShift))));
+                            chip.block_3ch[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.reg_ac)) >> FrequencyBlockShift) & RegisterThreeBitMask)));
+                            chip.kcode_3ch[(int)(channel)] = unchecked((byte)((unchecked((uint)((unchecked((int)(chip.block_3ch[(int)(channel)])) << KeyCodeBlockShift))) | FrequencyKeyCodeTable[(int)((unchecked((int)(chip.fnum_3ch[(int)(channel)])) >> FrequencyNoteShift))])));
                             break;
-                        case 172:
-                            chip.reg_ac = unchecked((byte)((unchecked((int)(chip.data)) & 255)));
+                        case SpecialFrequencyHighRegister:
+                            chip.reg_ac = unchecked((byte)((unchecked((int)(chip.data)) & RegisterByteMask)));
                             break;
-                        case 176:
-                            chip.connect[(int)(channel)] = unchecked((byte)((unchecked((int)(chip.data)) & 7)));
-                            chip.fb[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 3) & 7)));
+                        case AlgorithmRegister:
+                            chip.connect[(int)(channel)] = unchecked((byte)((unchecked((int)(chip.data)) & RegisterThreeBitMask)));
+                            chip.fb[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 3) & RegisterThreeBitMask)));
                             break;
-                        case 180:
-                            chip.pms[(int)(channel)] = unchecked((byte)((unchecked((int)(chip.data)) & 7)));
-                            chip.ams[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 4) & 3)));
+                        case PanningRegister:
+                            chip.pms[(int)(channel)] = unchecked((byte)((unchecked((int)(chip.data)) & RegisterThreeBitMask)));
+                            chip.ams[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> RegisterNibbleShift) & RegisterTwoBitMask)));
                             chip.pan_l[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 7) & 1)));
                             chip.pan_r[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 6) & 1)));
                             break;
@@ -108,7 +108,7 @@ public sealed partial class Ym3438
                 }
                 if ((chip.write_a_en != 0))
                 {
-                    if (((unchecked((int)(chip.write_data)) & 240) != 0))
+                    if (((unchecked((int)(chip.write_data)) & OperatorGroupMask) != 0))
                     {
                         chip.address = chip.write_data;
                         chip.write_fm_address = unchecked((byte)(1));
@@ -118,77 +118,77 @@ public sealed partial class Ym3438
                         chip.write_fm_address = unchecked((byte)(0));
                     }
                 }
-                if (((chip.write_d_en != 0) && ((unchecked((int)(chip.write_data)) & 256) == 0)))
+                if (((chip.write_d_en != 0) && ((unchecked((int)(chip.write_data)) & RegisterBankBit) == 0)))
                 {
                     switch (chip.write_fm_mode_a)
                     {
-                        case 33:
-                            for (i = unchecked((uint)(0)); (i < unchecked((uint)(8))); i++)
+                        case Test21Register:
+                            for (i = unchecked((uint)(0)); (i < TestRegisterBitCount); i++)
                             {
                                 chip.mode_test_21[(int)(i)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> unchecked((int)(i))) & 1)));
                             }
                             break;
-                        case 34:
-                            if ((((unchecked((int)(chip.write_data)) >> 3) & 1) != 0))
+                        case LfoRegister:
+                            if ((((unchecked((int)(chip.write_data)) >> LfoEnableShift) & 1) != 0))
                             {
-                                chip.lfo_en = unchecked((byte)(127));
+                                chip.lfo_en = unchecked((byte)(RegisterSevenBitMask));
                             }
                             else
                             {
                                 chip.lfo_en = unchecked((byte)(0));
                             }
-                            chip.lfo_freq = unchecked((byte)((unchecked((int)(chip.write_data)) & 7)));
+                            chip.lfo_freq = unchecked((byte)((unchecked((int)(chip.write_data)) & RegisterThreeBitMask)));
                             break;
-                        case 36:
-                            chip.timer_a_reg &= unchecked((ushort)(3));
-                            chip.timer_a_reg |= unchecked((ushort)(((unchecked((int)(chip.write_data)) & 255) << 2)));
+                        case TimerAHighRegister:
+                            chip.timer_a_reg &= unchecked((ushort)(RegisterTwoBitMask));
+                            chip.timer_a_reg |= unchecked((ushort)(((unchecked((int)(chip.write_data)) & RegisterByteMask) << TimerAHighShift)));
                             break;
-                        case 37:
-                            chip.timer_a_reg &= unchecked((ushort)(1020));
-                            chip.timer_a_reg |= unchecked((ushort)((unchecked((int)(chip.write_data)) & 3)));
+                        case TimerALowRegister:
+                            chip.timer_a_reg &= unchecked((ushort)(TimerAHighMask));
+                            chip.timer_a_reg |= unchecked((ushort)((unchecked((int)(chip.write_data)) & RegisterTwoBitMask)));
                             break;
-                        case 38:
-                            chip.timer_b_reg = unchecked((ushort)((unchecked((int)(chip.write_data)) & 255)));
+                        case TimerBRegister:
+                            chip.timer_b_reg = unchecked((ushort)((unchecked((int)(chip.write_data)) & RegisterByteMask)));
                             break;
-                        case 39:
-                            chip.mode_ch3 = unchecked((byte)(((unchecked((int)(chip.write_data)) & 192) >> 6)));
-                            chip.mode_csm = ((unchecked((int)(chip.mode_ch3)) == 2) ? (byte)1 : (byte)0);
+                        case TimerControlRegister:
+                            chip.mode_ch3 = unchecked((byte)(((unchecked((int)(chip.write_data)) & SpecialModeMask) >> SpecialModeShift)));
+                            chip.mode_csm = ((unchecked((int)(chip.mode_ch3)) == CsmModeCode) ? (byte)1 : (byte)0);
                             chip.timer_a_load = unchecked((byte)((unchecked((int)(chip.write_data)) & 1)));
                             chip.timer_a_enable = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 2) & 1)));
-                            chip.timer_a_reset = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 4) & 1)));
+                            chip.timer_a_reset = unchecked((byte)(((unchecked((int)(chip.write_data)) >> RegisterNibbleShift) & 1)));
                             chip.timer_b_load = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 1) & 1)));
                             chip.timer_b_enable = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 3) & 1)));
                             chip.timer_b_reset = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 5) & 1)));
                             break;
-                        case 40:
-                            for (i = unchecked((uint)(0)); (i < unchecked((uint)(4))); i++)
+                        case KeyControlRegister:
+                            for (i = unchecked((uint)(0)); (i < KeyOperatorBitShift); i++)
                             {
-                                chip.mode_kon_operator[(int)(i)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> unchecked((int)((unchecked((uint)(4)) + i)))) & 1)));
+                                chip.mode_kon_operator[(int)(i)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> unchecked((int)((KeyOperatorBitShift + i)))) & 1)));
                             }
-                            if (((unchecked((int)(chip.write_data)) & 3) == 3))
+                            if (((unchecked((int)(chip.write_data)) & RegisterTwoBitMask) == RegisterTwoBitMask))
                             {
-                                chip.mode_kon_channel = unchecked((byte)(255));
+                                chip.mode_kon_channel = KeyChannelUnavailable;
                             }
                             else
                             {
-                                chip.mode_kon_channel = unchecked((byte)(((unchecked((int)(chip.write_data)) & 3) + (((unchecked((int)(chip.write_data)) >> 2) & 1) * 3))));
+                                chip.mode_kon_channel = unchecked((byte)(((unchecked((int)(chip.write_data)) & RegisterTwoBitMask) + (((unchecked((int)(chip.write_data)) >> KeyChannelBankShift) & 1) * ChannelBankSize))));
                             }
                             break;
-                        case 42:
+                        case DacDataRegister:
                             chip.dacdata &= unchecked((short)(1));
-                            chip.dacdata |= unchecked((short)(((unchecked((int)(chip.write_data)) ^ 128) << 1)));
+                            chip.dacdata |= unchecked((short)(((unchecked((int)(chip.write_data)) ^ DacSignToggleBit) << DacDataShift)));
                             break;
-                        case 43:
-                            chip.dacen = unchecked((byte)((unchecked((int)(chip.write_data)) >> 7)));
+                        case DacEnableRegister:
+                            chip.dacen = unchecked((byte)((unchecked((int)(chip.write_data)) >> DacEnableShift)));
                             break;
-                        case 44:
-                            for (i = unchecked((uint)(0)); (i < unchecked((uint)(8))); i++)
+                        case Test2CRegister:
+                            for (i = unchecked((uint)(0)); (i < TestRegisterBitCount); i++)
                             {
                                 chip.mode_test_2c[(int)(i)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> unchecked((int)(i))) & 1)));
                             }
-                            chip.dacdata &= unchecked((short)(510));
-                            chip.dacdata |= unchecked((short)(chip.mode_test_2c[(int)(3)]));
-                            chip.eg_custom_timer = (((!(chip.mode_test_2c[(int)(7)] != 0)) && (chip.mode_test_2c[(int)(6)] != 0)) ? (byte)1 : (byte)0);
+                            chip.dacdata &= unchecked((short)(DacHighBitsMask));
+                            chip.dacdata |= unchecked((short)(chip.mode_test_2c[TestDacLowBit]));
+                            chip.eg_custom_timer = (((!(chip.mode_test_2c[TestPinDirectionBit] != 0)) && (chip.mode_test_2c[TestEnvelopeClockBit] != 0)) ? (byte)1 : (byte)0);
                             break;
                         default:
                             break;
@@ -196,12 +196,12 @@ public sealed partial class Ym3438
                 }
                 if ((chip.write_a_en != 0))
                 {
-                    chip.write_fm_mode_a = unchecked((ushort)((unchecked((int)(chip.write_data)) & 511)));
+                    chip.write_fm_mode_a = unchecked((ushort)((unchecked((int)(chip.write_data)) & RegisterWordMask)));
                 }
             }
             if ((chip.write_fm_data != 0))
             {
-                chip.data = unchecked((byte)((unchecked((int)(chip.write_data)) & 255)));
+                chip.data = unchecked((byte)((unchecked((int)(chip.write_data)) & RegisterByteMask)));
             }
         }
     }

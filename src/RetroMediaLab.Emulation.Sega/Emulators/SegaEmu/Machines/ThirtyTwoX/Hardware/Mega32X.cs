@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 using RetroMediaLab.Chips.Video.Sega.VDP32X;
-using RetroMediaLab.Chips.Audio.Sega.PWM32X;
+using RetroMediaLab.Chips.Controllers.Sega.Chip3155818;
 using RetroMediaLab.Chips.Audio.Common.Resampling;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.ThirtyTwoX.Hardware;
@@ -29,7 +29,7 @@ internal sealed partial class Mega32X : IDisposable
     private int _romBank, _fifoHead, _fifoCount, _hintPeriod, _hintCounter, _lastPhysicalLine = -1;
     private ulong _epoch, _lastMaster;
     public Vdp32X Video { get; } = new();
-    public Pwm32X Pwm { get; }
+    public Sega3155818 MarsInterface { get; }
     public Sh7095 Master => _cpus[0]!;
     public Sh7095 Slave => _cpus[1]!;
     public void Dispose()
@@ -42,7 +42,8 @@ internal sealed partial class Mega32X : IDisposable
         CodeMappingChanged = null;
         if (_cpus[0] is { } master) master.SerialTransmitted = null;
         if (_cpus[1] is { } slave) slave.SerialTransmitted = null;
-        Pwm.InterruptChanged = null;
+        MarsInterface.InterruptChanged = null;
+        MarsInterface.DmaRequested = null;
         try { _cpus[0]?.Dispose(); }
         finally { _cpus[1]?.Dispose(); }
     }
@@ -60,7 +61,7 @@ internal sealed partial class Mega32X : IDisposable
     {
         _useCpuOwnerWorkers = useCpuOwnerWorkers;
         _rom = rom; _romWord = romWord; _mainCycles = mainCycles; _cartridgePresent = cartridgePresent; Video.Pal = pal;
-        Pwm = new(output); PrepareBootRoms(firmware);
+        MarsInterface = new(output); PrepareBootRoms(firmware);
         bool initialized = false;
         try
         {
@@ -70,7 +71,8 @@ internal sealed partial class Mega32X : IDisposable
             if (nativeBlocks) Master.CompiledBlockCacheCapacity = Slave.CompiledBlockCacheCapacity = 16384;
             Master.UseCoalescedLatchedTimerEvents = Slave.UseCoalescedLatchedTimerEvents = true;
             Master.SerialTransmitted = SendMasterSerial; Slave.SerialTransmitted = SendSlaveSerial;
-            Pwm.InterruptChanged = UpdateInterrupts;
+            MarsInterface.InterruptChanged = UpdateInterrupts;
+            MarsInterface.DmaRequested = RequestPwmDma;
             UpdateInterrupts();
             initialized = true;
         }
@@ -83,7 +85,7 @@ internal sealed partial class Mega32X : IDisposable
         _control = 0x82; _dreqControl = 0; _dmaLength = 0xffff; _source = _destination = 0;
         _romBank = _fifoHead = _fifoCount = _hintPeriod = _hintCounter = 0; _lastPhysicalLine = -1;
         _epoch = _lastMaster = 0; _booted = _syncing = false; Array.Clear(_running); Array.Clear(_mask); Array.Clear(_pending);
-        ResetPolling(); _sdramEpoch++; Array.Clear(_sdramVersions); Array.Clear(_sdram); Array.Clear(_communication); Array.Clear(_fifo); Video.Reset(); Pwm.Reset(); Master.Reset(); Slave.Reset();
+        ResetPolling(); _sdramEpoch++; Array.Clear(_sdramVersions); Array.Clear(_sdram); Array.Clear(_communication); Array.Clear(_fifo); Video.Reset(); MarsInterface.Reset(); Master.Reset(); Slave.Reset();
         Array.Clear(_sdramCodeWords);
         UpdateInterrupts();
         CodeMappingChanged?.Invoke();
@@ -114,9 +116,9 @@ internal sealed partial class Mega32X : IDisposable
         for (int c = 0; c < 2; c++)
         {
             if (_cpus[c] is not { } cpu) continue;
-            if (Pwm.InterruptPending) _pending[c] |= 1;
+            if (MarsInterface.InterruptPending) _pending[c] |= 1;
             RouteCpuSignal(c, new(CpuSignalKind.Dreq, 0, _fifoCount != 0 ? 1 : 0));
-            RouteCpuSignal(c, new(CpuSignalKind.Dreq, 1, Pwm.DmaRequest ? 1 : 0));
+            RouteCpuSignal(c, new(CpuSignalKind.Dreq, 1, MarsInterface.DmaRequest ? 1 : 0));
             int bits = (_pending[c] & _mask[c] & 15) | (_pending[c] & 16), level = 0;
             for (int i = 0; i < 5; i++) if ((bits & (1 << i)) != 0) level = 6 + i * 2;
             RouteCpuSignal(c, new(CpuSignalKind.Interrupt, level, 64 + level / 2));

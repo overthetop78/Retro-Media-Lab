@@ -1,5 +1,4 @@
-using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
-using Arm7DiCompilationConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7DiCompilationConstants;
+﻿using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 using Arm7Register = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7Register;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
@@ -12,8 +11,8 @@ internal sealed unsafe partial class Arm7Di
             => EmitUnary(signed ? Dynarec.IrOp.SignExtend : Dynarec.IrOp.ZeroExtend, value, Dynarec.DataType.I64);
         private Dynarec.Value Low32(Dynarec.Value value) => EmitUnary(Dynarec.IrOp.Truncate, value, Dynarec.DataType.I32);
         private Dynarec.Value High32(Dynarec.Value value)
-            => Low32(EmitBinary(Dynarec.IrOp.ShiftRight, value, U(Arm7DiCompilationConstants.RegisterBits), Dynarec.DataType.I64));
-        private Shifted DataOperand()
+            => Low32(EmitBinary(Dynarec.IrOp.ShiftRight, value, U(CompilationConstants.RegisterBits), Dynarec.DataType.I64));
+        private ShiftResult DataOperand()
         {
             if ((_opcode & (1u << 25)) != 0) return ImmediateOperand();
             int type = (int)((_opcode >> 5) & 3);
@@ -30,7 +29,7 @@ internal sealed unsafe partial class Arm7Di
             if (restore)
             {
                 Charge(1);
-                Call(Arm7DiCompilationConstants.Helper.RestoreCpsr);
+                Call(PortableHelper.RestoreCpsr);
             }
             Register(15, And(Register(15), ~((uint)sizeof(uint) - 1)));
             Register(Arm7Register.R15_ARM_NEXT, Register(15));
@@ -46,7 +45,7 @@ internal sealed unsafe partial class Arm7Di
             bool test = operation is >= 8 and <= 11;
             if (test && !flags) return false;
             int rd = (int)((_opcode >> 12) & 15), rn = (int)((_opcode >> 16) & 15);
-            Shifted operand = DataOperand();
+            ShiftResult operand = DataOperand();
             Dynarec.Value left = Register(rn), right = operand.Value;
             Dynarec.Value result;
             Dynarec.Value carry = operand.Carry;
@@ -64,7 +63,7 @@ internal sealed unsafe partial class Arm7Di
                     ? Equal(EmitBinary(Dynarec.IrOp.LessUnsigned, first, second, Dynarec.DataType.I32), 0)
                     : NonZero(High32(wide));
                 Dynarec.Value signs = subtract ? Xor(left, right) : Not(Xor(left, right));
-                overflow = NonZero(And(Binary(Dynarec.IrOp.And, signs, Xor(left, result)), Arm7DiCompilationConstants.Negative));
+                overflow = NonZero(And(Binary(Dynarec.IrOp.And, signs, Xor(left, result)), CompilationConstants.Negative));
             }
             else result = operation switch
             {
@@ -87,7 +86,7 @@ internal sealed unsafe partial class Arm7Di
         }
         private Dynarec.Value MultiplyTicks(Dynarec.Value source, bool signed, bool accumulate)
         {
-            Dynarec.Value magnitude = signed ? Choose(NonZero(And(source, Arm7DiCompilationConstants.Negative)), Not(source), source) : source;
+            Dynarec.Value magnitude = signed ? Choose(NonZero(And(source, CompilationConstants.Negative)), Not(source), source) : source;
             uint first = accumulate ? 3u : 2u;
             return Choose(Equal(And(magnitude, 0xFFFFFF00), 0), U(first),
                 Choose(Equal(And(magnitude, 0xFFFF0000), 0), U(first + 1),
@@ -117,7 +116,7 @@ internal sealed unsafe partial class Arm7Di
                 if (accumulate)
                 {
                     Dynarec.Value old = EmitBinary(Dynarec.IrOp.Or,
-                        EmitBinary(Dynarec.IrOp.ShiftLeft, Wide(Register(high)), U(Arm7DiCompilationConstants.RegisterBits), Dynarec.DataType.I64),
+                        EmitBinary(Dynarec.IrOp.ShiftLeft, Wide(Register(high)), U(CompilationConstants.RegisterBits), Dynarec.DataType.I64),
                         Wide(Register(low)), Dynarec.DataType.I64);
                     result = EmitBinary(Dynarec.IrOp.Add, result, old, Dynarec.DataType.I64);
                 }
@@ -126,8 +125,8 @@ internal sealed unsafe partial class Arm7Di
                 if (flags)
                 {
                     Dynarec.Value zero = EmitBinary(Dynarec.IrOp.Equal, result, Constant(0UL), Dynarec.DataType.I32);
-                    Register(Arm7Register.RN_PSR_FLAGS, Or(And(Flags, ~(Arm7DiCompilationConstants.Negative | Arm7DiCompilationConstants.Zero)),
-                        Or(And(Register(high), Arm7DiCompilationConstants.Negative), Choose(zero, U(Arm7DiCompilationConstants.Zero), U(0)))));
+                    Register(Arm7Register.RN_PSR_FLAGS, Or(And(Flags, ~(CompilationConstants.Negative | CompilationConstants.Zero)),
+                        Or(And(Register(high), CompilationConstants.Negative), Choose(zero, U(CompilationConstants.Zero), U(0)))));
                 }
             }
             Charge(MultiplyTicks(source, signed, accumulate));

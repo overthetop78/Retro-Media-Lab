@@ -1,149 +1,149 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2612;
 
 public sealed partial class Ym2612
 {
-    private void set_det_mul(Channel.State CH, Operator.State SLOT, int v)
+    private void set_det_mul(ChannelState CH, OperatorState SLOT, int v)
     {
         unchecked
         {
-            SLOT.mul = unchecked((uint)((((v & 15) != 0) ? ((v & 15) * 2) : 1)));
-            SLOT.DetuneIndex = (v >> 4) & 7;
-            CH.SLOT[(int)(0)].Incr = (-1);
+            SLOT.mul = unchecked((uint)((((v & OperatorFieldMask) != 0) ? ((v & OperatorFieldMask) * 2) : 1)));
+            SLOT.DetuneIndex = (v >> 4) & DetuneIndexMask;
+            CH.Operators[(int)(0)].Incr = InvalidPhaseIncrement;
         }
     }
-    private void set_tl(Operator.State SLOT, int v)
+    private void set_tl(OperatorState SLOT, int v)
     {
         unchecked
         {
-            SLOT.tl = unchecked((uint)(((v & 127) << (10 - 7))));
-            if (((((unchecked((int)(SLOT.ssg)) & 8) != 0) && ((unchecked((int)(SLOT.ssgn)) ^ (unchecked((int)(SLOT.ssg)) & 4)) != 0)) && (unchecked((int)(SLOT.state)) > 1))) SLOT.vol_out = ((unchecked((uint)((512 - SLOT.volume))) & unchecked((uint)(((1 << 10) - 1)))) + SLOT.tl); else SLOT.vol_out = (unchecked((uint)(SLOT.volume)) + SLOT.tl);
+            SLOT.tl = unchecked((uint)(((v & TotalLevelFieldMask) << (10 - 7))));
+            if (((((unchecked((int)(SLOT.ssg)) & SsgEnableMask) != 0) && ((unchecked((int)(SLOT.ssgn)) ^ (unchecked((int)(SLOT.ssg)) & SsgInvertMask)) != 0)) && (unchecked((int)(SLOT.state)) > (int)EnvelopePhase.Release))) SLOT.vol_out = ((unchecked((uint)((SsgVolumeLimit - SLOT.volume))) & unchecked((uint)(EnvelopeMaximum))) + SLOT.tl); else SLOT.vol_out = (unchecked((uint)(SLOT.volume)) + SLOT.tl);
         }
     }
-    private void set_ar_ksr(Channel.State CH, Operator.State SLOT, int v)
+    private void set_ar_ksr(ChannelState CH, OperatorState SLOT, int v)
     {
         unchecked
         {
             byte old_KSR = SLOT.KSR;
-            SLOT.ar = unchecked((uint)((((v & 31) != 0) ? (32 + ((v & 31) << 1)) : 0)));
+            SLOT.ar = unchecked((uint)((((v & RateFieldMask) != 0) ? (32 + ((v & RateFieldMask) << 1)) : 0)));
             SLOT.KSR = unchecked((byte)((3 - (v >> 6))));
             if ((unchecked((int)(SLOT.KSR)) != unchecked((int)(old_KSR))))
             {
-                CH.SLOT[(int)(0)].Incr = (-1);
+                CH.Operators[(int)(0)].Incr = InvalidPhaseIncrement;
             }
-            if (((SLOT.ar + unchecked((uint)(SLOT.ksr))) < unchecked((uint)((32 + 62)))))
+            if (((SLOT.ar + unchecked((uint)(SLOT.ksr))) < MaximumEnvelopeRegisterRate))
             {
-                SLOT.eg_sh_ar = eg_rate_shift[(int)((SLOT.ar + unchecked((uint)(SLOT.ksr))))];
-                SLOT.eg_sel_ar = eg_rate_select[(int)((SLOT.ar + unchecked((uint)(SLOT.ksr))))];
+                SLOT.eg_sh_ar = EnvelopeRateShiftTable[(int)((SLOT.ar + unchecked((uint)(SLOT.ksr))))];
+                SLOT.eg_sel_ar = EnvelopeRateSelectTable[(int)((SLOT.ar + unchecked((uint)(SLOT.ksr))))];
             }
             else
             {
                 SLOT.eg_sh_ar = unchecked((byte)(0));
-                SLOT.eg_sel_ar = unchecked((byte)((18 * 8)));
+                SLOT.eg_sel_ar = MaximumEnvelopeStepSelector;
             }
         }
     }
-    private void set_dr(Operator.State SLOT, int v)
+    private void set_dr(OperatorState SLOT, int v)
     {
         unchecked
         {
-            SLOT.d1r = unchecked((uint)((((v & 31) != 0) ? (32 + ((v & 31) << 1)) : 0)));
-            SLOT.eg_sh_d1r = eg_rate_shift[(int)((SLOT.d1r + unchecked((uint)(SLOT.ksr))))];
-            SLOT.eg_sel_d1r = eg_rate_select[(int)((SLOT.d1r + unchecked((uint)(SLOT.ksr))))];
+            SLOT.d1r = unchecked((uint)((((v & RateFieldMask) != 0) ? (32 + ((v & RateFieldMask) << 1)) : 0)));
+            SLOT.eg_sh_d1r = EnvelopeRateShiftTable[(int)((SLOT.d1r + unchecked((uint)(SLOT.ksr))))];
+            SLOT.eg_sel_d1r = EnvelopeRateSelectTable[(int)((SLOT.d1r + unchecked((uint)(SLOT.ksr))))];
         }
     }
-    private void set_sr(Operator.State SLOT, int v)
+    private void set_sr(OperatorState SLOT, int v)
     {
         unchecked
         {
-            SLOT.d2r = unchecked((uint)((((v & 31) != 0) ? (32 + ((v & 31) << 1)) : 0)));
-            SLOT.eg_sh_d2r = eg_rate_shift[(int)((SLOT.d2r + unchecked((uint)(SLOT.ksr))))];
-            SLOT.eg_sel_d2r = eg_rate_select[(int)((SLOT.d2r + unchecked((uint)(SLOT.ksr))))];
+            SLOT.d2r = unchecked((uint)((((v & RateFieldMask) != 0) ? (32 + ((v & RateFieldMask) << 1)) : 0)));
+            SLOT.eg_sh_d2r = EnvelopeRateShiftTable[(int)((SLOT.d2r + unchecked((uint)(SLOT.ksr))))];
+            SLOT.eg_sel_d2r = EnvelopeRateSelectTable[(int)((SLOT.d2r + unchecked((uint)(SLOT.ksr))))];
         }
     }
-    private void set_sl_rr(Operator.State SLOT, int v)
+    private void set_sl_rr(OperatorState SLOT, int v)
     {
         unchecked
         {
-            SLOT.sl = sl_table[(int)((v >> 4))];
-            if (((unchecked((int)(SLOT.state)) == 3) && (SLOT.volume >= unchecked((int)(SLOT.sl))))) SLOT.state = unchecked((byte)(2));
-            SLOT.rr = unchecked((uint)((34 + ((v & 15) << 2))));
-            SLOT.eg_sh_rr = eg_rate_shift[(int)((SLOT.rr + unchecked((uint)(SLOT.ksr))))];
-            SLOT.eg_sel_rr = eg_rate_select[(int)((SLOT.rr + unchecked((uint)(SLOT.ksr))))];
+            SLOT.sl = SustainLevelTable[(int)((v >> 4))];
+            if (((unchecked((int)(SLOT.state)) == (int)EnvelopePhase.Decay) && (SLOT.volume >= unchecked((int)(SLOT.sl))))) SLOT.state = unchecked((byte)(EnvelopePhase.Sustain));
+            SLOT.rr = unchecked((uint)((34 + ((v & OperatorFieldMask) << 2))));
+            SLOT.eg_sh_rr = EnvelopeRateShiftTable[(int)((SLOT.rr + unchecked((uint)(SLOT.ksr))))];
+            SLOT.eg_sel_rr = EnvelopeRateSelectTable[(int)((SLOT.rr + unchecked((uint)(SLOT.ksr))))];
         }
     }
     private void OPNWriteReg(int r, int v)
     {
         unchecked
         {
-            Channel.State CH;
-            Operator.State SLOT;
-            byte c = unchecked((byte)((r & 3)));
-            if ((unchecked((int)(c)) == 3)) return;
-            if ((r >= 256)) c += unchecked((byte)(3));
-            CH = ym2612.CH[(int)(c)];
-            SLOT = CH.SLOT[(int)(((r >> 2) & 3))];
-            switch ((r & 240))
+            ChannelState CH;
+            OperatorState SLOT;
+            byte c = unchecked((byte)((r & ChannelWithinBankMask)));
+            if ((unchecked((int)(c)) == UnusedChannelCode)) return;
+            if ((r >= SecondBankMask)) c += ChannelsPerBank;
+            CH = _state.CH[(int)(c)];
+            SLOT = CH.Operators[(int)(((r >> 2) & 3))];
+            switch ((r & OperatorRegisterGroupMask))
             {
-                case 48:
+                case DetuneMultiplierGroup:
                     set_det_mul(CH, SLOT, v);
                     break;
-                case 64:
+                case TotalLevelGroup:
                     set_tl(SLOT, v);
                     break;
-                case 80:
+                case AttackRateGroup:
                     set_ar_ksr(CH, SLOT, v);
                     break;
-                case 96:
+                case DecayRateGroup:
                     set_dr(SLOT, v);
                     SLOT.AMmask = unchecked((uint)((((v & 128) != 0) ? (~0) : 0)));
                     break;
-                case 112:
+                case SustainRateGroup:
                     set_sr(SLOT, v);
                     break;
-                case 128:
+                case ReleaseRateGroup:
                     set_sl_rr(SLOT, v);
                     break;
-                case 144:
-                    SLOT.ssg = unchecked((byte)((v & 15)));
-                    if ((unchecked((int)(SLOT.state)) > 1))
+                case SsgEnvelopeGroup:
+                    SLOT.ssg = unchecked((byte)((v & OperatorFieldMask)));
+                    if ((unchecked((int)(SLOT.state)) > (int)EnvelopePhase.Release))
                     {
-                        if ((((unchecked((int)(SLOT.ssg)) & 8) != 0) && ((unchecked((int)(SLOT.ssgn)) ^ (unchecked((int)(SLOT.ssg)) & 4)) != 0))) SLOT.vol_out = ((unchecked((uint)((512 - SLOT.volume))) & unchecked((uint)(((1 << 10) - 1)))) + SLOT.tl); else SLOT.vol_out = (unchecked((uint)(SLOT.volume)) + SLOT.tl);
+                        if ((((unchecked((int)(SLOT.ssg)) & SsgEnableMask) != 0) && ((unchecked((int)(SLOT.ssgn)) ^ (unchecked((int)(SLOT.ssg)) & SsgInvertMask)) != 0))) SLOT.vol_out = ((unchecked((uint)((SsgVolumeLimit - SLOT.volume))) & unchecked((uint)(EnvelopeMaximum))) + SLOT.tl); else SLOT.vol_out = (unchecked((uint)(SLOT.volume)) + SLOT.tl);
                     }
                     break;
-                case 160:
+                case FrequencyGroup:
                     switch (((r >> 2) & 3))
                     {
                         case 0:
                             {
-                                uint fn = ((unchecked((uint)((unchecked((int)(ym2612.OPN.ST.fn_h)) & 7))) << 8) + unchecked((uint)(v)));
-                                byte blk = unchecked((byte)((unchecked((int)(ym2612.OPN.ST.fn_h)) >> 3)));
-                                CH.kcode = unchecked((byte)(((unchecked((int)(blk)) << 2) | unchecked((int)(opn_fktable[(int)((fn >> 7))])))));
+                                uint fn = ((unchecked((uint)((unchecked((int)(_state.OPN.Control.fn_h)) & 7))) << 8) + unchecked((uint)(v)));
+                                byte blk = unchecked((byte)((unchecked((int)(_state.OPN.Control.fn_h)) >> 3)));
+                                CH.kcode = unchecked((byte)(((unchecked((int)(blk)) << 2) | unchecked((int)(FrequencyKeyCodeTable[(int)((fn >> 7))])))));
                                 CH.fc = ((fn << unchecked((int)(blk))) >> 1);
                                 CH.block_fnum = (unchecked((uint)((unchecked((int)(blk)) << 11))) | fn);
-                                CH.SLOT[(int)(0)].Incr = (-1);
+                                CH.Operators[(int)(0)].Incr = InvalidPhaseIncrement;
                                 break;
                             }
                         case 1:
-                            ym2612.OPN.ST.fn_h = unchecked((byte)((v & 63)));
+                            _state.OPN.Control.fn_h = unchecked((byte)((v & FrequencyHighFieldMask)));
                             break;
                         case 2:
-                            if ((r < 256))
+                            if ((r < SecondBankMask))
                             {
-                                uint fn = ((unchecked((uint)((unchecked((int)(ym2612.OPN.SL3.fn_h)) & 7))) << 8) + unchecked((uint)(v)));
-                                byte blk = unchecked((byte)((unchecked((int)(ym2612.OPN.SL3.fn_h)) >> 3)));
-                                ym2612.OPN.SL3.kcode[(int)(c)] = unchecked((byte)(((unchecked((int)(blk)) << 2) | unchecked((int)(opn_fktable[(int)((fn >> 7))])))));
-                                ym2612.OPN.SL3.fc[(int)(c)] = ((fn << unchecked((int)(blk))) >> 1);
-                                ym2612.OPN.SL3.block_fnum[(int)(c)] = (unchecked((uint)((unchecked((int)(blk)) << 11))) | fn);
-                                ym2612.CH[(int)(2)].SLOT[(int)(0)].Incr = (-1);
+                                uint fn = ((unchecked((uint)((unchecked((int)(_state.OPN.SL3.fn_h)) & 7))) << 8) + unchecked((uint)(v)));
+                                byte blk = unchecked((byte)((unchecked((int)(_state.OPN.SL3.fn_h)) >> 3)));
+                                _state.OPN.SL3.kcode[(int)(c)] = unchecked((byte)(((unchecked((int)(blk)) << 2) | unchecked((int)(FrequencyKeyCodeTable[(int)((fn >> 7))])))));
+                                _state.OPN.SL3.fc[(int)(c)] = ((fn << unchecked((int)(blk))) >> 1);
+                                _state.OPN.SL3.block_fnum[(int)(c)] = (unchecked((uint)((unchecked((int)(blk)) << 11))) | fn);
+                                _state.CH[SpecialChannelIndex].Operators[(int)(0)].Incr = InvalidPhaseIncrement;
                             }
                             break;
                         case 3:
-                            if ((r < 256)) ym2612.OPN.SL3.fn_h = unchecked((byte)((v & 63)));
+                            if ((r < SecondBankMask)) _state.OPN.SL3.fn_h = unchecked((byte)((v & FrequencyHighFieldMask)));
                             break;
                     }
                     break;
-                case 176:
+                case ChannelControlGroup:
                     switch (((r >> 2) & 3))
                     {
                         case 0:
@@ -155,9 +155,9 @@ public sealed partial class Ym2612
                             }
                         case 1:
                             CH.pms = ((v & 7) * 32);
-                            CH.ams = lfo_ams_depth_shift[(int)(((v >> 4) & 3))];
-                            ym2612.OPN.pan[(int)((unchecked((int)(c)) * 2))] = (((v & 128) != 0) ? 4294967295u : unchecked((uint)(0)));
-                            ym2612.OPN.pan[(int)(((unchecked((int)(c)) * 2) + 1))] = (((v & 64) != 0) ? 4294967295u : unchecked((uint)(0)));
+                            CH.ams = LfoAmplitudeDepthShiftTable[(int)(((v >> 4) & 3))];
+                            _state.OPN.pan[(int)((unchecked((int)(c)) * 2))] = (((v & 128) != 0) ? 4294967295u : unchecked((uint)(0)));
+                            _state.OPN.pan[(int)(((unchecked((int)(c)) * 2) + 1))] = (((v & 64) != 0) ? 4294967295u : unchecked((uint)(0)));
                             break;
                     }
                     break;

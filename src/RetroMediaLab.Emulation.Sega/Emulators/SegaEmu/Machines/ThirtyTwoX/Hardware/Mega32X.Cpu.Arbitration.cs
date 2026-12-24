@@ -44,10 +44,10 @@ internal sealed partial class Mega32X
         {
             ulong common = Math.Min(_cpuReached[0], _cpuReached[1]);
             long time = checked((long)_cpuOriginMaster * 3 + (long)common * 7 - (long)_epoch * 3);
-            if (time < Pwm.NextEventTime || time < 0) return;
+            if (time < MarsInterface.NextEventTime || time < 0) return;
             ulong? previous = _sharedSignalCycle;
             _sharedSignalCycle = common;
-            try { Pwm.UpdateAtMasterClockThirds(time); }
+            try { MarsInterface.UpdateAtMasterClockThirds(time); }
             finally { _sharedSignalCycle = previous; }
         }
     }

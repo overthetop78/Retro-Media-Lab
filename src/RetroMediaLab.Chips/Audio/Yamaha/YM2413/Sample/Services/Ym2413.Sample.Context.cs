@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Buffers.Binary;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
@@ -7,7 +7,6 @@ public sealed partial class Ym2413
 {
     public sealed partial class Sample
     {
-        public const int ContextSize = 5984;
         private static void WriteOperatorState(OperatorState value, Span<byte> state)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(0), value.ar);
@@ -20,9 +19,9 @@ public sealed partial class Ym2413
             BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(16), value.phase);
             BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(20), value.freq);
             state[24] = unchecked((byte)value.fb_shift);
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < FeedbackHistoryCount; i++)
             {
-                BinaryPrimitives.WriteInt32LittleEndian(state.Slice(28 + i * 4), value.op1_out[i]);
+                BinaryPrimitives.WriteInt32LittleEndian(state.Slice(28 + i * 4), value.FeedbackHistory[i]);
             }
             state[36] = unchecked((byte)value.eg_type);
             state[37] = unchecked((byte)value.state);
@@ -57,9 +56,9 @@ public sealed partial class Ym2413
             value.phase = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(16));
             value.freq = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(20));
             value.fb_shift = unchecked((byte)state[24]);
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < FeedbackHistoryCount; i++)
             {
-                value.op1_out[i] = BinaryPrimitives.ReadInt32LittleEndian(state.Slice(28 + i * 4));
+                value.FeedbackHistory[i] = BinaryPrimitives.ReadInt32LittleEndian(state.Slice(28 + i * 4));
             }
             value.eg_type = unchecked((byte)state[36]);
             value.state = unchecked((byte)state[37]);
@@ -84,9 +83,9 @@ public sealed partial class Ym2413
         }
         private static void WriteChannelState(ChannelState value, Span<byte> state)
         {
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < OperatorsPerChannel; i++)
             {
-                WriteOperatorState(value.SLOT[i], state.Slice(0 + i * 84, 84));
+                WriteOperatorState(value.Operators[i], state.Slice(i * OperatorContextSize, OperatorContextSize));
             }
             BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(168), value.block_fnum);
             BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(172), value.fc);
@@ -96,9 +95,9 @@ public sealed partial class Ym2413
         }
         private static void ReadChannelState(ChannelState value, ReadOnlySpan<byte> state)
         {
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < OperatorsPerChannel; i++)
             {
-                ReadOperatorState(value.SLOT[i], state.Slice(0 + i * 84, 84));
+                ReadOperatorState(value.Operators[i], state.Slice(i * OperatorContextSize, OperatorContextSize));
             }
             value.block_fnum = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(168));
             value.fc = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(172));
@@ -106,13 +105,13 @@ public sealed partial class Ym2413
             value.kcode = unchecked((byte)state[180]);
             value.sus = unchecked((byte)state[181]);
         }
-        private static void WriteYM2413(State value, Span<byte> state)
+        private static void WriteStateContext(State value, Span<byte> state)
         {
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < SampleChannelCount; i++)
             {
-                WriteChannelState(value.P_CH[i], state.Slice(0 + i * 184, 184));
+                WriteChannelState(value.Channels[i], state.Slice(i * ChannelContextSize, ChannelContextSize));
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < SampleChannelCount; i++)
             {
                 state[1656 + i * 1] = unchecked((byte)value.instvol_r[i]);
             }
@@ -128,26 +127,24 @@ public sealed partial class Ym2413
             BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(1704), value.noise_rng);
             BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(1708), value.noise_p);
             BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(1712), value.noise_f);
-            for (int i = 0; i < 152; i++)
+            for (int i = 0; i < InstrumentRom.Length; i++)
             {
                 state[1716 + i * 1] = unchecked((byte)value.inst_tab[i]);
             }
-            for (int i = 0; i < 1024; i++)
+            for (int i = 0; i < CanonicalFrequencyTableCount; i++)
             {
-                BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(1868 + i * 4), (uint)i << 12);
+                BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(CanonicalFrequencyTableOffset + i * sizeof(uint)), (uint)i << CanonicalFrequencyFractionBits);
             }
             state[5964] = unchecked((byte)value.address);
             // Byte 5965 is reserved; the FM enable latch belongs to the machine.
-            BinaryPrimitives.WriteInt64LittleEndian(state.Slice(5968), BitConverter.DoubleToInt64Bits(value.clock));
-            BinaryPrimitives.WriteInt32LittleEndian(state.Slice(5976), value.rate);
         }
-        private static void ReadYM2413(State value, ReadOnlySpan<byte> state)
+        private static void ReadStateContext(State value, ReadOnlySpan<byte> state)
         {
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < SampleChannelCount; i++)
             {
-                ReadChannelState(value.P_CH[i], state.Slice(0 + i * 184, 184));
+                ReadChannelState(value.Channels[i], state.Slice(i * ChannelContextSize, ChannelContextSize));
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < SampleChannelCount; i++)
             {
                 value.instvol_r[i] = unchecked((byte)state[1656 + i * 1]);
             }
@@ -163,7 +160,7 @@ public sealed partial class Ym2413
             value.noise_rng = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(1704));
             value.noise_p = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(1708));
             value.noise_f = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(1712));
-            for (int i = 0; i < 152; i++)
+            for (int i = 0; i < InstrumentRom.Length; i++)
             {
                 value.inst_tab[i] = unchecked((byte)state[1716 + i * 1]);
             }
@@ -171,62 +168,60 @@ public sealed partial class Ym2413
             // computes the canonical values directly and ignores this legacy region.
             value.address = unchecked((byte)state[5964]);
 
-            value.clock = BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(state.Slice(5968)));
-            value.rate = BinaryPrimitives.ReadInt32LittleEndian(state.Slice(5976));
         }
         public int SaveContext(Span<byte> state)
         {
-            if (state.Length < ContextSize) throw new ArgumentException("YM2413 context buffer is too short.", nameof(state));
+            if (state.Length < ContextSize) throw new ArgumentException(null, nameof(state));
             state[..ContextSize].Clear();
-            WriteYM2413(ym2413, state);
+            WriteStateContext(_state, state);
             return ContextSize;
         }
         private static void ValidateContext(ReadOnlySpan<byte> state)
         {
-            // These increments are fixed by OPLL_initalize, not configurable clocks.
+            // These increments are fixed by InitializeTimingState, not configurable clocks.
             if (BinaryPrimitives.ReadUInt32LittleEndian(state[1672..]) >= (1u << 16) ||
                 BinaryPrimitives.ReadUInt32LittleEndian(state[1676..]) != (1u << 16) ||
                 BinaryPrimitives.ReadUInt32LittleEndian(state[1680..]) != (1u << 16) ||
-                BinaryPrimitives.ReadUInt32LittleEndian(state[1688..]) >= (210u << 24) ||
-                BinaryPrimitives.ReadUInt32LittleEndian(state[1692..]) != (1u << 18) ||
-                BinaryPrimitives.ReadUInt32LittleEndian(state[1700..]) != (1u << 14) ||
-                BinaryPrimitives.ReadUInt32LittleEndian(state[1708..]) >= (1u << 16) ||
-                BinaryPrimitives.ReadUInt32LittleEndian(state[1712..]) != (1u << 16))
-                throw new InvalidDataException("Invalid YM2413 timing state.");
+                BinaryPrimitives.ReadUInt32LittleEndian(state[1688..]) >= LfoAmplitudePeriod ||
+                BinaryPrimitives.ReadUInt32LittleEndian(state[1692..]) != LfoAmplitudeIncrement ||
+                BinaryPrimitives.ReadUInt32LittleEndian(state[1700..]) != LfoPhaseIncrement ||
+                BinaryPrimitives.ReadUInt32LittleEndian(state[1708..]) >= NoiseIncrement ||
+                BinaryPrimitives.ReadUInt32LittleEndian(state[1712..]) != NoiseIncrement)
+                throw new InvalidDataException();
 
-            for (int channel = 0; channel < 9; channel++)
+            for (int channel = 0; channel < SampleChannelCount; channel++)
             {
-                ReadOnlySpan<byte> channelState = state.Slice(channel * 184, 184);
+                ReadOnlySpan<byte> channelState = state.Slice(channel * ChannelContextSize, ChannelContextSize);
                 if (BinaryPrimitives.ReadUInt32LittleEndian(channelState[168..]) > 0xfff ||
                     channelState[180] > 15)
-                    throw new InvalidDataException("Invalid YM2413 channel state.");
-                for (int slot = 0; slot < 2; slot++)
+                    throw new InvalidDataException();
+                for (int slot = 0; slot < OperatorsPerChannel; slot++)
                 {
-                    ReadOnlySpan<byte> op = channelState.Slice(slot * 84, 84);
+                    ReadOnlySpan<byte> op = channelState.Slice(slot * OperatorContextSize, OperatorContextSize);
                     uint ksr = op[14];
                     uint wave = BinaryPrimitives.ReadUInt32LittleEndian(op[80..]);
                     int volume = BinaryPrimitives.ReadInt32LittleEndian(op[48..]);
-                    if (ksr > 15 || op[37] > 5 || volume < 0 || volume > 127 ||
+                    if (ksr > 15 || op[37] > (byte)EnvelopePhase.Damp || volume < 0 || volume > EnvelopeMaximum ||
                         (wave != 0 && wave != 1024) || op[12] > 31 || op[13] > 31 ||
                         op[24] > 31 || op[56] > 31 || op[58] > 31 ||
                         op[62] > 31 || op[64] > 31 || op[66] > 31 ||
-                        BinaryPrimitives.ReadUInt32LittleEndian(op) >= (uint)eg_rate_select.Length - ksr ||
-                        BinaryPrimitives.ReadUInt32LittleEndian(op[4..]) >= (uint)eg_rate_select.Length - ksr ||
-                        BinaryPrimitives.ReadUInt32LittleEndian(op[8..]) >= (uint)eg_rate_select.Length - ksr ||
-                        ksr >= (uint)eg_rate_select.Length ||
-                        op[57] + 15 >= eg_inc.Length ||
-                        BinaryPrimitives.ReadUInt16LittleEndian(op[60..]) + 15 >= eg_mul.Length ||
-                        op[63] + 15 >= eg_inc.Length || op[65] + 15 >= eg_inc.Length ||
-                        op[67] + 15 >= eg_inc.Length)
-                        throw new InvalidDataException("Invalid YM2413 operator state.");
+                        BinaryPrimitives.ReadUInt32LittleEndian(op) >= (uint)EnvelopeRateSelectTable.Length - ksr ||
+                        BinaryPrimitives.ReadUInt32LittleEndian(op[4..]) >= (uint)EnvelopeRateSelectTable.Length - ksr ||
+                        BinaryPrimitives.ReadUInt32LittleEndian(op[8..]) >= (uint)EnvelopeRateSelectTable.Length - ksr ||
+                        ksr >= (uint)EnvelopeRateSelectTable.Length ||
+                        op[57] + 15 >= EnvelopeIncrementTable.Length ||
+                        BinaryPrimitives.ReadUInt16LittleEndian(op[60..]) + 15 >= EnvelopeAttackMultiplierTable.Length ||
+                        op[63] + 15 >= EnvelopeIncrementTable.Length || op[65] + 15 >= EnvelopeIncrementTable.Length ||
+                        op[67] + 15 >= EnvelopeIncrementTable.Length)
+                        throw new InvalidDataException();
                 }
             }
         }
         public int LoadContext(ReadOnlySpan<byte> state)
         {
-            if (state.Length < ContextSize) throw new ArgumentException("YM2413 context buffer is too short.", nameof(state));
+            if (state.Length < ContextSize) throw new ArgumentException(null, nameof(state));
             ValidateContext(state);
-            ReadYM2413(ym2413, state);
+            ReadStateContext(_state, state);
             return ContextSize;
         }
     }

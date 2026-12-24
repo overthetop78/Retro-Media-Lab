@@ -1,23 +1,23 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
     public sealed partial class Sample
     {
-        private void OPLLWriteReg(int r, int v)
+        private void WriteRegister(int r, int v)
         {
             unchecked
             {
-                ChannelState CH;
-                OperatorState SLOT;
-                r &= 255;
-                v &= 255;
-                switch ((r & 240))
+                ChannelState channelState;
+                OperatorState operatorState;
+                r &= RegisterValueMask;
+                v &= RegisterValueMask;
+                switch ((r & RegisterGroupMask))
                 {
                     case 0:
                         {
-                            switch ((r & 15))
+                            switch ((r & RegisterIndexMask))
                             {
                                 case 0:
                                 case 1:
@@ -28,129 +28,135 @@ public sealed partial class Ym2413
                                 case 6:
                                 case 7:
                                     {
-                                        ym2413.inst_tab[(0 * 8) + ((int)(r))] = unchecked((byte)(v));
-                                        update_instrument_zero(unchecked((byte)(r)));
+                                        _state.inst_tab[((int)(r))] = unchecked((byte)(v));
+                                        UpdateUserInstrument(unchecked((byte)(r)));
                                         break;
                                     }
-                                case 14:
+                                case RhythmControlRegister:
                                     {
-                                        if (((v & 32) != 0))
+                                        if (((v & RhythmModeMask) != 0))
                                         {
-                                            if (((unchecked((int)(ym2413.rhythm)) & 32) == 0))
+                                            if (((unchecked((int)(_state.rhythm)) & RhythmModeMask) == 0))
                                             {
-                                                load_instrument(6u, 12u, (ym2413.inst_tab.AsSpan(16 * 8)));
-                                                load_instrument(7u, 14u, (ym2413.inst_tab.AsSpan(17 * 8)));
-                                                CH = ym2413.P_CH[7];
-                                                SLOT = CH.SLOT[0];
-                                                SLOT.TL = unchecked((uint)((((unchecked((int)(ym2413.instvol_r[7])) >> 4) << 2) << ((10 - 2) - 7))));
-                                                SLOT.TLL = unchecked((int)((SLOT.TL + (CH.ksl_base >> unchecked((int)(SLOT.ksl))))));
-                                                load_instrument(8u, 16u, (ym2413.inst_tab.AsSpan(18 * 8)));
-                                                CH = ym2413.P_CH[8];
-                                                SLOT = CH.SLOT[0];
-                                                SLOT.TL = unchecked((uint)((((unchecked((int)(ym2413.instvol_r[8])) >> 4) << 2) << ((10 - 2) - 7))));
-                                                SLOT.TLL = unchecked((int)((SLOT.TL + (CH.ksl_base >> unchecked((int)(SLOT.ksl))))));
+                                                LoadInstrument(6u, (_state.inst_tab.AsSpan(RhythmInstrumentStart * InstrumentBytes)));
+                                                LoadInstrument(7u, (_state.inst_tab.AsSpan((RhythmInstrumentStart + 1) * InstrumentBytes)));
+                                                channelState = _state.Channels[7];
+                                                operatorState = channelState.Operators[0];
+                                                operatorState.TL = unchecked((uint)((((unchecked((int)(_state.instvol_r[7])) >> 4) << 2) << ((10 - 2) - 7))));
+                                                operatorState.TLL = unchecked((int)((operatorState.TL + (channelState.ksl_base >> unchecked((int)(operatorState.ksl))))));
+                                                LoadInstrument(8u, (_state.inst_tab.AsSpan((RhythmInstrumentStart + 2) * InstrumentBytes)));
+                                                channelState = _state.Channels[8];
+                                                operatorState = channelState.Operators[0];
+                                                operatorState.TL = unchecked((uint)((((unchecked((int)(_state.instvol_r[8])) >> 4) << 2) << ((10 - 2) - 7))));
+                                                operatorState.TLL = unchecked((int)((operatorState.TL + (channelState.ksl_base >> unchecked((int)(operatorState.ksl))))));
                                             }
                                             if (((v & 16) != 0))
                                             {
-                                                KEY_ON(ym2413.P_CH[6].SLOT[0], 2u);
-                                                KEY_ON(ym2413.P_CH[6].SLOT[1], 2u);
+                                                SetKey(_state.Channels[6].Operators[0], RhythmKeySource);
+                                                SetKey(_state.Channels[6].Operators[1], RhythmKeySource);
                                             }
                                             else
                                             {
-                                                KEY_OFF(ym2413.P_CH[6].SLOT[0], unchecked((uint)((~2))));
-                                                KEY_OFF(ym2413.P_CH[6].SLOT[1], unchecked((uint)((~2))));
+                                                ClearKey(_state.Channels[6].Operators[0], ~RhythmKeySource);
+                                                ClearKey(_state.Channels[6].Operators[1], ~RhythmKeySource);
                                             }
-                                            if (((v & 1) != 0)) KEY_ON(ym2413.P_CH[7].SLOT[0], 2u); else KEY_OFF(ym2413.P_CH[7].SLOT[0], unchecked((uint)((~2))));
-                                            if (((v & 8) != 0)) KEY_ON(ym2413.P_CH[7].SLOT[1], 2u); else KEY_OFF(ym2413.P_CH[7].SLOT[1], unchecked((uint)((~2))));
-                                            if (((v & 4) != 0)) KEY_ON(ym2413.P_CH[8].SLOT[0], 2u); else KEY_OFF(ym2413.P_CH[8].SLOT[0], unchecked((uint)((~2))));
-                                            if (((v & 2) != 0)) KEY_ON(ym2413.P_CH[8].SLOT[1], 2u); else KEY_OFF(ym2413.P_CH[8].SLOT[1], unchecked((uint)((~2))));
+                                            if (((v & 1) != 0)) SetKey(_state.Channels[7].Operators[0], RhythmKeySource); else ClearKey(_state.Channels[7].Operators[0], ~RhythmKeySource);
+                                            if (((v & 8) != 0)) SetKey(_state.Channels[7].Operators[1], RhythmKeySource); else ClearKey(_state.Channels[7].Operators[1], ~RhythmKeySource);
+                                            if (((v & 4) != 0)) SetKey(_state.Channels[8].Operators[0], RhythmKeySource); else ClearKey(_state.Channels[8].Operators[0], ~RhythmKeySource);
+                                            if (((v & 2) != 0)) SetKey(_state.Channels[8].Operators[1], RhythmKeySource); else ClearKey(_state.Channels[8].Operators[1], ~RhythmKeySource);
                                         }
                                         else
                                         {
-                                            if (((unchecked((int)(ym2413.rhythm)) & 32) != 0))
+                                            if (((unchecked((int)(_state.rhythm)) & RhythmModeMask) != 0))
                                             {
-                                                load_instrument(6u, 12u, (ym2413.inst_tab.AsSpan((int)((unchecked((int)(ym2413.instvol_r[6])) >> 4)) * 8)));
-                                                load_instrument(7u, 14u, (ym2413.inst_tab.AsSpan((int)((unchecked((int)(ym2413.instvol_r[7])) >> 4)) * 8)));
-                                                load_instrument(8u, 16u, (ym2413.inst_tab.AsSpan((int)((unchecked((int)(ym2413.instvol_r[8])) >> 4)) * 8)));
+                                                LoadInstrument(6u, (_state.inst_tab.AsSpan((int)((unchecked((int)(_state.instvol_r[6])) >> 4)) * InstrumentBytes)));
+                                                LoadInstrument(7u, (_state.inst_tab.AsSpan((int)((unchecked((int)(_state.instvol_r[7])) >> 4)) * InstrumentBytes)));
+                                                LoadInstrument(8u, (_state.inst_tab.AsSpan((int)((unchecked((int)(_state.instvol_r[8])) >> 4)) * InstrumentBytes)));
                                             }
-                                            KEY_OFF(ym2413.P_CH[6].SLOT[0], unchecked((uint)((~2))));
-                                            KEY_OFF(ym2413.P_CH[6].SLOT[1], unchecked((uint)((~2))));
-                                            KEY_OFF(ym2413.P_CH[7].SLOT[0], unchecked((uint)((~2))));
-                                            KEY_OFF(ym2413.P_CH[7].SLOT[1], unchecked((uint)((~2))));
-                                            KEY_OFF(ym2413.P_CH[8].SLOT[0], unchecked((uint)((~2))));
-                                            KEY_OFF(ym2413.P_CH[8].SLOT[1], unchecked((uint)((~2))));
+                                            ClearKey(_state.Channels[6].Operators[0], ~RhythmKeySource);
+                                            ClearKey(_state.Channels[6].Operators[1], ~RhythmKeySource);
+                                            ClearKey(_state.Channels[7].Operators[0], ~RhythmKeySource);
+                                            ClearKey(_state.Channels[7].Operators[1], ~RhythmKeySource);
+                                            ClearKey(_state.Channels[8].Operators[0], ~RhythmKeySource);
+                                            ClearKey(_state.Channels[8].Operators[1], ~RhythmKeySource);
                                         }
-                                        ym2413.rhythm = unchecked((byte)((v & 63)));
+                                        _state.rhythm = unchecked((byte)((v & RhythmControlMask)));
                                         break;
                                     }
                             }
                             break;
                         }
-                    case 16:
-                    case 32:
+                    case FirstChannelRegister:
+                    case FrequencyHighRegisterGroup:
                         {
                             int block_fnum = default;
-                            int chan = (r & 15);
-                            if ((chan >= 9)) chan -= 9;
-                            CH = ym2413.P_CH[(int)(chan)];
+                            int chan = (r & RegisterIndexMask);
+                            if ((chan >= SampleChannelCount)) chan -= SampleChannelCount;
+                            channelState = _state.Channels[(int)(chan)];
+                            byte previousSustain = channelState.sus;
                             if (((r & 16) != 0))
                             {
-                                block_fnum = unchecked((int)(((CH.block_fnum & 3840u) | unchecked((uint)(v)))));
+                                block_fnum = unchecked((int)(((channelState.block_fnum & 3840u) | unchecked((uint)(v)))));
                             }
                             else
                             {
-                                block_fnum = unchecked((int)((unchecked((uint)(((v & 15) << 8))) | (CH.block_fnum & 255u))));
+                                block_fnum = unchecked((int)((unchecked((uint)(((v & RegisterIndexMask) << 8))) | (channelState.block_fnum & 255u))));
                                 if (((v & 16) != 0))
                                 {
-                                    KEY_ON(CH.SLOT[0], 1u);
-                                    KEY_ON(CH.SLOT[1], 1u);
+                                    SetKey(channelState.Operators[0], MelodyKeySource);
+                                    SetKey(channelState.Operators[1], MelodyKeySource);
                                 }
                                 else
                                 {
-                                    KEY_OFF(CH.SLOT[0], unchecked((uint)((~1))));
-                                    KEY_OFF(CH.SLOT[1], unchecked((uint)((~1))));
+                                    ClearKey(channelState.Operators[0], ~MelodyKeySource);
+                                    ClearKey(channelState.Operators[1], ~MelodyKeySource);
                                 }
-                                CH.sus = unchecked((byte)((v & 32)));
+                                channelState.sus = unchecked((byte)((v & SustainControlMask)));
                             }
-                            if ((CH.block_fnum != unchecked((uint)(block_fnum))))
+                            if ((channelState.block_fnum != unchecked((uint)(block_fnum))))
                             {
                                 byte block = default;
-                                CH.block_fnum = unchecked((uint)(block_fnum));
-                                CH.kcode = unchecked((byte)(((block_fnum & 3840) >> 8)));
-                                CH.ksl_base = ksl_tab[(int)((block_fnum >> 5))];
+                                channelState.block_fnum = unchecked((uint)(block_fnum));
+                                channelState.kcode = unchecked((byte)(((block_fnum & 3840) >> 8)));
+                                channelState.ksl_base = KeyScaleLevelTable[(int)((block_fnum >> 5))];
                                 block_fnum = (block_fnum * 2);
                                 block = unchecked((byte)(((block_fnum & 7168) >> 10)));
-                                CH.fc = (((uint)(block_fnum & 1023) << 12) >> (7 - unchecked((int)(block))));
-                                CH.SLOT[0].TLL = unchecked((int)((CH.SLOT[0].TL + (CH.ksl_base >> unchecked((int)(CH.SLOT[0].ksl))))));
-                                CH.SLOT[1].TLL = unchecked((int)((CH.SLOT[1].TL + (CH.ksl_base >> unchecked((int)(CH.SLOT[1].ksl))))));
-                                CALC_FCSLOT(CH, CH.SLOT[0]);
-                                CALC_FCSLOT(CH, CH.SLOT[1]);
+                                channelState.fc = (((uint)(block_fnum & 1023) << 12) >> (7 - unchecked((int)(block))));
+                                channelState.Operators[0].TLL = unchecked((int)((channelState.Operators[0].TL + (channelState.ksl_base >> unchecked((int)(channelState.Operators[0].ksl))))));
+                                channelState.Operators[1].TLL = unchecked((int)((channelState.Operators[1].TL + (channelState.ksl_base >> unchecked((int)(channelState.Operators[1].ksl))))));
+                                UpdateOperatorFrequency(channelState, channelState.Operators[0]);
+                                UpdateOperatorFrequency(channelState, channelState.Operators[1]);
+                            }
+                            else if (channelState.sus != previousSustain)
+                            {
+                                UpdateSustainReleaseRate(channelState, channelState.Operators[0]);
+                                UpdateSustainReleaseRate(channelState, channelState.Operators[1]);
                             }
                             break;
                         }
-                    case 48:
+                    case InstrumentVolumeRegisterGroup:
                         {
-                            int chan = (r & 15);
-                            if ((chan >= 9)) chan -= 9;
-                            CH = ym2413.P_CH[(int)(chan)];
-                            SLOT = CH.SLOT[1];
-                            SLOT.TL = unchecked((uint)((((v & 15) << 2) << ((10 - 2) - 7))));
-                            SLOT.TLL = unchecked((int)((SLOT.TL + (CH.ksl_base >> unchecked((int)(SLOT.ksl))))));
-                            if (((chan >= 6) && ((unchecked((int)(ym2413.rhythm)) & 32) != 0)))
+                            int chan = (r & RegisterIndexMask);
+                            if ((chan >= SampleChannelCount)) chan -= SampleChannelCount;
+                            channelState = _state.Channels[(int)(chan)];
+                            operatorState = channelState.Operators[1];
+                            operatorState.TL = unchecked((uint)((((v & RegisterIndexMask) << 2) << ((10 - 2) - 7))));
+                            operatorState.TLL = unchecked((int)((operatorState.TL + (channelState.ksl_base >> unchecked((int)(operatorState.ksl))))));
+                            if (((chan >= BassDrumChannel) && ((unchecked((int)(_state.rhythm)) & RhythmModeMask) != 0)))
                             {
-                                if ((chan >= 7))
+                                if ((chan >= HiHatSnareChannel))
                                 {
-                                    SLOT = CH.SLOT[0];
-                                    SLOT.TL = unchecked((uint)((((v >> 4) << 2) << ((10 - 2) - 7))));
-                                    SLOT.TLL = unchecked((int)((SLOT.TL + (CH.ksl_base >> unchecked((int)(SLOT.ksl))))));
+                                    operatorState = channelState.Operators[0];
+                                    operatorState.TL = unchecked((uint)((((v >> 4) << 2) << ((10 - 2) - 7))));
+                                    operatorState.TLL = unchecked((int)((operatorState.TL + (channelState.ksl_base >> unchecked((int)(operatorState.ksl))))));
                                 }
                             }
                             else
                             {
-                                if (((unchecked((int)(ym2413.instvol_r[(int)(chan)])) & 240) != (v & 240)))
+                                if (((unchecked((int)(_state.instvol_r[(int)(chan)])) & RegisterGroupMask) != (v & RegisterGroupMask)))
                                 {
-                                    ym2413.instvol_r[(int)(chan)] = unchecked((byte)(v));
-                                    load_instrument(unchecked((uint)(chan)), unchecked((uint)((chan * 2))), (ym2413.inst_tab.AsSpan((int)((v >> 4)) * 8)));
+                                    _state.instvol_r[(int)(chan)] = unchecked((byte)(v));
+                                    LoadInstrument(unchecked((uint)(chan)), (_state.inst_tab.AsSpan((int)((v >> 4)) * InstrumentBytes)));
                                 }
                             }
                             break;
@@ -160,12 +166,12 @@ public sealed partial class Ym2413
                 }
             }
         }
-        private void YM2413Write(uint a, uint v)
+        private void WritePort(uint a, uint v)
         {
             if ((a & 1u) == 0)
-                ym2413.address = (byte)v;
+                _state.address = (byte)v;
             else
-                OPLLWriteReg(ym2413.address, (byte)v);
+                WriteRegister(_state.address, (byte)v);
         }
 
     }

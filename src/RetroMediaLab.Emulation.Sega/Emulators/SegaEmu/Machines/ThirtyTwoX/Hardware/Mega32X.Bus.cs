@@ -76,14 +76,14 @@ internal sealed partial class Mega32X
         public void AdvanceCycles(int cycles)
         {
             if (owner._parallelCpuSlice) { owner.AdvanceParallelCpuBus(cpu); return; }
-            long edge = owner.Pwm.NextEventTime;
+            long edge = owner.MarsInterface.NextEventTime;
             if (edge == long.MaxValue) return;
             long localTime = checked((long)owner._cpuOriginMaster * 3 + (long)owner._cpus[cpu]!.Cycles * 7 - (long)owner._epoch * 3);
             if (localTime < edge) return;
             owner.SynchronizeOther(cpu);
             ulong common = Math.Min(owner.Master.Cycles, owner.Slave.Cycles);
             long time = checked((long)owner._cpuOriginMaster * 3 + (long)common * 7 - (long)owner._epoch * 3);
-            if (time >= 0) owner.Pwm.UpdateAtMasterClockThirds(time);
+            if (time >= 0) owner.MarsInterface.UpdateAtMasterClockThirds(time);
         }
         public bool IsTimedAccess(uint address) => owner._useCpuOwnerWorkers &&
             !(address < 0x4000 || address is >= 0x02000000 and < 0x04000000) || !(address < 0x4000

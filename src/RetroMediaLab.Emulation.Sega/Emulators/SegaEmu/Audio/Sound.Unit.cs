@@ -1,8 +1,8 @@
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using BlipBuffer = RetroMediaLab.Chips.Audio.Common.Resampling.BandLimitedBuffer;
-using Psg = RetroMediaLab.Chips.Audio.Sega.PSG.Services.SegaPsg;
-using PsgType = RetroMediaLab.Chips.Audio.Sega.PSG.Contracts.SegaPsgType;
+using Psg = RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.Services.Sn764xx;
+using PsgType = RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.Enums.Sn764xxProfile;
 using Ym2413 = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Ym2413;
 using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Ym2612;
 using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438;
@@ -12,7 +12,6 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Audio;
 
 internal sealed partial class SoundUnit
 {
-    private const int Ym2612ClockRatio = 7 * 6;
     private readonly SoundConfiguration _configuration;
     private readonly BlipBuffer _output;
     private readonly bool _isMd;

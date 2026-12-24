@@ -1,42 +1,38 @@
-
-namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
+﻿namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
     public sealed partial class Sample
     {
-        private void chan_calc(ChannelState CH)
-        {
-            unchecked
-            {
-                OperatorState SLOT;
-                uint env = default;
-                int sampleOutput = default;
-                int phase_modulation = default;
-                SLOT = CH.SLOT[0];
-                env = ((unchecked((int)(SLOT.state)) != 0) ? ((unchecked((uint)(SLOT.TLL)) + unchecked((uint)(SLOT.volume))) + (LFO_AM & SLOT.AMmask)) : unchecked((uint)((((11 * 2) * 256) >> 5))));
-                sampleOutput = (SLOT.op1_out[0] + SLOT.op1_out[1]);
-                SLOT.op1_out[0] = SLOT.op1_out[1];
-                phase_modulation = SLOT.op1_out[0];
-                SLOT.op1_out[1] = 0;
-                if ((env < unchecked((uint)((((11 * 2) * 256) >> 5)))))
-                {
-                    if ((!(SLOT.fb_shift != 0))) sampleOutput = 0;
-                    SLOT.op1_out[1] = op_calc1(SLOT.phase, env, (sampleOutput << unchecked((int)(SLOT.fb_shift))), SLOT.wavetable);
-                }
-                SLOT = CH.SLOT[1];
-                env = ((unchecked((int)(SLOT.state)) != 0) ? ((unchecked((uint)(SLOT.TLL)) + unchecked((uint)(SLOT.volume))) + (LFO_AM & SLOT.AMmask)) : unchecked((uint)((((11 * 2) * 256) >> 5))));
-                if ((env < unchecked((uint)((((11 * 2) * 256) >> 5)))))
-                {
-                    _melodyOutput += op_calc(SLOT.phase, env, phase_modulation, SLOT.wavetable);
-                }
-            }
-        }
         private void MixChannel(int channel)
         {
             int previous = _melodyOutput;
-            chan_calc(ym2413.P_CH[channel]);
-            _melodyOutput = previous + (_melodyOutput - previous) * _channelVolumes[channel] / 100;
+            ChannelState channelState = _state.Channels[channel];
+            unchecked
+            {
+                OperatorState modulator = channelState.Operators[0];
+                uint envelope = modulator.state != (byte)EnvelopePhase.Off
+                    ? (uint)modulator.TLL + (uint)modulator.volume + (_lfoAmplitude & modulator.AMmask)
+                    : SilentEnvelopeLevel;
+                int feedback = modulator.FeedbackHistory[0] + modulator.FeedbackHistory[1];
+                modulator.FeedbackHistory[0] = modulator.FeedbackHistory[1];
+                int phaseModulation = modulator.FeedbackHistory[0];
+                modulator.FeedbackHistory[1] = 0;
+                if (envelope < SilentEnvelopeLevel)
+                {
+                    if (modulator.fb_shift == 0) feedback = 0;
+                    modulator.FeedbackHistory[1] = CalculateOperatorOutput(modulator.phase, envelope,
+                        feedback << modulator.fb_shift, modulator.wavetable);
+                }
+
+                OperatorState carrier = channelState.Operators[1];
+                envelope = carrier.state != (byte)EnvelopePhase.Off
+                    ? (uint)carrier.TLL + (uint)carrier.volume + (_lfoAmplitude & carrier.AMmask)
+                    : SilentEnvelopeLevel;
+                if (envelope < SilentEnvelopeLevel)
+                    _melodyOutput += CalculateOperatorOutput(carrier.phase, envelope, phaseModulation << PhaseModulationShift, carrier.wavetable);
+            }
+            _melodyOutput = previous + (_melodyOutput - previous) * _channelVolumes[channel] / ChannelVolumeUnit;
         }
     }
 }

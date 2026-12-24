@@ -1,4 +1,4 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
@@ -9,7 +9,6 @@ public sealed partial class Ym2413
         {
             chip.chip_type = 0;
             chip.cycles = 0;
-            chip.slot = 0;
             chip.patchrom = [];
             chip.write_data = 0;
             chip.write_a = 0;
@@ -44,8 +43,6 @@ public sealed partial class Ym2413
             chip.eg_ksltl = 0;
             chip.eg_out = 0;
             chip.eg_silent = 0;
-            chip.pg_fnum = 0;
-            chip.pg_block = 0;
             chip.pg_out = 0;
             chip.pg_inc = 0;
             chip.pg_phase.AsSpan().Clear();
@@ -93,8 +90,6 @@ public sealed partial class Ym2413
             chip.patch.dr.AsSpan().Clear();
             chip.patch.sl.AsSpan().Clear();
             chip.patch.rr.AsSpan().Clear();
-            chip.c_instr = 0;
-            chip.c_op = 0;
             chip.c_tl = 0;
             chip.c_dc = 0;
             chip.c_dm = 0;
@@ -124,7 +119,7 @@ public sealed partial class Ym2413
             chip.output_m = 0;
             chip.output_r = 0;
         }
-        private void OPLL_Reset(State chip, uint chip_type)
+        private void ResetState(State chip, uint chip_type)
         {
             unchecked
             {
@@ -139,20 +134,20 @@ public sealed partial class Ym2413
                 switch (chip_type)
                 {
                     case 1:
-                        chip.patchrom = patch_ds1001;
+                        chip.patchrom = Ds1001InstrumentPatches;
                         break;
                     case 0:
                     case 2:
                     default:
-                        chip.patchrom = patch_ym2413;
+                        chip.patchrom = Ym2413InstrumentPatches;
                         break;
                 }
-                for (i = 0u; (i < 18u); i++)
+                for (i = 0u; (i < OperatorPhaseCount); i++)
                 {
-                    chip.eg_state[(int)(i)] = 3;
-                    chip.eg_level[(int)(i)] = 127;
-                    chip.eg_out = 127;
+                    chip.eg_state[(int)(i)] = (byte)EnvelopePhase.Release;
+                    chip.eg_level[(int)(i)] = EnvelopeMaximum;
                 }
+                chip.eg_out = EnvelopeMaximum;
                 chip.rm_select = unchecked((uint)((5 + 1)));
             }
         }

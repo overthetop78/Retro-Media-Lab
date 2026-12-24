@@ -7,41 +7,41 @@ public sealed partial class Ym3438
     {
         unchecked
         {
-            uint slot = ((chip.cycles + unchecked((uint)(6))) % unchecked((uint)(24)));
+            uint slot = ((chip.cycles + ChannelCount) % OperatorCount);
             uint channel = chip.channel;
             short mod = default;
             short mod1 = default;
             short mod2 = default;
-            uint op = (slot / unchecked((uint)(6)));
+            uint op = (slot / ChannelCount);
             byte connect = chip.connect[(int)(channel)];
-            uint prevslot = ((chip.cycles + unchecked((uint)(18))) % unchecked((uint)(24)));
+            uint prevslot = ((chip.cycles + FmPreviousOperatorDelay) % OperatorCount);
             int feedbackIndex = (int)channel * 2;
-            int algorithmIndex = (int)op * 48 + connect;
+            int algorithmIndex = (int)op * RoutingOperatorStride + connect;
             mod1 = (mod2 = unchecked((short)(0)));
-            if ((fm_algorithm[algorithmIndex + 0] != 0))
+            if ((AlgorithmRoutingTable[algorithmIndex + RoutingFeedbackCurrentOffset] != 0))
             {
                 mod2 |= chip.fm_op1[feedbackIndex];
             }
-            if ((fm_algorithm[algorithmIndex + 8] != 0))
+            if ((AlgorithmRoutingTable[algorithmIndex + RoutingFeedbackPreviousOffset] != 0))
             {
                 mod1 |= chip.fm_op1[feedbackIndex + 1];
             }
-            if ((fm_algorithm[algorithmIndex + 16] != 0))
+            if ((AlgorithmRoutingTable[algorithmIndex + RoutingOperator2Offset] != 0))
             {
                 mod1 |= chip.fm_op2[(int)(channel)];
             }
-            if ((fm_algorithm[algorithmIndex + 24] != 0))
+            if ((AlgorithmRoutingTable[algorithmIndex + RoutingPreviousToSecondOffset] != 0))
             {
                 mod2 |= chip.fm_out[(int)(prevslot)];
             }
-            if ((fm_algorithm[algorithmIndex + 32] != 0))
+            if ((AlgorithmRoutingTable[algorithmIndex + RoutingPreviousToFirstOffset] != 0))
             {
                 mod1 |= chip.fm_out[(int)(prevslot)];
             }
             mod = unchecked((short)((unchecked((int)(mod1)) + unchecked((int)(mod2)))));
             if ((op == unchecked((uint)(0))))
             {
-                mod = unchecked((short)((unchecked((int)(mod)) >> (10 - unchecked((int)(chip.fb[(int)(channel)]))))));
+                mod = unchecked((short)((unchecked((int)(mod)) >> (FeedbackShiftBase - unchecked((int)(chip.fb[(int)(channel)]))))));
                 if ((!(chip.fb[(int)(channel)] != 0)))
                 {
                     mod = unchecked((short)(0));
@@ -53,12 +53,12 @@ public sealed partial class Ym3438
             }
             chip.fm_mod[(int)(slot)] = unchecked((ushort)(mod));
             slot = prevslot;
-            if (((slot / unchecked((uint)(6))) == unchecked((uint)(0))))
+            if (((slot / ChannelCount) == unchecked((uint)(0))))
             {
                 chip.fm_op1[feedbackIndex + 1] = chip.fm_op1[feedbackIndex];
                 chip.fm_op1[feedbackIndex] = chip.fm_out[(int)(slot)];
             }
-            if (((slot / unchecked((uint)(6))) == unchecked((uint)(2))))
+            if (((slot / ChannelCount) == Operator2PipelineGroup))
             {
                 chip.fm_op2[(int)(channel)] = chip.fm_out[(int)(slot)];
             }
@@ -69,35 +69,35 @@ public sealed partial class Ym3438
     {
         unchecked
         {
-            uint slot = ((chip.cycles + unchecked((uint)(19))) % unchecked((uint)(24)));
-            ushort phase = unchecked((ushort)(((unchecked((uint)(chip.fm_mod[(int)(slot)])) + (chip.pg_phase[(int)(slot)] >> 10)) & unchecked((uint)(1023)))));
+            uint slot = ((chip.cycles + FmGenerateDelay) % OperatorCount);
+            ushort phase = unchecked((ushort)(((unchecked((uint)(chip.fm_mod[(int)(slot)])) + (chip.pg_phase[(int)(slot)] >> WaveformPhaseShift)) & WaveformPhaseMask)));
             ushort quarter = default;
             ushort level = default;
             short output = default;
-            if (((unchecked((int)(phase)) & 256) != 0))
+            if (((unchecked((int)(phase)) & WaveformMirrorMask) != 0))
             {
-                quarter = unchecked((ushort)(((unchecked((int)(phase)) ^ 255) & 255)));
+                quarter = unchecked((ushort)(((unchecked((int)(phase)) ^ RomIndexMask) & RomIndexMask)));
             }
             else
             {
-                quarter = unchecked((ushort)((unchecked((int)(phase)) & 255)));
+                quarter = unchecked((ushort)((unchecked((int)(phase)) & RomIndexMask)));
             }
-            level = logsinrom[(int)(quarter)];
-            level += unchecked((ushort)((unchecked((int)(chip.eg_out[(int)(slot)])) << 2)));
-            if ((unchecked((int)(level)) > 8191))
+            level = LogSineTable[(int)(quarter)];
+            level += unchecked((ushort)((unchecked((int)(chip.eg_out[(int)(slot)])) << OperatorEnvelopeShift)));
+            if ((unchecked((int)(level)) > OperatorLevelMaximum))
             {
-                level = unchecked((ushort)(8191));
+                level = unchecked((ushort)(OperatorLevelMaximum));
             }
-            output = unchecked((short)((((unchecked((int)(exprom[(int)(((unchecked((int)(level)) & 255) ^ 255))])) | 1024) << 2) >> (unchecked((int)(level)) >> 8))));
-            if (((unchecked((int)(phase)) & 512) != 0))
+            output = unchecked((short)((((unchecked((int)(ExponentialTable[(int)(((unchecked((int)(level)) & RomIndexMask) ^ RomIndexMask))])) | ExponentialHiddenBit) << ExponentialOutputShift) >> (unchecked((int)(level)) >> ExponentialFractionBits))));
+            if (((unchecked((int)(phase)) & WaveformNegativeMask) != 0))
             {
-                output = unchecked((short)((((~unchecked((int)(output))) ^ (unchecked((int)(chip.mode_test_21[(int)(4)])) << 13)) + 1)));
+                output = unchecked((short)((((~unchecked((int)(output))) ^ (unchecked((int)(chip.mode_test_21[FmSignTestBit])) << OperatorSignShift)) + 1)));
             }
             else
             {
-                output = unchecked((short)((unchecked((int)(output)) ^ (unchecked((int)(chip.mode_test_21[(int)(4)])) << 13))));
+                output = unchecked((short)((unchecked((int)(output)) ^ (unchecked((int)(chip.mode_test_21[FmSignTestBit])) << OperatorSignShift))));
             }
-            output = unchecked((short)(((unchecked((uint)(output)) & ((1u << 13) - 1u)) - (unchecked((uint)(output)) & (1u << 13)))));
+            output = unchecked((short)(((unchecked((uint)(output)) & OperatorMagnitudeMask) - (unchecked((uint)(output)) & OperatorSignMask))));
             chip.fm_out[(int)(slot)] = output;
         }
     }

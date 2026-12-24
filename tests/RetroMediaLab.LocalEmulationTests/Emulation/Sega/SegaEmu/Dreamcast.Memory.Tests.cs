@@ -1,3 +1,5 @@
+﻿using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.Timers;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.Dsp;
 using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
@@ -238,7 +240,7 @@ public sealed class DreamcastMemoryTests
         bool ownsRam = global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram == null;
         byte[]? ram = ownsRam ? null : new ReadOnlySpan<byte>(global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.Ram, (int)global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamSize).ToArray();
         uint external = holly.SB_ISTEXT;
-        bool armInterrupt = Aica.ArmMemory.AicaInterrupt;
+        bool armInterrupt = Aica.ArmMemory.SourceInterruptPending;
         try
         {
             if (ownsRam)
@@ -311,7 +313,7 @@ public sealed class DreamcastMemoryTests
             }
             registers.CopyTo(Aica.Memory.RegisterBytes);
             holly.SB_ISTEXT = external;
-            Aica.ArmMemory.AicaInterrupt = armInterrupt;
+            Aica.ArmMemory.SourceInterruptPending = armInterrupt;
             global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
         }
     }
@@ -1782,8 +1784,8 @@ public sealed class DreamcastMemoryTests
             uint expected = 1u << (6 + timerIndex);
             Assert.Equal(expected, Aica.Memory.SCIPD->Full);
             Assert.Equal(expected, Aica.Memory.MCIPD->Full);
-            Assert.Equal((uint)samples, timer.MStep);
-            Assert.Equal(samples, timer.CStep);
+            Assert.Equal((uint)samples, timer.SamplesPerTick);
+            Assert.Equal(samples, timer.SamplesUntilTick);
         }
         finally
         {
@@ -2619,7 +2621,7 @@ public sealed class DreamcastMemoryTests
         uint branch = Aica.ArmMemory.ReadMemory<uint>(0x20);
         uint store = Aica.ArmMemory.ReadMemory<uint>(0x28);
         uint swi = Aica.ArmMemory.ReadMemory<uint>(0x2C);
-        var irqState = (Aica.ArmMemory.E68kOutput, Aica.ArmMemory.AicaInterrupt);
+        var irqState = (Aica.ArmMemory.ArmInterruptLatched, Aica.ArmMemory.SourceInterruptPending);
         try
         {
             Aica.Arm.Reg.Clear();
@@ -2653,16 +2655,16 @@ public sealed class DreamcastMemoryTests
             Aica.ArmMemory.WriteMemory(0x28, 0xE5823000u); // STR r3,[r2]
             Aica.Arm.Reg[2].I = 0x802D04; // AICA interrupt acknowledge
             Aica.Arm.Reg[3].I = 1;
-            Aica.ArmMemory.AicaInterrupt = false;
-            Aica.ArmMemory.E68kOutput = true;
+            Aica.ArmMemory.SourceInterruptPending = false;
+            Aica.ArmMemory.ArmInterruptLatched = true;
             run(6);
             Assert.Equal(0x28u, Aica.Arm.ArmNextPC);
             Assert.Equal(8, Aica.Arm.Arm7ClockTicks);
             run(8);
-            Assert.True(Aica.ArmMemory.E68kOutput);
+            Assert.True(Aica.ArmMemory.ArmInterruptLatched);
             Assert.Equal(0x28u, Aica.Arm.ArmNextPC);
             run(1);
-            Assert.False(Aica.ArmMemory.E68kOutput);
+            Assert.False(Aica.ArmMemory.ArmInterruptLatched);
             Assert.Equal(0x2Cu, Aica.Arm.ArmNextPC);
             Assert.Equal(8, Aica.Arm.Arm7ClockTicks);
             run(9);
@@ -2677,7 +2679,7 @@ public sealed class DreamcastMemoryTests
             Aica.ArmMemory.WriteMemory(0x20, branch);
             Aica.ArmMemory.WriteMemory(0x2C, swi);
             Aica.ArmMemory.WriteMemory(0x28, store);
-            (Aica.ArmMemory.E68kOutput, Aica.ArmMemory.AicaInterrupt) = irqState;
+            (Aica.ArmMemory.ArmInterruptLatched, Aica.ArmMemory.SourceInterruptPending) = irqState;
             platform.AramMask = oldMask;
             if (ownsRam)
                 global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.RamRegion.Free();

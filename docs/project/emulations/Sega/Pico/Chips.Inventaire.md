@@ -7,7 +7,7 @@ Montage SegaEmu. Les extensions et les variantes sont indiquées dans les lignes
 | CPU | Cpu68000 — Motorola 68000 ; seconde source/révision selon carte | ALU, registres et interruptions. |
 | Video | Vdp — VDP Sega ; référence exacte dépendante du modèle et de la carte | Plans vidéo, sprites, palette, registres, interruptions et DMA selon génération. |
 | Audio | PSG — module interne du VDP Sega | Tonalités et bruit ; module audio interne, pas un SN76489 externe. |
-| Audio | PicoAdpcm — nom fonctionnel ; référence et fabricant du circuit à confirmer | Décodage ADPCM et FIFO audio. |
+| Audio | Sega3155641 — Sega 315-5641 PCM | Décodage ADPCM et FIFO audio. |
 
 ## Corrections à effectuer
 
@@ -40,7 +40,7 @@ Analyse statique du montage et des responsabilités des unités. « Potentiel »
 | Cpu68000 — Motorola 68000 ; seconde source/révision selon carte | Pas de gain parallèle avec ce CPU seul | Un worker peut héberger le CPU, mais déplacer sa boucle seul ne réduit pas le travail. Un gain suppose un rendu ou un traitement audio indépendant en parallèle. |
 | Vdp — VDP Sega ; référence exacte dépendante du modèle et de la carte | Intérêt potentiel pour le rendu par lots | Rendu sur snapshots de VRAM, palette et registres ; garder les effets de registres, interruptions et DMA aux rendez-vous machine. Gain à mesurer. |
 | PSG — module interne du VDP Sega | Aucun intérêt identifié comme worker seul | Peu de générateurs et mises à jour courtes ; l’intégrer à un lot audio avec d’autres traitements plutôt qu’un thread par PSG. |
-| PicoAdpcm — nom fonctionnel ; référence et fabricant du circuit à confirmer | Intérêt potentiel en lot audio | Synthèse ou décodage regroupé en blocs d’échantillons ; éviter un rendez-vous par échantillon ou par registre. Gain isolé non mesuré. |
+| Sega3155641 — Sega 315-5641 PCM | Intérêt potentiel en lot audio | Synthèse ou décodage regroupé en blocs d’échantillons ; éviter un rendez-vous par échantillon ou par registre. Gain isolé non mesuré. |
 
 ## Sources du montage
 
@@ -65,3 +65,5 @@ Ce montage conserve son exécution sur le thread appelant. Ses puces possèdent 
 Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
 
 État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.
+
+Référence sonore identifiée dans [MAME](https://github.com/mamedev/mame/blob/master/src/devices/sound/315-5641.h). Cette source conserve une réserve sur l’intégration physique de la FIFO ; le modèle de cette interface ne constitue pas une preuve de son implantation interne.

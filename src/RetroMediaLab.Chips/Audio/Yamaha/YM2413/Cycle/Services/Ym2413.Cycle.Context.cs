@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Buffers.Binary;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
@@ -7,106 +7,104 @@ public sealed partial class Ym2413
 {
     public sealed partial class Cycle
     {
-        public const int ContextSize = 392;
-        private static void Writeopll_patch_t(Patch value, Span<byte> state)
+        private static void WriteInstrumentContext(Patch value, Span<byte> state)
         {
             state[0] = unchecked((byte)value.tl);
             state[1] = unchecked((byte)value.dc);
             state[2] = unchecked((byte)value.dm);
             state[3] = unchecked((byte)value.fb);
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 state[4 + i * 1] = unchecked((byte)value.am[i]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 state[6 + i * 1] = unchecked((byte)value.vib[i]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 state[8 + i * 1] = unchecked((byte)value.et[i]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 state[10 + i * 1] = unchecked((byte)value.ksr[i]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 state[12 + i * 1] = unchecked((byte)value.multi[i]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 state[14 + i * 1] = unchecked((byte)value.ksl[i]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 state[16 + i * 1] = unchecked((byte)value.ar[i]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 state[18 + i * 1] = unchecked((byte)value.dr[i]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 state[20 + i * 1] = unchecked((byte)value.sl[i]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 state[22 + i * 1] = unchecked((byte)value.rr[i]);
             }
         }
-        private static void Readopll_patch_t(Patch value, ReadOnlySpan<byte> state)
+        private static void ReadInstrumentContext(Patch value, ReadOnlySpan<byte> state)
         {
             value.tl = unchecked((byte)state[0]);
             value.dc = unchecked((byte)state[1]);
             value.dm = unchecked((byte)state[2]);
             value.fb = unchecked((byte)state[3]);
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 value.am[i] = unchecked((byte)state[4 + i * 1]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 value.vib[i] = unchecked((byte)state[6 + i * 1]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 value.et[i] = unchecked((byte)state[8 + i * 1]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 value.ksr[i] = unchecked((byte)state[10 + i * 1]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 value.multi[i] = unchecked((byte)state[12 + i * 1]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 value.ksl[i] = unchecked((byte)state[14 + i * 1]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 value.ar[i] = unchecked((byte)state[16 + i * 1]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 value.dr[i] = unchecked((byte)state[18 + i * 1]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 value.sl[i] = unchecked((byte)state[20 + i * 1]);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < InstrumentOperatorCount; i++)
             {
                 value.rr[i] = unchecked((byte)state[22 + i * 1]);
             }
         }
-        private static void Writeopll_t(State value, Span<byte> state)
+        private static void WriteStateContext(State value, Span<byte> state)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(0), value.chip_type);
             BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(4), value.cycles);
-            BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(8), value.slot);
             state[24] = unchecked((byte)value.write_data);
             state[25] = unchecked((byte)value.write_a);
             state[26] = unchecked((byte)value.write_d);
@@ -125,11 +123,11 @@ public sealed partial class Ym2413
             state[42] = unchecked((byte)value.eg_timer_shift);
             state[43] = unchecked((byte)value.eg_timer_shift_lock);
             state[44] = unchecked((byte)value.eg_timer_shift_stop);
-            for (int i = 0; i < 18; i++)
+            for (int i = 0; i < OperatorPhaseCount; i++)
             {
                 state[45 + i * 1] = unchecked((byte)value.eg_state[i]);
             }
-            for (int i = 0; i < 18; i++)
+            for (int i = 0; i < OperatorPhaseCount; i++)
             {
                 state[63 + i * 1] = unchecked((byte)value.eg_level[i]);
             }
@@ -146,20 +144,18 @@ public sealed partial class Ym2413
             BinaryPrimitives.WriteUInt16LittleEndian(state.Slice(98), value.eg_ksltl);
             state[100] = unchecked((byte)value.eg_out);
             state[101] = unchecked((byte)value.eg_silent);
-            BinaryPrimitives.WriteUInt16LittleEndian(state.Slice(102), value.pg_fnum);
-            state[104] = unchecked((byte)value.pg_block);
             BinaryPrimitives.WriteUInt16LittleEndian(state.Slice(106), value.pg_out);
             BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(108), value.pg_inc);
-            for (int i = 0; i < 18; i++)
+            for (int i = 0; i < OperatorPhaseCount; i++)
             {
                 BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(112 + i * 4), value.pg_phase[i]);
             }
             BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(184), value.pg_phase_next);
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 BinaryPrimitives.WriteInt16LittleEndian(state.Slice(188 + i * 2), value.op_fb1[i]);
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 BinaryPrimitives.WriteInt16LittleEndian(state.Slice(206 + i * 2), value.op_fb2[i]);
             }
@@ -182,35 +178,33 @@ public sealed partial class Ym2413
             state[255] = unchecked((byte)value.lfo_am_dir);
             state[256] = unchecked((byte)value.lfo_am_car);
             state[257] = unchecked((byte)value.lfo_am_out);
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 BinaryPrimitives.WriteUInt16LittleEndian(state.Slice(258 + i * 2), value.fnum[i]);
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 state[276 + i * 1] = unchecked((byte)value.block[i]);
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 state[285 + i * 1] = unchecked((byte)value.kon[i]);
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 state[294 + i * 1] = unchecked((byte)value.son[i]);
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 state[303 + i * 1] = unchecked((byte)value.vol[i]);
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 state[312 + i * 1] = unchecked((byte)value.inst[i]);
             }
             state[321] = unchecked((byte)value.rhythm);
             state[322] = unchecked((byte)value.testmode);
-            Writeopll_patch_t(value.patch, state.Slice(323, 24));
-            state[347] = unchecked((byte)value.c_instr);
-            state[348] = unchecked((byte)value.c_op);
+            WriteInstrumentContext(value.patch, state.Slice(323, 24));
             state[349] = unchecked((byte)value.c_tl);
             state[350] = unchecked((byte)value.c_dc);
             state[351] = unchecked((byte)value.c_dm);
@@ -224,7 +218,7 @@ public sealed partial class Ym2413
             state[359] = unchecked((byte)value.c_ksl_block);
             state[360] = unchecked((byte)value.c_multi);
             state[361] = unchecked((byte)value.c_ksl);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < EnvelopeRateCount; i++)
             {
                 state[362 + i * 1] = unchecked((byte)value.c_adrr[i]);
             }
@@ -243,11 +237,10 @@ public sealed partial class Ym2413
             BinaryPrimitives.WriteInt16LittleEndian(state.Slice(386), value.output_m);
             BinaryPrimitives.WriteInt16LittleEndian(state.Slice(388), value.output_r);
         }
-        private static void Readopll_t(State value, ReadOnlySpan<byte> state)
+        private static void ReadStateContext(State value, ReadOnlySpan<byte> state)
         {
             value.chip_type = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(0));
             value.cycles = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(4));
-            value.slot = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(8));
             value.write_data = unchecked((byte)state[24]);
             value.write_a = unchecked((byte)state[25]);
             value.write_d = unchecked((byte)state[26]);
@@ -266,11 +259,11 @@ public sealed partial class Ym2413
             value.eg_timer_shift = unchecked((byte)state[42]);
             value.eg_timer_shift_lock = unchecked((byte)state[43]);
             value.eg_timer_shift_stop = unchecked((byte)state[44]);
-            for (int i = 0; i < 18; i++)
+            for (int i = 0; i < OperatorPhaseCount; i++)
             {
                 value.eg_state[i] = unchecked((byte)state[45 + i * 1]);
             }
-            for (int i = 0; i < 18; i++)
+            for (int i = 0; i < OperatorPhaseCount; i++)
             {
                 value.eg_level[i] = unchecked((byte)state[63 + i * 1]);
             }
@@ -287,20 +280,18 @@ public sealed partial class Ym2413
             value.eg_ksltl = BinaryPrimitives.ReadUInt16LittleEndian(state.Slice(98));
             value.eg_out = unchecked((byte)state[100]);
             value.eg_silent = unchecked((byte)state[101]);
-            value.pg_fnum = BinaryPrimitives.ReadUInt16LittleEndian(state.Slice(102));
-            value.pg_block = unchecked((byte)state[104]);
             value.pg_out = BinaryPrimitives.ReadUInt16LittleEndian(state.Slice(106));
             value.pg_inc = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(108));
-            for (int i = 0; i < 18; i++)
+            for (int i = 0; i < OperatorPhaseCount; i++)
             {
                 value.pg_phase[i] = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(112 + i * 4));
             }
             value.pg_phase_next = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(184));
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 value.op_fb1[i] = BinaryPrimitives.ReadInt16LittleEndian(state.Slice(188 + i * 2));
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 value.op_fb2[i] = BinaryPrimitives.ReadInt16LittleEndian(state.Slice(206 + i * 2));
             }
@@ -323,35 +314,33 @@ public sealed partial class Ym2413
             value.lfo_am_dir = unchecked((byte)state[255]);
             value.lfo_am_car = unchecked((byte)state[256]);
             value.lfo_am_out = unchecked((byte)state[257]);
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 value.fnum[i] = BinaryPrimitives.ReadUInt16LittleEndian(state.Slice(258 + i * 2));
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 value.block[i] = unchecked((byte)state[276 + i * 1]);
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 value.kon[i] = unchecked((byte)state[285 + i * 1]);
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 value.son[i] = unchecked((byte)state[294 + i * 1]);
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 value.vol[i] = unchecked((byte)state[303 + i * 1]);
             }
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < FmChannelCount; i++)
             {
                 value.inst[i] = unchecked((byte)state[312 + i * 1]);
             }
             value.rhythm = unchecked((byte)state[321]);
             value.testmode = unchecked((byte)state[322]);
-            Readopll_patch_t(value.patch, state.Slice(323, 24));
-            value.c_instr = unchecked((byte)state[347]);
-            value.c_op = unchecked((byte)state[348]);
+            ReadInstrumentContext(value.patch, state.Slice(323, 24));
             value.c_tl = unchecked((byte)state[349]);
             value.c_dc = unchecked((byte)state[350]);
             value.c_dm = unchecked((byte)state[351]);
@@ -365,7 +354,7 @@ public sealed partial class Ym2413
             value.c_ksl_block = unchecked((byte)state[359]);
             value.c_multi = unchecked((byte)state[360]);
             value.c_ksl = unchecked((byte)state[361]);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < EnvelopeRateCount; i++)
             {
                 value.c_adrr[i] = unchecked((byte)state[362 + i * 1]);
             }
@@ -384,7 +373,7 @@ public sealed partial class Ym2413
             value.output_m = BinaryPrimitives.ReadInt16LittleEndian(state.Slice(386));
             value.output_r = BinaryPrimitives.ReadInt16LittleEndian(state.Slice(388));
         }
-        private void OPLL_Restore(State chip)
+        private void RestoreDerivedState(State chip)
         {
             unchecked
             {
@@ -392,22 +381,29 @@ public sealed partial class Ym2413
                 switch (chip.chip_type)
                 {
                     case 1:
-                        chip.patchrom = patch_ds1001;
+                        chip.patchrom = Ds1001InstrumentPatches;
                         break;
                     case 0:
                     case 2:
                     default:
-                        chip.patchrom = patch_ym2413;
+                        chip.patchrom = Ym2413InstrumentPatches;
                         break;
                 }
-                chip.cycles %= unchecked((uint)(18));
+                chip.cycles %= unchecked((uint)(OperatorPhaseCount));
                 chip.eg_timer_low_lock &= unchecked((byte)(3));
                 chip.c_multi &= unchecked((byte)(15));
-                for (i = unchecked((uint)(0)); (i < unchecked((uint)(2))); i++)
+                chip.c_ksl_freq &= (byte)(EnvelopeKeyScaleTable.Length - 1);
+                chip.c_fnum &= FrequencyNumberMask;
+                chip.c_block &= OctaveBlockMask;
+                chip.c_ksl &= KeyScaleLevelMask;
+                chip.c_ksl_block &= OctaveBlockMask;
+                chip.c_fb &= FeedbackLevelMask;
+                chip.op_exp_s &= OperatorExponentShiftMask;
+                for (i = unchecked((uint)(0)); (i < unchecked((uint)(InstrumentOperatorCount))); i++)
                 {
                     chip.patch.multi[(int)(i)] &= unchecked((byte)(15));
                 }
-                for (i = unchecked((uint)(0)); (i < unchecked((uint)(9))); i++)
+                for (i = unchecked((uint)(0)); (i < unchecked((uint)(FmChannelCount))); i++)
                 {
                     chip.fnum[(int)(i)] &= unchecked((ushort)(511));
                     chip.inst[(int)(i)] &= unchecked((byte)(15));
@@ -416,18 +412,18 @@ public sealed partial class Ym2413
         }
         public int SaveContext(Span<byte> state)
         {
-            if (state.Length < ContextSize) throw new ArgumentException("OPLL context buffer is too short.", nameof(state));
+            if (state.Length < ContextSize) throw new ArgumentException(null, nameof(state));
             state[..ContextSize].Clear();
-            Writeopll_t(_state, state);
+            WriteStateContext(_state, state);
             return ContextSize;
         }
         public int LoadContext(ReadOnlySpan<byte> state)
         {
-            if (state.Length < ContextSize) throw new ArgumentException("OPLL context buffer is too short.", nameof(state));
+            if (state.Length < ContextSize) throw new ArgumentException(null, nameof(state));
             if (BinaryPrimitives.ReadUInt32LittleEndian(state) > Ym2413B)
-                throw new InvalidDataException("Invalid OPLL chip type.");
-            Readopll_t(_state, state);
-            OPLL_Restore(_state);
+                throw new InvalidDataException();
+            ReadStateContext(_state, state);
+            RestoreDerivedState(_state);
             return ContextSize;
         }
     }

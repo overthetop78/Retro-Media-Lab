@@ -155,9 +155,9 @@ internal sealed partial class MasterSystemIIMachine : ISegaMachine, ICpuZ80Bus, 
 
     public void SetAudioRate(int sampleRate, double frameRate = 0)
     {
+        _sound.SetOutputRate(sampleRate, frameRate, system_clock, vdp_pal != 0);
         _sampleRate = sampleRate;
         _frameRate = frameRate;
-        _sound.SetOutputRate(sampleRate, frameRate, system_clock, vdp_pal != 0);
         ConfigureMachineAudio(sampleRate, frameRate);
     }
 

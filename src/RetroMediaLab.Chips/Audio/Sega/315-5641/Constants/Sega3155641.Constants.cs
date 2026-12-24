@@ -1,0 +1,57 @@
+namespace RetroMediaLab.Chips.Audio.Sega.Chip3155641;
+
+public sealed partial class Sega3155641
+{
+    public const int AdpcmClock = 320000;
+    public const int ContextSize = 192;
+    private const byte ContextVersion = 1;
+    private const int FifoCapacity = 64;
+    private const int FifoMask = FifoCapacity - 1;
+    private const int MaximumReportedFreeBytes = FifoCapacity - 1;
+    private const int FifoInterruptThreshold = 16;
+    private const int InterruptEnableBit = 0x4000;
+    private const int StatusControlMask = 0x7fff;
+    private const int ReadyStatusBit = 0x8000;
+    private const int ResetControlBit = 0x8000;
+    private const int GainLevelCount = 8;
+    private const int GainLevelMask = GainLevelCount - 1;
+    private const int GainStep = 4;
+    private const int FilterSelectionShift = 6;
+    private const int FilterSelectionMask = 3;
+    private const int FilterOrder = 3;
+    private const int FilterCutoff3000 = 3000;
+    private const int FilterCutoff4500 = 4500;
+    private const int FilterCutoff7500 = 7500;
+    private const int FilterFractionBits = 16;
+    private const int FilterCoefficientUnit = 1 << FilterFractionBits;
+    private const int MaximumSampleRate = 384000;
+    private const int DefaultSampleRate = 44100;
+    private const int DefaultGain = 32;
+    private const int SampleFractionBits = 16;
+    private const int NibbleBits = 4;
+    private const int NibbleValueCount = 1 << NibbleBits;
+    private const int NibbleMask = NibbleValueCount - 1;
+    private const int DecoderStateCount = 16;
+    private const int BlockParameterBits = 6;
+    private const int BlockParameterValueCount = 1 << BlockParameterBits;
+    private const int BlockParameterMask = BlockParameterValueCount - 1;
+    private const int FixedBlockNibbles = 256;
+    private const int SilenceStepClocks = 256;
+    private const int MinimumOutputSample = -16384;
+    private const int MaximumOutputSample = 16383;
+    private const int ContextFifoOffset = 1;
+    private const int ContextFieldsOffset = ContextFifoOffset + FifoCapacity;
+    private const int ContextDecoderStateOffset = 85;
+    private const int ContextNibblesOffset = 89;
+    private const int ContextSilenceOffset = 93;
+    private const int ContextRateOffset = 97;
+    private const int ContextHighNibbleOffset = 101;
+    private const int ContextControlOffset = ContextHighNibbleOffset + 2 * sizeof(int);
+    private const int ContextInterruptOffset = 113;
+    private const int ContextFilterOffset = 121;
+    private const int ContextGainOffset = ContextFilterOffset + sizeof(int);
+    private const int ContextSampleRateOffset = 129;
+    private const int ContextStepSamplesOffset = 133;
+    private const int ContextNextSampleTickOffset = 137;
+    private const int ContextMasterClockOffset = 145;
+}

@@ -20,6 +20,7 @@ public interface IYx5200 : IDisposable
     void Update(int outputSamples);
     void SetAdKeyResistance(int input, int? resistanceOhms, bool longPress = false);
     void PressInfraredKey(Yx5200InfraredKey key, bool longPress = false);
+    int ContextSize { get; }
     int SaveContext(Span<byte> state);
     int LoadContext(ReadOnlySpan<byte> state);
 }

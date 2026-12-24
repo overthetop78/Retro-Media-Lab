@@ -132,8 +132,6 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     private void cdd_update() => _cdd.Update();
     private void cdd_process() => _cdd.ProcessCommand();
     private void pcm_reset() => _pcm.Reset();
-    private byte pcm_read(uint address, uint cycles) => _pcm.Read(address, cycles);
-    private void pcm_write(uint address, byte data, uint cycles) => _pcm.Write(address, data, cycles);
     private void ClearBackupRam() => Array.Clear(bram);
     private void ClearMainPolling() { MainPollingProgramCounter = MainPollingDeadline = MainPollingFlags = 0; }
     private void ClearSubPolling() { SubPollingProgramCounter = SubPollingDeadline = SubPollingFlags = 0; }

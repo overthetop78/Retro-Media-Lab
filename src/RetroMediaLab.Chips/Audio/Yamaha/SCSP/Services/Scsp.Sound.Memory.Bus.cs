@@ -7,7 +7,6 @@ public sealed partial class Scsp
     private uint SoundDataRamMask => _useScsp2 ? SoundRamMask : 0x7FFFFu;
     public ScspSoundMemory SoundMemory => new(_soundRam, SoundRamMask, SoundDataRamMask);
     public int SoundInterruptLevel { get; private set; }
-    public uint CyclesUntilSample => 256u - _scspSampleTimer;
 
     private void SetSoundInterrupt(int level)
     {

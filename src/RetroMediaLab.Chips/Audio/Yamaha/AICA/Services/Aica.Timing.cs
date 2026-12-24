@@ -1,6 +1,4 @@
-using static RetroMediaLab.Chips.Audio.Yamaha.AICA.AicaMemory;
-
-namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
+﻿namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 internal sealed unsafe partial class Aica
 {
@@ -14,6 +12,6 @@ internal sealed unsafe partial class Aica
         Memory.MCIPD->SAMPLE_DONE = 1;
         SoundGenerator.Sample();
         UpdateArmInterrupts();
-        UpdateSh4Interrupts();
+        UpdateMainInterrupts();
     }
 }

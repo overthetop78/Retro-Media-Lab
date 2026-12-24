@@ -1,8 +1,8 @@
-namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
+﻿namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
 public sealed partial class Scsp
 {
-    private void RunNewSample(out int outputLeft, out int outputRight)
+    private void GenerateTimedSample(out int outputLeft, out int outputRight)
     {
         short left = 0, right = 0;
         short cdLeft = 0, cdRight = 0;
@@ -19,14 +19,14 @@ public sealed partial class Scsp
     public bool ExecuteNewScspMixer(int cycles, out int left, out int right)
     {
         left = right = 0;
-        int remaining = _legacyNewCycles - cycles;
+        int remaining = _sampleGeneratorCyclesRemaining - cycles;
         bool generated = remaining < 0;
         if (generated)
         {
-            RunNewSample(out left, out right);
-            remaining += 512;
+            GenerateTimedSample(out left, out right);
+            remaining += SampleGeneratorCycleCount;
         }
-        _legacyNewCycles = remaining;
+        _sampleGeneratorCyclesRemaining = remaining;
         return generated;
     }
 

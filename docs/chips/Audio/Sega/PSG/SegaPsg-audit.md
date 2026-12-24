@@ -1,4 +1,4 @@
-# Exécution de l’audit PSG SegaEmu
+﻿# Exécution de l’audit PSG SegaEmu
 
 Référence initiale : b9cf3e374. Périmètre : le PSG SegaEmu et ses raccordements directs. SN76489A, GenesisPlusGXCS, CPU, VDP, scheduler et rééchantillonneur commun restent inchangés. Aucun jeu, FPS ou build global. Journaux de mesures conservés.
 
@@ -881,7 +881,7 @@ Appliquer intégralement le nouvel `AGENTS.md`.
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | [Texas Instruments — SN76489AN](https://map.grauw.nl/resources/sound/texas_instruments_sn76489an.pdf?utm_source=chatgpt.com)                                                                                                     | Circuit TI discret                                        |
 | [SMS Power — SN76489](https://www.smspower.org/Development/SN76489?utm_source=chatgpt.com)                                                                                                                                       | Mesures matérielles, variantes Sega, bruit, PCM et stéréo |
-| [Implémentation SN76489A de RML](https://github.com/overthetop78/Retro-Media-Lab/tree/b9cf3e374b970892dc848a72a5223a8e5c2bec19/src/RetroMediaLab.Chips/Audio/TexasInstruments/SN764xx/SN76489A?utm_source=chatgpt.com)           | Comparaison interne                                       |
+| [Implémentation SN76489A de RML](https://github.com/overthetop78/Retro-Media-Lab/tree/b9cf3e374b970892dc848a72a5223a8e5c2bec19/src/RetroMediaLab.Chips/Audio/TexasInstruments/SN76489A?utm_source=chatgpt.com)           | Comparaison interne                                       |
 | [Code actuel du PSG SegaEmu](https://github.com/overthetop78/Retro-Media-Lab/blob/b9cf3e374b970892dc848a72a5223a8e5c2bec19/src/RetroMediaLab.Chips/Audio/TexasInstruments/SN76489/Instruction/Sn76489.cs?utm_source=chatgpt.com) | Implémentation à corriger                                 |
 
 **Mon verdict :** ce deuxième PSG nécessite davantage de corrections que le SN76489A, particulièrement sur la représentation des registres, les sauvegardes et la génération des périodes très courtes.

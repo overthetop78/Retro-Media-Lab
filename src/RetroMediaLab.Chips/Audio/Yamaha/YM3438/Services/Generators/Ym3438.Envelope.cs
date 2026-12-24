@@ -7,7 +7,7 @@ public sealed partial class Ym3438
     {
         unchecked
         {
-            uint slot = ((chip.cycles + unchecked((uint)(22))) % unchecked((uint)(24)));
+            uint slot = ((chip.cycles + EnvelopeAdsrDelay) % OperatorCount);
             byte nkon = chip.eg_kon_latch[(int)(slot)];
             byte okon = chip.eg_kon[(int)(slot)];
             byte kon_event = default;
@@ -26,8 +26,8 @@ public sealed partial class Ym3438
             ssg_level = (level = unchecked((short)(chip.eg_level[(int)(slot)])));
             if ((chip.eg_ssg_inv[(int)(slot)] != 0))
             {
-                ssg_level = unchecked((short)((512 - unchecked((int)(level)))));
-                ssg_level &= unchecked((short)(1023));
+                ssg_level = unchecked((short)((SsgLevelLimit - unchecked((int)(level)))));
+                ssg_level &= unchecked((short)(EnvelopeLevelMask));
             }
             if ((koff_event != 0))
             {
@@ -35,61 +35,61 @@ public sealed partial class Ym3438
             }
             if ((chip.eg_ssg_enable[(int)(slot)] != 0))
             {
-                eg_off = unchecked((byte)((unchecked((int)(level)) >> 9)));
+                eg_off = unchecked((byte)((unchecked((int)(level)) >> SsgLevelShift)));
             }
             else
             {
-                eg_off = (((unchecked((int)(level)) & 1008) == 1008) ? (byte)1 : (byte)0);
+                eg_off = (((unchecked((int)(level)) & EnvelopeOffMask) == EnvelopeOffMask) ? (byte)1 : (byte)0);
             }
             nextlevel = level;
             if ((kon_event != 0))
             {
-                nextstate = unchecked((byte)(0));
+                nextstate = unchecked((byte)(EnvelopePhase.Attack));
                 if ((chip.eg_ratemax != 0))
                 {
                     nextlevel = unchecked((short)(0));
                 }
-                else if (((((unchecked((int)(chip.eg_state[(int)(slot)])) == 0) && (unchecked((int)(level)) != 0)) && (chip.eg_inc != 0)) && (nkon != 0)))
+                else if (((((unchecked((int)(chip.eg_state[(int)(slot)])) == (int)EnvelopePhase.Attack) && (unchecked((int)(level)) != 0)) && (chip.eg_inc != 0)) && (nkon != 0)))
                 {
-                    inc = unchecked((short)((((~unchecked((int)(level))) << unchecked((int)(chip.eg_inc))) >> 5)));
+                    inc = unchecked((short)((((~unchecked((int)(level))) << unchecked((int)(chip.eg_inc))) >> AttackIncrementShift)));
                 }
             }
             else
             {
                 switch (chip.eg_state[(int)(slot)])
                 {
-                    case 0:
+                    case (byte)EnvelopePhase.Attack:
                         if ((unchecked((int)(level)) == 0))
                         {
-                            nextstate = unchecked((byte)(1));
+                            nextstate = unchecked((byte)(EnvelopePhase.Decay));
                         }
                         else if ((((chip.eg_inc != 0) && (!(chip.eg_ratemax != 0))) && (nkon != 0)))
                         {
-                            inc = unchecked((short)((((~unchecked((int)(level))) << unchecked((int)(chip.eg_inc))) >> 5)));
+                            inc = unchecked((short)((((~unchecked((int)(level))) << unchecked((int)(chip.eg_inc))) >> AttackIncrementShift)));
                         }
                         break;
-                    case 1:
-                        if (((unchecked((int)(level)) >> 4) == (unchecked((int)(chip.eg_sl[(int)(1)])) << 1)))
+                    case (byte)EnvelopePhase.Decay:
+                        if (((unchecked((int)(level)) >> SustainLevelCompareShift) == (unchecked((int)(chip.eg_sl[(int)(1)])) << SustainRegisterScaleShift)))
                         {
-                            nextstate = unchecked((byte)(2));
+                            nextstate = unchecked((byte)(EnvelopePhase.Sustain));
                         }
                         else if (((!(eg_off != 0)) && (chip.eg_inc != 0)))
                         {
                             inc = unchecked((short)((1 << (unchecked((int)(chip.eg_inc)) - 1))));
                             if ((chip.eg_ssg_enable[(int)(slot)] != 0))
                             {
-                                inc <<= 2;
+                                inc <<= SsgIncrementShift;
                             }
                         }
                         break;
-                    case 2:
-                    case 3:
+                    case (byte)EnvelopePhase.Sustain:
+                    case (byte)EnvelopePhase.Release:
                         if (((!(eg_off != 0)) && (chip.eg_inc != 0)))
                         {
                             inc = unchecked((short)((1 << (unchecked((int)(chip.eg_inc)) - 1))));
                             if ((chip.eg_ssg_enable[(int)(slot)] != 0))
                             {
-                                inc <<= 2;
+                                inc <<= SsgIncrementShift;
                             }
                         }
                         break;
@@ -98,21 +98,21 @@ public sealed partial class Ym3438
                 }
                 if ((!(nkon != 0)))
                 {
-                    nextstate = unchecked((byte)(3));
+                    nextstate = unchecked((byte)(EnvelopePhase.Release));
                 }
             }
             if ((chip.eg_kon_csm[(int)(slot)] != 0))
             {
-                nextlevel |= unchecked((short)((unchecked((int)(chip.eg_tl[(int)(1)])) << 3)));
+                nextlevel |= unchecked((short)((unchecked((int)(chip.eg_tl[(int)(1)])) << TotalLevelShift)));
             }
-            if (((((!(kon_event != 0)) && (!(chip.eg_ssg_hold_up_latch[(int)(slot)] != 0))) && (unchecked((int)(chip.eg_state[(int)(slot)])) != 0)) && (eg_off != 0)))
+            if (((((!(kon_event != 0)) && (!(chip.eg_ssg_hold_up_latch[(int)(slot)] != 0))) && (unchecked((int)(chip.eg_state[(int)(slot)])) != (int)EnvelopePhase.Attack)) && (eg_off != 0)))
             {
-                nextstate = unchecked((byte)(3));
-                nextlevel = unchecked((short)(1023));
+                nextstate = unchecked((byte)(EnvelopePhase.Release));
+                nextlevel = unchecked((short)(EnvelopeLevelMask));
             }
             nextlevel += inc;
             chip.eg_kon[(int)(slot)] = chip.eg_kon_latch[(int)(slot)];
-            chip.eg_level[(int)(slot)] = unchecked((ushort)((unchecked((int)(unchecked((ushort)(nextlevel)))) & 1023)));
+            chip.eg_level[(int)(slot)] = unchecked((ushort)((unchecked((int)(unchecked((ushort)(nextlevel)))) & EnvelopeLevelMask)));
             chip.eg_state[(int)(slot)] = nextstate;
         }
     }
@@ -127,24 +127,24 @@ public sealed partial class Ym3438
             uint slot = chip.cycles;
             byte rate_sel = default;
             rate = unchecked((byte)(((unchecked((int)(chip.eg_rate)) << 1) + unchecked((int)(chip.eg_ksv)))));
-            if ((unchecked((int)(rate)) > 63))
+            if ((unchecked((int)(rate)) > EnvelopeRateMaximum))
             {
-                rate = unchecked((byte)(63));
+                rate = unchecked((byte)(EnvelopeRateMaximum));
             }
-            sum = unchecked((byte)((((unchecked((int)(rate)) >> 2) + unchecked((int)(chip.eg_shift_lock))) & 15)));
-            if (((unchecked((int)(chip.eg_rate)) != 0) && (unchecked((int)(chip.eg_quotient)) == 2)))
+            sum = unchecked((byte)((((unchecked((int)(rate)) >> EnvelopeRateIndexShift) + unchecked((int)(chip.eg_shift_lock))) & EnvelopeRateSumMask)));
+            if (((unchecked((int)(chip.eg_rate)) != 0) && (unchecked((int)(chip.eg_quotient)) == EnvelopeLatchQuotient)))
             {
-                if ((unchecked((int)(rate)) < 48))
+                if ((unchecked((int)(rate)) < EnvelopeHighRateThreshold))
                 {
                     switch (sum)
                     {
-                        case 12:
+                        case EnvelopeUnconditionalStep:
                             inc = unchecked((byte)(1));
                             break;
-                        case 13:
+                        case EnvelopeHighBitStep:
                             inc = unchecked((byte)(((unchecked((int)(rate)) >> 1) & 1)));
                             break;
-                        case 14:
+                        case EnvelopeLowBitStep:
                             inc = unchecked((byte)((unchecked((int)(rate)) & 1)));
                             break;
                         default:
@@ -153,42 +153,42 @@ public sealed partial class Ym3438
                 }
                 else
                 {
-                    int index = ((rate & 3) << 2) + chip.eg_timer_low_lock;
-                    inc = unchecked((byte)(eg_stephi[index] + (uint)(rate >> 2) - 11u));
-                    if ((unchecked((int)(inc)) > 4))
+                    int index = ((rate & EnvelopeRateIndexMask) << EnvelopeRateIndexShift) + chip.eg_timer_low_lock;
+                    inc = unchecked((byte)(EnvelopeHighRateStepTable[index] + (uint)(rate >> EnvelopeRateIndexShift) - EnvelopeHighRateBias));
+                    if ((unchecked((int)(inc)) > EnvelopeMaximumIncrement))
                     {
-                        inc = unchecked((byte)(4));
+                        inc = unchecked((byte)(EnvelopeMaximumIncrement));
                     }
                 }
             }
             chip.eg_inc = inc;
-            chip.eg_ratemax = (((unchecked((int)(rate)) >> 1) == 31) ? (byte)1 : (byte)0);
+            chip.eg_ratemax = (((unchecked((int)(rate)) >> 1) == EnvelopeHalfRateMaximum) ? (byte)1 : (byte)0);
             rate_sel = chip.eg_state[(int)(slot)];
             if ((((chip.eg_kon[(int)(slot)] != 0) && (chip.eg_ssg_repeat_latch[(int)(slot)] != 0)) || ((!(chip.eg_kon[(int)(slot)] != 0)) && (chip.eg_kon_latch[(int)(slot)] != 0))))
             {
-                rate_sel = unchecked((byte)(0));
+                rate_sel = unchecked((byte)(EnvelopePhase.Attack));
             }
             switch (rate_sel)
             {
-                case 0:
+                case (byte)EnvelopePhase.Attack:
                     chip.eg_rate = chip.ar[(int)(slot)];
                     break;
-                case 1:
+                case (byte)EnvelopePhase.Decay:
                     chip.eg_rate = chip.dr[(int)(slot)];
                     break;
-                case 2:
+                case (byte)EnvelopePhase.Sustain:
                     chip.eg_rate = chip.sr[(int)(slot)];
                     break;
-                case 3:
+                case (byte)EnvelopePhase.Release:
                     chip.eg_rate = unchecked((byte)(((unchecked((int)(chip.rr[(int)(slot)])) << 1) | 1)));
                     break;
                 default:
                     break;
             }
-            chip.eg_ksv = unchecked((byte)((unchecked((int)(chip.pg_kcode)) >> (unchecked((int)(chip.ks[(int)(slot)])) ^ 3))));
+            chip.eg_ksv = unchecked((byte)((unchecked((int)(chip.pg_kcode)) >> (unchecked((int)(chip.ks[(int)(slot)])) ^ KeyScaleShiftMask))));
             if ((chip.am[(int)(slot)] != 0))
             {
-                chip.eg_lfo_am = unchecked((byte)((unchecked((int)(chip.lfo_am)) >> unchecked((int)(eg_am_shift[(int)(chip.ams[(int)(chip.channel)])])))));
+                chip.eg_lfo_am = unchecked((byte)((unchecked((int)(chip.lfo_am)) >> unchecked((int)(EnvelopeAmplitudeShiftTable[(int)(chip.ams[(int)(chip.channel)])])))));
             }
             else
             {
@@ -205,26 +205,26 @@ public sealed partial class Ym3438
     {
         unchecked
         {
-            uint slot = ((chip.cycles + unchecked((uint)(23))) % unchecked((uint)(24)));
+            uint slot = ((chip.cycles + EnvelopeOutputDelay) % OperatorCount);
             ushort level = default;
             level = chip.eg_level[(int)(slot)];
             if ((chip.eg_ssg_inv[(int)(slot)] != 0))
             {
-                level = unchecked((ushort)((512 - unchecked((int)(level)))));
+                level = unchecked((ushort)((SsgLevelLimit - unchecked((int)(level)))));
             }
-            if ((chip.mode_test_21[(int)(5)] != 0))
+            if ((chip.mode_test_21[EnvelopeTimerTestBit] != 0))
             {
                 level = unchecked((ushort)(0));
             }
-            level &= unchecked((ushort)(1023));
+            level &= unchecked((ushort)(EnvelopeLevelMask));
             level += unchecked((ushort)(chip.eg_lfo_am));
-            if ((!((chip.mode_csm != 0) && (chip.channel == unchecked((uint)((2 + 1)))))))
+            if ((!((chip.mode_csm != 0) && (chip.channel == CsmOutputChannelIndex))))
             {
-                level += unchecked((ushort)((unchecked((int)(chip.eg_tl[(int)(0)])) << 3)));
+                level += unchecked((ushort)((unchecked((int)(chip.eg_tl[(int)(0)])) << TotalLevelShift)));
             }
-            if ((unchecked((int)(level)) > 1023))
+            if ((unchecked((int)(level)) > EnvelopeLevelMask))
             {
-                level = unchecked((ushort)(1023));
+                level = unchecked((ushort)(EnvelopeLevelMask));
             }
             chip.eg_out[(int)(slot)] = level;
         }
@@ -238,7 +238,7 @@ public sealed partial class Ym3438
             uint chan = chip.channel;
             chip.eg_kon_latch[(int)(slot)] = chip.mode_kon[(int)(slot)];
             chip.eg_kon_csm[(int)(slot)] = unchecked((byte)(0));
-            if (((chip.channel == unchecked((uint)(2))) && (chip.mode_kon_csm != 0)))
+            if (((chip.channel == CsmChannelIndex) && (chip.mode_kon_csm != 0)))
             {
                 chip.eg_kon_latch[(int)(slot)] = unchecked((byte)(1));
                 chip.eg_kon_csm[(int)(slot)] = unchecked((byte)(1));
@@ -246,9 +246,9 @@ public sealed partial class Ym3438
             if ((chip.cycles == unchecked((uint)(chip.mode_kon_channel))))
             {
                 chip.mode_kon[(int)(chan)] = chip.mode_kon_operator[(int)(0)];
-                chip.mode_kon[(int)((chan + unchecked((uint)(12))))] = chip.mode_kon_operator[(int)(1)];
-                chip.mode_kon[(int)((chan + unchecked((uint)(6))))] = chip.mode_kon_operator[(int)(2)];
-                chip.mode_kon[(int)((chan + unchecked((uint)(18))))] = chip.mode_kon_operator[(int)(3)];
+                chip.mode_kon[(int)((chan + SecondOperatorKeyOffset))] = chip.mode_kon_operator[(int)(1)];
+                chip.mode_kon[(int)((chan + ThirdOperatorKeyOffset))] = chip.mode_kon_operator[(int)(2)];
+                chip.mode_kon[(int)((chan + FourthOperatorKeyOffset))] = chip.mode_kon_operator[(int)(3)];
             }
         }
     }

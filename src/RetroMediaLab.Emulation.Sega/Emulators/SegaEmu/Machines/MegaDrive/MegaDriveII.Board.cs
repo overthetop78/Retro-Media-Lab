@@ -168,9 +168,10 @@ internal sealed partial class MegaDriveIIMachine : ISegaMachine, ICpuZ80Bus, IVd
         if (_mega32X is not null) Map32XBanks();
         if (hard)
         {
-            _input.ResetIo(); _vdp.Reset(GetVideoResetPreset()); _sound.Reset(); _sound.ResetOutput();
+            _input.ResetIo(); _vdp.Reset(GetVideoResetPreset()); _sound.Reset();
         }
         ResetMachineDevices();
+        if (hard) _sound.ResetOutput();
     }
 
     public int RunFrame(Span<short> audio, bool skipVideo = false)
@@ -195,8 +196,8 @@ internal sealed partial class MegaDriveIIMachine : ISegaMachine, ICpuZ80Bus, IVd
 
     public void SetAudioRate(int sampleRate, double frameRate = 0)
     {
-        _sampleRate = sampleRate; _frameRate = frameRate;
         _sound.SetOutputRate(sampleRate, frameRate, system_clock, vdp_pal != 0);
+        _sampleRate = sampleRate; _frameRate = frameRate;
         ConfigureMachineAudio(sampleRate, frameRate);
         if (_cdAudioAttached)
         {

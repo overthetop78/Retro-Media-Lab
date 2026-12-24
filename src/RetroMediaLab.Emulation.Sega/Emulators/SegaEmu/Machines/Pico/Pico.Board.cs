@@ -184,8 +184,8 @@ internal sealed partial class PicoMachine : ISegaMachine, ICpuZ80Bus, IVdpBus, I
 
     public void SetAudioRate(int sampleRate, double frameRate = 0)
     {
-        _sampleRate = sampleRate; _frameRate = frameRate;
         _sound.SetOutputRate(sampleRate, frameRate, system_clock, vdp_pal != 0);
+        _sampleRate = sampleRate; _frameRate = frameRate;
         ConfigureMachineAudio(sampleRate, frameRate);
         if (_cdAudioAttached)
         {

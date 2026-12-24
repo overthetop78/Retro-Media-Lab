@@ -91,6 +91,8 @@ public sealed partial class Scsp
         if (_useScsp2)
         {
             address &= SoundRamMask;
+            if (address > SoundRamMask - (sizeof(uint) - 1))
+                return ((uint)SoundRamReadWord(address) << 16) | SoundRamReadWord(address + 2);
             return ReadLongWordSwapped(_soundRam, address);
         }
 
@@ -101,6 +103,8 @@ public sealed partial class Scsp
         else if (address > 0x7FFFF)
             return uint.MaxValue;
 
+        if (address > SoundRamMask - (sizeof(uint) - 1))
+            return ((uint)SoundRamReadWord(address) << 16) | SoundRamReadWord(address + 2);
         return ReadLongWordSwapped(_soundRam, address);
     }
 
@@ -109,6 +113,12 @@ public sealed partial class Scsp
         if (_useScsp2)
         {
             address &= SoundRamMask;
+            if (address > SoundRamMask - (sizeof(uint) - 1))
+            {
+                SoundRamWriteWord(address, unchecked((ushort)(value >> 16)));
+                SoundRamWriteWord(address + 2, unchecked((ushort)value));
+                return;
+            }
             WriteLongWordSwapped(_soundRam, address, value);
             NotifySoundMemoryWrite(address, 4);
             return;
@@ -121,6 +131,12 @@ public sealed partial class Scsp
         else if (address > 0x7FFFF)
             return;
 
+        if (address > SoundRamMask - (sizeof(uint) - 1))
+        {
+            SoundRamWriteWord(address, unchecked((ushort)(value >> 16)));
+            SoundRamWriteWord(address + 2, unchecked((ushort)value));
+            return;
+        }
         WriteLongWordSwapped(_soundRam, address, value);
         NotifySoundMemoryWrite(address, 4);
     }

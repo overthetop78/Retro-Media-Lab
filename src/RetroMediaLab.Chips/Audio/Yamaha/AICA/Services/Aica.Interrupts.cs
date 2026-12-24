@@ -1,15 +1,10 @@
-using RetroMediaLab.Chips.Common.Registers;
+﻿using RetroMediaLab.Chips.Common.Registers;
 using System.Numerics;
-using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
-using static RetroMediaLab.Chips.Audio.Yamaha.AICA.AicaMemory;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 internal sealed unsafe partial class Aica
 {
-    internal Action<bool>? MainInterruptChanged;
-    private bool _mainInterruptAsserted;
-
     internal void ResynchronizeMainInterrupt()
     {
         _mainInterruptAsserted = (Memory.MCIEB->Full & Memory.MCIPD->Full) != 0;
@@ -18,8 +13,8 @@ internal sealed unsafe partial class Aica
 
     private uint GetLevel(uint interrupt)
     {
-        if (interrupt > 7)
-            interrupt = 7;
+        if (interrupt > LastInterruptLevelBit)
+            interrupt = LastInterruptLevelBit;
 
         uint bit = 1u << (int)interrupt;
         uint result = 0;
@@ -36,12 +31,12 @@ internal sealed unsafe partial class Aica
     {
         uint pending = Memory.SCIEB->Full & Memory.SCIPD->Full;
         int interrupt = BitOperations.TrailingZeroCount(pending);
-        uint level = interrupt < 11 ? GetLevel((uint)interrupt) : 0;
+        uint level = interrupt < InterruptSourceCount ? GetLevel((uint)interrupt) : 0;
 
         ArmMemory.InterruptChange(pending, level);
     }
 
-    private bool UpdateSh4Interrupts()
+    private bool UpdateMainInterrupts()
     {
         bool pending = (Memory.MCIEB->Full & Memory.MCIPD->Full) != 0;
         if (_mainInterruptAsserted != pending)
@@ -54,16 +49,23 @@ internal sealed unsafe partial class Aica
 
     internal void WriteTimerAndInterruptRegister<T>(uint register, T data) where T : unmanaged, IBinaryInteger<T>
     {
-        uint bits = uint.CreateTruncating(data);
-        switch (register)
+        uint alignedRegister = register & ~((uint)sizeof(T) - 1);
+        uint registerAddress = alignedRegister & ~ControlRegisterSlotMask;
+        int shift = (int)(alignedRegister & ControlRegisterSlotMask) * RegisterByteBits;
+        uint writeMask = (sizeof(T) == sizeof(byte) ? byte.MaxValue :
+            sizeof(T) == sizeof(ushort) ? ushort.MaxValue : uint.MaxValue) << shift;
+        uint bits = (uint.CreateTruncating(data) << shift) & writeMask;
+        uint sourceMask = writeMask & InterruptSourceMask;
+        switch (registerAddress)
         {
             case SCIEB_addr:
-                Memory.SCIEB->Full = bits & 0x7FF;
+                if (sourceMask == 0) break;
+                Memory.SCIEB->Full = ((Memory.SCIEB->Full & ~sourceMask) | bits) & InterruptSourceMask;
                 UpdateArmInterrupts();
                 break;
 
             case SCIPD_addr:
-                if ((bits & (1 << 5)) != 0)
+                if ((bits & SoftwareInterruptRequestMask) != 0)
                 {
                     Memory.SCIPD->SCPU = 1;
                     UpdateArmInterrupts();
@@ -71,28 +73,31 @@ internal sealed unsafe partial class Aica
                 break;
 
             case SCIRE_addr:
-                Memory.SCIPD->Full &= ~bits;
+                if (sourceMask == 0) break;
+                Memory.SCIPD->Full &= ~(bits & sourceMask);
                 UpdateArmInterrupts();
                 break;
 
             case MCIEB_addr:
-                Memory.MCIEB->Full = bits & 0x7FF;
-                if (UpdateSh4Interrupts())
+                if (sourceMask == 0) break;
+                Memory.MCIEB->Full = ((Memory.MCIEB->Full & ~sourceMask) | bits) & InterruptSourceMask;
+                if (UpdateMainInterrupts())
                     Arm.AvoidRaceCondition();
                 break;
 
             case MCIPD_addr:
-                if ((bits & (1 << 5)) != 0)
+                if ((bits & SoftwareInterruptRequestMask) != 0)
                 {
                     Memory.MCIPD->SCPU = 1;
-                    if (UpdateSh4Interrupts())
+                    if (UpdateMainInterrupts())
                         Arm.AvoidRaceCondition();
                 }
                 break;
 
             case MCIRE_addr:
-                Memory.MCIPD->Full &= ~bits;
-                UpdateSh4Interrupts();
+                if (sourceMask == 0) break;
+                Memory.MCIPD->Full &= ~(bits & sourceMask);
+                UpdateMainInterrupts();
                 break;
 
             case TIMER_A:
@@ -110,7 +115,7 @@ internal sealed unsafe partial class Aica
                 Timers[2].RegisterWrite();
                 break;
 
-            case 0x288C:
+            case InternalDmaControlAddress:
                 RegisterMemory.Write(Memory.Registers, register, data);
                 AicaInternalDma();
                 break;

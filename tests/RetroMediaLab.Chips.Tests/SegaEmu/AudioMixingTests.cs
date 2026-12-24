@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Audio.Common.Resampling;
-using RetroMediaLab.Chips.Audio.Sega.PSG.Services;
-using RetroMediaLab.Chips.Audio.Sega.PSG.Contracts;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.Services;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.Enums;
 using RetroMediaLab.Chips.Audio.Yamaha.YM2612;
 
 namespace RetroMediaLab.Chips.Tests.SegaEmu;
@@ -19,7 +19,7 @@ public sealed class AudioMixingTests
     {
         BandLimitedBuffer output = new(1024);
         output.SetRates(53693175, 44100);
-        SegaPsg psg = new(output, SegaPsgType.Integrated);
+        Sn764xx psg = new(output, Sn764xxProfile.Integrated);
         psg.Reset(); psg.ChannelVolumes[0] = volume;
         psg.Configure(0,100,0xff);
         psg.Write(0,0x84); psg.Write(0,0x10); psg.Write(0,0x90);

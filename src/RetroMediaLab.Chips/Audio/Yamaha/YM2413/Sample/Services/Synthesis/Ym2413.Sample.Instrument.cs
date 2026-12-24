@@ -1,183 +1,170 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
     public sealed partial class Sample
     {
-        private void set_mul(int slot, int v)
+        private void SetOperatorModeAndMultiplier(int slot, int v)
         {
             unchecked
             {
-                ChannelState CH = ym2413.P_CH[(int)((slot / 2))];
-                OperatorState SLOT = CH.SLOT[(int)((slot & 1))];
-                SLOT.mul = mul_tab[(int)((v & 15))];
-                SLOT.KSR = unchecked((byte)((((v & 16) != 0) ? 0 : 2)));
-                SLOT.eg_type = unchecked((byte)((v & 32)));
-                SLOT.vib = unchecked((byte)((v & 64)));
-                SLOT.AMmask = unchecked((uint)((((v & 128) != 0) ? (~0) : 0)));
-                CALC_FCSLOT(CH, SLOT);
+                ChannelState channelState = _state.Channels[(int)((slot / OperatorsPerChannel))];
+                OperatorState operatorState = channelState.Operators[(int)((slot & (OperatorsPerChannel - 1)))];
+                operatorState.mul = FrequencyMultiplierTable[(int)((v & InstrumentNibbleMask))];
+                operatorState.KSR = unchecked((byte)((((v & KeyScaleRateModeMask) != 0) ? 0 : 2)));
+                operatorState.eg_type = unchecked((byte)((v & EnvelopeTypeMask)));
+                operatorState.vib = unchecked((byte)((v & VibratoModeMask)));
+                operatorState.AMmask = unchecked((uint)((((v & AmplitudeModeMask) != 0) ? (~0) : 0)));
+                UpdateOperatorFrequency(channelState, operatorState);
             }
         }
-        private void set_ksl_tl(int chan, int v)
+        private void SetModulatorLevel(int chan, int v)
         {
             unchecked
             {
-                ChannelState CH = ym2413.P_CH[(int)(chan)];
-                OperatorState SLOT = CH.SLOT[0];
-                int ksl = (v >> 6);
-                SLOT.ksl = unchecked((byte)(((ksl != 0) ? (3 - ksl) : 31)));
-                SLOT.TL = unchecked((uint)(((v & 63) << ((10 - 2) - 7))));
-                SLOT.TLL = unchecked((int)((SLOT.TL + (CH.ksl_base >> unchecked((int)(SLOT.ksl))))));
+                ChannelState channelState = _state.Channels[(int)(chan)];
+                OperatorState operatorState = channelState.Operators[0];
+                int ksl = (v >> KeyScaleLevelShift);
+                operatorState.ksl = unchecked((byte)(((ksl != 0) ? (KeyScaleLevelMaximum - ksl) : DisabledKeyScaleShift)));
+                operatorState.TL = unchecked((uint)(((v & ModulatorTotalLevelMask) << TotalLevelScaleShift)));
+                operatorState.TLL = unchecked((int)((operatorState.TL + (channelState.ksl_base >> unchecked((int)(operatorState.ksl))))));
             }
         }
-        private void set_ksl_wave_fb(int chan, int v)
+        private void SetWaveformsAndFeedback(int chan, int v)
         {
             unchecked
             {
-                ChannelState CH = ym2413.P_CH[(int)(chan)];
-                OperatorState SLOT = CH.SLOT[0];
-                SLOT.wavetable = unchecked((uint)((((v & 8) >> 3) * (1 << 10))));
-                SLOT.fb_shift = unchecked((byte)((((v & 7) != 0) ? ((v & 7) + 8) : 0)));
-                SLOT = CH.SLOT[1];
-                SLOT.wavetable = unchecked((uint)((((v & 16) >> 4) * (1 << 10))));
-                v >>= 6;
-                SLOT.ksl = unchecked((byte)(((v != 0) ? (3 - v) : 31)));
-                SLOT.TLL = unchecked((int)((SLOT.TL + (CH.ksl_base >> unchecked((int)(SLOT.ksl))))));
+                ChannelState channelState = _state.Channels[(int)(chan)];
+                OperatorState operatorState = channelState.Operators[0];
+                operatorState.wavetable = unchecked((uint)((((v & ModulatorWaveformMask) >> 3) * WaveformLength)));
+                operatorState.fb_shift = unchecked((byte)((((v & FeedbackMask) != 0) ? ((v & FeedbackMask) + FeedbackShiftBase) : 0)));
+                operatorState = channelState.Operators[1];
+                operatorState.wavetable = unchecked((uint)((((v & CarrierWaveformMask) >> 4) * WaveformLength)));
+                v >>= KeyScaleLevelShift;
+                operatorState.ksl = unchecked((byte)(((v != 0) ? (KeyScaleLevelMaximum - v) : DisabledKeyScaleShift)));
+                operatorState.TLL = unchecked((int)((operatorState.TL + (channelState.ksl_base >> unchecked((int)(operatorState.ksl))))));
             }
         }
-        private void set_ar_dr(int slot, int v)
+        private void SetAttackDecayRates(int slot, int v)
         {
             unchecked
             {
-                ChannelState CH = ym2413.P_CH[(int)((slot / 2))];
-                OperatorState SLOT = CH.SLOT[(int)((slot & 1))];
-                SLOT.ar = unchecked((uint)((((v >> 4) != 0) ? (16 + ((v >> 4) << 2)) : 0)));
-                if (((SLOT.ar + unchecked((uint)(SLOT.ksr))) >= unchecked((uint)((16 + 60)))))
-                {
-                    SLOT.eg_sh_ar = 13;
-                    SLOT.eg_sel_ar = unchecked((ushort)((0 * 16)));
-                }
-                else if (((SLOT.ar + unchecked((uint)(SLOT.ksr))) >= unchecked((uint)((16 + 48)))))
-                {
-                    SLOT.eg_sh_ar = 0;
-                    SLOT.eg_sel_ar = unchecked((ushort)((unchecked((int)(eg_rate_select[(int)((SLOT.ar + unchecked((uint)(SLOT.ksr))))])) + (4 * 16))));
-                }
-                else
-                {
-                    SLOT.eg_sh_ar = eg_rate_shift[(int)((SLOT.ar + unchecked((uint)(SLOT.ksr))))];
-                    SLOT.eg_sel_ar = unchecked((ushort)(eg_rate_select[(int)((SLOT.ar + unchecked((uint)(SLOT.ksr))))]));
-                }
-                SLOT.dr = unchecked((uint)((((v & 15) != 0) ? (16 + ((v & 15) << 2)) : 0)));
-                SLOT.eg_sh_dr = eg_rate_shift[(int)((SLOT.dr + unchecked((uint)(SLOT.ksr))))];
-                SLOT.eg_sel_dr = eg_rate_select[(int)((SLOT.dr + unchecked((uint)(SLOT.ksr))))];
+                ChannelState channelState = _state.Channels[(int)((slot / OperatorsPerChannel))];
+                OperatorState operatorState = channelState.Operators[(int)((slot & (OperatorsPerChannel - 1)))];
+                operatorState.ar = unchecked((uint)((((v >> 4) != 0) ? (EnvelopeRateOffset + ((v >> 4) << EnvelopeRateShift)) : 0)));
+                UpdateAttackRate(operatorState);
+                operatorState.dr = unchecked((uint)((((v & InstrumentNibbleMask) != 0) ? (EnvelopeRateOffset + ((v & InstrumentNibbleMask) << EnvelopeRateShift)) : 0)));
+                operatorState.eg_sh_dr = EnvelopeRateShiftTable[(int)((operatorState.dr + unchecked((uint)(operatorState.ksr))))];
+                operatorState.eg_sel_dr = EnvelopeRateSelectTable[(int)((operatorState.dr + unchecked((uint)(operatorState.ksr))))];
             }
         }
-        private void set_sl_rr(int slot, int v)
+        private void SetSustainReleaseRates(int slot, int v)
         {
             unchecked
             {
-                ChannelState CH = ym2413.P_CH[(int)((slot / 2))];
-                OperatorState SLOT = CH.SLOT[(int)((slot & 1))];
-                SLOT.sl = sl_tab[(int)((v >> 4))];
-                SLOT.rr = unchecked((uint)((((v & 15) != 0) ? (16 + ((v & 15) << 2)) : 0)));
-                SLOT.eg_sh_rr = eg_rate_shift[(int)((SLOT.rr + unchecked((uint)(SLOT.ksr))))];
-                SLOT.eg_sel_rr = eg_rate_select[(int)((SLOT.rr + unchecked((uint)(SLOT.ksr))))];
+                ChannelState channelState = _state.Channels[(int)((slot / OperatorsPerChannel))];
+                OperatorState operatorState = channelState.Operators[(int)((slot & (OperatorsPerChannel - 1)))];
+                operatorState.sl = SustainLevelTable[(int)((v >> 4))];
+                operatorState.rr = unchecked((uint)((((v & InstrumentNibbleMask) != 0) ? (EnvelopeRateOffset + ((v & InstrumentNibbleMask) << EnvelopeRateShift)) : 0)));
+                operatorState.eg_sh_rr = EnvelopeRateShiftTable[(int)((operatorState.rr + unchecked((uint)(operatorState.ksr))))];
+                operatorState.eg_sel_rr = EnvelopeRateSelectTable[(int)((operatorState.rr + unchecked((uint)(operatorState.ksr))))];
             }
         }
-        private void load_instrument(uint chan, uint slot, ReadOnlySpan<byte> inst)
+        private void LoadInstrument(uint channel, ReadOnlySpan<byte> instrument)
         {
             unchecked
             {
-                set_mul(unchecked((int)(slot)), unchecked((int)(inst[0])));
-                set_mul(unchecked((int)((slot + 1u))), unchecked((int)(inst[1])));
-                set_ksl_tl(unchecked((int)(chan)), unchecked((int)(inst[2])));
-                set_ksl_wave_fb(unchecked((int)(chan)), unchecked((int)(inst[3])));
-                set_ar_dr(unchecked((int)(slot)), unchecked((int)(inst[4])));
-                set_ar_dr(unchecked((int)((slot + 1u))), unchecked((int)(inst[5])));
-                set_sl_rr(unchecked((int)(slot)), unchecked((int)(inst[6])));
-                set_sl_rr(unchecked((int)((slot + 1u))), unchecked((int)(inst[7])));
+                uint slot = channel * OperatorsPerChannel;
+                SetOperatorModeAndMultiplier(unchecked((int)(slot)), unchecked((int)(instrument[0])));
+                SetOperatorModeAndMultiplier(unchecked((int)((slot + 1u))), unchecked((int)(instrument[1])));
+                SetModulatorLevel(unchecked((int)(channel)), unchecked((int)(instrument[2])));
+                SetWaveformsAndFeedback(unchecked((int)(channel)), unchecked((int)(instrument[3])));
+                SetAttackDecayRates(unchecked((int)(slot)), unchecked((int)(instrument[4])));
+                SetAttackDecayRates(unchecked((int)((slot + 1u))), unchecked((int)(instrument[5])));
+                SetSustainReleaseRates(unchecked((int)(slot)), unchecked((int)(instrument[6])));
+                SetSustainReleaseRates(unchecked((int)((slot + 1u))), unchecked((int)(instrument[7])));
             }
         }
-        private void update_instrument_zero(byte r)
+        private void UpdateUserInstrument(byte r)
         {
             unchecked
             {
-                ReadOnlySpan<byte> inst = (ym2413.inst_tab.AsSpan(0 * 8));
+                ReadOnlySpan<byte> inst = (_state.inst_tab.AsSpan(0, InstrumentBytes));
                 uint chan = default;
-                uint chan_max = 9u;
-                if (((unchecked((int)(ym2413.rhythm)) & 32) != 0)) chan_max = 6u;
+                uint channelCount = SampleChannelCount;
+                if (((unchecked((int)(_state.rhythm)) & RhythmModeMask) != 0)) channelCount = BassDrumChannel;
                 switch ((unchecked((int)(r)) & 7))
                 {
                     case 0:
-                        for (chan = 0u; (chan < chan_max); chan++)
+                        for (chan = 0u; (chan < channelCount); chan++)
                         {
-                            if (((unchecked((int)(ym2413.instvol_r[(int)(chan)])) & 240) == 0))
+                            if (((unchecked((int)(_state.instvol_r[(int)(chan)])) & RegisterGroupMask) == 0))
                             {
-                                set_mul(unchecked((int)((chan * 2u))), unchecked((int)(inst[0])));
+                                SetOperatorModeAndMultiplier(unchecked((int)((chan * OperatorsPerChannel))), unchecked((int)(inst[0])));
                             }
                         }
                         break;
                     case 1:
-                        for (chan = 0u; (chan < chan_max); chan++)
+                        for (chan = 0u; (chan < channelCount); chan++)
                         {
-                            if (((unchecked((int)(ym2413.instvol_r[(int)(chan)])) & 240) == 0))
+                            if (((unchecked((int)(_state.instvol_r[(int)(chan)])) & RegisterGroupMask) == 0))
                             {
-                                set_mul(unchecked((int)(((chan * 2u) + 1u))), unchecked((int)(inst[1])));
+                                SetOperatorModeAndMultiplier(unchecked((int)(((chan * OperatorsPerChannel) + 1u))), unchecked((int)(inst[1])));
                             }
                         }
                         break;
                     case 2:
-                        for (chan = 0u; (chan < chan_max); chan++)
+                        for (chan = 0u; (chan < channelCount); chan++)
                         {
-                            if (((unchecked((int)(ym2413.instvol_r[(int)(chan)])) & 240) == 0))
+                            if (((unchecked((int)(_state.instvol_r[(int)(chan)])) & RegisterGroupMask) == 0))
                             {
-                                set_ksl_tl(unchecked((int)(chan)), unchecked((int)(inst[2])));
+                                SetModulatorLevel(unchecked((int)(chan)), unchecked((int)(inst[2])));
                             }
                         }
                         break;
                     case 3:
-                        for (chan = 0u; (chan < chan_max); chan++)
+                        for (chan = 0u; (chan < channelCount); chan++)
                         {
-                            if (((unchecked((int)(ym2413.instvol_r[(int)(chan)])) & 240) == 0))
+                            if (((unchecked((int)(_state.instvol_r[(int)(chan)])) & RegisterGroupMask) == 0))
                             {
-                                set_ksl_wave_fb(unchecked((int)(chan)), unchecked((int)(inst[3])));
+                                SetWaveformsAndFeedback(unchecked((int)(chan)), unchecked((int)(inst[3])));
                             }
                         }
                         break;
                     case 4:
-                        for (chan = 0u; (chan < chan_max); chan++)
+                        for (chan = 0u; (chan < channelCount); chan++)
                         {
-                            if (((unchecked((int)(ym2413.instvol_r[(int)(chan)])) & 240) == 0))
+                            if (((unchecked((int)(_state.instvol_r[(int)(chan)])) & RegisterGroupMask) == 0))
                             {
-                                set_ar_dr(unchecked((int)((chan * 2u))), unchecked((int)(inst[4])));
+                                SetAttackDecayRates(unchecked((int)((chan * OperatorsPerChannel))), unchecked((int)(inst[4])));
                             }
                         }
                         break;
                     case 5:
-                        for (chan = 0u; (chan < chan_max); chan++)
+                        for (chan = 0u; (chan < channelCount); chan++)
                         {
-                            if (((unchecked((int)(ym2413.instvol_r[(int)(chan)])) & 240) == 0))
+                            if (((unchecked((int)(_state.instvol_r[(int)(chan)])) & RegisterGroupMask) == 0))
                             {
-                                set_ar_dr(unchecked((int)(((chan * 2u) + 1u))), unchecked((int)(inst[5])));
+                                SetAttackDecayRates(unchecked((int)(((chan * OperatorsPerChannel) + 1u))), unchecked((int)(inst[5])));
                             }
                         }
                         break;
                     case 6:
-                        for (chan = 0u; (chan < chan_max); chan++)
+                        for (chan = 0u; (chan < channelCount); chan++)
                         {
-                            if (((unchecked((int)(ym2413.instvol_r[(int)(chan)])) & 240) == 0))
+                            if (((unchecked((int)(_state.instvol_r[(int)(chan)])) & RegisterGroupMask) == 0))
                             {
-                                set_sl_rr(unchecked((int)((chan * 2u))), unchecked((int)(inst[6])));
+                                SetSustainReleaseRates(unchecked((int)((chan * OperatorsPerChannel))), unchecked((int)(inst[6])));
                             }
                         }
                         break;
                     case 7:
-                        for (chan = 0u; (chan < chan_max); chan++)
+                        for (chan = 0u; (chan < channelCount); chan++)
                         {
-                            if (((unchecked((int)(ym2413.instvol_r[(int)(chan)])) & 240) == 0))
+                            if (((unchecked((int)(_state.instvol_r[(int)(chan)])) & RegisterGroupMask) == 0))
                             {
-                                set_sl_rr(unchecked((int)(((chan * 2u) + 1u))), unchecked((int)(inst[7])));
+                                SetSustainReleaseRates(unchecked((int)(((chan * OperatorsPerChannel) + 1u))), unchecked((int)(inst[7])));
                             }
                         }
                         break;

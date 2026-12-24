@@ -1,10 +1,10 @@
-namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
+﻿namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
     public sealed partial class Sample
     {
-        private void YM2413Update(Span<int> buffer, int length)
+        private void GenerateAudioFrames(Span<int> buffer, int length)
         {
             unchecked
             {
@@ -12,27 +12,27 @@ public sealed partial class Ym2413
                 {
                     _melodyOutput = 0;
                     _rhythmOutput = 0;
-                    advance_lfo();
+                    AdvanceLfo();
                     MixChannel(0);
                     MixChannel(1);
                     MixChannel(2);
                     MixChannel(3);
                     MixChannel(4);
                     MixChannel(5);
-                    if ((ym2413.rhythm & 0x20) == 0)
+                    if ((_state.rhythm & RhythmModeMask) == 0)
                     {
-                        MixChannel(6);
-                        MixChannel(7);
-                        MixChannel(8);
+                        MixChannel(BassDrumChannel);
+                        MixChannel(HiHatSnareChannel);
+                        MixChannel(TomCymbalChannel);
                     }
                     else
                     {
-                        rhythm_calc(ym2413.P_CH, ym2413.noise_rng & 1u);
+                        GenerateRhythm(_state.noise_rng & 1u);
                     }
-                    int sampleOutput = (_melodyOutput + _rhythmOutput * 2) * 2;
-                    buffer[i * 2] = sampleOutput;
-                    buffer[i * 2 + 1] = sampleOutput;
-                    advance();
+                    int sampleOutput = (_melodyOutput + _rhythmOutput * RhythmOutputGain) * MixedOutputGain;
+                    buffer[i * OutputChannelCount] = sampleOutput;
+                    buffer[i * OutputChannelCount + 1] = sampleOutput;
+                    AdvanceSynthesisState();
                 }
             }
         }

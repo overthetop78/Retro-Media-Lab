@@ -2,11 +2,10 @@
 
 public sealed partial class Ym3438
 {
-    private void OPN2_SetChipType(uint type)
+    public void Configure(uint type)
     {
-        unchecked
-        {
-            chip_type = type;
-        }
+        if ((type & ~(Ym2612Mode | ReadMode)) != 0)
+            throw new ArgumentOutOfRangeException(nameof(type));
+        chip_type = type;
     }
 }

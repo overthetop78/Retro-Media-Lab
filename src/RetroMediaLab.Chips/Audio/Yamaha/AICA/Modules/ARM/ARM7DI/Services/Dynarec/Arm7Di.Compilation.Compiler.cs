@@ -1,5 +1,4 @@
-using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
-using Arm7DiCompilationConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7DiCompilationConstants;
+﻿using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
@@ -9,21 +8,22 @@ internal sealed unsafe partial class Arm7Di
     {
         private void CheckCapturedBlock(uint entryAddress)
         {
-            StoreWord(Arm7DiCompilationConstants.FetchWord, U(entryAddress));
-            StoreWord(Arm7DiCompilationConstants.PointWord,
-                U((uint)Arm7DiCompilationConstants.Point.Execute));
-            StoreState(Arm7DiCompilationConstants.ModeWord * sizeof(uint),
-                Constant((ulong)Arm7DiCompilationConstants.Point.Execute));
+            StoreWord(CompilationConstants.FetchWord, U(entryAddress));
+            StoreWord(CompilationConstants.PointWord,
+                U((uint)PortablePoint.Execute));
+            StoreState(CompilationConstants.ModeWord * sizeof(uint),
+                Constant((ulong)PortablePoint.Execute));
 
             uint first = unchecked(entryAddress - (uint)_key.Pc) /
-                Arm7DiCompilationConstants.InstructionBytes;
+                CompilationConstants.InstructionBytes;
             if (first >= (uint)_opcodes.Length)
-                throw new InvalidOperationException(Arm7DiCompilationConstants.StateError);
+                throw new InvalidOperationException();
 
             for (int i = (int)first; i < _opcodes.Length;)
             {
                 uint address = unchecked((uint)_key.Pc + (uint)(i * sizeof(uint))) & _ramMask;
-                bool pair = i + 1 < _opcodes.Length && address <= _ramMask - 7u;
+                bool pair = i + 1 < _opcodes.Length &&
+                    (ulong)address + sizeof(ulong) <= (ulong)_ramMask + 1;
                 int bytes = pair ? sizeof(ulong) : sizeof(uint);
                 Dynarec.Value expected = pair
                     ? Constant(_opcodes[i] | ((ulong)_opcodes[i + 1] << 32))
@@ -35,11 +35,11 @@ internal sealed unsafe partial class Arm7Di
                     immediate: (ulong)Snapshot(false),
                     high: (ulong)Snapshot(true),
                     auxiliary: _b.AddMemoryAccess(new(
-                        Arm7DiCompilationConstants.DataReadSpace,
+                        CompilationConstants.DataReadSpace,
                         bytes, 1, false, false,
                         (int)(pair
-                            ? Arm7DiCompilationConstants.Helper.FetchOpcodePair
-                            : Arm7DiCompilationConstants.Helper.FetchOpcode))));
+                            ? PortableHelper.FetchOpcodePair
+                            : PortableHelper.FetchOpcode))));
 
                 int valid = _b.CreateBlock();
                 int changed = _b.CreateBlock();
@@ -57,7 +57,7 @@ internal sealed unsafe partial class Arm7Di
             for (int index = 0; index < _opcodes.Length; index++)
             {
                 uint address = unchecked((uint)_key.Pc +
-                    (uint)(index * Arm7DiCompilationConstants.InstructionBytes));
+                    (uint)(index * CompilationConstants.InstructionBytes));
                 if (index != 0)
                 {
                     int body = _b.CreateBlock();
@@ -72,28 +72,28 @@ internal sealed unsafe partial class Arm7Di
 
                 _opcode = _opcodes[index];
                 _b.AddDependency(new(
-                    Arm7DiCompilationConstants.GuestMemorySpace,
+                    CompilationConstants.GuestMemorySpace,
                     address & _ramMask,
-                    Arm7DiCompilationConstants.InstructionBytes,
+                    CompilationConstants.InstructionBytes,
                     _opcode));
-                StoreWord(Arm7DiCompilationConstants.FetchWord, U(address));
-                StoreWord(Arm7DiCompilationConstants.PointWord,
-                    U((uint)Arm7DiCompilationConstants.Point.Execute));
-                StoreState(Arm7DiCompilationConstants.ModeWord * sizeof(uint),
-                    Constant((ulong)Arm7DiCompilationConstants.Point.Execute));
-                Register(15, U(unchecked(address + Arm7DiCompilationConstants.PcOperandAdvance)));
+                StoreWord(CompilationConstants.FetchWord, U(address));
+                StoreWord(CompilationConstants.PointWord,
+                    U((uint)PortablePoint.Execute));
+                StoreState(CompilationConstants.ModeWord * sizeof(uint),
+                    Constant((ulong)PortablePoint.Execute));
+                Register(15, U(unchecked(address + CompilationConstants.PcOperandAdvance)));
                 Register(Arm7Register.R15_ARM_NEXT,
-                    U(unchecked(address + Arm7DiCompilationConstants.InstructionBytes)));
-                StoreWord(Arm7DiCompilationConstants.OpcodeWord, U(_opcode));
+                    U(unchecked(address + CompilationConstants.InstructionBytes)));
+                StoreWord(CompilationConstants.OpcodeWord, U(_opcode));
 
                 _instructionExit = _b.CreateBlock();
-                Charge(Arm7DiCompilationConstants.BaseCycles);
+                Charge(CompilationConstants.BaseCycles);
                 BeginIf(Condition());
                 if (!(TryEmitStatus() || TryEmitSwap() || TryEmitMultiply() ||
                       TryEmitSignedTransfer() || TryEmitSingleTransfer() ||
                       TryEmitMultipleTransfer() || TryEmitControl() || TryEmitData()))
                 {
-                    Call(Arm7DiCompilationConstants.Helper.Undefined, U(_opcode));
+                    Call(PortableHelper.Undefined);
                     Complete();
                 }
                 EndIf();
@@ -116,31 +116,31 @@ internal sealed unsafe partial class Arm7Di
                     U(0), Register(Arm7Register.CYCL_CNT)),
                     returnToOwner, audioBoundary);
                 _b.SelectBlock(audioBoundary);
-                StoreWord(Arm7DiCompilationConstants.FetchWord, Register(Arm7Register.R15_ARM_NEXT));
-                StoreWord(Arm7DiCompilationConstants.PointWord,
-                    U((uint)Arm7DiCompilationConstants.Point.Execute));
-                StoreState(Arm7DiCompilationConstants.ModeWord * sizeof(uint),
-                    Constant((ulong)Arm7DiCompilationConstants.Point.Execute));
+                StoreWord(CompilationConstants.FetchWord, Register(Arm7Register.R15_ARM_NEXT));
+                StoreWord(CompilationConstants.PointWord,
+                    U((uint)PortablePoint.Execute));
+                StoreState(CompilationConstants.ModeWord * sizeof(uint),
+                    Constant((ulong)PortablePoint.Execute));
                 Dynarec.Value nextSample = CallValue(
-                    Arm7DiCompilationConstants.Helper.AdvanceSample);
+                    PortableHelper.AdvanceSample);
                 int chain = _b.CreateBlock();
                 _b.Branch(Binary(Dynarec.IrOp.And, nextSample,
                     Equal(Register(Arm7Register.INTR_PEND), 0)), chain, returnToOwner);
                 _b.SelectBlock(chain);
                 ChainNext();
                 _b.SelectBlock(returnToOwner);
-                StoreWord(Arm7DiCompilationConstants.PointWord,
-                    U((uint)Arm7DiCompilationConstants.Point.Complete));
-                StoreState(Arm7DiCompilationConstants.ModeWord * sizeof(uint),
-                    Constant((ulong)Arm7DiCompilationConstants.Point.Complete |
-                        ((ulong)_opcode << Arm7DiCompilationConstants.PointBits)));
+                StoreWord(CompilationConstants.PointWord,
+                    U((uint)PortablePoint.Complete));
+                StoreState(CompilationConstants.ModeWord * sizeof(uint),
+                    Constant((ulong)PortablePoint.Complete |
+                        ((ulong)_opcode << CompilationConstants.PointBits)));
                 _b.Exit(Dynarec.ExitReason.Stop, Snapshot(true));
                 _b.SelectBlock(continueBlock);
                 if (index + 1 < _opcodes.Length)
                 {
                     int sequential = _b.CreateBlock(), branch = _b.CreateBlock();
                     _b.Branch(Equal(Register(Arm7Register.R15_ARM_NEXT),
-                        unchecked(address + Arm7DiCompilationConstants.InstructionBytes)),
+                        unchecked(address + CompilationConstants.InstructionBytes)),
                         sequential, branch);
                     _b.SelectBlock(branch);
                     ChainNext();
@@ -178,10 +178,10 @@ internal sealed unsafe partial class Arm7Di
 
         private void ChainNext()
         {
-            StoreWord(Arm7DiCompilationConstants.FetchWord, Register(Arm7Register.R15_ARM_NEXT));
-            StoreWord(Arm7DiCompilationConstants.PointWord, U((uint)Arm7DiCompilationConstants.Point.Execute));
-            StoreState(Arm7DiCompilationConstants.ModeWord * sizeof(uint),
-                Constant((ulong)Arm7DiCompilationConstants.Point.Execute));
+            StoreWord(CompilationConstants.FetchWord, Register(Arm7Register.R15_ARM_NEXT));
+            StoreWord(CompilationConstants.PointWord, U((uint)PortablePoint.Execute));
+            StoreState(CompilationConstants.ModeWord * sizeof(uint),
+                Constant((ulong)PortablePoint.Execute));
             _b.Exit(Dynarec.ExitReason.None, Snapshot(true));
             _ended = true;
         }

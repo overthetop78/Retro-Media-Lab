@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Audio.Yamaha.AICA;
+﻿using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
@@ -6,9 +6,9 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 internal sealed class DreamcastAudioClock
 {
     private readonly Sh4Machine _cpu;
-    private readonly AicaMachine _aica;
+    private readonly AicaChip _aica;
 
-    internal DreamcastAudioClock(Sh4Machine cpu, AicaMachine aica)
+    internal DreamcastAudioClock(Sh4Machine cpu, AicaChip aica)
     {
         ArgumentNullException.ThrowIfNull(cpu);
         ArgumentNullException.ThrowIfNull(aica);

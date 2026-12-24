@@ -32,8 +32,10 @@ internal interface IMegaSdBus
     int CdContextSize { get; }
     int PcmContextSize { get; }
     int SaveCdContext(Span<byte> state);
-    int LoadCdContext(Span<byte> state, string version);
+    bool CanLoadCdContext(ReadOnlySpan<byte> state);
+    int LoadCdContext(Span<byte> state);
     int SavePcmContext(Span<byte> state);
+    bool CanLoadPcmContext(ReadOnlySpan<byte> state);
     int LoadPcmContext(Span<byte> state);
 }
 
@@ -87,7 +89,7 @@ internal sealed partial class MegaSd
 
     public int SaveContext(Span<byte> state)
     {
-        if (state.Length < ContextSize) throw new ArgumentException("MegaSD context buffer is too short.", nameof(state));
+        if (state.Length < ContextSize) throw new ArgumentException(null, nameof(state));
         state[..NativeContextSize].Clear();
         WriteT_MEGASD_HW(megasd_hw, state);
         int offset = NativeContextSize;
@@ -101,12 +103,15 @@ internal sealed partial class MegaSd
     }
     public int LoadContext(Span<byte> state)
     {
-        if (state.Length < ContextSize) throw new ArgumentException("MegaSD context buffer is too short.", nameof(state));
+        if (state.Length < ContextSize) throw new ArgumentException(null, nameof(state));
+        if (system_hw != 0x84 && (!_bus.CanLoadCdContext(state[NativeContextSize..])
+            || !_bus.CanLoadPcmContext(state[(NativeContextSize + _bus.CdContextSize)..])))
+            throw new ArgumentException(null, nameof(state));
         ReadT_MEGASD_HW(megasd_hw, state);
         int offset = NativeContextSize;
         if (system_hw != 0x84)
         {
-            offset += _bus.LoadCdContext(state[offset..], "GENPLUS-GX 1.7.6");
+            offset += _bus.LoadCdContext(state[offset..]);
             offset += _bus.LoadPcmContext(state[offset..]);
             cd_control = state[offset++];
         }

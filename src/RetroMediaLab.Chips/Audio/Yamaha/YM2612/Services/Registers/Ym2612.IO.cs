@@ -1,42 +1,42 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2612;
 
 public sealed partial class Ym2612
 {
-    private void YM2612Write(uint a, uint v)
+    public void Write(uint address, uint value)
     {
         unchecked
         {
-            v &= unchecked((uint)(255));
-            switch (a)
+            value &= RegisterDataMask;
+            switch (address)
             {
                 case 0:
-                    ym2612.OPN.ST.address = unchecked((ushort)(v));
+                    _state.OPN.Control.address = unchecked((ushort)(value));
                     break;
-                case 2:
-                    ym2612.OPN.ST.address = unchecked((ushort)((v | unchecked((uint)(256)))));
+                case SecondAddressPort:
+                    _state.OPN.Control.address = unchecked((ushort)((value | SecondBankMask)));
                     break;
                 default:
                     {
-                        int addr = unchecked((int)(ym2612.OPN.ST.address));
-                        switch ((addr & 496))
+                        int addr = unchecked((int)(_state.OPN.Control.address));
+                        switch ((addr & RegisterModeGroupMask))
                         {
-                            case 32:
+                            case ModeRegisterGroup:
                                 switch (addr)
                                 {
-                                    case 42:
-                                        ym2612.dacout = ((unchecked((int)(v)) - 128) << 6);
+                                    case DacDataRegister:
+                                        _state.dacout = ((unchecked((int)(value)) - DacUnsignedMidpoint) << DacOutputShift);
                                         break;
-                                    case 43:
-                                        ym2612.dacen = unchecked((byte)((v & unchecked((uint)(128)))));
+                                    case DacEnableRegister:
+                                        _state.dacen = unchecked((byte)((value & DacEnableMask)));
                                         break;
                                     default:
-                                        OPNWriteMode(addr, unchecked((int)(v)));
+                                        OPNWriteMode(addr, unchecked((int)(value)));
                                         break;
                                 }
                                 break;
                             default:
-                                OPNWriteReg(addr, unchecked((int)(v)));
+                                OPNWriteReg(addr, unchecked((int)(value)));
                                 break;
                         }
                         break;
@@ -44,11 +44,11 @@ public sealed partial class Ym2612
             }
         }
     }
-    private uint YM2612Read()
+    public uint Read()
     {
         unchecked
         {
-            return unchecked((uint)(ym2612.OPN.ST.status));
+            return unchecked((uint)(_state.OPN.Control.status));
         }
     }
 }

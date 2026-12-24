@@ -6,6 +6,9 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 internal sealed unsafe class AicaTestContext : IDisposable
 {
+    private static readonly FieldInfo MidiInputFifoField = typeof(Aica)
+        .GetField("_midiInputFifo", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    internal Queue<byte> MidiInputFifo => (Queue<byte>)MidiInputFifoField.GetValue(Core)!;
     internal Aica Core { get; } = new();
     internal Sh4Machine Cpu { get; } = new();
     private readonly uint _aicaSize;
@@ -15,7 +18,7 @@ internal sealed unsafe class AicaTestContext : IDisposable
     private readonly Action<Sh4Context, uint> _firmwareTrap;
     private readonly byte[] _registers;
     private readonly Action<short, short>? _sampleOutput;
-    private readonly AicaMachine.ExternalAudioReader? _externalAudio;
+    private readonly AicaChip.ExternalAudioReader? _externalAudio;
     private readonly bool _dsp;
     private readonly Action<bool>? _mainInterrupt;
     private readonly byte[] _midi;
@@ -33,7 +36,7 @@ internal sealed unsafe class AicaTestContext : IDisposable
         _externalAudio = Core.ReadExternalAudio;
         _dsp = Core.Configuration.DspEnabled;
         _mainInterrupt = Core.MainInterruptChanged;
-        _midi = Core.MidiSendBuffer.ToArray();
+        _midi = MidiInputFifo.ToArray();
         _midiReceiver = (Action<byte>?)typeof(AicaMemory)
         .GetField("_midiReceiver", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Core.Memory);
         _size = Cpu.Runtime.Platform.AramSize;
@@ -53,10 +56,11 @@ internal sealed unsafe class AicaTestContext : IDisposable
             Core.Port.RamRegion.Allocate(2 * 1024 * 1024);
             for (int i = 0; i < 32768; i++) ((short*)Core.Port.Ram)[i] = (short)(i * 13);
             Core.Memory.RegisterBytes.Clear();
-            Core.MidiSendBuffer.Clear();
+            MidiInputFifo.Clear();
             _initialized = true;
             Core.ReadExternalAudio = null;
             Core.SoundGenerator.Init();
+            Core.Dsp.Init();
             Core.Configuration.DspEnabled = false;
             Core.Memory.CommonData->MVOL = 15;
         }
@@ -77,8 +81,8 @@ internal sealed unsafe class AicaTestContext : IDisposable
             Core.Configuration.DspEnabled = _dsp;
             Core.MainInterruptChanged = _mainInterrupt;
             Core.ResynchronizeMainInterrupt();
-            Core.MidiSendBuffer.Clear();
-            foreach (byte value in _midi) Core.MidiSendBuffer.Enqueue(value);
+            MidiInputFifo.Clear();
+            foreach (byte value in _midi) MidiInputFifo.Enqueue(value);
             Core.Memory.SetMidiReceiver(_midiReceiver);
             Cpu.Runtime.AddressSpace.FirmwareTrap = _firmwareTrap;
             for (int i = 0; i < _bindings.Length; i++) _bindings[i].SetValue(Cpu.Runtime, _previous[i]);

@@ -1,0 +1,56 @@
+namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.Dsp;
+
+internal sealed partial class AicaDsp
+{
+    private const int DspProgramSteps = 128;
+    private const int DspInstructionWords = 4;
+    private const int DspProgramBytes = DspProgramSteps * DspInstructionWords * sizeof(uint);
+    private const uint DspProgramAddress = 0x3400;
+    private const uint DspProgramEnd = DspProgramAddress + (uint)DspProgramBytes;
+    private const uint DspRingMinimumSamples = 8192;
+    private const uint DspRingBaseAddressUnit = 2048;
+    private const int DspMemoryPipelineLength = 4;
+    private const int DspMemoryPipelineMask = DspMemoryPipelineLength - 1;
+    private const int DspMemoryReadDelay = 2;
+    private const uint DspWordBits = sizeof(uint) * 8;
+    private const uint DspStorageWordBits = sizeof(ushort) * 8;
+    private const int DspTemporaryEntries = 128;
+    private const int DspMemoryEntries = 32;
+    private const int DspMixEntries = 16;
+    private const uint DspTemporaryAddressMask = DspTemporaryEntries - 1;
+    private const uint DspMemoryInputLast = 0x1F;
+    private const uint DspMixedInputFirst = 0x20;
+    private const uint DspMixedInputLast = 0x2F;
+    private const uint DspExternalInputFirst = 0x30;
+    private const uint DspExternalInputLast = 0x31;
+    private const uint DspMixedInputShift = 4;
+    private const uint DspExternalInputShift = 8;
+    private const uint DspProductFractionBits = 12;
+    private const uint DspCoefficientShift = 3;
+    private const uint DspYRegisterHighShift = 11;
+    private const uint DspYRegisterLowShift = 4;
+    private const uint DspFractionMask = 0xFFF;
+    private const uint DspAddressOffsetMask = 0xFFF;
+    private const uint DspAddressFromShiftedShift = 12;
+    private const uint DspAddressFromInputShift = 16;
+    private const uint DspEffectShift = 8;
+    private const uint DspSampleWordShift = 8;
+    private const int DspSampleBits = 24;
+    private const int DspSamplePaddingBits = sizeof(uint) * 8 - DspSampleBits;
+    private const uint DspSampleMask = (1u << DspSampleBits) - 1;
+    private const int DspSampleMinimum = -(1 << (DspSampleBits - 1));
+    private const int DspSampleMaximum = (1 << (DspSampleBits - 1)) - 1;
+    private const uint DspFloatMantissaBits = 11;
+    private const uint DspFloatMantissaMask = (1u << (int)DspFloatMantissaBits) - 1;
+    private const uint DspFloatExponentMask = 0xF;
+    private const uint DspFloatSignShift = 15;
+    private const uint DspFloatMaximumExponent = 12;
+    private const uint DspFloatMaximumShift = 11;
+    private const byte DspYFromFraction = 0;
+    private const byte DspYFromCoefficient = 1;
+    private const byte DspYFromRegisterHigh = 2;
+    private const byte DspYFromRegisterLow = 3;
+    private const byte DspShiftPassSaturated = 0;
+    private const byte DspShiftDouble = 2;
+    private const byte DspShiftPass = 3;
+}

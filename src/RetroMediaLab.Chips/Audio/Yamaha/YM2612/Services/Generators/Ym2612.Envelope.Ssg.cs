@@ -1,40 +1,40 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2612;
 
 public sealed partial class Ym2612
 {
-    private void update_ssg_eg_channels(Channel.State[] channels)
+    private void update_ssg_eg_channels(ChannelState[] channels)
     {
         unchecked
         {
-            foreach (Channel.State CH in channels)
+            foreach (ChannelState CH in channels)
             {
-                foreach (Operator.State SLOT in CH.SLOT)
+                foreach (OperatorState SLOT in CH.Operators)
                 {
-                    if (((((unchecked((int)(SLOT.ssg)) & 8) != 0) && (SLOT.volume >= 512)) && (unchecked((int)(SLOT.state)) > 1)))
+                    if (((((unchecked((int)(SLOT.ssg)) & SsgEnableMask) != 0) && (SLOT.volume >= SsgVolumeLimit)) && (unchecked((int)(SLOT.state)) > (int)EnvelopePhase.Release)))
                     {
-                        if (((unchecked((int)(SLOT.ssg)) & 1) != 0))
+                        if (((unchecked((int)(SLOT.ssg)) & SsgHoldMask) != 0))
                         {
-                            if (((unchecked((int)(SLOT.ssg)) & 2) != 0)) SLOT.ssgn = unchecked((byte)(4));
-                            if (((unchecked((int)(SLOT.state)) != 4) && (!((unchecked((int)(SLOT.ssgn)) ^ (unchecked((int)(SLOT.ssg)) & 4)) != 0)))) SLOT.volume = ((1 << 10) - 1);
+                            if (((unchecked((int)(SLOT.ssg)) & SsgAlternateMask) != 0)) SLOT.ssgn = unchecked((byte)(SsgInvertMask));
+                            if (((unchecked((int)(SLOT.state)) != (int)EnvelopePhase.Attack) && (!((unchecked((int)(SLOT.ssgn)) ^ (unchecked((int)(SLOT.ssg)) & SsgInvertMask)) != 0)))) SLOT.volume = EnvelopeMaximum;
                         }
                         else
                         {
-                            if (((unchecked((int)(SLOT.ssg)) & 2) != 0)) SLOT.ssgn ^= unchecked((byte)(4)); else SLOT.phase = unchecked((uint)(0));
-                            if ((unchecked((int)(SLOT.state)) != 4))
+                            if (((unchecked((int)(SLOT.ssg)) & SsgAlternateMask) != 0)) SLOT.ssgn ^= unchecked((byte)(SsgInvertMask)); else SLOT.phase = unchecked((uint)(0));
+                            if ((unchecked((int)(SLOT.state)) != (int)EnvelopePhase.Attack))
                             {
-                                if (((SLOT.ar + unchecked((uint)(SLOT.ksr))) < unchecked((uint)(94))))
+                                if (((SLOT.ar + unchecked((uint)(SLOT.ksr))) < MaximumEnvelopeRegisterRate))
                                 {
-                                    SLOT.state = unchecked((byte)(((SLOT.volume <= 0) ? ((SLOT.sl == unchecked((uint)(0))) ? 2 : 3) : 4)));
+                                    SLOT.state = unchecked((byte)(((SLOT.volume <= 0) ? ((SLOT.sl == unchecked((uint)(0))) ? EnvelopePhase.Sustain : EnvelopePhase.Decay) : EnvelopePhase.Attack)));
                                 }
                                 else
                                 {
                                     SLOT.volume = 0;
-                                    SLOT.state = unchecked((byte)(((SLOT.sl == unchecked((uint)(0))) ? 2 : 3)));
+                                    SLOT.state = unchecked((byte)(((SLOT.sl == unchecked((uint)(0))) ? EnvelopePhase.Sustain : EnvelopePhase.Decay)));
                                 }
                             }
                         }
-                        if (((unchecked((int)(SLOT.ssgn)) ^ (unchecked((int)(SLOT.ssg)) & 4)) != 0)) SLOT.vol_out = ((unchecked((uint)((512 - SLOT.volume))) & unchecked((uint)(((1 << 10) - 1)))) + SLOT.tl); else SLOT.vol_out = (unchecked((uint)(SLOT.volume)) + SLOT.tl);
+                        if (((unchecked((int)(SLOT.ssgn)) ^ (unchecked((int)(SLOT.ssg)) & SsgInvertMask)) != 0)) SLOT.vol_out = ((unchecked((uint)((SsgVolumeLimit - SLOT.volume))) & unchecked((uint)(EnvelopeMaximum))) + SLOT.tl); else SLOT.vol_out = (unchecked((uint)(SLOT.volume)) + SLOT.tl);
                     }
                 }
             }

@@ -1,4 +1,4 @@
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
+﻿using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
@@ -9,7 +9,7 @@ using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Holly;
 
-internal sealed unsafe class DreamcastHollyHost(Sh4Machine sh4, AicaMachine aica, DreamcastNetwork network, MapleMachine maple, Action requestReset) : IHollyHost
+internal sealed unsafe class DreamcastHollyHost(Sh4Machine sh4, AicaChip aica, DreamcastNetwork network, MapleMachine maple, Action requestReset) : IHollyHost
 {
     private readonly Sh4FirmwareMemory _memory = sh4.MemoryAccess;
     public IHollyCpuDma Dma { get; } = new CpuDmaPort(sh4.DmaPort);

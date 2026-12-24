@@ -3,7 +3,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Audio;
 internal sealed partial class SoundUnit
 {
     private int PsgContextSize => _discretePsg is not null
-        ? RetroMediaLab.Chips.Audio.Sega.PSG.Services.SegaPsg.ContextSize : _psgVdp!.SoundContextSize;
+        ? RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.Services.Sn764xx.ContextSize : _psgVdp!.SoundContextSize;
 
     private void SetPsgChannelVolumes(ReadOnlySpan<int> volumes)
     {

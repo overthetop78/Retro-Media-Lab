@@ -1,7 +1,7 @@
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 
-using PicoPcm = RetroMediaLab.Chips.Audio.Sega.PicoAdpcm.PicoAdpcm;
+using PicoPcm = RetroMediaLab.Chips.Audio.Sega.Chip3155641.Sega3155641;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Pico;
 

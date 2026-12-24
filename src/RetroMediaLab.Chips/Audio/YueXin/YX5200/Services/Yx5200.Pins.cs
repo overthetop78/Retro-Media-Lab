@@ -4,8 +4,8 @@ namespace RetroMediaLab.Chips.Audio.YueXin.YX5200.Services;
 
 public sealed partial class Yx5200
 {
-    private bool _amplifierEnabled;
-    private byte _amplifierGain;
+
+    public bool DacHighImpedance => !_dacEnabled;
 
     public bool BusyPinHigh => _playbackState != Yx5200PlaybackState.Playing;
     public bool AmplifierEnabled => _amplifierEnabled;
@@ -13,13 +13,13 @@ public sealed partial class Yx5200
 
     private bool SetAmplifier(ushort parameter)
     {
-        if ((parameter >> 8) > 1 || (parameter & 255) > 31)
+        if ((parameter >> Yx5200AudioConstants.AmplifierEnableShift) > Yx5200AudioConstants.AmplifierEnabledValue || (parameter & Yx5200AudioConstants.AmplifierParameterByteMask) > Yx5200AudioConstants.MaximumAmplifierGain)
         {
-            QueueResponse(0x40, 5);
+            QueueResponse(Yx5200UartConstants.ErrorResponse, (ushort)Yx5200Error.ParameterOutOfRange);
             return false;
         }
-        _amplifierEnabled = (parameter >> 8) == 1;
-        _amplifierGain = (byte)(parameter & 31);
+        _amplifierEnabled = (parameter >> Yx5200AudioConstants.AmplifierEnableShift) == Yx5200AudioConstants.AmplifierEnabledValue;
+        _amplifierGain = (byte)(parameter & Yx5200AudioConstants.MaximumAmplifierGain);
         return true;
     }
 }

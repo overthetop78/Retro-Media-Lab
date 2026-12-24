@@ -1,7 +1,5 @@
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Contracts;
 using System.Buffers.Binary;
-using RetroMediaLab.Chips.Audio.YueXin.YX5200.Constants;
-using RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;
 
 namespace RetroMediaLab.Chips.Audio.YueXin.YX5200.Services;
 
@@ -10,22 +8,23 @@ public sealed partial class Yx5200
     private void ProcessReceivedCommand()
     {
         byte command = _rxBuffer[Yx5200UartConstants.CommandOffset];
-        ushort parameter = BinaryPrimitives.ReadUInt16BigEndian(_rxBuffer.AsSpan(5, 2));
+        ushort parameter = BinaryPrimitives.ReadUInt16BigEndian(_rxBuffer.AsSpan(Yx5200UartConstants.ParameterHighOffset, sizeof(ushort)));
         bool feedback = _rxBuffer[Yx5200UartConstants.FeedbackOffset] != 0;
         switch (command)
         {
-            case 0x42: QueueResponse(command, (ushort)_playbackState); return;
-            case 0x43: QueueResponse(command, _playbackVolume); return;
-            case 0x44: QueueResponse(command, (ushort)_equalizerPreset); return;
+            case (byte)Yx5200Query.CurrentState: QueueResponse(command, (ushort)_playbackState); return;
+            case (byte)Yx5200Query.Volume: QueueResponse(command, _playbackVolume); return;
+            case (byte)Yx5200Query.Equalizer: QueueResponse(command, (ushort)_equalizerPreset); return;
         }
         if (ProcessMediaQuery(command)) return;
-        if (_playbackState == Yx5200PlaybackState.Sleeping && command is not (9 or 12))
+        Yx5200Command control = (Yx5200Command)command;
+        if (_playbackState == Yx5200PlaybackState.Sleeping && control is not (Yx5200Command.SelectDevice or Yx5200Command.Reset))
         {
-            QueueResponse(0x40, 2);
+            QueueResponse(Yx5200UartConstants.ErrorResponse, (ushort)Yx5200Error.Sleeping);
             return;
         }
-        bool accepted = ExecuteCommand((Yx5200Command)command, parameter);
-        if (accepted && feedback) QueueResponse(0x41, 0);
+        bool accepted = ExecuteCommand(control, parameter);
+        if (accepted && feedback) QueueResponse(Yx5200UartConstants.AcknowledgementResponse, 0);
     }
 
     private bool ExecuteCommand(Yx5200Command command, ushort parameter)
@@ -36,7 +35,7 @@ public sealed partial class Yx5200
             case Yx5200Command.PreviousTrack: return MoveTrack(true);
             case Yx5200Command.PlayTrack:
             case Yx5200Command.RepeatTrack:
-                if (parameter == 0 || parameter > Yx5200Constants.MaximumTrackIndex) break;
+                if (parameter == 0 || parameter > Yx5200MediaConstants.MaximumTrackIndex) break;
                 _mode = command == Yx5200Command.RepeatTrack ? Yx5200PlaybackMode.RepeatOne : Yx5200PlaybackMode.Single;
                 return LoadAddress(new(_selectedDevice, Yx5200MediaKind.Index, 0, parameter), (byte)(_mode == Yx5200PlaybackMode.RepeatOne ? 1 : 0));
             case Yx5200Command.VolumeUp:
@@ -62,9 +61,9 @@ public sealed partial class Yx5200
                 if (_playbackState == Yx5200PlaybackState.Playing) _playbackState = Yx5200PlaybackState.Paused;
                 return true;
             case Yx5200Command.PlayFolderTrack:
-                return PlayFolder((ushort)(parameter >> 8), (ushort)(parameter & 255), 99, 255);
+                return PlayFolder((ushort)(parameter >> Yx5200MediaConstants.FolderParameterShift), (ushort)(parameter & Yx5200MediaConstants.MaximumFolderTrackIndex), Yx5200MediaConstants.MaximumFolder, Yx5200MediaConstants.MaximumFolderTrackIndex);
             case Yx5200Command.PlayLargeFolderTrack:
-                return PlayFolder((ushort)(parameter >> 12), (ushort)(parameter & 4095), 15, 4095);
+                return PlayFolder((ushort)(parameter >> Yx5200MediaConstants.ExtendedFolderParameterShift), (ushort)(parameter & Yx5200MediaConstants.MaximumExtendedFolderTrackIndex), Yx5200MediaConstants.MaximumExtendedFolder, Yx5200MediaConstants.MaximumExtendedFolderTrackIndex);
             case Yx5200Command.PlayMp3Track:
                 if (parameter == 0) break;
                 _mode = Yx5200PlaybackMode.Single;
@@ -75,7 +74,7 @@ public sealed partial class Yx5200
                 _mode = Yx5200PlaybackMode.Single; _playbackLoop = 0;
                 return true;
             case Yx5200Command.RepeatFolder:
-                if (parameter == 0 || parameter > 99) break;
+                if (parameter == 0 || parameter > Yx5200MediaConstants.MaximumFolder) break;
                 return StartCatalog(Yx5200MediaKind.Folder, parameter, Yx5200PlaybackMode.RepeatFolder);
             case Yx5200Command.Random:
                 return StartCatalog(Yx5200MediaKind.Index, 0, Yx5200PlaybackMode.Random);
@@ -93,10 +92,10 @@ public sealed partial class Yx5200
                 _dacEnabled = (parameter & 1) == 0;
                 return true;
             default:
-                QueueResponse(0x40, 3);
+                QueueResponse(Yx5200UartConstants.ErrorResponse, (ushort)Yx5200Error.InvalidSerialFrame);
                 return false;
         }
-        QueueResponse(0x40, 5);
+        QueueResponse(Yx5200UartConstants.ErrorResponse, (ushort)Yx5200Error.ParameterOutOfRange);
         return false;
     }
 }

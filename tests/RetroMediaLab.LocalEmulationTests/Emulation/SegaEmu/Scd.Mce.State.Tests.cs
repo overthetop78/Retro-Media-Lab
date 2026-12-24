@@ -57,7 +57,7 @@ public sealed partial class ScdCdcBindingTests
         Assert.Equal(54321u, BinaryPrimitives.ReadUInt32LittleEndian(context.AsSpan(526)));
         chip.ProgramRam[100] = 0; chip.WordRam2M[200] = 0;
         chip.ElapsedCycles = 0; chip.Stopwatch = 0; chip.Timer = 0;
-        Assert.Equal(context.Length, machine.LoadContext(context, "GENPLUS-GX 1.7.4"));
+        Assert.Equal(context.Length, machine.LoadContext(context));
         byte[] restored = new byte[context.Length]; machine.SaveContext(restored);
         Assert.Equal(context, restored);
     }

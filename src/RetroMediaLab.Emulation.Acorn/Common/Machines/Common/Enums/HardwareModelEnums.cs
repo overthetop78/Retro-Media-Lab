@@ -1,5 +1,4 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
-namespace RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Enums;
+﻿namespace RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Enums;
 
 public enum HardwareAudioCapability { Sn76489, Buzzer, VidcStereo }
 

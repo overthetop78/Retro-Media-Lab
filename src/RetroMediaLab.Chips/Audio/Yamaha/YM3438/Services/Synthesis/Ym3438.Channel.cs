@@ -7,10 +7,10 @@ public sealed partial class Ym3438
     {
         unchecked
         {
-            uint slot = ((chip.cycles + unchecked((uint)(18))) % unchecked((uint)(24)));
+            uint slot = ((chip.cycles + ChannelAccumulateDelay) % OperatorCount);
             uint channel = chip.channel;
-            uint op = (slot / unchecked((uint)(6)));
-            uint test_dac = unchecked((uint)(chip.mode_test_2c[(int)(5)]));
+            uint op = (slot / ChannelCount);
+            uint test_dac = unchecked((uint)(chip.mode_test_2c[DacBypassTestBit]));
             short acc = chip.ch_acc[(int)(channel)];
             short add = unchecked((short)(test_dac));
             short sum = unchecked((short)(0));
@@ -18,18 +18,18 @@ public sealed partial class Ym3438
             {
                 acc = unchecked((short)(0));
             }
-            if (((fm_algorithm[(int)((((op * unchecked((uint)(48))) + unchecked((uint)((5 * 8)))) + unchecked((uint)(chip.connect[(int)(channel)]))))] != 0) && (!(test_dac != 0))))
+            if (((AlgorithmRoutingTable[(int)((((op * RoutingOperatorStride) + RoutingCarrierOutputOffset) + unchecked((uint)(chip.connect[(int)(channel)]))))] != 0) && (!(test_dac != 0))))
             {
-                add += unchecked((short)((unchecked((int)(chip.fm_out[(int)(slot)])) >> 5)));
+                add += unchecked((short)((unchecked((int)(chip.fm_out[(int)(slot)])) >> ChannelOperatorShift)));
             }
             sum = unchecked((short)((unchecked((int)(acc)) + unchecked((int)(add)))));
-            if ((unchecked((int)(sum)) > 255))
+            if ((unchecked((int)(sum)) > ChannelAccumulatorMaximum))
             {
-                sum = unchecked((short)(255));
+                sum = unchecked((short)(ChannelAccumulatorMaximum));
             }
-            else if ((unchecked((int)(sum)) < (-256)))
+            else if ((unchecked((int)(sum)) < ChannelAccumulatorMinimum))
             {
-                sum = unchecked((short)((-256)));
+                sum = unchecked((short)(ChannelAccumulatorMinimum));
             }
             if (((op == unchecked((uint)(0))) || (test_dac != 0)))
             {

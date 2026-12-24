@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN76489A.Services;
 using AudioConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.AudioConstants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 

@@ -1,10 +1,38 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Chip = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Ym2413;
 
 namespace RetroMediaLab.Chips.Tests.Yamaha.YM2413;
 
 public sealed partial class Ym2413Tests
 {
+    [Fact]
+    public void ResetReloadsUserInstrumentParametersWhenSelectionRemainsZero()
+    {
+        var chip = new Chip.Sample();
+        chip.Reset();
+        for (int channel = 0; channel < 9; channel++)
+        for (int slot = 0; slot < 2; slot++)
+        {
+            Assert.Equal((byte)1, Field<byte>(Operator(chip, channel, slot), "mul"));
+            Assert.Equal((byte)2, Field<byte>(Operator(chip, channel, slot), "KSR"));
+        }
+        Register(chip, 0x00, 0xFF);
+        Register(chip, 0x01, 0xFF);
+        Register(chip, 0x04, 0xF5);
+        Assert.Equal((byte)30, Field<byte>(Operator(chip, 0, 0), "mul"));
+        Assert.Equal(76u, Field<uint>(Operator(chip, 0, 0), "ar"));
+        chip.Reset();
+        for (int channel = 0; channel < 9; channel++)
+        for (int slot = 0; slot < 2; slot++)
+        {
+            object op = Operator(chip, channel, slot);
+            Assert.Equal((byte)1, Field<byte>(op, "mul"));
+            Assert.Equal((byte)2, Field<byte>(op, "KSR"));
+            Assert.Equal(0u, Field<uint>(op, "ar"));
+            Assert.Equal(0u, Field<uint>(op, "dr"));
+            Assert.Equal((byte)0, Field<byte>(op, "eg_type"));
+        }
+    }
     [Fact]
     public void ResetPreservesReferencePhaseLfoAndFeedbackButClearsEnvelopeAndKeys()
     {

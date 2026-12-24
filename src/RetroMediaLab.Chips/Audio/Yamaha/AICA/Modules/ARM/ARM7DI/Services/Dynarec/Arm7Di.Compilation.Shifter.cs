@@ -1,6 +1,5 @@
-using System.Numerics;
+﻿using System.Numerics;
 using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
-using Arm7DiCompilationConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7DiCompilationConstants;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
@@ -8,12 +7,11 @@ internal sealed unsafe partial class Arm7Di
 {
     private sealed partial class PortableInstructionEmitter
     {
-        private readonly record struct Shifted(Dynarec.Value Value, Dynarec.Value Carry);
-        private Shifted ShiftImmediate(Dynarec.Value operand, int type, int count, Dynarec.Value oldCarry)
+        private ShiftResult ShiftImmediate(Dynarec.Value operand, int type, int count, Dynarec.Value oldCarry)
         {
             if (count == 0)
             {
-                Dynarec.Value sign = NonZero(And(operand, Arm7DiCompilationConstants.Negative));
+                Dynarec.Value sign = NonZero(And(operand, CompilationConstants.Negative));
                 return type switch
                 {
                     0 => new(operand, oldCarry),
@@ -32,12 +30,12 @@ internal sealed unsafe partial class Arm7Di
             };
             return new(result, carry);
         }
-        private Shifted ShiftRegister(Dynarec.Value operand, int type, Dynarec.Value inputCount, Dynarec.Value oldCarry)
+        private ShiftResult ShiftRegister(Dynarec.Value operand, int type, Dynarec.Value inputCount, Dynarec.Value oldCarry)
         {
             Dynarec.Value count = And(inputCount, byte.MaxValue);
             Dynarec.Value zero = Equal(count, 0);
             Dynarec.Value small = Binary(Dynarec.IrOp.LessUnsigned, count, U(32));
-            Dynarec.Value sign = NonZero(And(operand, Arm7DiCompilationConstants.Negative));
+            Dynarec.Value sign = NonZero(And(operand, CompilationConstants.Negative));
             Dynarec.Value ordinary = type switch
             {
                 0 => ShiftLeft(operand, count),
@@ -58,12 +56,12 @@ internal sealed unsafe partial class Arm7Di
                 0 => Binary(Dynarec.IrOp.And, Equal(count, 32), And(operand, 1)),
                 1 => Binary(Dynarec.IrOp.And, Equal(count, 32), sign),
                 2 => sign,
-                _ => NonZero(And(ordinary, Arm7DiCompilationConstants.Negative))
+                _ => NonZero(And(ordinary, CompilationConstants.Negative))
             };
             return new(Choose(zero, operand, Choose(small, ordinary, large)),
                 Choose(zero, oldCarry, Choose(small, ordinaryCarry, largeCarry)));
         }
-        private Shifted ImmediateOperand()
+        private ShiftResult ImmediateOperand()
         {
             int rotate = (int)((_opcode >> 8) & 15) * 2;
             uint value = BitOperations.RotateRight(_opcode & byte.MaxValue, rotate);

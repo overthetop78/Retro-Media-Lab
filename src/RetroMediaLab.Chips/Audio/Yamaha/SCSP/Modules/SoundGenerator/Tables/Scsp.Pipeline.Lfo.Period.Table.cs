@@ -1,0 +1,41 @@
+namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
+
+public sealed partial class Scsp
+{
+    private static readonly int[] PipelineLfoPeriodTable = new int[PipelineLfoRateCount] {
+       0x3fc,
+       0x37c,
+       0x2fc,
+       0x27c,
+       0x1fc,
+       0x1bc,
+       0x17c,
+       0x13c,
+       0x0fc,
+       0x0dc,
+       0x0bc,
+       0x09c,
+       0x07c,
+       0x06c,
+       0x05c,
+       0x04c,
+
+       0x03c,
+       0x034,
+       0x02c,
+       0x024,
+       0x01c,
+       0x018,
+       0x014,
+       0x010,
+       0x00c,
+       0x00a,
+       0x008,
+       0x006,
+       0x004,
+       0x003,
+       0x002,
+       0x001,
+    };
+
+}

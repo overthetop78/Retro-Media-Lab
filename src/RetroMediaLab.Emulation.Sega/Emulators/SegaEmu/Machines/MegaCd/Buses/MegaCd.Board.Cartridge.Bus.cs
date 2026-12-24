@@ -143,8 +143,10 @@ internal sealed partial class MegaCdMachine
     int IMegaSdBus.CdContextSize => Cdd.ContextSize;
     int IMegaSdBus.PcmContextSize => Pcm.ContextSize;
     int IMegaSdBus.SaveCdContext(Span<byte> state) => _cd.Drive.SaveContext(state);
-    int IMegaSdBus.LoadCdContext(Span<byte> state, string version) => _cd.Drive.LoadContext(state, version);
+    bool IMegaSdBus.CanLoadCdContext(ReadOnlySpan<byte> state) => _cd.Drive.CanLoadContext(state);
+    int IMegaSdBus.LoadCdContext(Span<byte> state) => _cd.Drive.LoadContext(state);
     int IMegaSdBus.SavePcmContext(Span<byte> state) => _cd.PcmChip.SaveContext(state);
+    bool IMegaSdBus.CanLoadPcmContext(ReadOnlySpan<byte> state) => _cd.PcmChip.CanLoadContext(state);
     int IMegaSdBus.LoadPcmContext(Span<byte> state) => _cd.PcmChip.LoadContext(state);
 
 }

@@ -1,81 +1,85 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Numerics;
-using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 internal sealed unsafe partial class AicaInterface
 {
-    public partial T ReadAicaRegister<T>(uint address) where T : unmanaged, IBinaryInteger<T>
+    public T ReadAicaRegister<T>(uint address) where T : unmanaged, IBinaryInteger<T>
     {
-        address &= 0x7FFF;
-        if (sizeof(T) == 1)
+        address &= RegisterAddressMask;
+        if (sizeof(T) == sizeof(byte))
         {
             switch (address)
             {
-                case 0x2C00:
+                case ArmResetRegisterAddress:
                     return T.CreateTruncating(_armReset);
-                case 0x2C01:
+                case VregRegisterAddress:
                     return T.CreateTruncating(_vreg);
                 default:
                     break;
             }
         }
-        else if (address == 0x2C00)
+        else if (address == ArmResetRegisterAddress)
         {
-            return T.CreateTruncating((_vreg << 8) | _armReset);
+            return T.CreateTruncating((_vreg << VregByteShift) | _armReset);
         }
 
-        if (sizeof(T) == 4)
+        if (sizeof(T) == sizeof(uint))
             return T.CreateTruncating(_aica.Memory.ReadRegisterInternal<ushort>(address));
         else
             return _aica.Memory.ReadRegisterInternal<T>(address);
     }
 
-    public partial void WriteAicaRegister<T>(uint address, T data) where T : unmanaged, IBinaryInteger<T>
+    public void WriteAicaRegister<T>(uint address, T data) where T : unmanaged, IBinaryInteger<T>
     {
-        address &= 0x7FFF;
+        address &= RegisterAddressMask;
         uint bits = uint.CreateTruncating(data);
-        if (sizeof(T) == 1)
+        if (sizeof(T) == sizeof(byte))
         {
             switch (address)
             {
-                case 0x2C00:
-                    _armReset = bits;
-                    Trace.TraceInformation($"ARMRST = {_armReset:X2}");
-                    ArmSetReset();
+                case ArmResetRegisterAddress:
+                    _armReset = bits & byte.MaxValue;
+                    Trace.TraceInformation($"{ArmResetRegisterLabel} = {_armReset:X2}");
+                    ApplyArmReset();
                     return;
-                case 0x2C01:
-                    _vreg = bits;
-                    Trace.TraceInformation($"VREG = {_vreg:X2}");
+                case VregRegisterAddress:
+                    _vreg = bits & byte.MaxValue;
+                    Trace.TraceInformation($"{VregRegisterLabel} = {_vreg:X2}");
                     return;
                 default:
                     break;
             }
         }
-        else if (address == 0x2C00)
+        else if (address == ArmResetRegisterAddress)
         {
-            _vreg = (bits >> 8) & 0xFF;
-            _armReset = bits & 0xFF;
-            Trace.TraceInformation($"VREG = {_vreg:X2} ARMRST {_armReset:X2}");
-            ArmSetReset();
+            _vreg = (bits >> VregByteShift) & byte.MaxValue;
+            _armReset = bits & byte.MaxValue;
+            Trace.TraceInformation($"{VregRegisterLabel} = {_vreg:X2} {ArmResetRegisterLabel} {_armReset:X2}");
+            ApplyArmReset();
             return;
         }
 
-        if (sizeof(T) == 4)
+        if (sizeof(T) == sizeof(uint))
             _aica.Memory.WriteRegisterInternal(address, (ushort)bits);
         else
             _aica.Memory.WriteRegisterInternal(address, data);
     }
 
-    private void ArmSetReset()
+    private void ApplyArmReset()
     {
-        _armReset &= 1;
+        _armReset &= ArmResetMask;
         _aica.Arm.Enable(_armReset == 0);
     }
+
     internal void ResetControlRegisters()
     {
         _vreg = 0;
         _armReset = 0;
     }
+
+    internal uint GetRtcNow() => _aica.Rtc.GetRtcNow();
+    public T ReadRtcRegister<T>(uint address) where T : unmanaged, IBinaryInteger<T> => _aica.Rtc.ReadRegister<T>(address);
+    public void WriteRtcRegister<T>(uint address, T data) where T : unmanaged, IBinaryInteger<T> => _aica.Rtc.WriteRegister(address, data);
 }

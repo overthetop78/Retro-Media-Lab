@@ -1,16 +1,22 @@
-using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
-using static RetroMediaLab.Chips.Audio.Yamaha.AICA.AicaMemory;
+using System.Runtime.ExceptionServices;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 internal sealed unsafe partial class Aica
 {
+    internal void ClearMemory()
+    {
+        Memory.ClearMemory();
+        _midiInputFifo.Clear();
+    }
+
     internal void Init()
     {
-        Memory.InitMem();
+        ClearMemory();
         Rtc.Init();
 
         SoundGenerator.Init();
+        Dsp.Init();
         Arm.Init();
         ResynchronizeMainInterrupt();
     }
@@ -19,9 +25,10 @@ internal sealed unsafe partial class Aica
     {
         if (hard)
         {
-            Memory.InitMem();
-            SoundGenerator.Term();
+            ClearMemory();
+            Dsp.Term();
             SoundGenerator.Init();
+            Dsp.Init();
         }
 
         for (uint i = 0; i < Timers.Length; i++)
@@ -35,20 +42,32 @@ internal sealed unsafe partial class Aica
 
     internal void Term()
     {
+        Exception? failure = null;
         try
         {
             Arm.Term();
         }
+        catch (Exception error) { failure = error; }
         finally
         {
             try
             {
-                SoundGenerator.Term();
+                Dsp.Term();
+            }
+            catch (Exception error)
+            {
+                failure = failure is null ? error : new AggregateException(failure, error);
             }
             finally
             {
-                Memory.TermMem();
+                try { Memory.SetMidiReceiver(null); }
+                catch (Exception error)
+                {
+                    failure = failure is null ? error : new AggregateException(failure, error);
+                }
             }
         }
+        if (failure is not null)
+            ExceptionDispatchInfo.Capture(failure).Throw();
     }
 }

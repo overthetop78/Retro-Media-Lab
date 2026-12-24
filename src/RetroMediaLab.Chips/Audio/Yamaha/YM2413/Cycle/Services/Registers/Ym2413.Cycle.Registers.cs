@@ -1,4 +1,4 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
@@ -6,15 +6,15 @@ public sealed partial class Ym2413
     public sealed partial class Cycle
     {
 
-        private void OPLL_DoModeWrite(State chip)
+        private void ApplyModeRegisterWrite(State chip)
         {
             unchecked
             {
                 byte slot = default;
-                if ((((unchecked((int)(chip.write_mode_address)) & 16) != 0) && (chip.write_d_en != 0)))
+                if ((((unchecked((int)(chip.write_mode_address)) & ModeAddressValidMask) != 0) && (chip.write_d_en != 0)))
                 {
                     slot = unchecked((byte)((unchecked((int)(chip.write_mode_address)) & 1)));
-                    switch ((unchecked((int)(chip.write_mode_address)) & 15))
+                    switch ((unchecked((int)(chip.write_mode_address)) & RegisterIndexMask))
                     {
                         case 0:
                         case 1:
@@ -44,29 +44,29 @@ public sealed partial class Ym2413
                             chip.patch.rr[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.write_data)) & 15)));
                             chip.patch.sl[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 4) & 15)));
                             break;
-                        case 14:
+                        case RhythmControlRegister:
                             chip.rhythm = unchecked((byte)((unchecked((int)(chip.write_data)) & 63)));
-                            if ((chip.chip_type == 1u))
+                            if ((chip.chip_type == Ds1001))
                             {
                                 chip.rhythm |= 32;
                             }
                             chip.rm_enable = unchecked((sbyte)(((unchecked((int)(chip.rm_enable)) & 127) | ((unchecked((int)(chip.rhythm)) << 2) & 128))));
                             break;
-                        case 15:
+                        case TestModeRegister:
                             chip.testmode = unchecked((byte)((unchecked((int)(chip.write_data)) & 15)));
                             break;
                     }
                 }
             }
         }
-        private void OPLL_DoRegWrite(State chip)
+        private void ApplyChannelRegisterWrite(State chip)
         {
             unchecked
             {
                 uint channel = default;
                 if ((chip.write_a_en != 0))
                 {
-                    if (((unchecked((int)(chip.write_data)) & 192) == 0))
+                    if (((unchecked((int)(chip.write_data)) & FmAddressRejectMask) == 0))
                     {
                         chip.write_fm_address = 1;
                         chip.address = chip.write_data;
@@ -82,21 +82,21 @@ public sealed partial class Ym2413
                 }
                 if (((chip.write_fm_data != 0) && (!(chip.write_a_en != 0))))
                 {
-                    if (((unchecked((uint)((unchecked((int)(chip.address)) & 15))) == chip.cycles) && (chip.cycles < 16u)))
+                    if (((unchecked((uint)((unchecked((int)(chip.address)) & RegisterIndexMask))) == chip.cycles) && (chip.cycles < 16u)))
                     {
-                        channel = (chip.cycles % 9u);
-                        switch ((unchecked((int)(chip.address)) & 240))
+                        channel = (chip.cycles % FmChannelCount);
+                        switch ((unchecked((int)(chip.address)) & RegisterGroupMask))
                         {
-                            case 16:
+                            case FrequencyLowGroup:
                                 chip.fnum[(int)(channel)] = unchecked((ushort)(((unchecked((int)(chip.fnum[(int)(channel)])) & 256) | unchecked((int)(chip.data)))));
                                 break;
-                            case 32:
+                            case FrequencyHighGroup:
                                 chip.fnum[(int)(channel)] = unchecked((ushort)(((unchecked((int)(chip.fnum[(int)(channel)])) & 255) | ((unchecked((int)(chip.data)) & 1) << 8))));
                                 chip.block[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 1) & 7)));
                                 chip.kon[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 4) & 1)));
                                 chip.son[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 5) & 1)));
                                 break;
-                            case 48:
+                            case InstrumentVolumeGroup:
                                 chip.vol[(int)(channel)] = unchecked((byte)((unchecked((int)(chip.data)) & 15)));
                                 chip.inst[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 4) & 15)));
                                 break;
@@ -113,9 +113,9 @@ public sealed partial class Ym2413
                 }
                 if ((chip.write_a_en != 0))
                 {
-                    if (((unchecked((int)(chip.write_data)) & 240) == 0))
+                    if (((unchecked((int)(chip.write_data)) & RegisterGroupMask) == 0))
                     {
-                        chip.write_mode_address = unchecked((byte)((16 | (unchecked((int)(chip.write_data)) & 15))));
+                        chip.write_mode_address = unchecked((byte)((ModeAddressValidMask | (unchecked((int)(chip.write_data)) & RegisterIndexMask))));
                     }
                     else
                     {

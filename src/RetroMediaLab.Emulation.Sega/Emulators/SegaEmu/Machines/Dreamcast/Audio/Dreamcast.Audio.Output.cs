@@ -1,4 +1,4 @@
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
+﻿using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.IO;
 
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
@@ -11,10 +11,10 @@ internal sealed partial class DreamcastAudioOutput
 {
     public delegate void SubmitSamples(ReadOnlySpan<short> stereoSamples);
 
-    private readonly AicaMachine _aica;
+    private readonly AicaChip _aica;
     private readonly DreamcastSettings _settings;
     private readonly MapleVmuAudio _vmuAudio;
-    internal DreamcastAudioOutput(AicaMachine aica, DreamcastSettings settings, MapleVmuAudio vmuAudio)
+    internal DreamcastAudioOutput(AicaChip aica, DreamcastSettings settings, MapleVmuAudio vmuAudio)
     {
         _aica = aica;
         _settings = settings;

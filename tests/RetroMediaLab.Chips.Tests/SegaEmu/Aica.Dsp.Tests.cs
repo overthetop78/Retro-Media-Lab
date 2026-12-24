@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.Dsp;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using System.IO;
 using System.Reflection;

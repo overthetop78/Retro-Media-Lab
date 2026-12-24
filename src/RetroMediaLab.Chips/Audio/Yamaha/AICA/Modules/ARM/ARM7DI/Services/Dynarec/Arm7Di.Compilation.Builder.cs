@@ -1,5 +1,4 @@
-using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
-using Arm7DiCompilationConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7DiCompilationConstants;
+﻿using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 using Arm7Register = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7Register;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
@@ -8,35 +7,11 @@ internal sealed unsafe partial class Arm7Di
 {
     private sealed partial class PortableInstructionEmitter
     {
-        private readonly Dynarec.RegionBuilder _b;
-        private readonly Dynarec.TranslationLocation _key;
-        private uint _opcode;
-        private readonly uint[] _opcodes;
-        private readonly uint _ramMask;
-        private int _instructionExit;
-        private readonly int _entry;
-        private readonly Stack<int> _joins = new();
-        private bool _ended;
-        private static readonly Dynarec.StateField[] Fields = CreateFields();
-
-        private static Dynarec.StateField[] CreateFields()
-        {
-            var fields = new List<Dynarec.StateField>();
-            for (int word = 0; word < Arm7DiCompilationConstants.StateWords; word++)
-            {
-                bool wide = word is Arm7DiCompilationConstants.ModeWord or Arm7DiCompilationConstants.VariantWord;
-                fields.Add(new(fields.Count, word * sizeof(uint),
-                    wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32));
-                if (wide) word++;
-            }
-            return fields.ToArray();
-        }
-
         internal static Dynarec.FieldSet ServiceFields(IEnumerable<int> words)
             => new(false, words.Select(word => Field(
                 word * sizeof(uint),
-                word is Arm7DiCompilationConstants.ModeWord or
-                    Arm7DiCompilationConstants.VariantWord
+                word is CompilationConstants.ModeWord or
+                    CompilationConstants.VariantWord
                     ? Dynarec.DataType.I64 : Dynarec.DataType.I32))
                 .Distinct().ToArray());
 
@@ -44,7 +19,7 @@ internal sealed unsafe partial class Arm7Di
         {
             for (int field = 0; field < Fields.Length; field++)
                 if (Fields[field].Offset == offset && Fields[field].Type == type) return field;
-            throw new InvalidOperationException(Arm7DiCompilationConstants.StateError);
+            throw new InvalidOperationException();
         }
 
         private Dynarec.Value LoadState(int offset, Dynarec.DataType type)
@@ -65,9 +40,9 @@ internal sealed unsafe partial class Arm7Di
             => _b.AddExit(_key, [], committed,
             [
                 new(Dynarec.LocationField.Pc, EmitUnary(Dynarec.IrOp.ZeroExtend,
-                    LoadWord(Arm7DiCompilationConstants.FetchWord), Dynarec.DataType.I64)),
-                new(Dynarec.LocationField.Mode, LoadState(Arm7DiCompilationConstants.ModeWord * sizeof(uint), Dynarec.DataType.I64)),
-                new(Dynarec.LocationField.Variant, LoadState(Arm7DiCompilationConstants.VariantWord * sizeof(uint), Dynarec.DataType.I64))
+                    LoadWord(CompilationConstants.FetchWord), Dynarec.DataType.I64)),
+                new(Dynarec.LocationField.Mode, LoadState(CompilationConstants.ModeWord * sizeof(uint), Dynarec.DataType.I64)),
+                new(Dynarec.LocationField.Variant, LoadState(CompilationConstants.VariantWord * sizeof(uint), Dynarec.DataType.I64))
             ]);
 
         private void BeginIf(Dynarec.Value condition)
@@ -87,7 +62,7 @@ internal sealed unsafe partial class Arm7Di
             _ended = false;
         }
 
-        private Dynarec.Value Service(Arm7DiCompilationConstants.Helper helper, Dynarec.DataType? type,
+        private Dynarec.Value Service(PortableHelper helper, Dynarec.DataType? type,
             ReadOnlySpan<Dynarec.Value> arguments)
         {
             int before = Snapshot(false);
@@ -101,7 +76,7 @@ internal sealed unsafe partial class Arm7Di
             _key = key;
             _opcodes = opcodes;
             _ramMask = ramMask;
-            _b = new(PortableFrontend.FrontendIdentity, key, Arm7DiCompilationConstants.StateBytes, Fields);
+            _b = new(PortableFrontend.FrontendIdentity, key, CompilationConstants.StateBytes, Fields);
             _entry = _b.CreateBlock();
             _b.SelectBlock(_entry);
         }
@@ -123,12 +98,12 @@ internal sealed unsafe partial class Arm7Di
         private void Register(int register, Dynarec.Value value) => StoreWord(register, value);
         private void Register(Arm7Register register, Dynarec.Value value) => StoreWord((int)register, value);
         private Dynarec.Value Flags => Register(Arm7Register.RN_PSR_FLAGS);
-        private Dynarec.Value CarryIn => NonZero(And(Flags, Arm7DiCompilationConstants.Carry));
+        private Dynarec.Value CarryIn => NonZero(And(Flags, CompilationConstants.Carry));
         private void Charge(uint clocks) => Charge(U(clocks));
         private void Charge(Dynarec.Value clocks) => Register(Arm7Register.CYCL_CNT, Sub(Register(Arm7Register.CYCL_CNT), clocks));
-        private Dynarec.Value CallValue(Arm7DiCompilationConstants.Helper helper, params Dynarec.Value[] arguments)
+        private Dynarec.Value CallValue(PortableHelper helper, params Dynarec.Value[] arguments)
             => Service(helper, Dynarec.DataType.I32, arguments);
-        private void Call(Arm7DiCompilationConstants.Helper helper, params Dynarec.Value[] arguments)
+        private void Call(PortableHelper helper, params Dynarec.Value[] arguments)
             => Service(helper, null, arguments);
         private Dynarec.Value ShiftLeft(Dynarec.Value value, Dynarec.Value count) => Binary(Dynarec.IrOp.ShiftLeft, value, count);
         private Dynarec.Value ShiftRight(Dynarec.Value value, Dynarec.Value count) => Binary(Dynarec.IrOp.ShiftRight, value, count);
@@ -137,8 +112,8 @@ internal sealed unsafe partial class Arm7Di
         private Dynarec.Value Condition()
         {
             Dynarec.Value flags = Flags;
-            Dynarec.Value negative = NonZero(And(flags, Arm7DiCompilationConstants.Negative)), z = NonZero(And(flags, Arm7DiCompilationConstants.Zero));
-            Dynarec.Value c = NonZero(And(flags, Arm7DiCompilationConstants.Carry)), v = NonZero(And(flags, Arm7DiCompilationConstants.Overflow));
+            Dynarec.Value negative = NonZero(And(flags, CompilationConstants.Negative)), z = NonZero(And(flags, CompilationConstants.Zero));
+            Dynarec.Value c = NonZero(And(flags, CompilationConstants.Carry)), v = NonZero(And(flags, CompilationConstants.Overflow));
             Dynarec.Value nvEqual = Binary(Dynarec.IrOp.Equal, negative, v);
             return (_opcode >> 28) switch
             {
@@ -154,28 +129,28 @@ internal sealed unsafe partial class Arm7Di
         }
         private void WriteNz(Dynarec.Value result)
         {
-            Dynarec.Value nz = Or(And(result, Arm7DiCompilationConstants.Negative), Choose(Equal(result, 0), U(Arm7DiCompilationConstants.Zero), U(0)));
-            Register(Arm7Register.RN_PSR_FLAGS, Or(And(Flags, ~(Arm7DiCompilationConstants.Negative | Arm7DiCompilationConstants.Zero)), nz));
+            Dynarec.Value nz = Or(And(result, CompilationConstants.Negative), Choose(Equal(result, 0), U(CompilationConstants.Zero), U(0)));
+            Register(Arm7Register.RN_PSR_FLAGS, Or(And(Flags, ~(CompilationConstants.Negative | CompilationConstants.Zero)), nz));
         }
         private void WriteLogicalFlags(Dynarec.Value result, Dynarec.Value carry)
         {
-            Dynarec.Value nz = Or(And(result, Arm7DiCompilationConstants.Negative), Choose(Equal(result, 0), U(Arm7DiCompilationConstants.Zero), U(0)));
-            Register(Arm7Register.RN_PSR_FLAGS, Or(And(Flags, ~(Arm7DiCompilationConstants.Negative | Arm7DiCompilationConstants.Zero | Arm7DiCompilationConstants.Carry)),
-                Or(nz, Choose(carry, U(Arm7DiCompilationConstants.Carry), U(0)))));
+            Dynarec.Value nz = Or(And(result, CompilationConstants.Negative), Choose(Equal(result, 0), U(CompilationConstants.Zero), U(0)));
+            Register(Arm7Register.RN_PSR_FLAGS, Or(And(Flags, ~(CompilationConstants.Negative | CompilationConstants.Zero | CompilationConstants.Carry)),
+                Or(nz, Choose(carry, U(CompilationConstants.Carry), U(0)))));
         }
         private void WriteArithmeticFlags(Dynarec.Value result, Dynarec.Value carry, Dynarec.Value overflow)
         {
-            Dynarec.Value nz = Or(And(result, Arm7DiCompilationConstants.Negative), Choose(Equal(result, 0), U(Arm7DiCompilationConstants.Zero), U(0)));
-            Register(Arm7Register.RN_PSR_FLAGS, Or(And(Flags, ~Arm7DiCompilationConstants.FlagsMask), Or(nz,
-                Or(Choose(carry, U(Arm7DiCompilationConstants.Carry), U(0)), Choose(overflow, U(Arm7DiCompilationConstants.Overflow), U(0))))));
+            Dynarec.Value nz = Or(And(result, CompilationConstants.Negative), Choose(Equal(result, 0), U(CompilationConstants.Zero), U(0)));
+            Register(Arm7Register.RN_PSR_FLAGS, Or(And(Flags, ~CompilationConstants.FlagsMask), Or(nz,
+                Or(Choose(carry, U(CompilationConstants.Carry), U(0)), Choose(overflow, U(CompilationConstants.Overflow), U(0))))));
         }
         private void Complete()
         {
-            StoreWord(Arm7DiCompilationConstants.PointWord, U((uint)Arm7DiCompilationConstants.Point.Complete));
-            StoreState(Arm7DiCompilationConstants.ModeWord * sizeof(uint),
-                Constant((ulong)Arm7DiCompilationConstants.Point.Complete | ((ulong)_opcode << Arm7DiCompilationConstants.PointBits)));
+            StoreWord(CompilationConstants.PointWord, U((uint)PortablePoint.Complete));
+            StoreState(CompilationConstants.ModeWord * sizeof(uint),
+                Constant((ulong)PortablePoint.Complete | ((ulong)_opcode << CompilationConstants.PointBits)));
             _b.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None, Dynarec.Value.None,
-                Dynarec.Value.None, immediate: Arm7DiCompilationConstants.InstructionBudget);
+                Dynarec.Value.None, immediate: CompilationConstants.InstructionBudget);
             _b.Jump(_instructionExit);
             _ended = true;
         }

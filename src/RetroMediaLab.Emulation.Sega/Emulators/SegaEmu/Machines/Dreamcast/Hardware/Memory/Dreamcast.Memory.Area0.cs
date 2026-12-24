@@ -1,4 +1,4 @@
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
+﻿using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using RetroMediaLab.Emulation.Sega.Common.Exceptions;
@@ -20,10 +20,10 @@ internal sealed unsafe partial class DreamcastMemoryMap : ISh4MemoryMap, IHollyA
     private readonly DreamcastNvMemory _nvMemory;
     private readonly DreamcastNetwork _network;
     private readonly DreamcastOptions _options;
-    private readonly AicaMachine _aica;
+    private readonly AicaChip _aica;
     private readonly Action _synchronizeAudio;
 
-    internal DreamcastMemoryMap(Sh4Machine sh4, AicaMachine aica, DreamcastNvMemory nvMemory, DreamcastNetwork network, DreamcastOptions options, Action synchronizeAudio)
+    internal DreamcastMemoryMap(Sh4Machine sh4, AicaChip aica, DreamcastNvMemory nvMemory, DreamcastNetwork network, DreamcastOptions options, Action synchronizeAudio)
     {
         ArgumentNullException.ThrowIfNull(sh4);
         ArgumentNullException.ThrowIfNull(aica);

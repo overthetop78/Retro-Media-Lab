@@ -5,9 +5,8 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardware.CD
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Media;
 
 /// <summary>Owns the inserted image; the reusable controller borrows it until it is detached.</summary>
-internal sealed class CdDrive : IDisposable
+internal sealed partial class CdDrive : IDisposable
 {
-    public const int ContextSize = Cdd.ContextSize;
     private readonly Cdd _controller;
     private readonly CancellationToken _cancellation;
     private MediaEngineDisc? _media;
@@ -80,7 +79,8 @@ internal sealed class CdDrive : IDisposable
     public int TrackLoopEnabled(int track) => _controller.TrackLoopEnabled(track);
     public int TrackLoopOffset(int track) => _controller.TrackLoopOffset(track);
     public int SaveContext(Span<byte> state) => _controller.SaveContext(state);
-    public int LoadContext(ReadOnlySpan<byte> state, string version) => _controller.LoadContext(state,version);
+    public bool CanLoadContext(ReadOnlySpan<byte> state) => _controller.CanLoadContext(state);
+    public int LoadContext(ReadOnlySpan<byte> state) => _controller.LoadContext(state);
     public void Dispose()
     {
         if (_disposed) return;

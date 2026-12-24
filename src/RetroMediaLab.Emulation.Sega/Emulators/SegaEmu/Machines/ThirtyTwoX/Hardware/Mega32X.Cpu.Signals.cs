@@ -4,7 +4,6 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.ThirtyTwoX.Har
 
 internal sealed partial class Mega32X
 {
-    private enum CpuSignalKind { Serial, Dreq, Interrupt, ClearCodeCache }
     private readonly record struct CpuSignal(CpuSignalKind Kind, int First, int Second, ulong At = 0);
     private readonly PriorityQueue<CpuSignal, (ulong At, long Sequence)>[] _cpuSignals = [new(), new()];
     private readonly int[] _cpuSignalCounts = new int[2];
@@ -53,6 +52,12 @@ internal sealed partial class Mega32X
             case CpuSignalKind.Dreq:
                 core.SetDreq(signal.First, signal.Second != 0);
                 break;
+            case CpuSignalKind.DreqPulse:
+                // SetDreq receives qualified logical assertions, not raw pin timings.
+                // Rearm its edge detector for each request occurrence.
+                core.SetDreq(signal.First, false);
+                core.SetDreq(signal.First, true);
+                break;
             case CpuSignalKind.Interrupt:
                 core.SetExternalInterrupt(signal.First, signal.Second);
                 break;
@@ -86,6 +91,13 @@ internal sealed partial class Mega32X
         lock (_cpuTransactionGate)
             return _cpuSignals[cpu].TryPeek(out _, out var priority)
                 ? Math.Min(priority.At, PwmDeadlineSh2) : PwmDeadlineSh2;
+    }
+
+    private void RequestPwmDma()
+    {
+        for (int cpu = 0; cpu < _cpus.Length; cpu++)
+            if (_cpus[cpu] is not null)
+                RouteCpuSignal(cpu, new(CpuSignalKind.DreqPulse, 1, 0));
     }
 
     private void SendMasterSerial(byte value)

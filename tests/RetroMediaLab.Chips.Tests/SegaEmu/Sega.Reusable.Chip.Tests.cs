@@ -68,7 +68,12 @@ public sealed class ReusableChipTests
         byte[] expectedState = new byte[Rf5c164.ContextSize], actualState = new byte[Rf5c164.ContextSize];
         reference.SaveContext(expectedState);
         scaled.SaveContext(actualState);
-        Assert.Equal(expectedState, actualState);
+        Assert.Equal(expectedState.AsSpan(0, 8).ToArray(), actualState.AsSpan(0, 8).ToArray());
+        Assert.Equal(384u * 4, BinaryPrimitives.ReadUInt32LittleEndian(expectedState.AsSpan(8)));
+        Assert.Equal(384u * (uint)multiplier, BinaryPrimitives.ReadUInt32LittleEndian(actualState.AsSpan(8)));
+        Assert.Equal(128 * 384u * 4, BinaryPrimitives.ReadUInt32LittleEndian(expectedState.AsSpan(12)));
+        Assert.Equal(128 * 384u * (uint)multiplier, BinaryPrimitives.ReadUInt32LittleEndian(actualState.AsSpan(12)));
+        Assert.Equal(expectedState.AsSpan(16).ToArray(), actualState.AsSpan(16).ToArray());
     }
 
     [Fact]
@@ -87,6 +92,44 @@ public sealed class ReusableChipTests
         byte[] restored = new byte[Rf5c164.ContextSize];
         pcm.SaveContext(restored);
         Assert.Equal(saved, restored);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(50)]
+    public void PcmContextRestoresTimeBeforeTheNextRegisterAccess(int previousSteps)
+    {
+        const uint ratio = 384 * 4;
+        var (source, _) = CreatePcm(4);
+        source.Read(0x10, 8 * ratio);
+        byte[] saved = new byte[Rf5c164.ContextSize];
+        source.SaveContext(saved);
+
+        var (restored, _) = CreatePcm(4);
+        restored.Read(0x10, (uint)previousSteps * ratio);
+        restored.LoadContext(saved);
+
+        Assert.Equal(source.Read(0x10, 9 * ratio), restored.Read(0x10, 9 * ratio));
+        byte[] expected = new byte[Rf5c164.ContextSize], actual = new byte[Rf5c164.ContextSize];
+        source.SaveContext(expected);
+        restored.SaveContext(actual);
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void PcmContextRejectsAnUnknownVersionWithoutMutatingTheChip()
+    {
+        var (pcm, _) = CreatePcm(4);
+        byte[] saved = new byte[Rf5c164.ContextSize];
+        pcm.SaveContext(saved);
+        byte[] invalid = (byte[])saved.Clone();
+        BinaryPrimitives.WriteUInt32LittleEndian(invalid.AsSpan(4), 2);
+
+        Assert.False(pcm.CanLoadContext(invalid));
+        Assert.Throws<ArgumentException>(() => pcm.LoadContext(invalid));
+        byte[] after = new byte[Rf5c164.ContextSize];
+        pcm.SaveContext(after);
+        Assert.Equal(saved, after);
     }
 
     private static (Rf5c164 Chip, BandLimitedBuffer Output) CreatePcm(int multiplier)

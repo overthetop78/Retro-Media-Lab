@@ -1,55 +1,58 @@
+﻿using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.Dsp;
 using RetroMediaLab.Chips.Common.Registers;
 using System.Diagnostics;
 using System.Numerics;
-using static RetroMediaLab.Chips.Audio.Yamaha.AICA.Aica;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 internal sealed unsafe partial class AicaMemory
 {
-    internal partial T ReadRegisterInternal<T>(uint address) where T : unmanaged, IBinaryInteger<T>
+    internal T ReadRegisterInternal<T>(uint address) where T : unmanaged, IBinaryInteger<T>
     {
-        address &= 0x7FFF;
-        if (address >= 0x2800 && address < 0x2818)
+        address &= RegisterAddressMask;
+        if (address >= CommonDataAddress && address < CommonRegisterEnd)
         {
-            _aica.SoundGenerator.ReadCommonReg(address, sizeof(T) == 1);
+            if (address is Aica.MidiInputRegisterAddress or Aica.MidiStatusRegisterAddress)
+                _aica.ReadMidiRegister(sizeof(T) != 1 || address == Aica.MidiInputRegisterAddress);
+            else
+                _aica.SoundGenerator.ReadChannelMonitor(address, sizeof(T) == 1);
         }
-        else if (address >= 0x4000 && address < 0x4580)
+        else if (address >= DspStateRegisterAddress && address < DspStateRegisterEnd)
         {
-            if ((address & 2) != 0)
+            if ((address & DspReservedHalfwordMask) != 0)
             {
-                Trace.TraceInformation($"Unaligned DSP register read @ {address:x}");
+                Trace.TraceInformation($"{DspReadLabel}[{address:x}] & {DspReservedHalfwordMask:x} != 0");
                 return T.Zero;
             }
 
-            Debug.WriteLine($"DSP register read @ {address:x}");
+            Debug.WriteLine($"{DspReadLabel}[{address:x}] ->");
             var state = (AicaDsp.DspState*)_aica.Dsp.StateAddress;
             uint value;
-            if (address < 0x4500)
+            if (address < DspMixRegisterAddress)
             {
-                value = unchecked((uint)(address < 0x4400
-                    ? state->TEMP[(address - 0x4000) / 8]
-                    : state->MEMS[(address - 0x4400) / 8]));
-                if ((address & 4) != 0)
-                    value = (value >> 8) & 0xFFFF;
+                value = unchecked((uint)(address < DspMemoryRegisterAddress
+                    ? state->TEMP[(address - DspStateRegisterAddress) / DspStateRegisterStride]
+                    : state->MEMS[(address - DspMemoryRegisterAddress) / DspStateRegisterStride]));
+                if ((address & DspUpperHalfwordMask) != 0)
+                    value = (value >> RegisterByteBits) & ushort.MaxValue;
                 else
-                    value &= 0xFF;
+                    value &= byte.MaxValue;
             }
             else
             {
-                value = unchecked((uint)state->MIXS[(address - 0x4500) / 8]);
-                if ((address & 4) != 0)
-                    value = (value >> 4) & 0xFFFF;
+                value = unchecked((uint)state->MIXS[(address - DspMixRegisterAddress) / DspStateRegisterStride]);
+                if ((address & DspUpperHalfwordMask) != 0)
+                    value = (value >> DspMixLowBits) & ushort.MaxValue;
                 else
-                    value &= 0xF;
+                    value &= DspMixLowMask;
             }
 
             if (sizeof(T) == 1)
             {
                 if ((address & 1) != 0)
-                    value >>= 8;
+                    value >>= RegisterByteBits;
                 else
-                    value &= 0xFF;
+                    value &= byte.MaxValue;
             }
 
             return T.CreateTruncating(value);
@@ -61,114 +64,106 @@ internal sealed unsafe partial class AicaMemory
     private void WriteCommonRegister8(uint register, byte data)
     {
         RegisterMemory.Write(Registers, register, data);
-        if (register == 0x2804 || register == 0x2805)
+        if (register == RingControlAddress || register == RingControlAddress + 1)
         {
-            uint rbl = (8192u << (int)CommonData->RBL) - 1;
-            uint rbp = (CommonData->RBP * 2048u) & _aica.Port.RamMask;
-            ref var state = ref _aica.Dsp.State;
-            if (state.RBL != rbl || state.RBP != rbp)
-            {
-                state.RBL = rbl;
-                state.RBP = rbp;
-                state.Dirty = true;
-            }
+            _aica.Dsp.RefreshRingBuffer();
         }
-        else if (register == 0x280C)
+        else if (register == MidiOutputAddress)
         {
             if (_midiReceiver is not null)
                 _midiReceiver(data);
         }
     }
 
-    internal partial void WriteRegisterInternal<T>(uint address, T data) where T : unmanaged, IBinaryInteger<T>
+    internal void WriteRegisterInternal<T>(uint address, T data) where T : unmanaged, IBinaryInteger<T>
     {
         int size = sizeof(T);
-        address &= 0x7FFF;
+        address &= RegisterAddressMask;
         uint bits = uint.CreateTruncating(data);
 
-        if (address < 0x2000)
+        if (address < DspOutputVolumeAddress)
         {
-            uint channel = address >> 7;
-            uint register = address & 0x7F;
+            uint channel = address >> ChannelRegisterShift;
+            uint register = address & ChannelRegisterMask;
             RegisterMemory.Write(Registers, address, data);
             _aica.SoundGenerator.WriteChannelReg(channel, register, size);
             return;
         }
 
-        if (address < 0x2800)
+        if (address < CommonDataAddress)
         {
             RegisterMemory.Write(Registers, address, data);
             return;
         }
 
-        if (address < 0x2818)
+        if (address < CommonRegisterEnd)
         {
-            WriteCommonRegister8(address, (byte)(bits & 0xFF));
+            WriteCommonRegister8(address, (byte)(bits & byte.MaxValue));
             if (size == 2)
-                WriteCommonRegister8(address + 1, (byte)(bits >> 8));
+                WriteCommonRegister8(address + 1, (byte)(bits >> RegisterByteBits));
             return;
         }
 
-        if (address >= 0x3000)
+        if (address >= DspDataAddress)
         {
-            if ((address & 2) != 0)
+            if ((address & DspReservedHalfwordMask) != 0)
             {
-                Trace.TraceInformation($"Unaligned DSP register write @ {address:x}");
+                Trace.TraceInformation($"{DspWriteLabel}[{address:x}] & {DspReservedHalfwordMask:x} != 0");
                 return;
             }
 
-            if (address >= 0x4000 && address < 0x4580)
+            if (address >= DspStateRegisterAddress && address < DspStateRegisterEnd)
             {
                 var state = (AicaDsp.DspState*)_aica.Dsp.StateAddress;
-                if (address < 0x4500)
+                if (address < DspMixRegisterAddress)
                 {
-                    ref int value = ref (address < 0x4400
-                        ? ref state->TEMP[(address - 0x4000) / 8]
-                        : ref state->MEMS[(address - 0x4400) / 8]);
-                    if ((address & 4) != 0)
+                    ref int value = ref (address < DspMemoryRegisterAddress
+                        ? ref state->TEMP[(address - DspStateRegisterAddress) / DspStateRegisterStride]
+                        : ref state->MEMS[(address - DspMemoryRegisterAddress) / DspStateRegisterStride]);
+                    if ((address & DspUpperHalfwordMask) != 0)
                     {
                         if (size == 1)
                         {
                             if ((address & 1) != 0)
-                                value = (value & 0x0000FFFF) | ((unchecked((int)bits) << 24) >> 8);
+                                value = (value & ushort.MaxValue) | ((unchecked((int)bits) << SignedBytePromotionShift) >> RegisterByteBits);
                             else
-                                value = (value & unchecked((int)0xFFFF00FF)) | (int)((bits & 0xFF) << 8);
+                                value = (value & DspTemporaryUpperByteMask) | (int)((bits & byte.MaxValue) << RegisterByteBits);
                         }
                         else
                         {
-                            value = (value & 0xFF) | ((unchecked((int)bits) << 16) >> 8);
+                            value = (value & byte.MaxValue) | ((unchecked((int)bits) << RegisterHalfwordBits) >> RegisterByteBits);
                         }
                     }
                     else
                     {
                         if (size != 1 || (address & 1) == 0)
-                            value = (value & ~0xFF) | (int)(bits & 0xFF);
+                            value = (value & ~byte.MaxValue) | (int)(bits & byte.MaxValue);
                     }
-                    Debug.WriteLine($"DSP TEMP/MEMS register write<{size}> @ {address:x} = {value}");
+                    Debug.WriteLine($"{DspWriteLabel} {DspTemporaryMemoryLabel}<{size}>[{address:x}] <- {value}");
                 }
                 else
                 {
-                    ref int value = ref state->MIXS[(address - 0x4500) / 8];
-                    if ((address & 4) != 0)
+                    ref int value = ref state->MIXS[(address - DspMixRegisterAddress) / DspStateRegisterStride];
+                    if ((address & DspUpperHalfwordMask) != 0)
                     {
                         if (size == 1)
                         {
                             if ((address & 1) != 0)
-                                value = (value & 0x00000FFF) | ((unchecked((int)bits) << 24) >> 12);
+                                value = (value & DspMixLowerByteMask) | ((unchecked((int)bits) << SignedBytePromotionShift) >> DspMixUpperByteShift);
                             else
-                                value = (value & unchecked((int)0xFFFFF00F)) | (int)((bits & 0xFF) << 4);
+                                value = (value & DspMixUpperByteMask) | (int)((bits & byte.MaxValue) << DspMixLowBits);
                         }
                         else
                         {
-                            value = (value & 0xF) | ((unchecked((int)bits) << 16) >> 12);
+                            value = (value & DspMixLowMask) | ((unchecked((int)bits) << RegisterHalfwordBits) >> DspMixUpperByteShift);
                         }
                     }
                     else
                     {
                         if (size != 1 || (address & 1) == 0)
-                            value = (value & ~0xF) | (int)(bits & 0xF);
+                            value = (value & ~DspMixLowMask) | (int)(bits & DspMixLowMask);
                     }
-                    Debug.WriteLine($"DSP MIXS register write<{size}> @ {address:x} = {value}");
+                    Debug.WriteLine($"{DspWriteLabel} {DspMixLabel}<{size}>[{address:x}] <- {value}");
                 }
 
                 return;
@@ -180,8 +175,6 @@ internal sealed unsafe partial class AicaMemory
             if (previous != data)
             {
                 _aica.Dsp.WriteProg(address);
-                if (size == 2)
-                    _aica.Dsp.WriteProg(address + 1);
             }
             return;
         }

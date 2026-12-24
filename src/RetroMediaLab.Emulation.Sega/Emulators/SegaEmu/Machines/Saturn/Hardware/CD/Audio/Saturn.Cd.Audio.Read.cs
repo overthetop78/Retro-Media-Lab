@@ -1,4 +1,4 @@
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Audio;
+﻿using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Audio;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Audio;
 
 internal sealed partial class SaturnCdAudio
@@ -23,8 +23,10 @@ internal sealed partial class SaturnCdAudio
         _cddaBytesLeft -= 4;
     }
 
-    public void ReadBlock(int requested, out ReadOnlySpan<byte> first, out ReadOnlySpan<byte> second)
+    public void ReadBlock(int requested, out int leadingSilence,
+        out ReadOnlySpan<byte> first, out ReadOnlySpan<byte> second)
     {
+        leadingSilence = 0;
         first = second = ReadOnlySpan<byte>.Empty;
         _pendingReadBytes = 0;
         if (!_sectorBuffered)
@@ -41,6 +43,7 @@ internal sealed partial class SaturnCdAudio
         if (_scsp2CddaNextOut != _scsp2CddaNextIn * Scsp2CddaSectorSize)
         {
             int delay = Math.Min(requested, _scsp2CddaDelay);
+            leadingSilence = delay;
             requested -= delay;
             _scsp2CddaDelay -= delay;
             int nextOut = _scsp2CddaNextOut;

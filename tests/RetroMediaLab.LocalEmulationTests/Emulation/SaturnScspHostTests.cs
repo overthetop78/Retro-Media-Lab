@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
@@ -103,8 +103,8 @@ public sealed class SaturnScspHostTests
             byte[] pcm = new byte[8820 * 4];
             for (int i = 0; i < pcm.Length; i += 4)
             { pcm[i] = 0xD2; pcm[i + 1] = 4; pcm[i + 2] = 0xD7; pcm[i + 3] = 0xF6; }
-            void Read(int count, out ReadOnlySpan<byte> first, out ReadOnlySpan<byte> second)
-            { first = pcm.AsSpan(0, count * 4); second = ReadOnlySpan<byte>.Empty; }
+            void Read(int count, out int leadingSilence, out ReadOnlySpan<byte> first, out ReadOnlySpan<byte> second)
+            { leadingSilence = 0; first = pcm.AsSpan(0, count * 4); second = ReadOnlySpan<byte>.Empty; }
             var connections = new SaturnScspHost.Connections(() => 12345, () => 8820,
                 (left, right, count) =>
                 {

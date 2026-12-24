@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using RetroMediaLab.Chips.Audio.YueXin.YX5200.Constants;
 
 namespace RetroMediaLab.Chips.Audio.YueXin.YX5200.Services;
 
@@ -15,7 +14,7 @@ public sealed partial class Yx5200
         if ((_rxCounter == 2 && value != Yx5200UartConstants.Version)
             || (_rxCounter == 3 && value != Yx5200UartConstants.PayloadLength))
         {
-            RejectFrame(3);
+            RejectFrame(Yx5200Error.InvalidSerialFrame);
             return;
         }
 
@@ -26,14 +25,14 @@ public sealed partial class Yx5200
 
         if (value != Yx5200UartConstants.EndMarker)
         {
-            RejectFrame(3);
+            RejectFrame(Yx5200Error.InvalidSerialFrame);
             return;
         }
         if (!shortFrame
             && BinaryPrimitives.ReadUInt16BigEndian(_rxBuffer.AsSpan(Yx5200UartConstants.ChecksumOffset))
                 != ComputeChecksum(_rxBuffer.AsSpan(1, 6)))
         {
-            RejectFrame(4);
+            RejectFrame(Yx5200Error.ChecksumMismatch);
             return;
         }
 
@@ -41,9 +40,9 @@ public sealed partial class Yx5200
         ProcessReceivedCommand();
     }
 
-    private void RejectFrame(ushort error)
+    private void RejectFrame(Yx5200Error error)
     {
-        QueueResponse(0x40, error);
+        QueueResponse(Yx5200UartConstants.ErrorResponse, (ushort)error);
         // Keep a possible frame prefix received after the damaged frame's start.
         for (int next = 1; next < _rxCounter; next++)
         {

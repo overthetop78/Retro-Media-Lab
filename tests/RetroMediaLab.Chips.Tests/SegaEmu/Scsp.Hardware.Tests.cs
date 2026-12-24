@@ -41,9 +41,9 @@ public sealed class ScspHardwareTests
             string[] amplitudeNames = ["_alfoSawTable", "_alfoSquareTable", "_alfoTriTable", "_alfoNoiseTable"];
             var pitch = (sbyte[])typeof(Scsp).GetField(pitchNames[shape], BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(chip)!;
             var amplitude = (byte[])typeof(Scsp).GetField(amplitudeNames[shape], BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(chip)!;
-            var op1 = typeof(Scsp).GetMethod("Op1", BindingFlags.NonPublic | BindingFlags.Instance)!;
-            var op5 = typeof(Scsp).GetMethod("Op5", BindingFlags.NonPublic | BindingFlags.Instance)!;
-            var op7 = typeof(Scsp).GetMethod("Op7", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            var op1 = typeof(Scsp).GetMethod("AdvancePipelinePitch", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            var op5 = typeof(Scsp).GetMethod("ApplyPipelineVolume", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            var op7 = typeof(Scsp).GetMethod("CommitPipelineSlot", BindingFlags.NonPublic | BindingFlags.Instance)!;
             var volume = typeof(Scsp).GetMethod("ApplyVolume", BindingFlags.NonPublic | BindingFlags.Instance)!;
             SlotValue(slot, "State", "Attenuation", (ushort)0);
             for (int depth = 0; depth < 8; depth++)
@@ -104,7 +104,7 @@ public sealed class ScspHardwareTests
             SlotValue(slot, "State", "SampleCounter", 2u);
             object attack = Enum.ToObject(slot.GetType().GetField("State")!.FieldType.GetField("Envelope")!.FieldType, 0);
             SlotValue(slot, "State", "Envelope", attack);
-            typeof(Scsp).GetMethod("Op4", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(chip, new[] { slot });
+            typeof(Scsp).GetMethod("AdvancePipelineEnvelope", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(chip, new[] { slot });
             Assert.Equal((ushort)expected, SlotValue<ushort>(slot, "State", "Attenuation"));
             Assert.Equal(expected == 0 ? 1 : 0, Convert.ToInt32(SlotValue<object>(slot, "State", "Envelope")));
         }
@@ -915,6 +915,89 @@ public sealed class ScspHardwareTests
 
 
     [Fact]
+    public void LegacyDisabledKeyScalePreservesRatesAtTheLowestOctave()
+    {
+        Scsp chip = new(new Scsp.RegisterConnections(() => { }, () => 12345), ScspEngine.Legacy);
+        try
+        {
+            Array slots = (Array)typeof(Scsp).GetField("_legacySlots",
+                BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(chip)!;
+            string[] names = { "AttackIncrement", "DecayIncrement", "SustainIncrement", "ReleaseIncrement" };
+            int[] ReadIncrements()
+            {
+                object slot = slots.GetValue(0)!;
+                return names.Select(name => (int)slot.GetType().GetField(name)!.GetValue(slot)!).ToArray();
+            }
+            chip.WriteWord(0x008, 0x1082);
+            chip.WriteWord(0x00A, 0x3C02);
+            int[] before = ReadIncrements();
+            Assert.All(before, value => Assert.True(value > 0));
+            chip.WriteWord(0x010, 0x4000);
+            Assert.Equal(before, ReadIncrements());
+        }
+        finally { chip.Dispose(); }
+    }
+
+    [Fact]
+    public void LegacyZeroRatesRemainStoppedAtTheLowestOctave()
+    {
+        Scsp chip = new(new Scsp.RegisterConnections(() => { }, () => 12345), ScspEngine.Legacy);
+        try
+        {
+            Array slots = (Array)typeof(Scsp).GetField("_legacySlots",
+                BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(chip)!;
+            int ReadIncrement(string name)
+            {
+                object slot = slots.GetValue(0)!;
+                return (int)slot.GetType().GetField(name)!.GetValue(slot)!;
+            }
+            chip.WriteWord(0x008, 0xFFDF);
+            chip.WriteWord(0x00A, 0x001F);
+            chip.WriteWord(0x000, 0x1800);
+            object active = slots.GetValue(0)!;
+            Assert.Equal(0u, Convert.ToUInt32(active.GetType().GetField("EnvelopePhase")!.GetValue(active)));
+            Assert.True(ReadIncrement("AttackIncrement") > 0);
+            chip.WriteWord(0x008, 0);
+            chip.WriteWord(0x00A, 0);
+            chip.WriteWord(0x010, 0x4000);
+            object low = slots.GetValue(0)!;
+            Assert.Equal((byte)15, low.GetType().GetField("FrequencyShift")!.GetValue(low));
+            foreach (string field in new[] { "AttackIncrement", "DecayIncrement", "SustainIncrement", "ReleaseIncrement" })
+                Assert.Equal(0, ReadIncrement(field));
+        }
+        finally { chip.Dispose(); }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void DspOutOfRamReadsDecodeTheZeroWord(bool raw, bool pendingAtEntry)
+    {
+        using Scsp.Dsp reference = new(new byte[0x80000]);
+        using Scsp.Dsp native = new(new byte[0x80000]) { UseDynarec = true };
+        uint step = pendingAtEntry ? 127u : 0u;
+        ulong instruction = (1UL << 29) | (raw ? 1UL << 8 : 0);
+        reference.SetRblRbp(0, 0x7F);
+        native.SetRblRbp(0, 0x7F);
+        reference.SetMpro(instruction, step);
+        native.SetMpro(instruction, step);
+        reference.Execute();
+        native.Execute();
+        if (pendingAtEntry)
+        {
+            reference.SetMpro(0, step);
+            native.SetMpro(0, step);
+            reference.Execute();
+            native.Execute();
+        }
+        uint expected = raw ? 0u : 0x400000u;
+        Assert.Equal(expected, DspField<uint>(reference, "MrdValue"));
+        Assert.Equal(expected, DspField<uint>(native, "MrdValue"));
+    }
+
+    [Fact]
     public void DspNativeMatchesInterpreterAcrossProgramsMemoryAndReset()
     {
         byte[] referenceRam = new byte[0x80000], nativeRam = new byte[0x80000];
@@ -958,8 +1041,15 @@ public sealed class ScspHardwareTests
                     else Assert.True(av.Equals(bv),$"sample={sample} field={field.Name}: {av} != {bv}");
                 }
                 Assert.Equal(referenceRam,nativeRam);
-                var block = Assert.IsAssignableFrom<SafeHandle>(typeof(Scsp.Dsp).GetField(Environment.Is64BitProcess?"_native64":"_native86",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(native));
-                Assert.NotEqual((nuint)0, QueryDspMemory(block.DangerousGetHandle(), out var protection, (nuint)Marshal.SizeOf<DspMemoryInfo>()));
+                static object Field(object owner, string name) => owner.GetType()
+                    .GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(owner)!;
+                object frontend = Field(native, "_portable");
+                object runtime = Field(frontend, "_runtime");
+                object arena = Field(Field(runtime, "_arena"), "_arena");
+                var memory = Assert.IsAssignableFrom<SafeHandle>(Field(arena, "_memory"));
+                nint address = (nint)memory.GetType()
+                    .GetProperty("Address", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(memory)!;
+                Assert.NotEqual((nuint)0, QueryDspMemory(address, out var protection, (nuint)Marshal.SizeOf<DspMemoryInfo>()));
                 Assert.Equal(0x20u, protection.Protect & 0xFF);
             }
         }

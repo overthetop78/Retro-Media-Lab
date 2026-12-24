@@ -10,7 +10,7 @@ internal sealed partial class Mega32X
     }
     private ushort ReadRegisters(int offset, int cpu)
     {
-        if (offset >= 0x30) return Pwm.ReadAtMasterClockThirds(offset - 0x30, PwmTimestamp(cpu));
+        if (offset >= 0x30) return MarsInterface.ReadAtMasterClockThirds(offset - 0x30, PwmTimestamp(cpu));
         if (offset >= 0x20) return _communication[(offset >> 1) & 7];
         return offset switch
         {
@@ -36,7 +36,7 @@ internal sealed partial class Mega32X
         if (offset >= 0x30)
         {
             if (offset == 0x30 && cpu < 0) mask &= 0x000f;
-            Pwm.WriteAtMasterClockThirds(offset - 0x30, value, PwmTimestamp(cpu), mask);
+            MarsInterface.WriteAtMasterClockThirds(offset - 0x30, value, PwmTimestamp(cpu), mask);
             UpdateInterrupts();
             return;
         }
@@ -80,7 +80,7 @@ internal sealed partial class Mega32X
         else if (cpu >= 0 && offset is >= 0x14 and <= 0x1c)
         {
             int bit = offset switch { 0x14 => 16, 0x16 => 8, 0x18 => 4, 0x1a => 2, _ => 1 };
-            _pending[cpu] &= (byte)~bit; if (bit == 1) Pwm.Acknowledge();
+            _pending[cpu] &= (byte)~bit; if (bit == 1) MarsInterface.Acknowledge();
         }
         UpdateInterrupts();
     }

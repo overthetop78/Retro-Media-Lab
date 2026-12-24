@@ -50,7 +50,7 @@ public sealed partial class Ym2413CycleTests
     [Fact]
     public void SharedInstrumentRomPreservesOriginalCyclePatches()
     {
-        var patches=(Array)typeof(Chip.Cycle).GetField("patch_ym2413",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+        var patches=(Array)typeof(Chip.Cycle).GetField("Ym2413InstrumentPatches",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!.GetValue(null)!;
         var bytes=new List<byte>();
         foreach(object patch in patches)
             foreach(string name in new[]{"tl","dc","dm","fb","am","vib","et","ksr","multi","ksl","ar","dr","sl","rr"})

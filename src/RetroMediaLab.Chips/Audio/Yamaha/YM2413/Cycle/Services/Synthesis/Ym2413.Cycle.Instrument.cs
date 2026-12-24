@@ -1,31 +1,31 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
     public sealed partial class Cycle
     {
-        private void OPLL_PreparePatch1(State chip)
+        private void PrepareEnvelopeParameters(State chip)
         {
             unchecked
             {
-                byte instr = default;
-                uint mcsel = (((chip.cycles + 1u) / 3u) & 1u);
-                uint instr_index = 0u;
-                uint ch = ch_offset[(int)(chip.cycles)];
+                byte instrument = default;
+                uint operatorIndex = (((chip.cycles + 1u) / 3u) & 1u);
+                uint instrumentIndex = 0u;
+                uint channel = ChannelOffsetTable[(int)(chip.cycles)];
                 Patch patch;
-                instr = chip.inst[(int)(ch)];
-                if ((unchecked((int)(instr)) > 0))
+                instrument = chip.inst[(int)(channel)];
+                if ((unchecked((int)(instrument)) > 0))
                 {
-                    instr_index = unchecked((uint)(((0 + unchecked((int)(instr))) - 1)));
+                    instrumentIndex = unchecked((uint)(((0 + unchecked((int)(instrument))) - 1)));
                 }
-                if ((chip.rm_select <= 5u))
+                if ((chip.rm_select < RhythmInstrumentCount))
                 {
-                    instr_index = (15u + chip.rm_select);
+                    instrumentIndex = (MelodicInstrumentCount + chip.rm_select);
                 }
-                if (((chip.rm_select <= 5u) || (unchecked((int)(instr)) > 0)))
+                if (((chip.rm_select < RhythmInstrumentCount) || (unchecked((int)(instrument)) > 0)))
                 {
-                    patch = chip.patchrom[(int)instr_index];
+                    patch = chip.patchrom[(int)instrumentIndex];
                 }
                 else
                 {
@@ -33,59 +33,59 @@ public sealed partial class Ym2413
                 }
                 if (((chip.rm_select == 1u) || (chip.rm_select == 2u)))
                 {
-                    chip.c_tl = unchecked((byte)((unchecked((int)(chip.inst[(int)(ch)])) << 2)));
+                    chip.c_tl = unchecked((byte)((unchecked((int)(chip.inst[(int)(channel)])) << 2)));
                 }
-                else if ((mcsel == 1u))
+                else if ((operatorIndex == 1u))
                 {
-                    chip.c_tl = unchecked((byte)((unchecked((int)(chip.vol[(int)(ch)])) << 2)));
+                    chip.c_tl = unchecked((byte)((unchecked((int)(chip.vol[(int)(channel)])) << 2)));
                 }
                 else
                 {
                     chip.c_tl = patch.tl;
                 }
-                chip.c_adrr[0] = patch.ar[(int)(mcsel)];
-                chip.c_adrr[1] = patch.dr[(int)(mcsel)];
-                chip.c_adrr[2] = patch.rr[(int)(mcsel)];
-                chip.c_et = patch.et[(int)(mcsel)];
-                chip.c_ksr = patch.ksr[(int)(mcsel)];
-                chip.c_ksl = patch.ksl[(int)(mcsel)];
-                chip.c_ksr_freq = unchecked((byte)(((unchecked((int)(chip.block[(int)(ch)])) << 1) | (unchecked((int)(chip.fnum[(int)(ch)])) >> 8))));
-                chip.c_ksl_freq = unchecked((byte)((unchecked((int)(chip.fnum[(int)(ch)])) >> 5)));
-                chip.c_ksl_block = chip.block[(int)(ch)];
+                chip.c_adrr[0] = patch.ar[(int)(operatorIndex)];
+                chip.c_adrr[1] = patch.dr[(int)(operatorIndex)];
+                chip.c_adrr[2] = patch.rr[(int)(operatorIndex)];
+                chip.c_et = patch.et[(int)(operatorIndex)];
+                chip.c_ksr = patch.ksr[(int)(operatorIndex)];
+                chip.c_ksl = patch.ksl[(int)(operatorIndex)];
+                chip.c_ksr_freq = unchecked((byte)(((unchecked((int)(chip.block[(int)(channel)])) << 1) | (unchecked((int)(chip.fnum[(int)(channel)])) >> 8))));
+                chip.c_ksl_freq = unchecked((byte)((unchecked((int)(chip.fnum[(int)(channel)])) >> 5)));
+                chip.c_ksl_block = chip.block[(int)(channel)];
             }
         }
-        private void OPLL_PreparePatch2(State chip)
+        private void PrepareOperatorParameters(State chip)
         {
             unchecked
             {
-                byte instr = default;
-                uint mcsel = (((chip.cycles + 1u) / 3u) & 1u);
-                uint instr_index = 0u;
+                byte instrument = default;
+                uint operatorIndex = (((chip.cycles + 1u) / 3u) & 1u);
+                uint instrumentIndex = 0u;
                 Patch patch;
-                instr = chip.inst[(int)(ch_offset[(int)(chip.cycles)])];
-                if ((unchecked((int)(instr)) > 0))
+                instrument = chip.inst[(int)(ChannelOffsetTable[(int)(chip.cycles)])];
+                if ((unchecked((int)(instrument)) > 0))
                 {
-                    instr_index = unchecked((uint)(((0 + unchecked((int)(instr))) - 1)));
+                    instrumentIndex = unchecked((uint)(((0 + unchecked((int)(instrument))) - 1)));
                 }
-                if ((chip.rm_select <= 5u))
+                if ((chip.rm_select < RhythmInstrumentCount))
                 {
-                    instr_index = (15u + chip.rm_select);
+                    instrumentIndex = (MelodicInstrumentCount + chip.rm_select);
                 }
-                if (((chip.rm_select <= 5u) || (unchecked((int)(instr)) > 0)))
+                if (((chip.rm_select < RhythmInstrumentCount) || (unchecked((int)(instrument)) > 0)))
                 {
-                    patch = chip.patchrom[(int)instr_index];
+                    patch = chip.patchrom[(int)instrumentIndex];
                 }
                 else
                 {
                     patch = chip.patch;
                 }
-                chip.c_fnum = chip.fnum[(int)(ch_offset[(int)(chip.cycles)])];
-                chip.c_block = unchecked((ushort)(chip.block[(int)(ch_offset[(int)(chip.cycles)])]));
-                chip.c_multi = patch.multi[(int)(mcsel)];
-                chip.c_sl = patch.sl[(int)(mcsel)];
+                chip.c_fnum = chip.fnum[(int)(ChannelOffsetTable[(int)(chip.cycles)])];
+                chip.c_block = unchecked((ushort)(chip.block[(int)(ChannelOffsetTable[(int)(chip.cycles)])]));
+                chip.c_multi = patch.multi[(int)(operatorIndex)];
+                chip.c_sl = patch.sl[(int)(operatorIndex)];
                 chip.c_fb = patch.fb;
-                chip.c_vib = patch.vib[(int)(mcsel)];
-                chip.c_am = patch.am[(int)(mcsel)];
+                chip.c_vib = patch.vib[(int)(operatorIndex)];
+                chip.c_am = patch.am[(int)(operatorIndex)];
                 chip.c_dc <<= 1;
                 chip.c_dm <<= 1;
                 chip.c_dc |= patch.dc;

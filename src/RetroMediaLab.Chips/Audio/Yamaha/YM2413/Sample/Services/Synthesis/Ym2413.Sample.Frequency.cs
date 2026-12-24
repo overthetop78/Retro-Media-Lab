@@ -1,48 +1,58 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
     public sealed partial class Sample
     {
-        private void CALC_FCSLOT(ChannelState CH, OperatorState SLOT)
+        private void UpdateOperatorFrequency(ChannelState channelState, OperatorState operatorState)
         {
             unchecked
             {
                 int ksr = default;
-                uint SLOT_rs = default;
-                uint SLOT_dp = default;
-                SLOT.freq = (CH.fc * unchecked((uint)(SLOT.mul)));
-                ksr = (unchecked((int)(CH.kcode)) >> unchecked((int)(SLOT.KSR)));
-                if ((unchecked((int)(SLOT.ksr)) != ksr))
+                uint dampRate = default;
+                operatorState.freq = (channelState.fc * unchecked((uint)(operatorState.mul)));
+                ksr = (unchecked((int)(channelState.kcode)) >> unchecked((int)(operatorState.KSR)));
+                if ((unchecked((int)(operatorState.ksr)) != ksr))
                 {
-                    SLOT.ksr = unchecked((byte)(ksr));
-                    if (((SLOT.ar + unchecked((uint)(SLOT.ksr))) >= unchecked((uint)((16 + 60)))))
-                    {
-                        SLOT.eg_sh_ar = 13;
-                        SLOT.eg_sel_ar = unchecked((ushort)((0 * 16)));
-                    }
-                    else if (((SLOT.ar + unchecked((uint)(SLOT.ksr))) >= unchecked((uint)((16 + 48)))))
-                    {
-                        SLOT.eg_sh_ar = 0;
-                        SLOT.eg_sel_ar = unchecked((ushort)((unchecked((int)(eg_rate_select[(int)((SLOT.ar + unchecked((uint)(SLOT.ksr))))])) + (4 * 16))));
-                    }
-                    else
-                    {
-                        SLOT.eg_sh_ar = eg_rate_shift[(int)((SLOT.ar + unchecked((uint)(SLOT.ksr))))];
-                        SLOT.eg_sel_ar = unchecked((ushort)(eg_rate_select[(int)((SLOT.ar + unchecked((uint)(SLOT.ksr))))]));
-                    }
-                    SLOT.eg_sh_dr = eg_rate_shift[(int)((SLOT.dr + unchecked((uint)(SLOT.ksr))))];
-                    SLOT.eg_sel_dr = eg_rate_select[(int)((SLOT.dr + unchecked((uint)(SLOT.ksr))))];
-                    SLOT.eg_sh_rr = eg_rate_shift[(int)((SLOT.rr + unchecked((uint)(SLOT.ksr))))];
-                    SLOT.eg_sel_rr = eg_rate_select[(int)((SLOT.rr + unchecked((uint)(SLOT.ksr))))];
+                    operatorState.ksr = unchecked((byte)(ksr));
+                    UpdateAttackRate(operatorState);
+                    operatorState.eg_sh_dr = EnvelopeRateShiftTable[(int)((operatorState.dr + unchecked((uint)(operatorState.ksr))))];
+                    operatorState.eg_sel_dr = EnvelopeRateSelectTable[(int)((operatorState.dr + unchecked((uint)(operatorState.ksr))))];
+                    operatorState.eg_sh_rr = EnvelopeRateShiftTable[(int)((operatorState.rr + unchecked((uint)(operatorState.ksr))))];
+                    operatorState.eg_sel_rr = EnvelopeRateSelectTable[(int)((operatorState.rr + unchecked((uint)(operatorState.ksr))))];
                 }
-                if ((CH.sus != 0)) SLOT_rs = unchecked((uint)((16 + (5 << 2)))); else SLOT_rs = unchecked((uint)((16 + (7 << 2))));
-                SLOT.eg_sh_rs = eg_rate_shift[(int)((SLOT_rs + unchecked((uint)(SLOT.ksr))))];
-                SLOT.eg_sel_rs = eg_rate_select[(int)((SLOT_rs + unchecked((uint)(SLOT.ksr))))];
-                SLOT_dp = unchecked((uint)((16 + (12 << 2))));
-                SLOT.eg_sh_dp = eg_rate_shift[(int)((SLOT_dp + unchecked((uint)(SLOT.ksr))))];
-                SLOT.eg_sel_dp = eg_rate_select[(int)((SLOT_dp + unchecked((uint)(SLOT.ksr))))];
+                UpdateSustainReleaseRate(channelState, operatorState);
+                dampRate = DampRate;
+                operatorState.eg_sh_dp = EnvelopeRateShiftTable[(int)((dampRate + unchecked((uint)(operatorState.ksr))))];
+                operatorState.eg_sel_dp = EnvelopeRateSelectTable[(int)((dampRate + unchecked((uint)(operatorState.ksr))))];
+            }
+        }
+        private static void UpdateSustainReleaseRate(ChannelState channelState, OperatorState operatorState)
+        {
+            uint releaseRate = channelState.sus != 0 ? SustainedReleaseRate : NormalReleaseRate;
+            operatorState.eg_sh_rs = EnvelopeRateShiftTable[(int)(releaseRate + operatorState.ksr)];
+            operatorState.eg_sel_rs = EnvelopeRateSelectTable[(int)(releaseRate + operatorState.ksr)];
+        }
+        private static void UpdateAttackRate(OperatorState operatorState)
+        {
+            unchecked
+            {
+                if (((operatorState.ar + unchecked((uint)(operatorState.ksr))) >= ImmediateAttackRate))
+                {
+                    operatorState.eg_sh_ar = ImmediateAttackShift;
+                    operatorState.eg_sel_ar = unchecked((ushort)((0 * 16)));
+                }
+                else if (((operatorState.ar + unchecked((uint)(operatorState.ksr))) >= FastAttackRate))
+                {
+                    operatorState.eg_sh_ar = 0;
+                    operatorState.eg_sel_ar = unchecked((ushort)((unchecked((int)(EnvelopeRateSelectTable[(int)((operatorState.ar + unchecked((uint)(operatorState.ksr))))])) + FastAttackTableOffset)));
+                }
+                else
+                {
+                    operatorState.eg_sh_ar = EnvelopeRateShiftTable[(int)((operatorState.ar + unchecked((uint)(operatorState.ksr))))];
+                    operatorState.eg_sel_ar = unchecked((ushort)(EnvelopeRateSelectTable[(int)((operatorState.ar + unchecked((uint)(operatorState.ksr))))]));
+                }
             }
         }
     }

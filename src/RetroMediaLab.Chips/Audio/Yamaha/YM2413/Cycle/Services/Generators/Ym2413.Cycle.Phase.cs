@@ -1,11 +1,11 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
     public sealed partial class Cycle
     {
-        private void OPLL_PhaseGenerate(State chip)
+        private void GenerateOperatorPhase(State chip)
         {
             unchecked
             {
@@ -13,8 +13,8 @@ public sealed partial class Ym2413
                 uint phase = default;
                 byte rm_bit = default;
                 ushort pg_out = default;
-                chip.pg_phase[(int)(((chip.cycles + 17u) % 18u))] = (chip.pg_phase_next + chip.pg_inc);
-                if ((((unchecked((int)(chip.rm_enable)) & 64) != 0) && ((chip.cycles == 13u) || (chip.cycles == 14u))))
+                chip.pg_phase[(int)(((chip.cycles + 17u) % OperatorPhaseCount))] = (chip.pg_phase_next + chip.pg_inc);
+                if ((((unchecked((int)(chip.rm_enable)) & DelayedRhythmEnableMask) != 0) && ((chip.cycles == 13u) || (chip.cycles == 14u))))
                 {
                     ismod = 0u;
                 }
@@ -23,7 +23,7 @@ public sealed partial class Ym2413
                     ismod = (((chip.cycles + 3u) / 3u) & 1u);
                 }
                 phase = chip.pg_phase[(int)(chip.cycles)];
-                if (((((unchecked((int)(chip.testmode)) & 4) != 0) || ((ismod != 0) && ((chip.eg_dokon & 32768u) != 0))) || ((!(ismod != 0)) && ((chip.eg_dokon & 1u) != 0))))
+                if (((((unchecked((int)(chip.testmode)) & 4) != 0) || ((ismod != 0) && ((chip.eg_dokon & OperatorKeyOnLatchMask) != 0))) || ((!(ismod != 0)) && ((chip.eg_dokon & 1u) != 0))))
                 {
                     chip.pg_phase_next = 0u;
                 }
@@ -33,17 +33,17 @@ public sealed partial class Ym2413
                 }
                 if ((chip.cycles == 13u))
                 {
-                    chip.rm_hh_bit2 = unchecked((byte)(((phase >> (2 + 9)) & 1u)));
-                    chip.rm_hh_bit3 = unchecked((byte)(((phase >> (3 + 9)) & 1u)));
-                    chip.rm_hh_bit7 = unchecked((byte)(((phase >> (7 + 9)) & 1u)));
-                    chip.rm_hh_bit8 = unchecked((byte)(((phase >> (8 + 9)) & 1u)));
+                    chip.rm_hh_bit2 = unchecked((byte)(((phase >> (2 + PhaseFractionBits)) & 1u)));
+                    chip.rm_hh_bit3 = unchecked((byte)(((phase >> (3 + PhaseFractionBits)) & 1u)));
+                    chip.rm_hh_bit7 = unchecked((byte)(((phase >> (7 + PhaseFractionBits)) & 1u)));
+                    chip.rm_hh_bit8 = unchecked((byte)(((phase >> (8 + PhaseFractionBits)) & 1u)));
                 }
-                else if (((chip.cycles == 17u) && ((unchecked((int)(chip.rm_enable)) & 128) != 0)))
+                else if (((chip.cycles == 17u) && ((unchecked((int)(chip.rm_enable)) & RhythmEnableMask) != 0)))
                 {
-                    chip.rm_tc_bit3 = unchecked((byte)(((phase >> (3 + 9)) & 1u)));
-                    chip.rm_tc_bit5 = unchecked((byte)(((phase >> (5 + 9)) & 1u)));
+                    chip.rm_tc_bit3 = unchecked((byte)(((phase >> (3 + PhaseFractionBits)) & 1u)));
+                    chip.rm_tc_bit5 = unchecked((byte)(((phase >> (5 + PhaseFractionBits)) & 1u)));
                 }
-                if (((unchecked((int)(chip.rm_enable)) & 128) != 0))
+                if (((unchecked((int)(chip.rm_enable)) & RhythmEnableMask) != 0))
                 {
                     switch (chip.cycles)
                     {
@@ -67,18 +67,18 @@ public sealed partial class Ym2413
                             pg_out = unchecked((ushort)(((unchecked((int)(rm_bit)) << 9) | 256)));
                             break;
                         default:
-                            pg_out = unchecked((ushort)((phase >> 9)));
+                            pg_out = unchecked((ushort)((phase >> PhaseFractionBits)));
                             break;
                     }
                 }
                 else
                 {
-                    pg_out = unchecked((ushort)((phase >> 9)));
+                    pg_out = unchecked((ushort)((phase >> PhaseFractionBits)));
                 }
                 chip.pg_out = pg_out;
             }
         }
-        private void OPLL_PhaseCalcIncrement(State chip)
+        private void CalculatePhaseIncrement(State chip)
         {
             unchecked
             {
@@ -110,7 +110,7 @@ public sealed partial class Ym2413
                     }
                 }
                 freq = ((freq << unchecked((int)(block))) >> 1);
-                chip.pg_inc = ((freq * pg_multi[(int)(chip.c_multi)]) >> 1);
+                chip.pg_inc = ((freq * FrequencyMultiplierTable[(int)(chip.c_multi)]) >> 1);
             }
         }
     }

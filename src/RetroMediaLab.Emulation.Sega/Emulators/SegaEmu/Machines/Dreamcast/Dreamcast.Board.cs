@@ -1,4 +1,4 @@
-using System.Runtime.ExceptionServices;
+﻿using System.Runtime.ExceptionServices;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
@@ -46,7 +46,7 @@ internal sealed partial class DreamcastEmulator
     internal MapleMachine Maple { get; }
     internal HollyChip Holly { get; private set; } = null!;
     internal Sh4Machine Sh4 { get; } = new();
-    internal AicaMachine AicaChip { get; } = new();
+    internal AicaChip AicaChip { get; } = new();
     private readonly DreamcastMemoryMap _memoryMap;
     private readonly DreamcastAudioClock _audioClock;
 

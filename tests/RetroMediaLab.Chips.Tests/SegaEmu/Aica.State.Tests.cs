@@ -1,5 +1,9 @@
+using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.Timers;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.Rtc;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.SoundGenerator;
 using System.IO;
 using System.Reflection;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 using RetroMediaLab.Chips.Tests.Controllers.NEC.Holly;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
@@ -34,14 +38,19 @@ public sealed unsafe class AicaStateTests : IDisposable
     private byte[] Save()
     {
         using var stream = new MemoryStream();
-        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true)) _context.Core.SoundGenerator.Serialize(writer);
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
+        {
+            _context.Core.SoundGenerator.SerializeChannels(writer);
+            _context.Core.SerializeMidiState(writer);
+        }
         return stream.ToArray();
     }
     private void Load(byte[] state)
     {
         using var stream = new MemoryStream(state);
         using var reader = new BinaryReader(stream);
-        _context.Core.SoundGenerator.Deserialize(reader);
+        _context.Core.SoundGenerator.DeserializeChannels(reader);
+        _context.Core.DeserializeMidiState(reader);
         Assert.Equal(stream.Length, stream.Position);
     }
     private short[] Render()
@@ -164,19 +173,19 @@ public sealed unsafe class AicaStateTests : IDisposable
         object loop = Get(channel, "Loop");
         Set(loop, "Looped", (byte)1); Set(channel, "Loop", loop);
         _context.Core.Memory.CommonData->AFSEL = 1;
-        _context.Core.SoundGenerator.ReadCommonReg(0x2810, true);
+        _context.Core.SoundGenerator.ReadChannelMonitor(0x2810, true);
         Assert.Equal(0xabcu, _context.Core.Memory.CommonData->EG);
         Assert.Equal(2u, _context.Core.Memory.CommonData->SGC);
         Assert.Equal(1u, _context.Core.Memory.CommonData->LP);
         Assert.Equal((byte)1, Get(Get(channel, "Loop"), "Looped"));
-        _context.Core.SoundGenerator.ReadCommonReg(0x2811, true);
+        _context.Core.SoundGenerator.ReadChannelMonitor(0x2811, true);
         Assert.Equal((byte)0, Get(Get(channel, "Loop"), "Looped"));
         _context.Core.Memory.CommonData->AFSEL = 0;
-        _context.Core.SoundGenerator.ReadCommonReg(0x2810, false);
+        _context.Core.SoundGenerator.ReadChannelMonitor(0x2810, false);
         Assert.Equal(0x123u, _context.Core.Memory.CommonData->EG);
         Assert.Equal(1u, _context.Core.Memory.CommonData->SGC);
         SetEnvelope(channel, "Aeg", ("Value", 0x3c0 << 16));
-        _context.Core.SoundGenerator.ReadCommonReg(0x2810, false);
+        _context.Core.SoundGenerator.ReadChannelMonitor(0x2810, false);
         Assert.Equal(0x1fffu, _context.Core.Memory.CommonData->EG);
     }
 
@@ -185,51 +194,51 @@ public sealed unsafe class AicaStateTests : IDisposable
     {
         var context = _context;
         _context.Core.MidiSend(0x11);
-        Assert.Single(_context.Core.MidiSendBuffer);
+        Assert.Single(_context.MidiInputFifo);
         Assert.Equal(0u, _context.Core.Memory.CommonData->MIEMP);
-        _context.Core.SoundGenerator.ReadCommonReg(0x2809, true);
+        _ = _context.Core.Memory.ReadRegisterInternal<byte>(0x2809);
         Assert.Equal(0u, _context.Core.Memory.CommonData->MIFUL);
-        Assert.Single(_context.Core.MidiSendBuffer);
+        Assert.Single(_context.MidiInputFifo);
         _context.Core.MidiSend(0x22); _context.Core.MidiSend(0x33); _context.Core.MidiSend(0x44);
         Assert.Equal(1u, _context.Core.Memory.CommonData->MIFUL);
         uint armPending = _context.Core.Memory.SCIPD->Full, mainPending = _context.Core.Memory.MCIPD->Full;
         _context.Core.MidiSend(0x55);
-        Assert.Equal(4, _context.Core.MidiSendBuffer.Count);
+        Assert.Equal(4, _context.MidiInputFifo.Count);
         Assert.Equal(1u, _context.Core.Memory.CommonData->MIOVF);
         Assert.Equal(armPending, _context.Core.Memory.SCIPD->Full);
         Assert.Equal(mainPending, _context.Core.Memory.MCIPD->Full);
-        _context.Core.SoundGenerator.ReadCommonReg(0x2809, true);
+        _ = _context.Core.Memory.ReadRegisterInternal<byte>(0x2809);
         Assert.Equal(1u, _context.Core.Memory.CommonData->MIFUL);
-        Assert.Equal(4, _context.Core.MidiSendBuffer.Count);
-        _context.Core.SoundGenerator.ReadCommonReg(0x2808, false);
+        Assert.Equal(4, _context.MidiInputFifo.Count);
+        _ = _context.Core.Memory.ReadRegisterInternal<ushort>(0x2808);
         Assert.Equal(1u, _context.Core.Memory.CommonData->MIFUL);
         Assert.Equal(0x11u, _context.Core.Memory.CommonData->MIBUF);
-        Assert.Equal(3, _context.Core.MidiSendBuffer.Count);
-        _context.Core.SoundGenerator.ReadCommonReg(0x2809, true);
+        Assert.Equal(3, _context.MidiInputFifo.Count);
+        _ = _context.Core.Memory.ReadRegisterInternal<byte>(0x2809);
         Assert.Equal(0u, _context.Core.Memory.CommonData->MIFUL);
-        Assert.Equal(3, _context.Core.MidiSendBuffer.Count);
+        Assert.Equal(3, _context.MidiInputFifo.Count);
         foreach (uint value in new uint[] { 0x22, 0x33, 0x44 })
         {
-            _context.Core.SoundGenerator.ReadCommonReg(0x2808, true);
+            _ = _context.Core.Memory.ReadRegisterInternal<byte>(0x2808);
             Assert.Equal(value, _context.Core.Memory.CommonData->MIBUF);
             Assert.Equal(0u, _context.Core.Memory.CommonData->MIEMP); // Occupancy before the last dequeue.
         }
-        Assert.Empty(_context.Core.MidiSendBuffer);
-        _context.Core.SoundGenerator.ReadCommonReg(0x2809, true);
+        Assert.Empty(_context.MidiInputFifo);
+        _ = _context.Core.Memory.ReadRegisterInternal<byte>(0x2809);
         Assert.Equal(1u, _context.Core.Memory.CommonData->MIEMP);
         Assert.Equal(1u, _context.Core.Memory.CommonData->MIOVF);
         _context.Core.MidiSend(0x66);
-        Assert.Equal(new byte[] { 0x66 }, _context.Core.MidiSendBuffer.ToArray());
+        Assert.Equal(new byte[] { 0x66 }, _context.MidiInputFifo.ToArray());
         Assert.Equal(0u, _context.Core.Memory.CommonData->MIEMP);
         Assert.Equal(1u, _context.Core.Memory.CommonData->MIOVF);
 
         byte[] registers = _context.Core.Memory.RegisterBytes.ToArray(), state = Save();
-        int tailBytes = sizeof(uint) + _context.Core.MidiSendBuffer.Count;
-        _context.Core.MidiSendBuffer.Clear();
+        int tailBytes = sizeof(uint) + _context.MidiInputFifo.Count;
+        _context.MidiInputFifo.Clear();
         _context.Core.Memory.CommonData->MIOVF = 0;
         registers.CopyTo(_context.Core.Memory.RegisterBytes); // Register image is restored by AicaInterface before this component.
         Load(state);
-        Assert.Equal(new byte[] { 0x66 }, _context.Core.MidiSendBuffer.ToArray());
+        Assert.Equal(new byte[] { 0x66 }, _context.MidiInputFifo.ToArray());
         Assert.Equal(registers, _context.Core.Memory.RegisterBytes.ToArray());
         Assert.Equal(state, Save());
 
@@ -245,29 +254,30 @@ public sealed unsafe class AicaStateTests : IDisposable
         legacy.Position = 0;
         using (var reader = new BinaryReader(legacy, System.Text.Encoding.UTF8, true))
         {
-            _context.Core.SoundGenerator.Deserialize(reader);
+            _context.Core.SoundGenerator.DeserializeChannels(reader);
+            _context.Core.DeserializeMidiState(reader);
             Assert.Equal(0x13572468u, reader.ReadUInt32());
             Assert.Equal(legacy.Length, legacy.Position);
         }
-        Assert.Equal(new byte[] { 0xa1, 0xa2, 0xa3, 0xa4 }, _context.Core.MidiSendBuffer.ToArray());
+        Assert.Equal(new byte[] { 0xa1, 0xa2, 0xa3, 0xa4 }, _context.MidiInputFifo.ToArray());
         Assert.Equal(1u, _context.Core.Memory.CommonData->MIOVF);
     }
 
     [Fact]
-    public void MemoryResetClearsMidiFifoAndRamButKeepsItsExternalReceiverUntilTermination()
+    public void AicaMemoryResetClearsMidiFifoAndRamButKeepsItsExternalReceiverUntilTermination()
     {
         var context = _context;
         int received = 0;
         _context.Core.Memory.SetMidiReceiver(_ => received++);
         foreach (byte value in new byte[] { 0x11, 0x22, 0x33, 0x44, 0x55 }) _context.Core.MidiSend(value);
         Assert.Equal(1u, _context.Core.Memory.CommonData->MIOVF);
-        _context.Core.Memory.InitMem();
-        Assert.Empty(_context.Core.MidiSendBuffer);
+        _context.Core.ClearMemory();
+        Assert.Empty(_context.MidiInputFifo);
         Assert.Equal(0u, _context.Core.Memory.CommonData->MIOVF);
         Assert.Equal(0, _context.Core.Port.Ram[_context.Core.Port.RamSize - 1]);
         _context.Core.Memory.WriteRegisterInternal(0x280cu, (byte)0x55);
         Assert.Equal(1, received);
-        _context.Core.Memory.TermMem();
+        _context.Core.Memory.SetMidiReceiver(null);
         _context.Core.Memory.WriteRegisterInternal(0x280cu, (byte)0x55);
         Assert.Equal(1, received);
     }
@@ -275,20 +285,30 @@ public sealed unsafe class AicaStateTests : IDisposable
     [Theory]
     [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)]
     [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)]
-    public void TimersPreserveZeroAdvanceAtTheirSelectedDivider(int mode)
+    public void TimersTickAtTheirSelectedDividerAndRaiseTheirOwnInterrupt(int mode)
     {
-        var context = _context;
+        uint[] interruptBits = [0x40u, 0x80u, 0x100u];
+        int divider = 1 << mode;
         for (uint id = 0; id < 3; id++)
         {
             _context.Core.Memory.SCIPD->Full = _context.Core.Memory.MCIPD->Full = 0;
             *(ushort*)(_context.Core.Memory.Registers + 0x2890 + id * 4) = (ushort)((mode << 8) | 254);
-            var timer = new AicaTimer(); timer.Init(_context.Core.Memory.Registers, id);
-            int phase = timer.CStep;
-            timer.StepTimer(0);
-            Assert.Equal(phase, timer.CStep);
+            var timer = new AicaTimer();
+            timer.Init(_context.Core.Memory.Registers, id);
+            for (int sample = 1; sample < divider; sample++)
+                timer.StepOneSample();
             Assert.Equal(254, _context.Core.Memory.Registers[0x2890 + id * 4]);
+            timer.StepOneSample();
+            Assert.Equal(255, _context.Core.Memory.Registers[0x2890 + id * 4]);
             Assert.Equal(0u, _context.Core.Memory.SCIPD->Full);
             Assert.Equal(0u, _context.Core.Memory.MCIPD->Full);
+            for (int sample = 0; sample < divider; sample++)
+                timer.StepOneSample();
+            Assert.Equal(0, _context.Core.Memory.Registers[0x2890 + id * 4]);
+            Assert.Equal(interruptBits[id], _context.Core.Memory.SCIPD->Full);
+            Assert.Equal(interruptBits[id], _context.Core.Memory.MCIPD->Full);
+            Assert.Equal(divider, timer.SamplesUntilTick);
+            Assert.Equal((uint)divider, timer.SamplesPerTick);
         }
     }
 
@@ -325,7 +345,7 @@ public sealed unsafe class AicaStateTests : IDisposable
             holly.Interrupts.CancelInterrupt(HollyInterruptId.SpuIrq); // Host restore/reset lost its view.
             _context.Core.ResynchronizeMainInterrupt();
             Assert.NotEqual(0u, holly.SB_ISTEXT & irqMask);
-            _context.Core.WriteTimerAndInterruptRegister(_context.Core.MCIRE_addr, _context.Core.Memory.MCIPD->Full);
+            _context.Core.WriteTimerAndInterruptRegister(Aica.MCIRE_addr, _context.Core.Memory.MCIPD->Full);
             Assert.Equal(0u, holly.SB_ISTEXT & irqMask);
             Assert.Equal(new[] { true, true, false }, levels);
         }
@@ -377,6 +397,151 @@ public sealed unsafe class AicaStateTests : IDisposable
             using var reader = new BinaryReader(original);
             rtc.Deserialize(reader);
         }
+    }
+
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public void ArmInstructionExceptionReturnsToTheFollowingInstruction(bool native, bool undefined, bool fromFiq)
+    {
+        const uint programAddress = 0x100;
+        const uint flags = 0xA0000000; // N and C, deliberately different from the reset SPSR.
+        uint instructionAddress = programAddress + (fromFiq ? 4u : 0u);
+        uint vector = undefined ? 0x04u : 0x08u;
+        var cpu = _context.Core.Arm;
+        bool previous = cpu.UseDynarec;
+        try
+        {
+            cpu.UseDynarec = native;
+            byte* ram = _context.Core.Port.Ram;
+            *(uint*)(ram + vector) = 0xE10F2000; // MRS R2, CPSR.
+            *(uint*)(ram + vector + 4) = 0xE3B03000; // MOVS R3, #0: change the handler flags.
+            *(uint*)(ram + vector + 8) = 0xE1B0F00E; // MOVS PC, LR: restore the saved status.
+            if (fromFiq)
+                *(uint*)(ram + programAddress) = 0xE321F0D1; // MSR CPSR_c, #0xD1: enter FIQ.
+            *(uint*)(ram + instructionAddress) = undefined ? 0xEE000010u : 0xEF000000u;
+            *(uint*)(ram + instructionAddress + 4) = 0xE3A00001; // MOV R0, #1.
+            *(uint*)(ram + instructionAddress + 8) = 0xEAFFFFFE; // B .
+            cpu.Enable(true);
+            cpu.Reg[(int)Arm7Register.RN_PSR_FLAGS].I = flags;
+            cpu.CPUUpdateCPSR();
+            cpu.ArmNextPC = programAddress;
+            cpu.Run(1);
+
+            // ARM DDI 0027D, sections 3.4.4/3.4.5: LR is A+4; NZCV/F are preserved on entry.
+            Assert.Equal(1u, cpu.Reg[0].I);
+            int link = (int)(undefined ? Arm7Register.R14_UND : Arm7Register.R14_SVC);
+            Assert.Equal(instructionAddress + 4, cpu.Reg[link].I);
+            Assert.Equal(flags | 0xC0u | (undefined ? 0x1Bu : 0x13u), cpu.Reg[2].I);
+            Assert.Equal(flags, cpu.Reg[(int)Arm7Register.RN_PSR_FLAGS].I & 0xF0000000u);
+            Assert.Equal(fromFiq ? 0x11 : 0x13, cpu.ArmMode);
+        }
+        finally
+        {
+            try { cpu.ReleaseExecutionResources(); }
+            finally { cpu.UseDynarec = previous; }
+        }
+    }
+
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public void ArmWordStoreOfPcUsesTheInstructionAddressPlusTwelve(bool native, bool registerOffset, bool preIndexed)
+    {
+        const uint programAddress = 0x100;
+        const uint dataAddress = 0x300;
+        var cpu = _context.Core.Arm;
+        bool previous = cpu.UseDynarec;
+        try
+        {
+            cpu.UseDynarec = native;
+            byte* ram = _context.Core.Port.Ram;
+            // STR PC, [R0], #4 / R1, or STR PC, [R0, #4 / R1]!.
+            *(uint*)(ram + programAddress) = 0xE480F000u |
+                (preIndexed ? 0x01200000u : 0u) |
+                (registerOffset ? 0x02000001u : 4u);
+            *(uint*)(ram + programAddress + 4) = 0xEAFFFFFE; // B .
+            cpu.Enable(true);
+            cpu.Reg[0].I = dataAddress;
+            cpu.Reg[1].I = 4;
+            cpu.ArmNextPC = programAddress;
+            cpu.Run(1);
+
+            uint destination = dataAddress + (preIndexed ? 4u : 0u);
+            // ARM DDI 0027D, section 4.7.4: STR PC stores A+12, not the operand PC A+8.
+            Assert.Equal(programAddress + 12, *(uint*)(ram + destination));
+            Assert.Equal(dataAddress + 4, cpu.Reg[0].I);
+        }
+        finally
+        {
+            try { cpu.ReleaseExecutionResources(); }
+            finally { cpu.UseDynarec = previous; }
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 1u)]
+    [InlineData(false, 2u)]
+    [InlineData(false, 3u)]
+    [InlineData(true, 1u)]
+    [InlineData(true, 2u)]
+    [InlineData(true, 3u)]
+    public void ArmLoadMultipleIntoPcClearsTheLowAddressBits(bool native, uint lowBits)
+    {
+        const uint programAddress = 0x100;
+        const uint targetAddress = 0x200;
+        const uint dataAddress = 0x300;
+        var cpu = _context.Core.Arm;
+        bool previous = cpu.UseDynarec;
+        try
+        {
+            cpu.UseDynarec = native;
+            byte* ram = _context.Core.Port.Ram;
+            *(uint*)(ram + programAddress) = 0xE8908000; // LDMIA R0, {PC}, without S.
+            *(uint*)(ram + dataAddress) = targetAddress | lowBits;
+            *(uint*)(ram + targetAddress) = 0xE3A01001; // MOV R1, #1.
+            *(uint*)(ram + targetAddress + 4) = 0xEAFFFFFE; // B .
+            cpu.Enable(true);
+            cpu.Reg[0].I = dataAddress;
+            cpu.ArmNextPC = programAddress;
+            cpu.Run(1);
+
+            Assert.Equal(1u, cpu.Reg[1].I);
+            Assert.Equal(0u, cpu.ArmNextPC & 3u);
+        }
+        finally
+        {
+            try { cpu.ReleaseExecutionResources(); }
+            finally { cpu.UseDynarec = previous; }
+        }
+    }
+
+
+    [Fact]
+    public void ArmResetClearsBothExecutionCycleRemainders()
+    {
+        var cpu = _context.Core.Arm;
+        cpu.Arm7ClockTicks = 17;
+        cpu.Reg[(int)Arm7Register.CYCL_CNT].I = unchecked((uint)-17);
+
+        cpu.Reset();
+
+        Assert.Equal(0, cpu.Arm7ClockTicks);
+        Assert.Equal(0u, cpu.Reg[(int)Arm7Register.CYCL_CNT].I);
     }
 
 }

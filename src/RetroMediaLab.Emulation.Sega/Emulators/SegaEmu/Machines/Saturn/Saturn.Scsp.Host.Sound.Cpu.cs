@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.CPU.Motorola.M68000;
+﻿using RetroMediaLab.Chips.CPU.Motorola.M68000;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
@@ -65,14 +65,15 @@ internal sealed partial class SaturnScspHost
     {
         if (SoundCpuRamMask == 0x7FFFFu)
         {
-            _soundCpu.SetFetch(0x000000, 0x080000, _soundRam);
+            _soundCpu.SetFetch(0x000000, 0x07FFFF, _soundRam);
+            _soundCpu.SetFetch(0x080000, 0x0FFFFF, _soundRam);
         }
         else
         {
-            _soundCpu.SetFetch(0x000000, 0x040000, _soundRam);
-            _soundCpu.SetFetch(0x040000, 0x080000, _soundRam);
-            _soundCpu.SetFetch(0x080000, 0x0C0000, _soundRam);
-            _soundCpu.SetFetch(0x0C0000, 0x100000, _soundRam);
+            _soundCpu.SetFetch(0x000000, 0x03FFFF, _soundRam);
+            _soundCpu.SetFetch(0x040000, 0x07FFFF, _soundRam);
+            _soundCpu.SetFetch(0x080000, 0x0BFFFF, _soundRam);
+            _soundCpu.SetFetch(0x0C0000, 0x0FFFFF, _soundRam);
         }
     }
 

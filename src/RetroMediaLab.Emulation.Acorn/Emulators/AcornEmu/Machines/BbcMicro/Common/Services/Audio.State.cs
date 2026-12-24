@@ -22,10 +22,11 @@ internal sealed partial class Audio
     internal void RestoreState(AudioState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.FormatVersion != AudioConstants.StateFormatVersion || state.Samples is null
+        if (state.FormatVersion != AudioConstants.StateFormatVersion || state.Samples is null || state.Chip is null
+            || state.Level != state.Chip.Output
             || (uint)state.Phase >= AudioConstants.CpuClock || state.PendingTicks < 0 || state.ClockCountdown < 1
             || !double.IsFinite(state.PreviousInput) || !double.IsFinite(state.PreviousOutput))
-            throw new ArgumentException(nameof(state));
+            throw new ArgumentException(null, nameof(state));
         _chip.RestoreState(state.Chip);
         _samples.Clear();
         _samples.AddRange(state.Samples);

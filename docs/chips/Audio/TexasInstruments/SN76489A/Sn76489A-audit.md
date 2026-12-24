@@ -1,4 +1,4 @@
-# SN76489A — exécution de l’audit utilisateur du 4 décembre 2026
+﻿# SN76489A — exécution de l’audit utilisateur du 4 décembre 2026
 
 Périmètre exclusif : implémentation TI sous SN764xx, raccordements nécessaires au renommage et tests correspondants. Aucun autre PSG, CPU ou composant d’horloge commun modifié. Aucun agent local.
 
@@ -8,7 +8,7 @@ Périmètre exclusif : implémentation TI sous SN764xx, raccordements nécessair
   - [x] Créer ce document avec l’audit utilisateur intégral et la liste ordonnée.
   - [x] Ajouter au banc existant ou, si nécessaire, au projet de tests existant un contrôle temporaire de coût de cette seule puce et de la machine BBC complète sur Crazee Rider ou Elite ; consigner ici protocole, médias, réglages, FPS et contrôles audio/état. Préserver la référence initiale pour les comparaisons ; aucun renommage avant cette mesure.
 - [x] 2. Renommer exclusivement cette implémentation et ses consommateurs.
-  - [x] Déplacer SN764xx/SN76489 vers SN764xx/SN76489A ; renommer Sn76489, ISn76489, Sn76489Constants, Sn76489State et les fichiers/tests correspondants ; adapter uniquement les références exactes à ce namespace dans AcornEmu, ses contrats et ses tests.
+  - [x] Déplacer SN764xx/SN76489 vers SN76489A ; renommer Sn76489, ISn76489, Sn76489Constants, Sn76489State et les fichiers/tests correspondants ; adapter uniquement les références exactes à ce namespace dans AcornEmu, ses contrats et ses tests.
 - [x] 3. Découper sans changement algorithmique.
   - [x] Modifier Services/Sn76489A.cs pour conserver champs, construction et initialisation ; créer Registers, Timing, Tone, Noise et Audio avec les méthodes déplacées ; conserver Pins, ClockSource et State dans leurs responsabilités actuelles. Aucun nouvel objet alloué pendant l’émulation.
 - [x] 4. Vérifier les points matériels avant correction.
@@ -104,7 +104,7 @@ L'implémentation actuelle comprend sept fichiers. Le fichier principal `Sn76489
 
 Organisation proposée :
 
-&#x20;**TexasInstruments/SN764xx/SN76489A/**
+&#x20;**TexasInstruments/SN76489A/**
 
 Constants/
 
@@ -825,7 +825,7 @@ Les seize valeurs correspondent exactement à la formule initiale. Écritures A/
 
 ### Actions exactes du candidat 7.4
 
-- [x] Créer uniquement tests/RetroMediaLab.Chips.Tests/Audio/TexasInstruments/SN764xx/SN76489A/Sn76489APerformanceTemporaryTests.cs pour le coût scalaire Debug/Release, sans carte ni fichiers externes ; supprimer ce benchmark en clôture.
+- [x] Créer uniquement tests/RetroMediaLab.Chips.Tests/Audio/TexasInstruments/SN76489A/Sn76489APerformanceTemporaryTests.cs pour le coût scalaire Debug/Release, sans carte ni fichiers externes ; supprimer ce benchmark en clôture.
 - [x] Copier Timing corrigé en référence temporaire ; dérouler exclusivement les trois canaux dans ClockDivided, sans changer l’ordre du bruit et du bus. Mesurer le composant en Debug/Release et le même BBC Debug A/B/B/A ; ne conserver qu’un bénéfice reproductible.
 ## Candidat 7.4 — retenu pour le coût de la puce
 

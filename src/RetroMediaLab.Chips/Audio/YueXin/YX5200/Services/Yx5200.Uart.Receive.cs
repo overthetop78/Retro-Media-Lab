@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Audio.YueXin.YX5200.Constants;
 
 namespace RetroMediaLab.Chips.Audio.YueXin.YX5200.Services;
 
@@ -29,7 +28,7 @@ public sealed partial class Yx5200
             else
             {
                 _rxCounter = 0;
-                QueueResponse(0x40, 3);
+                QueueResponse(Yx5200UartConstants.ErrorResponse, (ushort)Yx5200Error.InvalidSerialFrame);
             }
             _rxCycle = Yx5200UartConstants.IdleCycle;
         }

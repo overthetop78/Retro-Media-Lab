@@ -165,14 +165,14 @@ public sealed class Mega32XIntegrationTests
             adapter.Master.Cpu.UseX64RegisterBlocks = adapter.Slave.Cpu.UseX64RegisterBlocks = native;
             adapter.Master.Write16(0x20004030, 0x185);
             bus.Write16(0xa15130, 0);
-            Assert.Equal(0x180, adapter.Pwm.Read(0, 0));
+            Assert.Equal(0x180, adapter.MarsInterface.Read(0, 0));
             bus.Write16(0xa15130, 0xff05);
-            Assert.Equal(0x185, adapter.Pwm.Read(0, 0));
+            Assert.Equal(0x185, adapter.MarsInterface.Read(0, 0));
             adapter.Master.Write16(0x20004032, 101);
             var coreBus = new RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.CpuBus(adapter.Master);
             Assert.Equal(100UL, coreBus.NextEventCycle);
-            byte[] pwmState = new byte[RetroMediaLab.Chips.Audio.Sega.PWM32X.Pwm32X.ContextSize];
-            adapter.Pwm.SaveContext(pwmState);
+            byte[] pwmState = new byte[RetroMediaLab.Chips.Controllers.Sega.Chip3155818.Sega3155818.ContextSize];
+            adapter.MarsInterface.SaveContext(pwmState);
             uint now = BinaryPrimitives.ReadUInt32LittleEndian(pwmState.AsSpan(72));
             for (uint word = 0; word < 10; word++) adapter.Master.Write16(0x06000300 + word * 2, (ushort)((word + 1) * 100));
             adapter.Master.Write32(0xffffff90, 0x06000300);
@@ -181,15 +181,15 @@ public sealed class Mega32XIntegrationTests
             adapter.Master.Write32(0xffffff9c, 0x1401); // increment source, word, external request
             adapter.Master.Write32(0xffffffb0, 1);
             adapter.Synchronize(now + 300);
-            adapter.Pwm.SaveContext(pwmState);
-            Assert.True(adapter.Pwm.InterruptPending, $"cycles={adapter.Master.Cpu.Cycles}/{adapter.Slave.Cpu.Cycles}, next={adapter.Pwm.NextEventTime}, tick={BinaryPrimitives.ReadUInt32LittleEndian(pwmState.AsSpan(72))}, control={adapter.Pwm.Read(0, 0):X}");
+            adapter.MarsInterface.SaveContext(pwmState);
+            Assert.True(adapter.MarsInterface.InterruptPending, $"cycles={adapter.Master.Cpu.Cycles}/{adapter.Slave.Cpu.Cycles}, next={adapter.MarsInterface.NextEventTime}, tick={BinaryPrimitives.ReadUInt32LittleEndian(pwmState.AsSpan(72))}, control={adapter.MarsInterface.Read(0, 0):X}");
             Assert.True(adapter.Master.Dreq[1]);
             Assert.True(adapter.Slave.Dreq[1]);
             Assert.Equal(0u, adapter.Master.Read32(0xffffff98));
-            Assert.Equal(0x8000, adapter.Pwm.Read(8, now + 300) & 0x8000);
+            Assert.Equal(0x8000, adapter.MarsInterface.Read(8, now + 300) & 0x8000);
             void CheckFifo(params ushort[] expected)
             {
-                adapter.Pwm.SaveContext(pwmState);
+                adapter.MarsInterface.SaveContext(pwmState);
                 int head = BinaryPrimitives.ReadInt32LittleEndian(pwmState.AsSpan(12));
                 for (int i = 0; i < expected.Length; i++)
                     Assert.Equal(expected[i], BinaryPrimitives.ReadUInt16LittleEndian(pwmState.AsSpan(52 + (head + i) % 3 * 2)));
@@ -201,7 +201,7 @@ public sealed class Mega32XIntegrationTests
             Assert.Equal(0u, adapter.Master.Read32(0xffffff98));
             CheckFifo(799, 899, 999);
             adapter.Master.Write16(0x2000401c, 0);
-            Assert.False(adapter.Pwm.InterruptPending);
+            Assert.False(adapter.MarsInterface.InterruptPending);
             Assert.True(adapter.Master.Dreq[1]);
             adapter.Master.Write16(0x20004030, 0x105);
             Assert.False(adapter.Master.Dreq[1]);
@@ -224,7 +224,7 @@ public sealed class Mega32XIntegrationTests
             ulong epoch = BinaryPrimitives.ReadUInt64LittleEndian(state.AsSpan(80));
             ulong start = BinaryPrimitives.ReadUInt64LittleEndian(state.AsSpan(88));
             uint now = (uint)(start - epoch);
-            adapter.Pwm.Write(0, 0x185, now); adapter.Pwm.Write(2, 2, now);
+            adapter.MarsInterface.Write(0, 0x185, now); adapter.MarsInterface.Write(2, 2, now);
             adapter.Video.WriteRegister(4, 0); adapter.Video.WriteRegister(8, 0x1234);
             for (uint delta = 1; delta <= 28; delta++)
             {

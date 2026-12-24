@@ -6,14 +6,21 @@ using System.Buffers.Binary;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardware.CD;
 public sealed partial class Cdd : IDisposable
 {
-    public int LoadContext(ReadOnlySpan<byte> state, string version = "")
+    public bool CanLoadContext(ReadOnlySpan<byte> state)
+    {
+        if (state.Length < ContextSize) return false;
+        int index = BinaryPrimitives.ReadInt32LittleEndian(state[ContextIndexOffset..]);
+        int lba = BinaryPrimitives.ReadInt32LittleEndian(state[ContextLbaOffset..]);
+        return index >= 0 && index <= cdd.toc.last && lba >= MinimumDiscLba && lba <= cdd.toc.end;
+    }
+
+    public int LoadContext(ReadOnlySpan<byte> state)
     {
         if (state.Length < ContextSize)
-            throw new ArgumentException("CDD context is too short.", nameof(state));
-        int index = BinaryPrimitives.ReadInt32LittleEndian(state[8..]);
-        int lba = BinaryPrimitives.ReadInt32LittleEndian(state[12..]);
-        if (index < 0 || index > cdd.toc.last || lba < -150 || lba > cdd.toc.end)
-            return 0;
+            throw new ArgumentException(null, nameof(state));
+        if (!CanLoadContext(state)) return 0;
+        int index = BinaryPrimitives.ReadInt32LittleEndian(state[ContextIndexOffset..]);
+        int lba = BinaryPrimitives.ReadInt32LittleEndian(state[ContextLbaOffset..]);
         cdd.cycles = BinaryPrimitives.ReadUInt32LittleEndian(state);
         cdd.latency = BinaryPrimitives.ReadUInt32LittleEndian(state[4..]);
         cdd.index = index;

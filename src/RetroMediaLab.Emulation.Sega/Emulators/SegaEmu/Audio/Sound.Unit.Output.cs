@@ -42,10 +42,10 @@ internal sealed partial class SoundUnit
 
     public void SetOutputRate(int sampleRate, double frameRate, uint systemClock, bool pal)
     {
-        SampleRate = sampleRate;
-        FrameRate = frameRate;
         double masterClock = frameRate != 0 ? 3420 * (pal ? 313 : 262) * frameRate : systemClock;
         _output.SetRates(masterClock, sampleRate);
+        SampleRate = sampleRate;
+        FrameRate = frameRate;
     }
 
     public void ResetOutput()

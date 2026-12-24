@@ -5,6 +5,36 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class BandLimitedBufferContextTests
 {
+    [Theory]
+    [InlineData(0, 44100)]
+    [InlineData(-1, 44100)]
+    [InlineData(double.NaN, 44100)]
+    [InlineData(double.PositiveInfinity, 44100)]
+    [InlineData(53693175, 0)]
+    [InlineData(53693175, -1)]
+    [InlineData(53693175, double.NaN)]
+    [InlineData(53693175, double.PositiveInfinity)]
+    [InlineData(double.Epsilon, double.MaxValue)]
+    [InlineData(double.MaxValue, double.Epsilon)]
+    public void InvalidRatesDoNotChangePendingAudio(double clockRate, double sampleRate)
+    {
+        var buffer = new BandLimitedBuffer(128);
+        buffer.SetRates(53693175, 44100);
+        buffer.AddDeltaFast(100, 10000, 20000);
+        byte[] before = Save(buffer);
+        Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetRates(clockRate, sampleRate));
+        Assert.Equal(before, Save(buffer));
+    }
+
+    [Fact]
+    public void NegativeSampleDemandDoesNotChangePendingAudio()
+    {
+        var buffer = new BandLimitedBuffer(128);
+        byte[] before = Save(buffer);
+        Assert.Throws<ArgumentOutOfRangeException>(() => buffer.ClocksNeeded(-1));
+        Assert.Equal(before, Save(buffer));
+    }
+
     private static byte[] Save(BandLimitedBuffer buffer)
     {
         byte[] state = new byte[buffer.ContextSize];

@@ -1,6 +1,9 @@
-namespace RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;
+namespace RetroMediaLab.Chips.Audio.YueXin.YX5200.Services;
 
-internal enum Yx5200PlaybackMode : byte
+public sealed partial class Yx5200
 {
-    Single, RepeatOne, RepeatAll, RepeatFolder, Random
+    private enum Yx5200PlaybackMode : byte
+    {
+        Single, RepeatOne, RepeatAll, RepeatFolder, Random
+    }
 }

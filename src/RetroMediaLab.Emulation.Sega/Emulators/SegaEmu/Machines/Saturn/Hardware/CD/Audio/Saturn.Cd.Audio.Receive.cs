@@ -1,4 +1,4 @@
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Audio;
+﻿using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Audio;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Audio;
 
 internal sealed partial class SaturnCdAudio
@@ -11,7 +11,8 @@ internal sealed partial class SaturnCdAudio
             int nextNextIn = (nextIn + 1) % Scsp2CddaNumBuffers;
             int nextOut = _scsp2CddaNextOut;
             int start = nextIn * Scsp2CddaSectorSize;
-            if (nextOut > start && nextOut <= start + Scsp2CddaSectorSize)
+            if (nextNextIn * Scsp2CddaSectorSize == nextOut ||
+                (nextOut > start && nextOut <= start + Scsp2CddaSectorSize))
                 return;
             sector[..Scsp2CddaSectorSize].CopyTo(_scsp2Cdda.AsSpan(start));
             _scsp2CddaNextIn = nextNextIn;

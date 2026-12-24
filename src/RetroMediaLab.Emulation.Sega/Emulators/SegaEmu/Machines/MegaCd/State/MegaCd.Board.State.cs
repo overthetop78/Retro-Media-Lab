@@ -84,7 +84,6 @@ internal sealed partial class MegaCdMachine
                 !_cd.CanLoadContext(state.Slice(marker + 4, legacyLength - marker - 4))) return 0;
         }
         if (withInput && (!SegaInput.CanLoadContext(state[legacyLength..]) || state[legacyLength + 1] != system_hw)) return 0;
-        string version = Encoding.ASCII.GetString(state[..16]);
         byte hardwareVersion = _input.IoRegisters.Span[0];
         int offset = 17;
         bool completed = false;
@@ -125,7 +124,7 @@ internal sealed partial class MegaCdMachine
             {
                 // The complete block boundary and marker were checked before Reset.
                 offset += 4;
-                offset += _cd.LoadContext(state[offset..], version);
+                offset += _cd.LoadContext(state[offset..]);
             }
             else if (md) offset += _md.LoadContext(state[offset..]);
             else

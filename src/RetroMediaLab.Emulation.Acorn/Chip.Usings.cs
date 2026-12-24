@@ -1,4 +1,4 @@
-global using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
+global using RetroMediaLab.Chips.Audio.TexasInstruments.SN76489A.Services;
 global using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Interfaces;
 global using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 global using RetroMediaLab.Chips.CPU.Common.Contracts;

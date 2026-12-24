@@ -10,14 +10,14 @@ public sealed partial class Ym3438
             uint chan = chip.channel;
             uint slot = chip.cycles;
             uint fnum = unchecked((uint)(chip.pg_fnum));
-            uint fnum_h = (fnum >> 4);
+            uint fnum_h = (fnum >> PhaseFrequencyHighShift);
             uint fm = default;
             uint basefreq = default;
             byte lfo = chip.lfo_pm;
-            byte lfo_l = unchecked((byte)((unchecked((int)(lfo)) & 15)));
+            byte lfo_l = unchecked((byte)((unchecked((int)(lfo)) & PhaseModulationQuarterMask)));
             byte pms = chip.pms[(int)(chan)];
             byte dt = chip.dt[(int)(slot)];
-            byte dt_l = unchecked((byte)((unchecked((int)(dt)) & 3)));
+            byte dt_l = unchecked((byte)((unchecked((int)(dt)) & DetuneMagnitudeMask)));
             byte detune = unchecked((byte)(0));
             byte block = default;
             byte note = default;
@@ -26,18 +26,18 @@ public sealed partial class Ym3438
             byte sum_l = default;
             byte kcode = chip.pg_kcode;
             fnum <<= 1;
-            if (((unchecked((int)(lfo_l)) & 8) != 0))
+            if (((unchecked((int)(lfo_l)) & PhaseModulationMirrorMask) != 0))
             {
-                lfo_l ^= unchecked((byte)(15));
+                lfo_l ^= unchecked((byte)(PhaseModulationQuarterMask));
             }
-            int index = ((int)pms << 3) + (int)lfo_l;
-            fm = (fnum_h >> (int)pg_lfo_sh1[index]) + (fnum_h >> (int)pg_lfo_sh2[index]);
-            if ((unchecked((int)(pms)) > 5))
+            int index = ((int)pms << PhaseModulationDepthShift) + (int)lfo_l;
+            fm = (fnum_h >> (int)PhaseModulationShift1Table[index]) + (fnum_h >> (int)PhaseModulationShift2Table[index]);
+            if ((unchecked((int)(pms)) > PhaseModulationDepthThreshold))
             {
-                fm <<= (unchecked((int)(pms)) - 5);
+                fm <<= (unchecked((int)(pms)) - PhaseModulationDepthThreshold);
             }
-            fm >>= 2;
-            if (((unchecked((int)(lfo)) & 16) != 0))
+            fm >>= PhaseModulationScaleShift;
+            if (((unchecked((int)(lfo)) & PhaseModulationSignMask) != 0))
             {
                 fnum -= fm;
             }
@@ -45,22 +45,22 @@ public sealed partial class Ym3438
             {
                 fnum += fm;
             }
-            fnum &= unchecked((uint)(4095));
-            basefreq = ((fnum << unchecked((int)(chip.pg_block))) >> 2);
+            fnum &= PhaseFrequencyMask;
+            basefreq = ((fnum << unchecked((int)(chip.pg_block))) >> PhaseModulationScaleShift);
             if ((dt_l != 0))
             {
-                if ((unchecked((int)(kcode)) > 28))
+                if ((unchecked((int)(kcode)) > DetuneKeyCodeMaximum))
                 {
-                    kcode = unchecked((byte)(28));
+                    kcode = unchecked((byte)(DetuneKeyCodeMaximum));
                 }
-                block = unchecked((byte)((unchecked((int)(kcode)) >> 2)));
-                note = unchecked((byte)((unchecked((int)(kcode)) & 3)));
-                sum = unchecked((byte)(((unchecked((int)(block)) + 9) + (((unchecked((int)(dt_l)) == 3) ? (int)1 : (int)0) | (unchecked((int)(dt_l)) & 2)))));
+                block = unchecked((byte)((unchecked((int)(kcode)) >> DetuneNoteShift)));
+                note = unchecked((byte)((unchecked((int)(kcode)) & DetuneNoteMask)));
+                sum = unchecked((byte)(((unchecked((int)(block)) + DetuneBlockBias) + (((unchecked((int)(dt_l)) == DetuneMagnitudeMask) ? (int)1 : (int)0) | (unchecked((int)(dt_l)) & DetuneHighMagnitudeBit)))));
                 sum_h = unchecked((byte)((unchecked((int)(sum)) >> 1)));
                 sum_l = unchecked((byte)((unchecked((int)(sum)) & 1)));
-                detune = unchecked((byte)((pg_detune[(int)(((unchecked((int)(sum_l)) << 2) | unchecked((int)(note))))] >> (9 - unchecked((int)(sum_h))))));
+                detune = unchecked((byte)((DetuneTable[(int)(((unchecked((int)(sum_l)) << DetuneNoteShift) | unchecked((int)(note))))] >> (DetuneBlockBias - unchecked((int)(sum_h))))));
             }
-            if (((unchecked((int)(dt)) & 4) != 0))
+            if (((unchecked((int)(dt)) & DetuneSignMask) != 0))
             {
                 basefreq -= unchecked((uint)(detune));
             }
@@ -68,9 +68,9 @@ public sealed partial class Ym3438
             {
                 basefreq += unchecked((uint)(detune));
             }
-            basefreq &= unchecked((uint)(131071));
+            basefreq &= PhaseBaseFrequencyMask;
             chip.pg_inc[(int)(slot)] = ((basefreq * unchecked((uint)(chip.multi[(int)(slot)]))) >> 1);
-            chip.pg_inc[(int)(slot)] &= unchecked((uint)(1048575));
+            chip.pg_inc[(int)(slot)] &= PhaseAccumulatorMask;
         }
     }
 
@@ -79,18 +79,18 @@ public sealed partial class Ym3438
         unchecked
         {
             uint slot = default;
-            slot = ((chip.cycles + unchecked((uint)(20))) % unchecked((uint)(24)));
+            slot = ((chip.cycles + PhaseIncrementResetDelay) % OperatorCount);
             if ((chip.pg_reset[(int)(slot)] != 0))
             {
                 chip.pg_inc[(int)(slot)] = unchecked((uint)(0));
             }
-            slot = ((chip.cycles + unchecked((uint)(19))) % unchecked((uint)(24)));
-            if (((chip.pg_reset[(int)(slot)] != 0) || (chip.mode_test_21[(int)(3)] != 0)))
+            slot = ((chip.cycles + PhaseAdvanceDelay) % OperatorCount);
+            if (((chip.pg_reset[(int)(slot)] != 0) || (chip.mode_test_21[PhaseResetTestBit] != 0)))
             {
                 chip.pg_phase[(int)(slot)] = unchecked((uint)(0));
             }
             chip.pg_phase[(int)(slot)] += chip.pg_inc[(int)(slot)];
-            chip.pg_phase[(int)(slot)] &= unchecked((uint)(1048575));
+            chip.pg_phase[(int)(slot)] &= PhaseAccumulatorMask;
         }
     }
 }

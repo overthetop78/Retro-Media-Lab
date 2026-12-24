@@ -14,7 +14,7 @@ internal sealed partial class Mega32X
 
     private ulong CalculatePwmDeadline()
     {
-        long edge = Pwm.NextEventTime;
+        long edge = MarsInterface.NextEventTime;
         if (edge == long.MaxValue) return ulong.MaxValue;
         long relative = checked((long)_epoch * 3 + edge - (long)_cpuOriginMaster * 3);
         return relative <= 0 ? 0 : (ulong)(relative + 6) / 7;
@@ -35,7 +35,7 @@ internal sealed partial class Mega32X
                 ulong lineStart = _lastMaster / 3420 * 3420;
                 ulong transition = _lastMaster - lineStart < 2560 ? lineStart + 2560 : lineStart + 3420;
                 ulong next = Math.Min(target, Math.Min(_lastMaster + 588, transition));
-                long pwmEdge = Pwm.NextEventTime;
+                long pwmEdge = MarsInterface.NextEventTime;
                 if (pwmEdge != long.MaxValue)
                 {
                     ulong deadline = _epoch + (ulong)Math.Max(0, (pwmEdge + 2) / 3);
@@ -59,7 +59,7 @@ internal sealed partial class Mega32X
                     _targetSh2 = (next - _cpuOriginMaster) * 3 / 7; UpdateInterrupts();
                     RunCpuOwners(_targetSh2);
                 }
-                Pwm.Update((uint)(next - _epoch));
+                MarsInterface.Update((uint)(next - _epoch));
             }
         }
         finally { _syncing = false; }
@@ -102,6 +102,6 @@ internal sealed partial class Mega32X
     }
     public void EndFrame(uint masterClocks)
     {
-        Synchronize(masterClocks); Pwm.EndFrame(masterClocks); _epoch += masterClocks;
+        Synchronize(masterClocks); MarsInterface.EndFrame(masterClocks); _epoch += masterClocks;
     }
 }

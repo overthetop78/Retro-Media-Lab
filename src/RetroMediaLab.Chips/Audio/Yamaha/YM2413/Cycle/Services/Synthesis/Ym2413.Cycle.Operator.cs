@@ -1,11 +1,11 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
     public sealed partial class Cycle
     {
-        private void OPLL_Operator(State chip)
+        private void CalculateOperatorOutput(State chip)
         {
             unchecked
             {
@@ -18,7 +18,7 @@ public sealed partial class Ym2413
                 uint level = default;
                 uint phase = default;
                 short routput = default;
-                if ((((unchecked((int)(chip.rm_enable)) & 128) != 0) && ((chip.cycles == 15u) || (chip.cycles == 16u))))
+                if ((((unchecked((int)(chip.rm_enable)) & RhythmEnableMask) != 0) && ((chip.cycles == 15u) || (chip.cycles == 16u))))
                 {
                     ismod1 = 0;
                 }
@@ -26,7 +26,7 @@ public sealed partial class Ym2413
                 {
                     ismod1 = unchecked((byte)((((chip.cycles + 1u) / 3u) & 1u)));
                 }
-                if ((((unchecked((int)(chip.rm_enable)) & 64) != 0) && ((chip.cycles == 13u) || (chip.cycles == 14u))))
+                if ((((unchecked((int)(chip.rm_enable)) & DelayedRhythmEnableMask) != 0) && ((chip.cycles == 13u) || (chip.cycles == 14u))))
                 {
                     ismod2 = 0;
                 }
@@ -34,7 +34,7 @@ public sealed partial class Ym2413
                 {
                     ismod2 = unchecked((byte)((((chip.cycles + 3u) / 3u) & 1u)));
                 }
-                if ((((unchecked((int)(chip.rm_enable)) & 64) != 0) && ((chip.cycles == 16u) || (chip.cycles == 17u))))
+                if ((((unchecked((int)(chip.rm_enable)) & DelayedRhythmEnableMask) != 0) && ((chip.cycles == 16u) || (chip.cycles == 17u))))
                 {
                     ismod3 = 0;
                 }
@@ -49,7 +49,7 @@ public sealed partial class Ym2413
                 }
                 if (((ismod2 != 0) && (chip.c_fb != 0)))
                 {
-                    op_mod |= unchecked((uint)((unchecked((int)(chip.op_fbsum)) >> (7 - unchecked((int)(chip.c_fb))))));
+                    op_mod |= unchecked((uint)((unchecked((int)(chip.op_fbsum)) >> (FeedbackLevelMask - unchecked((int)(chip.c_fb))))));
                 }
                 exp_shift = chip.op_exp_s;
                 if (((chip.eg_silent != 0) || (((unchecked((int)(chip.op_neg)) & 2) != 0) && (((ismod1 != 0) ? (unchecked((int)(chip.c_dm)) & 4) : (unchecked((int)(chip.c_dc)) & 4)) != 0))))
@@ -62,31 +62,31 @@ public sealed partial class Ym2413
                     output = unchecked((short)((~unchecked((int)(output)))));
                 }
                 level = unchecked((uint)((unchecked((int)(chip.op_logsin)) + (unchecked((int)(chip.eg_out)) << 4))));
-                if ((level >= 4096u))
+                if ((level > OperatorLogarithmMaximum))
                 {
-                    level = 4095u;
+                    level = OperatorLogarithmMaximum;
                 }
-                chip.op_exp_m = exprom[(int)((level & 255u))];
+                chip.op_exp_m = ExponentialTable[(int)((level & OperatorTableMask))];
                 chip.op_exp_s = unchecked((ushort)((level >> 8)));
-                phase = ((op_mod + unchecked((uint)(chip.pg_out))) & 1023u);
-                if (((phase & 256u) != 0))
+                phase = ((op_mod + unchecked((uint)(chip.pg_out))) & WaveformPhaseMask);
+                if (((phase & WaveformMirrorBit) != 0))
                 {
-                    phase ^= 255u;
+                    phase ^= OperatorTableMask;
                 }
-                chip.op_logsin = logsinrom[(int)((phase & 255u))];
+                chip.op_logsin = LogSineTable[(int)((phase & OperatorTableMask))];
                 chip.op_neg <<= 1;
                 chip.op_neg |= unchecked((byte)((phase >> 9)));
-                int feedbackIndex = (int)((chip.cycles + 3) % 9);
+                int feedbackIndex = (int)((chip.cycles + 3) % FmChannelCount);
                 chip.op_fbsum = (short)(
                     (chip.op_fb1[feedbackIndex] + chip.op_fb2[feedbackIndex]) >> 1);
                 if (ismod1 != 0)
                 {
-                    int index = (int)(chip.cycles % 9);
+                    int index = (int)(chip.cycles % FmChannelCount);
                     chip.op_fb2[index] = chip.op_fb1[index];
                     chip.op_fb1[index] = output;
                 }
-                chip.op_mod = unchecked((short)((unchecked((int)(output)) & 511)));
-                if ((chip.chip_type == 1u))
+                chip.op_mod = unchecked((short)((unchecked((int)(output)) & OperatorModulationMask)));
+                if ((chip.chip_type == Ds1001))
                 {
                     routput = unchecked((short)(0));
                 }
@@ -134,16 +134,16 @@ public sealed partial class Ym2413
                             break;
                     }
                 }
-                if ((!((unchecked((int)(chip.rm_enable)) & 128) != 0))) routput = unchecked((short)(0));
+                if ((!((unchecked((int)(chip.rm_enable)) & RhythmEnableMask) != 0))) routput = unchecked((short)(0));
                 chip.ch_out = unchecked((short)(((ismod1 != 0) ? unchecked((int)(routput)) : (unchecked((int)(output)) >> 3))));
                 // The output pipeline is seven channel slots behind the register scan.
-                int outputChannel = ismod1 == 0 ? (int)((chip.cycles + 7) % 9) : chip.cycles switch
+                int outputChannel = ismod1 == 0 ? (int)((chip.cycles + OperatorOutputChannelDelay) % FmChannelCount) : chip.cycles switch
                 {
                     2 or 8 => 7,
                     3 or 9 => 8,
                     _ => 6
                 };
-                chip.ch_out = (short)(chip.ch_out * _channelVolumes[outputChannel] / 100);
+                chip.ch_out = (short)(chip.ch_out * _channelVolumes[outputChannel] / ChannelVolumeUnit);
             }
         }
     }

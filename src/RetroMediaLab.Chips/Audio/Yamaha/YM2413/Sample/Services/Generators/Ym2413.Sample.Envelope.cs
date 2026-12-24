@@ -1,31 +1,31 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
     public sealed partial class Sample
     {
-        private void KEY_ON(OperatorState SLOT, uint key_set)
+        private void SetKey(OperatorState operatorState, uint keyMask)
         {
             unchecked
             {
-                if ((!(SLOT.key != 0)))
+                if ((!(operatorState.key != 0)))
                 {
-                    SLOT.state = unchecked((byte)(5));
+                    operatorState.state = (byte)EnvelopePhase.Damp;
                 }
-                SLOT.key |= key_set;
+                operatorState.key |= keyMask;
             }
         }
-        private void KEY_OFF(OperatorState SLOT, uint key_clr)
+        private void ClearKey(OperatorState operatorState, uint retainedKeysMask)
         {
             unchecked
             {
-                if ((SLOT.key != 0))
+                if ((operatorState.key != 0))
                 {
-                    SLOT.key &= key_clr;
-                    if ((!(SLOT.key != 0)))
+                    operatorState.key &= retainedKeysMask;
+                    if ((!(operatorState.key != 0)))
                     {
-                        SLOT.state = unchecked((byte)((((SLOT.volume & (~3)) == (((1 << (10 - 3)) - 1) & (~3))) ? 0 : 1)));
+                        operatorState.state = unchecked((byte)((((operatorState.volume & EnvelopeResolutionMask) == (EnvelopeMaximum & EnvelopeResolutionMask)) ? (byte)EnvelopePhase.Off : (byte)EnvelopePhase.Release)));
                     }
                 }
             }
@@ -36,121 +36,121 @@ public sealed partial class Ym2413
             {
                 ChannelState CH;
                 OperatorState op;
-                ym2413.eg_timer += ym2413.eg_timer_add;
-                while ((ym2413.eg_timer >= ym2413.eg_timer_overflow))
+                _state.eg_timer += _state.eg_timer_add;
+                while ((_state.eg_timer >= _state.eg_timer_overflow))
                 {
-                    ym2413.eg_timer -= ym2413.eg_timer_overflow;
-                    ym2413.eg_cnt++;
-                    for (int channel = 0; channel < 9; channel++)
+                    _state.eg_timer -= _state.eg_timer_overflow;
+                    _state.eg_cnt++;
+                    for (int channel = 0; channel < SampleChannelCount; channel++)
                     {
-                        CH = ym2413.P_CH[channel];
-                        for (int slot = 0; slot < 2; slot++)
+                        CH = _state.Channels[channel];
+                        for (int slot = 0; slot < OperatorsPerChannel; slot++)
                         {
-                            op = CH.SLOT[slot];
+                            op = CH.Operators[slot];
                             switch (op.state)
                             {
-                                case 5:
-                                    if (((op.volume & (~3)) == (((1 << (10 - 3)) - 1) & (~3))))
+                                case (byte)EnvelopePhase.Damp:
+                                    if (((op.volume & EnvelopeResolutionMask) == (EnvelopeMaximum & EnvelopeResolutionMask)))
                                     {
-                                        op.state = unchecked((byte)(4));
-                                        if (((op.ar + unchecked((uint)(op.ksr))) >= unchecked((uint)((16 + 60)))))
+                                        op.state = (byte)EnvelopePhase.Attack;
+                                        if (((op.ar + unchecked((uint)(op.ksr))) >= ImmediateAttackRate))
                                         {
                                             op.volume = 0;
                                         }
                                         if ((slot != 0))
                                         {
-                                            CH.SLOT[(int)(0)].phase = (CH.SLOT[(int)(1)].phase = unchecked((uint)(0)));
+                                            CH.Operators[(int)(0)].phase = (CH.Operators[(int)(1)].phase = unchecked((uint)(0)));
                                         }
                                     }
-                                    else if ((!((ym2413.eg_cnt & unchecked((uint)(((1 << unchecked((int)(op.eg_sh_dp))) - 1)))) != 0)))
+                                    else if ((!((_state.eg_cnt & unchecked((uint)(((1 << unchecked((int)(op.eg_sh_dp))) - 1)))) != 0)))
                                     {
-                                        op.volume += unchecked((int)(eg_inc[(int)((unchecked((uint)(op.eg_sel_dp)) + ((ym2413.eg_cnt >> unchecked((int)(op.eg_sh_dp))) & unchecked((uint)(15)))))]));
+                                        op.volume += unchecked((int)(EnvelopeIncrementTable[(int)((unchecked((uint)(op.eg_sel_dp)) + ((_state.eg_cnt >> unchecked((int)(op.eg_sh_dp))) & EnvelopeRateStepMask)))]));
                                     }
                                     break;
-                                case 4:
+                                case (byte)EnvelopePhase.Attack:
                                     if ((op.volume == 0))
                                     {
-                                        op.state = unchecked((byte)(3));
+                                        op.state = (byte)EnvelopePhase.Decay;
                                     }
-                                    else if ((!((ym2413.eg_cnt & unchecked((uint)((((1 << unchecked((int)(op.eg_sh_ar))) - 1) & (~3))))) != 0)))
+                                    else if ((!((_state.eg_cnt & unchecked((uint)((((1 << unchecked((int)(op.eg_sh_ar))) - 1) & EnvelopeResolutionMask)))) != 0)))
                                     {
-                                        op.volume += (((~op.volume) * unchecked((int)(eg_mul[(int)((unchecked((uint)(op.eg_sel_ar)) + ((ym2413.eg_cnt >> unchecked((int)(op.eg_sh_ar))) & unchecked((uint)(15)))))]))) >> 4);
+                                        op.volume += (((~op.volume) * unchecked((int)(EnvelopeAttackMultiplierTable[(int)((unchecked((uint)(op.eg_sel_ar)) + ((_state.eg_cnt >> unchecked((int)(op.eg_sh_ar))) & EnvelopeRateStepMask)))]))) >> 4);
                                     }
                                     break;
-                                case 3:
-                                    if ((unchecked((uint)((op.volume & (~7)))) == op.sl))
+                                case (byte)EnvelopePhase.Decay:
+                                    if ((unchecked((uint)((op.volume & SustainResolutionMask))) == op.sl))
                                     {
-                                        op.state = unchecked((byte)(2));
+                                        op.state = (byte)EnvelopePhase.Sustain;
                                     }
-                                    else if ((!((ym2413.eg_cnt & unchecked((uint)(((1 << unchecked((int)(op.eg_sh_dr))) - 1)))) != 0)))
+                                    else if ((!((_state.eg_cnt & unchecked((uint)(((1 << unchecked((int)(op.eg_sh_dr))) - 1)))) != 0)))
                                     {
-                                        op.volume += unchecked((int)(eg_inc[(int)((unchecked((uint)(op.eg_sel_dr)) + ((ym2413.eg_cnt >> unchecked((int)(op.eg_sh_dr))) & unchecked((uint)(15)))))]));
-                                        if (((op.volume & (~3)) == (((1 << (10 - 3)) - 1) & (~3))))
+                                        op.volume += unchecked((int)(EnvelopeIncrementTable[(int)((unchecked((uint)(op.eg_sel_dr)) + ((_state.eg_cnt >> unchecked((int)(op.eg_sh_dr))) & EnvelopeRateStepMask)))]));
+                                        if (((op.volume & EnvelopeResolutionMask) == (EnvelopeMaximum & EnvelopeResolutionMask)))
                                         {
-                                            op.state = unchecked((byte)(0));
+                                            op.state = (byte)EnvelopePhase.Off;
                                         }
                                     }
                                     break;
-                                case 2:
+                                case (byte)EnvelopePhase.Sustain:
                                     if ((op.eg_type != 0))
                                     {
 
                                     }
                                     else
                                     {
-                                        if ((!((ym2413.eg_cnt & unchecked((uint)(((1 << unchecked((int)(op.eg_sh_rr))) - 1)))) != 0)))
+                                        if ((!((_state.eg_cnt & unchecked((uint)(((1 << unchecked((int)(op.eg_sh_rr))) - 1)))) != 0)))
                                         {
-                                            op.volume += unchecked((int)(eg_inc[(int)((unchecked((uint)(op.eg_sel_rr)) + ((ym2413.eg_cnt >> unchecked((int)(op.eg_sh_rr))) & unchecked((uint)(15)))))]));
-                                            if (((op.volume & (~3)) == (((1 << (10 - 3)) - 1) & (~3))))
+                                            op.volume += unchecked((int)(EnvelopeIncrementTable[(int)((unchecked((uint)(op.eg_sel_rr)) + ((_state.eg_cnt >> unchecked((int)(op.eg_sh_rr))) & EnvelopeRateStepMask)))]));
+                                            if (((op.volume & EnvelopeResolutionMask) == (EnvelopeMaximum & EnvelopeResolutionMask)))
                                             {
-                                                op.state = unchecked((byte)(0));
+                                                op.state = (byte)EnvelopePhase.Off;
                                             }
                                         }
                                     }
                                     break;
-                                case 1:
-                                    if (((slot != 0) || (((unchecked((int)(ym2413.rhythm)) & 32) != 0) && (channel >= 6))))
+                                case (byte)EnvelopePhase.Release:
+                                    if (((slot != 0) || (((unchecked((int)(_state.rhythm)) & RhythmModeMask) != 0) && (channel >= BassDrumChannel))))
                                     {
                                         if ((op.eg_type != 0))
                                         {
                                             if ((CH.sus != 0))
                                             {
-                                                if ((!((ym2413.eg_cnt & unchecked((uint)(((1 << unchecked((int)(op.eg_sh_rs))) - 1)))) != 0)))
+                                                if ((!((_state.eg_cnt & unchecked((uint)(((1 << unchecked((int)(op.eg_sh_rs))) - 1)))) != 0)))
                                                 {
-                                                    op.volume += unchecked((int)(eg_inc[(int)((unchecked((uint)(op.eg_sel_rs)) + ((ym2413.eg_cnt >> unchecked((int)(op.eg_sh_rs))) & unchecked((uint)(15)))))]));
-                                                    if (((op.volume & (~3)) == (((1 << (10 - 3)) - 1) & (~3))))
+                                                    op.volume += unchecked((int)(EnvelopeIncrementTable[(int)((unchecked((uint)(op.eg_sel_rs)) + ((_state.eg_cnt >> unchecked((int)(op.eg_sh_rs))) & EnvelopeRateStepMask)))]));
+                                                    if (((op.volume & EnvelopeResolutionMask) == (EnvelopeMaximum & EnvelopeResolutionMask)))
                                                     {
-                                                        op.state = unchecked((byte)(0));
+                                                        op.state = (byte)EnvelopePhase.Off;
                                                     }
                                                 }
                                             }
                                             else
                                             {
-                                                if ((!((ym2413.eg_cnt & unchecked((uint)(((1 << unchecked((int)(op.eg_sh_rr))) - 1)))) != 0)))
+                                                if ((!((_state.eg_cnt & unchecked((uint)(((1 << unchecked((int)(op.eg_sh_rr))) - 1)))) != 0)))
                                                 {
-                                                    op.volume += unchecked((int)(eg_inc[(int)((unchecked((uint)(op.eg_sel_rr)) + ((ym2413.eg_cnt >> unchecked((int)(op.eg_sh_rr))) & unchecked((uint)(15)))))]));
-                                                    if (((op.volume & (~3)) == (((1 << (10 - 3)) - 1) & (~3))))
+                                                    op.volume += unchecked((int)(EnvelopeIncrementTable[(int)((unchecked((uint)(op.eg_sel_rr)) + ((_state.eg_cnt >> unchecked((int)(op.eg_sh_rr))) & EnvelopeRateStepMask)))]));
+                                                    if (((op.volume & EnvelopeResolutionMask) == (EnvelopeMaximum & EnvelopeResolutionMask)))
                                                     {
-                                                        op.state = unchecked((byte)(0));
+                                                        op.state = (byte)EnvelopePhase.Off;
                                                     }
                                                 }
                                             }
                                         }
                                         else
                                         {
-                                            if ((!((ym2413.eg_cnt & unchecked((uint)(((1 << unchecked((int)(op.eg_sh_rs))) - 1)))) != 0)))
+                                            if ((!((_state.eg_cnt & unchecked((uint)(((1 << unchecked((int)(op.eg_sh_rs))) - 1)))) != 0)))
                                             {
-                                                op.volume += unchecked((int)(eg_inc[(int)((unchecked((uint)(op.eg_sel_rs)) + ((ym2413.eg_cnt >> unchecked((int)(op.eg_sh_rs))) & unchecked((uint)(15)))))]));
-                                                if (((op.volume & (~3)) == (((1 << (10 - 3)) - 1) & (~3))))
+                                                op.volume += unchecked((int)(EnvelopeIncrementTable[(int)((unchecked((uint)(op.eg_sel_rs)) + ((_state.eg_cnt >> unchecked((int)(op.eg_sh_rs))) & EnvelopeRateStepMask)))]));
+                                                if (((op.volume & EnvelopeResolutionMask) == (EnvelopeMaximum & EnvelopeResolutionMask)))
                                                 {
-                                                    op.state = unchecked((byte)(0));
+                                                    op.state = (byte)EnvelopePhase.Off;
                                                 }
                                             }
                                         }
                                     }
                                     break;
-                                case 0:
-                                    op.volume = ((1 << (10 - 3)) - 1);
+                                case (byte)EnvelopePhase.Off:
+                                    op.volume = EnvelopeMaximum;
                                     break;
                                 default:
                                     break;

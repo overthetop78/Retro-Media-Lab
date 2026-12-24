@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Chip = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Ym2413;
 
 namespace RetroMediaLab.Chips.Tests.Yamaha.YM2413;
@@ -10,10 +10,40 @@ public sealed partial class Ym2413Tests
         chip.Reset();
         foreach(var c in Commands){chip.Write(0,c.Register);chip.Write(1,c.Value);}
     }
-    private static object StateOf(Chip.Sample chip) => typeof(Chip.Sample).GetField("ym2413",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(chip)!;
+    private static object StateOf(Chip.Sample chip) => typeof(Chip.Sample).GetField("_state",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(chip)!;
     private static T Field<T>(object state,string name) => (T)state.GetType().GetField(name)!.GetValue(state)!;
-    private static object Operator(Chip.Sample chip,int channel,int slot) => Field<Array>(Field<Array>(StateOf(chip),"P_CH").GetValue(channel)!,"SLOT").GetValue(slot)!;
+    private static object Operator(Chip.Sample chip,int channel,int slot) => Field<Array>(Field<Array>(StateOf(chip),"Channels").GetValue(channel)!,"Operators").GetValue(slot)!;
     private static void Register(Chip.Sample chip,uint address,uint value) {chip.Write(0,address);chip.Write(1,value);}
+    [Fact]
+    public void SustainChangeRefreshesReleaseRatesWithoutChangingPitch()
+    {
+        var chip = new Chip.Sample();
+        chip.Reset();
+        Register(chip, 0x00, 0x00);
+        Register(chip, 0x01, 0x00);
+        Register(chip, 0x10, 0x80);
+        Register(chip, 0x20, 0x04);
+        // Key scale is 4 >> 2 = 1: release table indices 45 and 37 give shifts 6 and 8.
+        uint[] frequencies = new uint[2];
+        for (int slot = 0; slot < 2; slot++)
+        {
+            frequencies[slot] = Field<uint>(Operator(chip, 0, slot), "freq");
+            Assert.Equal((byte)6, Field<byte>(Operator(chip, 0, slot), "eg_sh_rs"));
+        }
+
+        Register(chip, 0x20, 0x24);
+        for (int slot = 0; slot < 2; slot++)
+        {
+            Assert.Equal((byte)8, Field<byte>(Operator(chip, 0, slot), "eg_sh_rs"));
+            Assert.Equal(frequencies[slot], Field<uint>(Operator(chip, 0, slot), "freq"));
+        }
+        Register(chip, 0x20, 0x04);
+        for (int slot = 0; slot < 2; slot++)
+        {
+            Assert.Equal((byte)6, Field<byte>(Operator(chip, 0, slot), "eg_sh_rs"));
+            Assert.Equal(frequencies[slot], Field<uint>(Operator(chip, 0, slot), "freq"));
+        }
+    }
     [Fact]
     public void AddressLatchAcceptsSuccessiveDataWithoutMachineStatus()
     {

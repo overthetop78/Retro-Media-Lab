@@ -1,4 +1,4 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
@@ -10,30 +10,30 @@ public sealed partial class Ym2413
         {
             unchecked
             {
-                foreach (ChannelState CH in ym2413.P_CH)
+                foreach (ChannelState channelState in _state.Channels)
                 {
-                    foreach (OperatorState op in CH.SLOT)
+                    foreach (OperatorState operatorState in channelState.Operators)
                     {
-                        if ((op.vib != 0))
+                        if ((operatorState.vib != 0))
                         {
                             byte block = default;
-                            uint fnum_lfo = (8u * ((CH.block_fnum & 448u) >> 6));
-                            uint block_fnum = (CH.block_fnum * 2u);
-                            int lfo_fn_table_index_offset = unchecked((int)(lfo_pm_table[(int)((unchecked((uint)(LFO_PM)) + fnum_lfo))]));
+                            uint fnum_lfo = ((LfoPhaseMask + 1u) * ((channelState.block_fnum & VibratoFrequencyGroupMask) >> VibratoFrequencyGroupShift));
+                            uint block_fnum = (channelState.block_fnum * 2u);
+                            int lfo_fn_table_index_offset = unchecked((int)(LfoPhaseTable[(int)((unchecked((uint)(_lfoPhase)) + fnum_lfo))]));
                             if ((lfo_fn_table_index_offset != 0))
                             {
                                 block_fnum += unchecked((uint)(lfo_fn_table_index_offset));
-                                block = unchecked((byte)(((block_fnum & 7168u) >> 10)));
-                                op.phase += ((((block_fnum & 1023u) << 12) >> (7 - unchecked((int)(block)))) * unchecked((uint)(op.mul)));
+                                block = unchecked((byte)(((block_fnum & DoubledFrequencyBlockMask) >> DoubledFrequencyBits)));
+                                operatorState.phase += ((((block_fnum & DoubledFrequencyMask) << FrequencyFractionBits) >> (MaximumOctaveBlock - unchecked((int)(block)))) * unchecked((uint)(operatorState.mul)));
                             }
                             else
                             {
-                                op.phase += op.freq;
+                                operatorState.phase += operatorState.freq;
                             }
                         }
                         else
                         {
-                            op.phase += op.freq;
+                            operatorState.phase += operatorState.freq;
                         }
                     }
                 }

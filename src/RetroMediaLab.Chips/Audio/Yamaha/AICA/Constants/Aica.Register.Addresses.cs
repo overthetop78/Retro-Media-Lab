@@ -1,4 +1,4 @@
-namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
+﻿namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 internal sealed partial class Aica
 {
@@ -11,9 +11,8 @@ internal sealed partial class Aica
     internal const uint TIMER_A = 0x2890;
     internal const uint TIMER_B = (0x2890+4);
     internal const uint TIMER_C = (0x2890+8);
-    internal const uint REG_L = (0x2D00);
-    internal const uint REG_M = (0x2D04);
     internal const uint SCILV0_addr = 0x28A8;
     internal const uint SCILV1_addr = 0x28AC;
     internal const uint SCILV2_addr = 0x28B0;
+    private const uint InternalDmaControlAddress = 0x288C;
 }

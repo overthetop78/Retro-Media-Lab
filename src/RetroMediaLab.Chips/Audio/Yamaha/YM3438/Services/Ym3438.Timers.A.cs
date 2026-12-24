@@ -10,7 +10,7 @@ public sealed partial class Ym3438
             ushort time = default;
             byte load = default;
             load = chip.timer_a_overflow;
-            if ((chip.cycles == unchecked((uint)(2))))
+            if ((chip.cycles == TimerLatchCycle))
             {
                 load |= (((!(chip.timer_a_load_lock != 0)) && (chip.timer_a_load != 0)) ? (byte)1 : (byte)0);
                 chip.timer_a_load_lock = chip.timer_a_load;
@@ -32,7 +32,7 @@ public sealed partial class Ym3438
                 time = chip.timer_a_cnt;
             }
             chip.timer_a_load_latch = load;
-            if ((((chip.cycles == unchecked((uint)(1))) && (chip.timer_a_load_lock != 0)) || (chip.mode_test_21[(int)(2)] != 0)))
+            if ((((chip.cycles == TimerTickCycle) && (chip.timer_a_load_lock != 0)) || (chip.mode_test_21[ForcedTimerClockTestBit] != 0)))
             {
                 time++;
             }
@@ -45,8 +45,8 @@ public sealed partial class Ym3438
             {
                 chip.timer_a_overflow_flag |= unchecked((byte)((unchecked((int)(chip.timer_a_overflow)) & unchecked((int)(chip.timer_a_enable)))));
             }
-            chip.timer_a_overflow = unchecked((byte)((unchecked((int)(time)) >> 10)));
-            chip.timer_a_cnt = unchecked((ushort)((unchecked((int)(time)) & 1023)));
+            chip.timer_a_overflow = unchecked((byte)((unchecked((int)(time)) >> TimerACounterBits)));
+            chip.timer_a_cnt = unchecked((ushort)((unchecked((int)(time)) & TimerACounterMask)));
         }
     }
 }

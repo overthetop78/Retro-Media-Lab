@@ -4,7 +4,6 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Cartridge;
 
 internal sealed partial class MegaSd
 {
-    private const int NativeContextSize = 2080;
     private static void WriteT_MEGASD_HW(T_MEGASD_HW value, Span<byte> state)
     {
         state[0] = unchecked((byte)value.unlock);

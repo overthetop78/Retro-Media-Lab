@@ -3,7 +3,7 @@ using RetroMediaLab.Chips.Tests.CPU.Hitachi;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
 using RetroMediaLab.Chips.Video.Sega.VDP32X;
-using RetroMediaLab.Chips.Audio.Sega.PWM32X;
+using RetroMediaLab.Chips.Controllers.Sega.Chip3155818;
 using RetroMediaLab.Chips.Audio.Common.Resampling;
 
 namespace RetroMediaLab.Chips.Tests.SegaEmu;
@@ -13,13 +13,13 @@ public sealed class Mega32XChipTests
     [Fact]
     public void PwmResetDuringInterruptLeavesTheResetContextIntact()
     {
-        var chip = new Pwm32X(new BandLimitedBuffer(4096));
-        var reset = new Pwm32X(new BandLimitedBuffer(4096));
+        var chip = new Sega3155818(new BandLimitedBuffer(4096));
+        var reset = new Sega3155818(new BandLimitedBuffer(4096));
         chip.Write(2, 101, 0);
         chip.Write(0, 0x105, 0);
         chip.InterruptChanged = () => { if (chip.InterruptPending) chip.Reset(); };
         chip.UpdateAtMasterClockThirds(1000000);
-        byte[] expected = new byte[Pwm32X.ContextSize], actual = new byte[expected.Length];
+        byte[] expected = new byte[Sega3155818.ContextSize], actual = new byte[expected.Length];
         reset.SaveContext(expected); chip.SaveContext(actual);
         Assert.Equal(expected, actual);
     }
@@ -253,12 +253,12 @@ public sealed class Mega32XChipTests
     [Fact]
     public void PwmFifoDrainsProducesAudioAndRestoresItsDeadline()
     {
-        var output = new BandLimitedBuffer(4096); output.SetRates(53693175, 44100); var pwm = new Pwm32X(output);
+        var output = new BandLimitedBuffer(4096); output.SetRates(53693175, 44100); var pwm = new Sega3155818(output);
         pwm.Write(0, 0x185, 0); pwm.Write(2, 1001, 0); pwm.Write(8, 250, 0); pwm.Write(8, 750, 0); pwm.Write(8, 500, 0);
         Assert.Equal(0x8000, pwm.Read(8, 0) & 0x8000); pwm.Update(10000); Assert.True(pwm.InterruptPending); Assert.True(pwm.DmaRequest);
         Assert.Equal(0x4000, pwm.Read(8, 10000) & 0x4000); pwm.Acknowledge(); Assert.True(pwm.DmaRequest);
         pwm.Write(0, 0x105, 10000); Assert.False(pwm.DmaRequest);
-        byte[] saved = new byte[Pwm32X.ContextSize]; pwm.SaveContext(saved); pwm.Update(50000); pwm.LoadContext(saved);
+        byte[] saved = new byte[Sega3155818.ContextSize]; pwm.SaveContext(saved); pwm.Update(50000); pwm.LoadContext(saved);
         byte[] replay = new byte[saved.Length]; pwm.SaveContext(replay); Assert.Equal(saved, replay);
         pwm.EndFrame(100000); output.EndFrame(100000); short[] audio = new short[2048]; int samples = output.ReadSamples(audio, Math.Min(output.SamplesAvailable, 1024));
         Assert.True(samples > 0); Assert.Contains(audio, value => value != 0);
@@ -268,11 +268,11 @@ public sealed class Mega32XChipTests
     {
         var output = new BandLimitedBuffer(4096);
         output.SetRates(53693175, 44100);
-        var pwm = new Pwm32X(output);
+        var pwm = new Sega3155818(output);
         pwm.Write(0, 5, 0);
         pwm.Write(2, 1001, 0);
         foreach (ushort value in new ushort[] { 50, 1, 4095, 0 }) pwm.Write(8, value, 0);
-        byte[] state = new byte[Pwm32X.ContextSize];
+        byte[] state = new byte[Sega3155818.ContextSize];
         pwm.Update(2334); pwm.SaveContext(state);
         Assert.Equal(0, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(28)));
         pwm.Update(4667); pwm.SaveContext(state);
@@ -292,14 +292,14 @@ public sealed class Mega32XChipTests
     {
         var output = new BandLimitedBuffer(4096);
         output.SetRates(53693175, 44100);
-        var pwm = new Pwm32X(output);
+        var pwm = new Sega3155818(output);
         pwm.Write(0, 0x185, 0); pwm.Write(2, 1001, 0);
         int events = 0;
         pwm.InterruptChanged = () => { events++; pwm.Write(8, 500, 2334); };
         pwm.Update(2334);
         Assert.Equal(1, events);
         Assert.True(pwm.DmaRequest);
-        byte[] state = new byte[Pwm32X.ContextSize]; pwm.SaveContext(state);
+        byte[] state = new byte[Sega3155818.ContextSize]; pwm.SaveContext(state);
         Assert.Equal(1, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(20)));
         pwm.InterruptChanged = null;
         pwm.Acknowledge(); pwm.SaveContext(state);
@@ -323,11 +323,11 @@ public sealed class Mega32XChipTests
     [InlineData(76, 2)]
     public void PwmInvalidContextIsRejectedWithoutMutation(int offset, int value)
     {
-        var pwm = new Pwm32X(new BandLimitedBuffer(4096));
-        byte[] before = new byte[Pwm32X.ContextSize]; pwm.SaveContext(before);
+        var pwm = new Sega3155818(new BandLimitedBuffer(4096));
+        byte[] before = new byte[Sega3155818.ContextSize]; pwm.SaveContext(before);
         byte[] invalid = (byte[])before.Clone();
         System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(offset), value);
-        Assert.False(Pwm32X.CanLoadContext(invalid));
+        Assert.False(Sega3155818.CanLoadContext(invalid));
         Assert.Throws<ArgumentException>(() => pwm.LoadContext(invalid));
         byte[] after = new byte[before.Length]; pwm.SaveContext(after);
         Assert.Equal(before, after);
@@ -338,7 +338,7 @@ public sealed class Mega32XChipTests
     {
         var output = new BandLimitedBuffer(4096);
         output.SetRates(53693175, 44100);
-        var pwm = new Pwm32X(output);
+        var pwm = new Sega3155818(output);
         pwm.Write(0, 0x105, 0);
         pwm.Write(2, 101, 0);
         pwm.UpdateAtMasterClockThirds(699);
@@ -347,11 +347,11 @@ public sealed class Mega32XChipTests
         Assert.True(pwm.InterruptPending);
         Assert.False(pwm.DmaRequest);
         pwm.Write(0, 0x185, 234);
-        byte[] state = new byte[Pwm32X.ContextSize]; pwm.SaveContext(state);
+        byte[] state = new byte[Sega3155818.ContextSize]; pwm.SaveContext(state);
         pwm.Reset(); pwm.LoadContext(state);
         Assert.False(pwm.DmaRequest); // enabling RTP does not manufacture an old request
         state[76] = 0; // original 96-byte contexts had zeroed reserved bytes
-        Assert.True(Pwm32X.CanLoadContext(state));
+        Assert.True(Sega3155818.CanLoadContext(state));
         pwm.LoadContext(state);
         Assert.True(pwm.DmaRequest); // preserve the historical derivation when absent
     }
@@ -359,14 +359,14 @@ public sealed class Mega32XChipTests
     [Fact]
     public void PwmPartialWritesLatchUntilLowByteAndKeepExactTimeAcrossState()
     {
-        var pwm = new Pwm32X(new BandLimitedBuffer(4096));
+        var pwm = new Sega3155818(new BandLimitedBuffer(4096));
         pwm.WriteAtMasterClockThirds(0, 0x105, 0, 0xffff);
         pwm.WriteAtMasterClockThirds(2, 101, 7, 0xffff);
         Assert.Equal(707, pwm.NextEventTime);
         pwm.WriteAtMasterClockThirds(4, 0x0a00, 7, 0xff00);
         Assert.Equal(0x4000, pwm.ReadAtMasterClockThirds(4, 7));
-        byte[] state = new byte[Pwm32X.ContextSize]; pwm.SaveContext(state);
-        Assert.True(Pwm32X.CanLoadContext(state));
+        byte[] state = new byte[Sega3155818.ContextSize]; pwm.SaveContext(state);
+        Assert.True(Sega3155818.CanLoadContext(state));
         pwm.Reset(); pwm.LoadContext(state);
         pwm.WriteAtMasterClockThirds(4, 0x00bc, 7, 0x00ff);
         Assert.Equal(0, pwm.ReadAtMasterClockThirds(4, 7));
@@ -379,7 +379,7 @@ public sealed class Mega32XChipTests
     [Fact]
     public void PwmTimerReloadRequiresAnUpperByteControlWrite()
     {
-        var pwm = new Pwm32X(new BandLimitedBuffer(4096));
+        var pwm = new Sega3155818(new BandLimitedBuffer(4096));
         pwm.Write(0, 0x205, 0); pwm.Write(2, 101, 0);
         pwm.UpdateAtMasterClockThirds(700);
         pwm.WriteAtMasterClockThirds(0, 5, 701, 0xff);
@@ -397,14 +397,14 @@ public sealed class Mega32XChipTests
         (byte[] Hardware, byte[] Audio, short[] Pcm, long[] Events) Run(bool grouped)
         {
             var output = new BandLimitedBuffer(4096); output.SetRates(53693175, 44100);
-            var pwm = new Pwm32X(output);
+            var pwm = new Sega3155818(output);
             var events = new List<long>(); var pcm = new List<short>();
             int callbacks = 0;
             pwm.Write(0, 0x585, 0); pwm.Write(2, 71, 0); pwm.Write(8, 40, 0);
             pwm.InterruptChanged = () =>
             {
                 if (!pwm.InterruptPending) return;
-                byte[] snapshot = new byte[Pwm32X.ContextSize]; pwm.SaveContext(snapshot);
+                byte[] snapshot = new byte[Sega3155818.ContextSize]; pwm.SaveContext(snapshot);
                 int period = (pwm.Read(2, 0) - 1) & 4095;
                 long edge = System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(snapshot.AsSpan(64)) - period * 7L;
                 events.Add(edge); events.Add(pwm.DmaRequest ? 1 : 0);
@@ -432,7 +432,7 @@ public sealed class Mega32XChipTests
                 int count = output.ReadSamples(samples, output.SamplesAvailable);
                 pcm.AddRange(samples.AsSpan(0, count * 2).ToArray());
             }
-            byte[] hardware = new byte[Pwm32X.ContextSize]; pwm.SaveContext(hardware);
+            byte[] hardware = new byte[Sega3155818.ContextSize]; pwm.SaveContext(hardware);
             byte[] audio = new byte[output.ContextSize]; output.SaveContext(audio);
             return (hardware, audio, pcm.ToArray(), events.ToArray());
         }

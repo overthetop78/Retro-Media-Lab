@@ -3,17 +3,31 @@ namespace RetroMediaLab.Chips.Audio.Yamaha.YM3438;
 
 public sealed partial class Ym3438
 {
+    public void Clock(Span<short> stereo)
+    {
+        if (stereo.Length < OutputChannelCount)
+            throw new ArgumentException(null, nameof(stereo));
+        int channel = OutputChannelOrder[(int)_state.cycles / OutputTicksPerChannel];
+        OPN2_Clock(_state, stereo);
+        int volume = _channelVolumes[channel];
+        if (volume != ChannelVolumeUnit)
+        {
+            stereo[0] = (short)(stereo[0] * volume / ChannelVolumeUnit);
+            stereo[1] = (short)(stereo[1] * volume / ChannelVolumeUnit);
+        }
+    }
+
     private void OPN2_Clock(State chip, Span<short> buffer)
     {
         unchecked
         {
             uint slot = chip.cycles;
-            int nextChannel = (int)((chip.channel + 1) % 6);
-            chip.lfo_inc = chip.mode_test_21[(int)(1)];
+            int nextChannel = (int)((chip.channel + 1) % ChannelCount);
+            chip.lfo_inc = chip.mode_test_21[LfoIncrementTestBit];
             chip.pg_read >>= 1;
             chip.eg_read[(int)(1)] >>= 1;
             chip.eg_cycle++;
-            if (((chip.cycles == unchecked((uint)(1))) && (unchecked((int)(chip.eg_quotient)) == 2)))
+            if (((chip.cycles == EnvelopeAdvanceCycle) && (unchecked((int)(chip.eg_quotient)) == EnvelopeLatchQuotient)))
             {
                 if ((chip.eg_cycle_stop != 0))
                 {
@@ -23,50 +37,50 @@ public sealed partial class Ym3438
                 {
                     chip.eg_shift_lock = unchecked((byte)((unchecked((int)(chip.eg_shift)) + 1)));
                 }
-                chip.eg_timer_low_lock = unchecked((byte)((unchecked((int)(chip.eg_timer)) & 3)));
+                chip.eg_timer_low_lock = unchecked((byte)((unchecked((int)(chip.eg_timer)) & EnvelopeLowCounterMask)));
             }
             switch (chip.cycles)
             {
-                case 0:
-                    chip.lfo_pm = unchecked((byte)((unchecked((int)(chip.lfo_cnt)) >> 2)));
-                    if (((unchecked((int)(chip.lfo_cnt)) & 64) != 0))
+                case LfoOutputCycle:
+                    chip.lfo_pm = unchecked((byte)((unchecked((int)(chip.lfo_cnt)) >> LfoPhaseShift)));
+                    if (((unchecked((int)(chip.lfo_cnt)) & LfoHalfCycleMask) != 0))
                     {
-                        chip.lfo_am = unchecked((byte)((unchecked((int)(chip.lfo_cnt)) & 63)));
+                        chip.lfo_am = unchecked((byte)((unchecked((int)(chip.lfo_cnt)) & LfoTriangleMask)));
                     }
                     else
                     {
-                        chip.lfo_am = unchecked((byte)((unchecked((int)(chip.lfo_cnt)) ^ 63)));
+                        chip.lfo_am = unchecked((byte)((unchecked((int)(chip.lfo_cnt)) ^ LfoTriangleMask)));
                     }
-                    chip.lfo_am <<= 1;
+                    chip.lfo_am <<= LfoAmplitudeShift;
                     break;
-                case 1:
+                case EnvelopeAdvanceCycle:
                     chip.eg_quotient++;
-                    chip.eg_quotient %= unchecked((ushort)(3));
+                    chip.eg_quotient %= unchecked((ushort)(EnvelopeTickPeriod));
                     chip.eg_cycle = unchecked((byte)(0));
                     chip.eg_cycle_stop = unchecked((byte)(1));
                     chip.eg_shift = unchecked((byte)(0));
                     chip.eg_timer_inc |= unchecked((byte)((unchecked((int)(chip.eg_quotient)) >> 1)));
                     chip.eg_timer = unchecked((ushort)((unchecked((int)(chip.eg_timer)) + unchecked((int)(chip.eg_timer_inc)))));
-                    chip.eg_timer_inc = unchecked((byte)((unchecked((int)(chip.eg_timer)) >> 12)));
-                    chip.eg_timer &= unchecked((ushort)(4095));
+                    chip.eg_timer_inc = unchecked((byte)((unchecked((int)(chip.eg_timer)) >> EnvelopeCounterBits)));
+                    chip.eg_timer &= unchecked((ushort)(EnvelopeCounterMask));
                     break;
-                case 2:
-                    chip.pg_read = (chip.pg_phase[(int)(21)] & unchecked((uint)(1023)));
+                case ReadbackCycle:
+                    chip.pg_read = (chip.pg_phase[PhaseReadbackOperator] & PhaseReadbackMask);
                     chip.eg_read[(int)(1)] = unchecked((uint)(chip.eg_out[(int)(0)]));
                     break;
-                case 13:
+                case EnvelopeSecondAdvanceCycle:
                     chip.eg_cycle = unchecked((byte)(0));
                     chip.eg_cycle_stop = unchecked((byte)(1));
                     chip.eg_shift = unchecked((byte)(0));
                     chip.eg_timer = unchecked((ushort)((unchecked((int)(chip.eg_timer)) + unchecked((int)(chip.eg_timer_inc)))));
-                    chip.eg_timer_inc = unchecked((byte)((unchecked((int)(chip.eg_timer)) >> 12)));
-                    chip.eg_timer &= unchecked((ushort)(4095));
+                    chip.eg_timer_inc = unchecked((byte)((unchecked((int)(chip.eg_timer)) >> EnvelopeCounterBits)));
+                    chip.eg_timer &= unchecked((ushort)(EnvelopeCounterMask));
                     break;
-                case 23:
+                case FinalPipelineCycle:
                     chip.lfo_inc |= unchecked((byte)(1));
                     break;
             }
-            chip.eg_timer &= unchecked((ushort)((~(unchecked((int)(chip.mode_test_21[(int)(5)])) << unchecked((int)(chip.eg_cycle))))));
+            chip.eg_timer &= unchecked((ushort)((~(unchecked((int)(chip.mode_test_21[EnvelopeTimerTestBit])) << unchecked((int)(chip.eg_cycle))))));
             if (((((unchecked((int)(chip.eg_timer)) >> unchecked((int)(chip.eg_cycle))) | (unchecked((int)(chip.pin_test_in)) & unchecked((int)(chip.eg_custom_timer)))) & unchecked((int)(chip.eg_cycle_stop))) != 0))
             {
                 chip.eg_shift = chip.eg_cycle;
@@ -90,22 +104,22 @@ public sealed partial class Ym3438
             {
                 switch (slot)
                 {
-                    case 1:
+                    case SpecialFrequency1Cycle:
                         chip.pg_fnum = chip.fnum_3ch[(int)(1)];
                         chip.pg_block = chip.block_3ch[(int)(1)];
                         chip.pg_kcode = chip.kcode_3ch[(int)(1)];
                         break;
-                    case 7:
+                    case SpecialFrequency2Cycle:
                         chip.pg_fnum = chip.fnum_3ch[(int)(0)];
                         chip.pg_block = chip.block_3ch[(int)(0)];
                         chip.pg_kcode = chip.kcode_3ch[(int)(0)];
                         break;
-                    case 13:
+                    case SpecialFrequency3Cycle:
                         chip.pg_fnum = chip.fnum_3ch[(int)(2)];
                         chip.pg_block = chip.block_3ch[(int)(2)];
                         chip.pg_kcode = chip.kcode_3ch[(int)(2)];
                         break;
-                    case 19:
+                    case NormalFrequencyCycle:
                     default:
                         chip.pg_fnum = chip.fnum[nextChannel];
                         chip.pg_block = chip.block[nextChannel];
@@ -121,7 +135,7 @@ public sealed partial class Ym3438
             }
             OPN2_UpdateLFO(chip);
             OPN2_DoRegWrite(chip);
-            chip.cycles = ((chip.cycles + unchecked((uint)(1))) % unchecked((uint)(24)));
+            chip.cycles = ((chip.cycles + unchecked((uint)(1))) % unchecked((uint)(OperatorCount)));
             chip.channel = (uint)nextChannel;
             buffer[0] = chip.mol;
             buffer[1] = chip.mor;

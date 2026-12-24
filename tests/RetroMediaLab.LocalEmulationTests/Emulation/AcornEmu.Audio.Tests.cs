@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN76489A.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 using System.Reflection;
 using RetroMediaLab.Emulation;

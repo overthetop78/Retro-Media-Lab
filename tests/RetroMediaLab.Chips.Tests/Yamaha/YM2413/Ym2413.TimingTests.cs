@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Chip = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Ym2413;
 
 namespace RetroMediaLab.Chips.Tests.Yamaha.YM2413;
@@ -9,10 +9,10 @@ public sealed partial class Ym2413Tests
     public void NineChannelsHaveTwoOperatorsAndOneNativeTickPerSample()
     {
         var chip=new Chip.Sample();Configure(chip);
-        object state=typeof(Chip.Sample).GetField("ym2413",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(chip)!;
-        var channels=(Array)state.GetType().GetField("P_CH")!.GetValue(state)!;
+        object state=typeof(Chip.Sample).GetField("_state",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(chip)!;
+        var channels=(Array)state.GetType().GetField("Channels")!.GetValue(state)!;
         Assert.Equal(9,channels.Length);
-        foreach(object channel in channels)Assert.Equal(2,((Array)channel.GetType().GetField("SLOT")!.GetValue(channel)!).Length);
+        foreach(object channel in channels)Assert.Equal(2,((Array)channel.GetType().GetField("Operators")!.GetValue(channel)!).Length);
         object firstChannel = channels.GetValue(0)!;
         for (uint block = 0; block < 8; block++)
         for (uint fnum = 0; fnum < 512; fnum++)

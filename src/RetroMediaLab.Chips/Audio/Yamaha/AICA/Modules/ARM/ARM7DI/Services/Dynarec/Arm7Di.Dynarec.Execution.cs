@@ -1,20 +1,12 @@
-using System.Threading;
+﻿using System.Threading;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
-using Arm7DiCompilationConstants = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7DiCompilationConstants;
 using Arm7Register = RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI.Arm7Register;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
 
 internal sealed unsafe partial class Arm7Di
 {
-    private readonly object PortableGate = new();
-    private PortableFrontend? _portableFrontend;
-    private bool _portableRunning;
-    private bool _portableTermPending;
-    private bool _useDynarec = true;
-    private int _executionExitGeneration;
-    internal uint LastAdvancedSamples { get; private set; }
     internal void RequestExecutionExit() => Interlocked.Increment(ref _executionExitGeneration);
 
 
@@ -35,7 +27,7 @@ internal sealed unsafe partial class Arm7Di
     {
         lock (PortableGate)
         {
-            if (_portableRunning) throw new InvalidOperationException(Arm7DiCompilationConstants.StateError);
+            if (_portableRunning) throw new InvalidOperationException();
             int exitGeneration = Volatile.Read(ref _executionExitGeneration);
             LastAdvancedSamples = 0;
             _portableRunning = true;
@@ -89,20 +81,17 @@ internal sealed unsafe partial class Arm7Di
         }
     }
 
-    private uint _nativeSamplesRemaining;
-    private int _nativeExitGeneration;
-    private bool _nativeSampleActive;
-
     private void RunNativeSamples(PortableFrontend frontend, uint samples, int exitGeneration)
     {
         _nativeSamplesRemaining = samples;
         _nativeExitGeneration = exitGeneration;
         _nativeSampleActive = false;
-        while (_nativeSamplesRemaining != 0 && !_portableTermPending &&
-            Volatile.Read(ref _executionExitGeneration) == exitGeneration)
+        while (_nativeSamplesRemaining != 0 && !_portableTermPending)
         {
             if (!_nativeSampleActive)
             {
+                if (Volatile.Read(ref _executionExitGeneration) != exitGeneration)
+                    break;
                 if (!Enabled)
                 {
                     _aica.Port.TimeStep();
@@ -159,20 +148,22 @@ internal sealed unsafe partial class Arm7Di
         lock (PortableGate)
         {
             if (_portableRunning)
-                throw new InvalidOperationException(Arm7DiCompilationConstants.StateError);
-            _portableFrontend?.Dispose();
-            _portableFrontend = null;
+                throw new InvalidOperationException();
+            _portableFrontend?.EnsureOwner();
+            try { _portableFrontend?.Dispose(); }
+            finally { _portableFrontend = null; }
         }
     }
 
     private void ClosePortableFrontend()
     {
+        _portableFrontend?.EnsureOwner();
         try { _portableFrontend?.Dispose(); }
         finally
         {
             _portableFrontend = null;
             _portableTermPending = false;
-            PortableWord(Arm7DiCompilationConstants.PointWord) = (uint)Arm7DiCompilationConstants.Point.None;
+            PortableWord(CompilationConstants.PointWord) = (uint)PortablePoint.None;
         }
     }
 

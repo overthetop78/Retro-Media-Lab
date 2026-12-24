@@ -1,4 +1,4 @@
-namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
+﻿namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
@@ -9,13 +9,13 @@ public sealed partial class Ym2413
             unchecked
             {
                 uint i = default;
-                ym2413.noise_p += ym2413.noise_f;
-                i = (ym2413.noise_p >> 16);
-                ym2413.noise_p &= unchecked((uint)(((1 << 16) - 1)));
+                _state.noise_p += _state.noise_f;
+                i = (_state.noise_p >> NoiseFractionBits);
+                _state.noise_p &= NoiseFractionMask;
                 while ((i != 0))
                 {
-                    if (((ym2413.noise_rng & 1u) != 0)) ym2413.noise_rng ^= 8389378u;
-                    ym2413.noise_rng >>= 1;
+                    if (((_state.noise_rng & 1u) != 0)) _state.noise_rng ^= NoiseFeedbackPolynomial;
+                    _state.noise_rng >>= 1;
                     i--;
                 }
             }

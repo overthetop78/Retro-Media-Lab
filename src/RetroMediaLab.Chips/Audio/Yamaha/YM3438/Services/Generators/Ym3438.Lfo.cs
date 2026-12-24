@@ -7,7 +7,7 @@ public sealed partial class Ym3438
     {
         unchecked
         {
-            if (((unchecked((uint)(chip.lfo_quotient)) & lfo_cycles[(int)(chip.lfo_freq)]) == lfo_cycles[(int)(chip.lfo_freq)]))
+            if (((unchecked((uint)(chip.lfo_quotient)) & LfoCycleMaskTable[(int)(chip.lfo_freq)]) == LfoCycleMaskTable[(int)(chip.lfo_freq)]))
             {
                 chip.lfo_quotient = unchecked((byte)(0));
                 chip.lfo_cnt++;

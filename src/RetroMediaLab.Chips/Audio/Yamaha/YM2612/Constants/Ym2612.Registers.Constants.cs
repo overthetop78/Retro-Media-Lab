@@ -1,0 +1,56 @@
+﻿namespace RetroMediaLab.Chips.Audio.Yamaha.YM2612;
+
+public sealed partial class Ym2612
+{
+    private const int FirstPanningRegister = 0xB4;
+    private const int LastPanningRegister = 0xB6;
+    private const int InitialPanningMask = 0xC0;
+    private const int FirstOperatorRegister = 0x30;
+    private const int LastFmControlRegister = 0xB2;
+    private const int SecondBankMask = 0x100;
+    private const uint RegisterDataMask = 255u;
+    private const uint SecondAddressPort = 2u;
+    private const int RegisterModeGroupMask = 496;
+    private const int ModeRegisterGroup = 32;
+    private const int TestRegister = 33;
+    private const int LfoRegister = 34;
+    private const int TimerAHighRegister = 36;
+    private const int TimerALowRegister = 37;
+    private const int TimerBRegister = 38;
+    private const int TimerControlRegister = 39;
+    private const int KeyControlRegister = 40;
+    private const int DacDataRegister = 42;
+    private const int DacEnableRegister = 43;
+    private const int DacUnsignedMidpoint = 128;
+    private const int DacOutputShift = 6;
+    private const uint DacEnableMask = 128u;
+    private const int LfoEnableMask = 8;
+    private const int LfoSpeedMask = 7;
+    private const int TimerALowFieldMask = 3;
+    private const int TimerAHighFieldMask = 1020;
+    private const int TimerAHighShift = 2;
+    private const int TimerBRegisterRange = 256;
+    private const int TimerBPeriodShift = 4;
+    private const int ChannelWithinBankMask = 3;
+    private const int UnusedChannelCode = 3;
+    private const int KeySecondBankMask = 4;
+    private const int ChannelsPerBank = 3;
+    private const int KeyOperator1Mask = 16;
+    private const int KeyOperator2Mask = 32;
+    private const int KeyOperator3Mask = 64;
+    private const int KeyOperator4Mask = 128;
+    private const int OperatorRegisterGroupMask = 240;
+    private const int DetuneMultiplierGroup = 48;
+    private const int TotalLevelGroup = 64;
+    private const int AttackRateGroup = 80;
+    private const int DecayRateGroup = 96;
+    private const int SustainRateGroup = 112;
+    private const int ReleaseRateGroup = 128;
+    private const int SsgEnvelopeGroup = 144;
+    private const int FrequencyGroup = 160;
+    private const int ChannelControlGroup = 176;
+    private const int OperatorFieldMask = 15;
+    private const int RateFieldMask = 31;
+    private const int TotalLevelFieldMask = 127;
+    private const int FrequencyHighFieldMask = 63;
+}

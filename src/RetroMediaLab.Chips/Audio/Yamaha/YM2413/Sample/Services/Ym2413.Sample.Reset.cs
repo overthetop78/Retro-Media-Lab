@@ -1,37 +1,38 @@
-
+﻿
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
     public sealed partial class Sample
     {
-        private void YM2413ResetChip()
+        private void ResetState()
         {
             unchecked
             {
                 int c = default;
                 int s = default;
                 int i = default;
-                ym2413.eg_timer = 0u;
-                ym2413.eg_cnt = 0u;
-                ym2413.noise_rng = 1u;
-                for (i = 0; (i < 19); i++)
+                _state.eg_timer = 0u;
+                _state.eg_cnt = 0u;
+                _state.noise_rng = 1u;
+                for (i = 0; (i < InstrumentRom.Length / InstrumentBytes); i++)
                 {
-                    for (c = 0; (c < 8); c++)
+                    for (c = 0; (c < InstrumentBytes); c++)
                     {
-                        ym2413.inst_tab[((int)(i) * 8) + ((int)(c))] = InstrumentRom[((int)(i) * 8) + ((int)(c))];
+                        _state.inst_tab[((int)(i) * InstrumentBytes) + ((int)(c))] = InstrumentRom[((int)(i) * InstrumentBytes) + ((int)(c))];
                     }
                 }
-                OPLLWriteReg(14, 0);
-                for (i = 63; (i >= 16); i--) OPLLWriteReg(i, 0);
-                for (c = 0; (c < 9); c++)
+                WriteRegister(RhythmControlRegister, 0);
+                for (i = LastChannelRegister; (i >= FirstChannelRegister); i--) WriteRegister(i, 0);
+                for (c = 0; (c < SampleChannelCount); c++)
                 {
-                    ChannelState CH = ym2413.P_CH[(int)(c)];
-                    for (s = 0; (s < 2); s++)
+                    ChannelState channelState = _state.Channels[(int)(c)];
+                    LoadInstrument((uint)c, _state.inst_tab.AsSpan(0, InstrumentBytes));
+                    for (s = 0; (s < OperatorsPerChannel); s++)
                     {
-                        CH.SLOT[(int)(s)].wavetable = 0u;
-                        CH.SLOT[(int)(s)].state = 0;
-                        CH.SLOT[(int)(s)].volume = ((1 << (10 - 3)) - 1);
+                        channelState.Operators[(int)(s)].wavetable = 0u;
+                        channelState.Operators[(int)(s)].state = (byte)EnvelopePhase.Off;
+                        channelState.Operators[(int)(s)].volume = EnvelopeMaximum;
                     }
                 }
             }
