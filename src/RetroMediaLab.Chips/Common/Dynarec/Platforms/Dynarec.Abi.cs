@@ -1,37 +1,9 @@
 using System;
-using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.Common.Dynarec;
 
 internal static partial class Dynarec
 {
-    internal readonly record struct HostTarget(HostArchitecture Architecture, HostSystem System)
-    {
-        internal static HostTarget Current
-        {
-            get
-            {
-                HostSystem system = OperatingSystem.IsWindows() ? HostSystem.Windows
-                    : OperatingSystem.IsLinux() ? HostSystem.Linux
-                    : OperatingSystem.IsMacOS() ? HostSystem.MacOS
-                    : throw Errors.Create(ErrorCode.Target);
-                HostArchitecture architecture = RuntimeInformation.ProcessArchitecture switch
-                {
-                    global::System.Runtime.InteropServices.Architecture.X86 => HostArchitecture.X86,
-                    global::System.Runtime.InteropServices.Architecture.X64 => HostArchitecture.X64,
-                    global::System.Runtime.InteropServices.Architecture.Arm64 => HostArchitecture.Arm64,
-                    _ => throw Errors.Create(ErrorCode.Target)
-                };
-                if (architecture == HostArchitecture.X86 && system == HostSystem.MacOS)
-                    throw Errors.Create(ErrorCode.Target);
-                return new(architecture, system);
-            }
-        }
-    }
-
-    internal readonly record struct ArgumentLocation(
-        int Register, bool Vector, int StackOffset, int Bytes);
-
     internal sealed class HostAbi
     {
         private readonly int[] _integerArguments;
@@ -81,7 +53,7 @@ internal static partial class Dynarec
                     PreservedVectorBytes = windows ? Limits.X64PreservedVectorBytes : 0;
                     break;
                 case HostArchitecture.Arm64:
-                    PointerBytes = 8;
+                    PointerBytes = Limits.Pointer64;
                     ReturnAddressBytes = 0;
                     ShadowBytes = 0;
                     _integerArguments = AbiRegisters.FirstEight.ToArray();
@@ -112,7 +84,7 @@ internal static partial class Dynarec
                     throw Errors.Create(ErrorCode.Service);
                 int bytes = Bytes(type);
                 bool floating = type is DataType.F32 or DataType.F64;
-                int register = -1;
+                int register = Limits.NoIndex;
                 if (windowsX64)
                 {
                     if (i < _integerArguments.Length)
@@ -127,13 +99,13 @@ internal static partial class Dynarec
                 }
                 if (register >= 0)
                 {
-                    locations[i] = new(register, floating, -1, bytes);
+                    locations[i] = new(register, floating, Limits.NoIndex, bytes);
                     continue;
                 }
                 int alignment = darwinArm64 ? bytes : PointerBytes;
                 int occupied = darwinArm64 ? bytes : Align(bytes, PointerBytes);
                 stack = Align(stack, alignment);
-                locations[i] = new(-1, false, checked(ReturnAddressBytes + stack), bytes);
+                locations[i] = new(Limits.NoIndex, false, checked(ReturnAddressBytes + stack), bytes);
                 stack = checked(stack + occupied);
             }
             return locations;
@@ -163,66 +135,4 @@ internal static partial class Dynarec
             return mask;
         }
     }
-
-    internal readonly record struct HostLayoutKey(HostTarget Target,
-        bool GuestFloatingEnvironment, bool UsesVectorRegisters, int OutgoingBytes,
-        ExecutionTimingModel TimingModel = ExecutionTimingModel.RuntimeBudget);
-
-    internal sealed class HostLayout
-    {
-        internal HostTarget Target { get; }
-        internal HostLayoutKey Key => new(Target, GuestFloatingEnvironment, UsesVectorRegisters, OutgoingBytes, TimingModel);
-        internal ExecutionTimingModel TimingModel { get; }
-        internal HostAbi Abi { get; }
-        internal int Context { get; }
-        internal int Spills { get; }
-        internal int State { get; }
-        internal int Budget { get; }
-        internal int Executed { get; }
-        internal int Memory { get; }
-        internal ulong ReservedGeneral { get; }
-        internal ulong ReservedVector => Limits.VectorScratchMask;
-        internal int OutgoingBytes { get; }
-        internal bool GuestFloatingEnvironment { get; }
-        internal bool UsesVectorRegisters { get; }
-
-        internal HostLayout(HostTarget target, bool guestFloatingEnvironment,
-            bool usesVectorRegisters, int outgoingBytes = 0,
-            ExecutionTimingModel timingModel = ExecutionTimingModel.RuntimeBudget)
-        {
-            if (!Enum.IsDefined(timingModel)) throw Errors.Create(ErrorCode.Layout);
-            TimingModel = timingModel;
-            Target = target;
-            Abi = new HostAbi(target);
-            if (outgoingBytes < 0) throw Errors.Create(ErrorCode.Layout);
-            OutgoingBytes = HostAbi.Align(Math.Max(Abi.ShadowBytes, outgoingBytes), Limits.StackAlignment);
-            GuestFloatingEnvironment = guestFloatingEnvironment;
-            UsesVectorRegisters = usesVectorRegisters;
-            (Context, Spills, State, Budget, Executed, Memory) = target.Architecture switch
-            {
-                HostArchitecture.X86 => (Limits.X86Context, Limits.X86Spills, Limits.X86State, Limits.X86Budget, Limits.NoIndex, Limits.NoIndex),
-                HostArchitecture.X64 => (Limits.X64Context, Limits.X64Spills, Limits.X64State, Limits.X64Budget, Limits.X64Executed, Limits.X64Memory),
-                HostArchitecture.Arm64 => (Limits.Arm64Context, Limits.Arm64Spills, Limits.Arm64State, Limits.Arm64Budget, Limits.Arm64Executed, Limits.Arm64Memory),
-                _ => throw Errors.Create(ErrorCode.Target)
-            };
-            ulong reserved = target.Architecture == HostArchitecture.Arm64
-                ? (1UL << Limits.Arm64PlatformRegister) | (1UL << Limits.Arm64FrameRegister) | (1UL << Limits.Arm64LinkRegister) | (1UL << Limits.Arm64StackRegister)
-                : (1UL << Limits.X86StackRegister) |
-                    (target.Architecture == HostArchitecture.X86 ? 1UL << Limits.X86FrameRegister : 0);
-            reserved |= target.Architecture == HostArchitecture.Arm64
-                ? (1UL << ArmEncoding.Scratch) | (1UL << ArmEncoding.SecondScratch) | (1UL << ArmEncoding.ThirdScratch)
-                : (1UL << IntelRegisters.Accumulator) | (1UL << IntelRegisters.Count);
-            ulong selected = 0;
-            foreach (int register in new[] { Context, Spills, State, Budget, Executed, Memory })
-            {
-                if (register < 0) continue;
-                ulong bit = 1UL << register;
-                if ((selected & bit) != 0 || (Abi.GeneralSaveMask & bit) == 0)
-                    throw Errors.Create(ErrorCode.Layout);
-                selected |= bit;
-            }
-            ReservedGeneral = reserved | selected;
-        }
-    }
-
 }

@@ -18,7 +18,7 @@ internal sealed partial class EmulationMediaProcessingService
         public void Eject() => mechanics.Eject();
         public void SetMotor(bool running) => mechanics.SetMotor(running);
         public void SetActivity(bool reading, bool writing) => mechanics.SetActivity(reading, writing);
-        public void Seek(int cylinder, int head, int sector = -1, long logicalBlock = -1) => mechanics.Seek(new(cylinder, head, sector, logicalBlock));
+        public void Seek(int cylinder, int head, int sector, long logicalBlock) => mechanics.Seek(new(cylinder, head, sector, logicalBlock));
         public short[] RenderAudio(int sampleRate, int sampleCount) => mechanics.RenderAudio(sampleRate, sampleCount);
         public void Reset() => mechanics.Reset();
     }

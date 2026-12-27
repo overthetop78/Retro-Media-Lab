@@ -1,3 +1,4 @@
+using DriveSignalConstants = RetroMediaLab.Chips.Controllers.Common.Constants.DriveSignalConstants;
 using RetroMediaLab.Emulation.Controllers.ATA.PIO.Services;
 using System.Buffers.Binary;
 using System.IO;
@@ -479,7 +480,7 @@ public sealed class AtaTests
         internal bool Active { get; private set; }
         public void SetMotor(bool running) { }
         public void SetActivity(bool reading, bool writing) => Active = reading || writing;
-        public void Seek(int cylinder, int head, int sector = -1, long logicalBlock = -1) { }
+        public void Seek(int cylinder, int head, int sector = DriveSignalConstants.UnspecifiedSector, long logicalBlock = DriveSignalConstants.UnspecifiedLogicalBlock) { }
     }
 
     private sealed class DeferredDisk(Disk disk) : IDiskSectors

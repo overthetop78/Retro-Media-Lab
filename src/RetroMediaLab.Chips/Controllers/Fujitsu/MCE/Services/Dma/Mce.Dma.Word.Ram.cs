@@ -6,12 +6,12 @@ public sealed partial class Mce
 {
     public void DmaWordRam0(uint length)
     {
-        TransferWordRam(length, WordRam[0].Span[..WordRamBankSize]);
+        TransferWordRam(length, WordRam[WordRamBank0].Span[..WordRamBankSize]);
     }
 
     public void DmaWordRam1(uint length)
     {
-        TransferWordRam(length, WordRam[1].Span[..WordRamBankSize]);
+        TransferWordRam(length, WordRam[WordRamBank1].Span[..WordRamBankSize]);
     }
 
     public void DmaWordRam2M(uint length)

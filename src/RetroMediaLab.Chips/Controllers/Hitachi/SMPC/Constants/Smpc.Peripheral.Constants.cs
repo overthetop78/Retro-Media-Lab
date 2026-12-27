@@ -8,7 +8,6 @@ public sealed partial class Smpc
     private const byte PeripheralThMode = 0x40;
     private const byte PeripheralThreeWireMode = 0x60;
     private const byte PeripheralDisconnected = 0xf0;
-    private const byte PeripheralFirstStatus = 0xC0;
     private const byte PeripheralContinueStatus = 0x80;
     private const int PeripheralModeMask = 3;
     private const int PeripheralModeShift = 2;
@@ -38,4 +37,10 @@ public sealed partial class Smpc
     private const byte PeripheralIdentifyMask = 4;
     private const byte PeripheralStartMask = 8;
     private const byte PeripheralTrMode = 0x20;
+    private const int PeripheralHeaderIndex = 0;
+    private const int PeripheralIdIndex = 1;
+    private const int PeripheralFirstDataIndex = 2;
+    private const int PeripheralSecondDataIndex = 3;
+    private const int Port1Index = 0;
+    private const int Port2Index = 1;
 }

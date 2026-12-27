@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
 using Aic250MfmFormat = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Contracts.Aic250MfmFormat;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;

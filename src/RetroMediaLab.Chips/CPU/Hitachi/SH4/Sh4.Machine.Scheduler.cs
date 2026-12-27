@@ -5,7 +5,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 public sealed partial class Sh4Machine
 {
     public static int PeripheralServiceQuantum => Sh4Scheduler.TimeSlice;
-    public int RegisterPeripheralEvent(int tag, RetroMediaLab.Chips.Common.Timing.ChipSchedulerCallback callback) => Scheduler.Register(tag, callback);
+    public int RegisterPeripheralEvent(int tag, System.Func<int, int, int, nint, int> callback) => Scheduler.Register(tag, callback);
     public Sh4DmaPort DmaPort => new(Memory.DmaRegisters);
     public Sh4FirmwareMemory MemoryAccess => new(Memory);
 

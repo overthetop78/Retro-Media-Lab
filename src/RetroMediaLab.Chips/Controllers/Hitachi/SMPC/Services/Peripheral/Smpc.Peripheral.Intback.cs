@@ -17,7 +17,6 @@ public sealed partial class Smpc
             | (remaining ? PeripheralRemainingMask : 0) | (_state.ResetButton != 0 ? PeripheralResetButtonMask : 0)
             | (portModes & PeripheralModeBitsMask));
         _state.IntbackPhase = remaining ? SmpcIntbackPhase.WaitingForContinue : SmpcIntbackPhase.Idle;
-        _state.Intback = (byte)(remaining ? 1 : 0);
         if (!remaining && _state.CollectionStart >= 0)
         {
             _state.CollectionDuration = Math.Max(1, _state.ElapsedMicroseconds - _state.CollectionStart);
@@ -28,8 +27,8 @@ public sealed partial class Smpc
     private void LatchPeripherals()
     {
         int modes = _state.IntbackPortModes;
-        bool collected = LatchPeripheral(_state.Port1, 0, modes & PeripheralModeMask);
-        collected |= LatchPeripheral(_state.Port2, 1, (modes >> PeripheralModeShift) & PeripheralModeMask);
+        bool collected = LatchPeripheral(_state.Port1, Port1Index, modes & PeripheralModeMask);
+        collected |= LatchPeripheral(_state.Port2, Port2Index, (modes >> PeripheralModeShift) & PeripheralModeMask);
         if (collected)
             _bus.CompletePeripheralCollection();
         _state.PeripheralPortsLatched = true;

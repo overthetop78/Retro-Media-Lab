@@ -8,10 +8,10 @@ public sealed partial class Hd63463
 {
     private void WriteFormatFragment()
     {
-        Span<byte> data = stackalloc byte[Hd63463Constants.SectorBytes];
+        Span<byte> data = stackalloc byte[Hd63463Constants.BufferBytes];
         data.Fill(Hd63463Constants.FormatDataPattern);
         StoreFragment(data);
-        _recordOffset += Hd63463Constants.SectorBytes;
+        _recordOffset += Hd63463Constants.BufferBytes;
         if (_recordOffset == RecordBytes)
         {
             RecordAccessCompleted();

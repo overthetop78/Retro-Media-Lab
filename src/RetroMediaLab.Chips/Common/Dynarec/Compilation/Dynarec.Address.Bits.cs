@@ -10,13 +10,13 @@ internal static partial class Dynarec
         private readonly record struct Bits(ulong Zero, ulong One);
         private readonly IrInstruction?[] _definitions;
         private readonly Bits[] _facts;
-        private readonly byte[] _ready;
+        private readonly AddressAnalysisState[] _analysisStates;
 
         internal AddressBits(IrRegion region)
         {
             _definitions = new IrInstruction?[region.Types.Length];
             _facts = new Bits[region.Types.Length];
-            _ready = new byte[region.Types.Length];
+            _analysisStates = new AddressAnalysisState[region.Types.Length];
             foreach (IrBlock block in region.Blocks)
                 foreach (IrInstruction instruction in block.Instructions)
                     if (!instruction.Result.IsNone)
@@ -39,9 +39,9 @@ internal static partial class Dynarec
             int width = Bytes(value.Type) * Limits.ByteBits;
             ulong mask = width >= Limits.AddressBits ? ulong.MaxValue : (1UL << width) - 1;
             Bits unknown = new(~mask, 0);
-            if (_ready[value.Id] == 2) return _facts[value.Id];
-            if (_ready[value.Id] == 1) return unknown;
-            _ready[value.Id] = 1;
+            if (_analysisStates[value.Id] == AddressAnalysisState.Complete) return _facts[value.Id];
+            if (_analysisStates[value.Id] == AddressAnalysisState.Visiting) return unknown;
+            _analysisStates[value.Id] = AddressAnalysisState.Visiting;
             Bits bits = unknown;
             if (_definitions[value.Id] is { } instruction)
             {
@@ -59,7 +59,7 @@ internal static partial class Dynarec
             }
             bits = new((bits.Zero & mask) | ~mask, bits.One & mask);
             _facts[value.Id] = bits;
-            _ready[value.Id] = 2;
+            _analysisStates[value.Id] = AddressAnalysisState.Complete;
             return bits;
         }
     }

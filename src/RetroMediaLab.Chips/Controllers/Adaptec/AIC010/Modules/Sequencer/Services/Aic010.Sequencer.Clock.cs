@@ -1,6 +1,6 @@
-using Aic010SequencerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
+using Aic010SequencerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Sequencer.Constants.Aic010SequencerConstants;
 
-namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
+namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Sequencer.Services;
 
 internal sealed partial class Aic010Sequencer
 {
@@ -18,7 +18,7 @@ internal sealed partial class Aic010Sequencer
             if (resetWritePending) { WriteGate = false; resetWritePending = false; }
             if (writeGatePending) { if (!ReadGate) WriteGate = true; writeGatePending = false; }
         }
-        if (!Stopped && StateIsDocumented)
+        if (ActiveState)
         {
             if (bit == 0)
             {
@@ -38,10 +38,9 @@ internal sealed partial class Aic010Sequencer
                 }
                 else reference = Data;
                 if (clockedBufferTransfers) PrepareFollowingBufferRead();
-                outgoing = reference;
                 incoming = 0;
             }
-            NrzOutput = WriteGate && (EccField ? ecc.SerialOutput : (outgoing & (1 << (Aic010SequencerConstants.LastBit - bit))) != 0);
+            NrzOutput = WriteGate && (EccField ? ecc.SerialOutput : (reference & (1 << (Aic010SequencerConstants.LastBit - bit))) != 0);
             OutputBitRing = bit;
             AddressMarkOutputWindow = WriteGate && !TransferEnabled
                 && (Count & (Aic010SequencerConstants.AddressMark | Aic010SequencerConstants.EnableBitRing)) != 0;

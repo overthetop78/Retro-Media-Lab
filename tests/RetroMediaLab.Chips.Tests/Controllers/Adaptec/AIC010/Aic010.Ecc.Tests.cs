@@ -1,3 +1,4 @@
+using Aic010Ecc = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Ecc.Services.Aic010Ecc;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Contracts;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;

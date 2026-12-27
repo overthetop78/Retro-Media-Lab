@@ -15,6 +15,9 @@ public sealed partial class Hd63463
         if (length != (physicalRead ? Hd63463Constants.ErroneousParameterLength : Hd63463Constants.TransferParameterLength))
         { Finish(Hd63463Constants.InvalidParameter); return; }
         if (!SelectDrive()) return;
+        if (!physicalRead && RecordBytes != Hd63463Constants.MinimumRecordBytes
+            && (_specification[Hd63463Constants.OperationModeParameter] & Hd63463Constants.AutomaticCorrection) != 0)
+        { Finish(Hd63463Constants.InvalidParameter); return; }
         if (physicalRead)
         {
             _cylinder = _tracks[_unit];
@@ -41,7 +44,7 @@ public sealed partial class Hd63463
         _buffer = _bufferOffset = 0;
         ResetRecord();
         ResetErrorCode();
-        _hostChunksRemaining = _remaining * (RecordBytes / Hd63463Constants.SectorBytes);
+        _hostChunksRemaining = _remaining * (RecordBytes / Hd63463Constants.BufferBytes);
         if (_remaining == 0) { Finish(); return; }
         BeginRecordCommand();
     }

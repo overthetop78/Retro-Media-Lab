@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 using Aic010RegisterConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
-using Aic010SequencerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
+using Aic010SequencerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Sequencer.Constants.Aic010SequencerConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 

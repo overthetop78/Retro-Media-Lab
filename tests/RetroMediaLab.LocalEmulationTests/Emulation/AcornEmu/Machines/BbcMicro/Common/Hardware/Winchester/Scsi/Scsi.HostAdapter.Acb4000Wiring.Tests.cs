@@ -24,14 +24,12 @@ public sealed class ScsiHostAdapterAcb4000WiringTests
         var chip = Assert.IsType<Aic250>(Field(board, "_aic250"));
         var reader = Field(board, "_readChannel");
         var parameterReader = Field(Field(board, "_parameterChannel"), "reader");
-        Assert.Same(chip.ReadSynchronizer, Field(reader, "synchronizer"));
-        Assert.Same(chip.ReadSynchronizer, Field(parameterReader, "synchronizer"));
-        Assert.Same(chip.ReadPipeline, Field(reader, "readPipeline"));
-        Assert.Same(chip.ReadPipeline, Field(parameterReader, "readPipeline"));
+        Assert.Same(chip, Field(reader, "aic250"));
+        Assert.Same(chip, Field(parameterReader, "aic250"));
         var output = Field(board, "_writeWiring");
         Assert.Same(output, Field(Field(board, "_writeChannel"), "output"));
         Assert.Same(output, Field(Field(board, "_formatChannel"), "output"));
-        Assert.Same(chip.WriteEncoder, Field(output, "encoder"));
+        Assert.Same(chip, Field(output, "aic250"));
     }
 
     [Fact]

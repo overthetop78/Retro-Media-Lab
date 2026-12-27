@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: nicht unterstütztes Format.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - Verifizierung fehlgeschlagen.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Wert: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Für diesen Prozess ist kein natives Backend verfügbar ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Ungültiges natives Ausführungslayout.</value></data>
+  <data name="Dynarec.Error.State"><value>Beschreibung des ungültigen Gastlandes.</value></data>
+  <data name="Dynarec.Error.Service"><value>Invalid native service contract.</value></data>
+  <data name="Dynarec.Error.Code"><value>Ungültiger kompilierter Code oder Übersetzungsabhängigkeit.</value></data>
+  <data name="Dynarec.Error.Session"><value>Die native Session ist aktiv oder gehört zu einem anderen Thread.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>Die native Ausführungskapazität ist unzureichend.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Ungültige Zwischenvertretung.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Ungültige native Entwind-Informationen oder Registrierung.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>Ein Systemfehler unterbrach die native Ausführung.</value></data>
+  <data name="Multithreading.Error.Session"><value>Die Ausführungssitzung ist aktiv, geschlossen oder gehört einem anderen Thread.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>Eine exklusive Operation kann nicht auf eine eigene Ausführungssitzung warten.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Die Ausführungsgruppe enthält weiterhin Registrierungen oder aktive Operationen.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>Der Worker Lifecycle oder die Arbeitsanforderung ist ungültig.</value></data>
 </root>

@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Common.Registers;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.Holly;
 

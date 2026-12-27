@@ -86,12 +86,12 @@ public sealed partial class ScdCdcBindingTests
         Assert.Equal(0x1234, machine.Registers[4].Word);
         Assert.Equal(2, chip.DataAddress.Word);
         Assert.Equal(0x42, machine.Registers[2].High);
-        Assert.Equal(0x1234, machine.ReadCdcHost(0x42));
+        Assert.Equal(0x1234u, machine.Controller.ReadMainWord(0x08));
         Assert.Equal(0x5678, machine.Registers[4].Word);
         Assert.Equal(4, chip.DataAddress.Word);
         Assert.Equal(0xc2, machine.Registers[2].High);
         Assert.Equal(0x20, machine.PendingInterrupts);
-        Assert.Equal(0x5678, machine.ReadCdcHost(0x42));
+        Assert.Equal(0x5678u, machine.Controller.ReadMainWord(0x08));
         Assert.Equal(0x82, machine.Registers[2].High);
         Assert.Equal(4, chip.DataAddress.Word);
     }

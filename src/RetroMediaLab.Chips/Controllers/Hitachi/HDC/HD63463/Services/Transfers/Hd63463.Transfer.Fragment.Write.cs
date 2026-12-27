@@ -16,7 +16,7 @@ public sealed partial class Hd63463
         var index = Math.DivRem(
             address, sectorSize, out var offset);
 
-        if (sectorSize == Hd63463Constants.SectorBytes)
+        if (sectorSize == Hd63463Constants.BufferBytes)
         {
             image.WriteSector(index, data);
             return;
@@ -32,7 +32,7 @@ public sealed partial class Hd63463
 
         var original = _writeSectorBuffer.AsSpan(0, sectorSize);
         sector.Data.Span.CopyTo(original);
-        data.CopyTo(original.Slice((int)offset, Hd63463Constants.SectorBytes));
+        data.CopyTo(original.Slice((int)offset, Hd63463Constants.BufferBytes));
         image.WriteSector(index, original);
     }
 }

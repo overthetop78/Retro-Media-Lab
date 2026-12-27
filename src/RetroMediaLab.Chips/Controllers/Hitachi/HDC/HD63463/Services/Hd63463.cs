@@ -5,9 +5,9 @@ using RetroMediaLab.Chips.Controllers.Common.Interfaces;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
-/// <summary>Hitachi HD63463 : port 16 bits, bloc de paramètres et deux buffers de secteur.
+/// <summary>Hitachi HD63463 : port 16 bits, bloc de paramètres et deux buffers de 256 octets.
 /// Le propriétaire avance l'horloge ; les images restent empruntées et ne sont jamais fermées ici.</summary>
-public sealed partial class Hd63463 : RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Interfaces.IHd63463
+public sealed partial class Hd63463
 {
     public Hd63463(Func<int, IDiskSectors?> disk, int ticksPerSecond = Hd63463Constants.DefaultClockHz, Func<int, IDriveSignals?>? driveSignals = null)
     {

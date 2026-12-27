@@ -3,6 +3,7 @@ public sealed partial class Mce
 {
     private const int ProgramRamSize = 0x80000;
     private const int WordRamSize = 0x40000;
+    private const uint WordRamByteMask = WordRamSize - 1;
     private const int WordRamBankSize = 0x20000;
     private const int CdcWindowSize = 0x4000;
     private const int CdcWindowByteMask = CdcWindowSize - 1;
@@ -11,6 +12,7 @@ public sealed partial class Mce
     private const uint ProgramRamWordMask = ProgramRamSize - 2;
     private const int CellAddressTableSize = 32768;
     private const uint CellTableAddressMask = CellAddressTableSize - 1;
+    private const int CellTableAddressShift = 2;
     private const uint CellWordLaneMask = 0x10002;
     private const uint CellByteLaneMask = 0x10003;
     private const int CellFirstBoundary = 16384;
@@ -20,11 +22,38 @@ public sealed partial class Mce
     private const int CellThirdBase = 0x8000;
     private const int CellFourthBase = 0xc000;
     private const int CellFifthBase = 0xe000;
-    private const int WordRamInterleavedWords = WordRamSize / sizeof(uint);
+    private const byte WordRam1MMode = 4;
+    private const int WordRamInterleaveWidth = 2;
+    private const int WordRamInterleavedPairs = WordRamSize / (sizeof(ushort) * WordRamInterleaveWidth);
     private const uint SubRegisterAreaBit = 0x8000;
     private const uint PcmAddressMask = 0x1fff;
-    private const int DotBank0 = 0;
-    private const int DotBank1 = 1;
+    private const int WordRamBank0 = 0;
+    private const int WordRamBank1 = 1;
     private const uint DotAddressMask = 0x1FFFF;
     private const int WordRamByteOrderXor = 1;
+    private const int ProgramRamProtectionShift = 9;
+    private const uint ProgramRamByteOrderXor = 1u;
+    private const uint WordRamDmnaBit = 2u;
+    private const uint WordRamReturnBit = 1u;
+    private const uint MainProgramBankWriteMask = 0xc0;
+    private const uint MainMemoryWordWriteMask = 0xffc0;
+    private const int PcmByteAddressShift = 1;
+    private const uint SubMemoryControlTransitionMask = WordRam1MMode | WordRamReturnBit;
+    private const uint SubMemoryPriorityModeMask = WordRam1MMode | (uint)(PriorityMask << PriorityRegisterShift);
+    private const uint SubMemoryControlWriteMask = SubMemoryPriorityModeMask | WordRamDmnaBit | WordRamReturnBit;
+    private const uint SubMemoryControlNoDmnaMask = SubMemoryControlWriteMask & ~WordRamDmnaBit;
+    private const int CellColumnMask = 7;
+    private const int CellColumnAddressShift = 8;
+    private const int CellTileColumnMask = 63;
+    private const int CellTileColumnAddressShift = 2;
+    private const int CellTileRowIndexShift = 3;
+    private const int CellTileRowAddressShift = 11;
+    private const int CellLayout0ColumnIndexShift = 8;
+    private const int CellLayout1ColumnIndexShift = 7;
+    private const int CellLayout2ColumnIndexShift = 6;
+    private const int CellLayout3ColumnIndexShift = 5;
+    private const int CellLayout0RowMask = 31;
+    private const int CellLayout1RowMask = 15;
+    private const int CellLayout2RowMask = 7;
+    private const int CellLayout3RowMask = 3;
 }

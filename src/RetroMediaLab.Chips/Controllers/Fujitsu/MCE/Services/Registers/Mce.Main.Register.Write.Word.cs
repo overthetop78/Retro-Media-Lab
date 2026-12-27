@@ -5,147 +5,45 @@ public sealed partial class Mce
     {
         unchecked
         {
-            switch ((address & unchecked((uint)(62))))
+            switch (address & MainRegisterWordAddressMask)
             {
-                case 0:
-                {
-                    uint halted = SubStopped;
-                    if (((data & unchecked((uint)(1))) != 0))
+                case ResetRegister << RegisterWordAddressShift:
+                    WriteMainCpuControl(data);
+                    if ((data & MainCpuInterruptWordRequestMask) != 0 &&
+                        (_registers[InterruptMaskRegister].Low & MainCpuInterruptPendingMask) != 0)
                     {
-                        if ((!((unchecked((int)(_registers[(0)].Low)) & 1) != 0)))
-                        {
-                            _bus.ResetSubCpu();
-                        }
-
-                        if (((data & unchecked((uint)(2))) != 0))
-                        {
-                            _bus.HaltSubCpu();
-                        }
-                        else
-                        {
-                            _bus.ReleaseSubHalt();
-                        }
-
-                        _registers[(0)].Low = unchecked((byte)((data & unchecked((uint)(3)))));
+                        _registers[ResetRegister].High |= MainCpuInterruptRequestMask;
+                        PendingInterrupts |= MainCpuInterruptPendingMask;
+                        _bus.UpdateSubIrq((uint)((PendingInterrupts & _registers[InterruptMaskRegister].Low) >> InterruptPriorityShift));
                     }
-                    else
-                    {
-                        _bus.HaltSubCpu();
-                        _registers[(0)].Low = unchecked((byte)(2));
-                    }
-
-                    if (((SubStopped & unchecked((uint)(1))) != 0))
-                    {
-                        _registers[(0)].Low &= unchecked((byte)((~2)));
-                    }
-
-                    if ((SubStopped != halted))
-                    {
-                        if (((unchecked((int)(_registers[(0)].Low)) & 2) != 0))
-                        {
-                            _bus.ApplyMemoryMapping(MceMemoryMapping.MainProgramRamDirect);
-                            _bus.SuspendProgramRamDma();
-                        }
-                        else
-                        {
-                            _bus.ApplyMemoryMapping(MceMemoryMapping.MainProgramRamOpenBus);
-                            _bus.ResumeProgramRamDma();
-                        }
-                    }
-
-                    if (((data & unchecked((uint)(256))) != 0))
-                    {
-                        if (((unchecked((int)(_registers[((50 >> 1))].Low)) & 4) != 0))
-                        {
-                            _registers[(0)].High |= unchecked((byte)(1));
-                            PendingInterrupts |= unchecked((byte)((1 << 2)));
-                            _bus.UpdateSubIrq(unchecked((uint)(((unchecked((int)(PendingInterrupts)) & unchecked((int)(_registers[((50 >> 1))].Low))) >> 1))));
-                        }
-                    }
-
                     return;
-                }
 
-                case 2:
-                {
-                    _bus.SynchronizeMainPolling(unchecked((uint)((1 << 3))));
-                    _bus.SelectProgramBank(data);
-                    if (((unchecked((int)(_registers[((3 >> 1))].Low)) & 4) != 0))
-                    {
-                        if (((data & unchecked((uint)(2))) != 0))
-                        {
-                            PendingDmna = unchecked((byte)(1));
-                        }
-                        else
-                        {
-                            data |= unchecked((uint)(2));
-                            _registers[((2 >> 1))].Word = unchecked((ushort)((unchecked((uint)((unchecked((int)(_registers[((2 >> 1))].Word)) & (~65474)))) | (data & unchecked((uint)(65474))))));
-                            return;
-                        }
-                    }
-                    else
-                    {
-                        if (((data & unchecked((uint)(2))) != 0))
-                        {
-                            PendingDmna = unchecked((byte)(1));
-                            _bus.ApplyMemoryMapping(MceMemoryMapping.MainWordRamOpenBus);
-                            _bus.ApplyMemoryMapping(MceMemoryMapping.SubWordRam2MDirect);
-                            _registers[((2 >> 1))].Word = unchecked((ushort)((unchecked((uint)((unchecked((int)(_registers[((2 >> 1))].Word)) & (~65475)))) | (data & unchecked((uint)(65474))))));
-                            if (((SubStopped & unchecked((uint)(4))) != 0))
-                            {
-                                SubCycles = unchecked((int)(_bus.MainCycleInSubClock));
-                                _bus.ReleaseSubWait();
-                            }
-
-                            if (((unchecked((int)(_registers[((88 >> 1))].High)) & 128) != 0))
-                            {
-                                uint cycles = _bus.MainCycleInSubClock;
-                                if ((Cycles < cycles))
-                                {
-                                    Cycles = cycles;
-                                }
-                            }
-
-                            _bus.ResumeWordRamDma();
-                            return;
-                        }
-                    }
-
-                    _registers[((2 >> 1))].Word = unchecked((ushort)((unchecked((uint)((unchecked((int)(_registers[((2 >> 1))].Word)) & (~65472)))) | (data & unchecked((uint)(65472))))));
+                case MemoryControlHighAddress:
+                    WriteMainMemoryControl(data, MainMemoryWordWriteMask);
                     return;
-                }
 
-                case 6:
-                {
-                    _bus.BootLatch = unchecked((ushort)(data));
+                case MainBootLatchAddress:
+                    _bus.BootLatch = (ushort)data;
                     return;
-                }
 
-                case 8:
-                {
-                    _bus.ReadCdcHost(unchecked((byte)(66)));
+                case CdcHostDataRegister << RegisterWordAddressShift:
+                    ReadCdcHost(CdcMainHostAccess);
                     return;
-                }
 
-                case 14:
-                {
-                    _bus.SynchronizeMainPolling(unchecked((uint)((1 << 14))));
-                    _registers[((14 >> 1))].High = unchecked((byte)((data & unchecked((uint)(255)))));
+                case CommunicationFlagsHighAddress:
+                    _bus.SynchronizeMainPolling(1u << (int)CommunicationFlagsHighAddress);
+                    _registers[CommunicationFlagsRegister].High = (byte)data;
                     return;
-                }
 
                 default:
-                {
-                    if (((address & unchecked((uint)(48))) == unchecked((uint)(16))))
+                    if ((address & MainWritableCommunicationMask) == MainWritableCommunicationValue)
                     {
-                        _bus.SynchronizeMainPolling(unchecked((uint)((3 << unchecked((int)((address & unchecked((uint)(30)))))))));
-                        _registers[(int)(((address >> 1) & unchecked((uint)(255))))].Word = unchecked((ushort)(data));
+                        _bus.SynchronizeMainPolling(RegisterWordPollingMask << (int)(address & (MainCommunicationPollingMask & ~RegisterByteLaneMask)));
+                        _registers[(int)((address >> RegisterWordAddressShift) & RegisterIndexMask)].Word = (ushort)data;
                         return;
                     }
-
                     _bus.WriteMainUnusedWord(address, data);
                     return;
-                }
             }
         }
     }

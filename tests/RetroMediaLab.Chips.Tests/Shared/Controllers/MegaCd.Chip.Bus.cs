@@ -49,7 +49,6 @@ public sealed class MegaCdChipBus : ILc8951Bus, IMceBus
     public bool ReadRawSector(Memory<byte> destination) { destination.Span.Fill(0x5a); return true; }
     private Register16 _address;
     public Register16[] Registers => Controller.Registers;
-    public byte HardwareType => 2;
     public byte PendingInterrupts { get => Controller.PendingInterrupts; set => Controller.PendingInterrupts = value; }
     public int SubCycles { get; set; }
     public uint SubStopped { get; set; }
@@ -71,16 +70,17 @@ public sealed class MegaCdChipBus : ILc8951Bus, IMceBus
     public void DetectSubPolling(uint mask) { }
     public void SynchronizeSubPolling(uint mask) { }
     public void SynchronizeMainCpu() { }
-    public byte ReadCdcRegister() => 0;
-    public void WriteCdcRegister(byte value) { }
-    public ushort ReadCdcHost(byte access) => 0;
+    public byte ReadCdcRegister(byte address) => 0;
+    public void WriteCdcRegister(byte address, byte value) { }
+    public ushort PeekCdcTransferWord() => 0;
+    public void AdvanceCdcTransferWord() { }
     public byte CdcAddressMask => 0x1f;
     public bool HasCdcDma => false;
     public void UpdateCdcDma(uint cycle) { }
     public void InitializeCdcDma() { }
     public void SuspendWordRamDma() { }
     public void ResetSystem() { }
-    public Memory<ushort> DriveFader { get; } = new ushort[2];
+    public void WriteDriveFader(uint value) { }
     public void ProcessDriveCommand() { }
     public uint MainCycleInSubClock => unchecked((uint)SubCycles);
     public ushort BootLatch { get; set; }

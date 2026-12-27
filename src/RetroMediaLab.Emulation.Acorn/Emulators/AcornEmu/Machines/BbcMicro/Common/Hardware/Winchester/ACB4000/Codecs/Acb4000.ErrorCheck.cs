@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Common.Checksums;
 using System.Buffers.Binary;
 using System.Numerics;
 using Acb4000ErrorCheckConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ErrorCheckConstants;
@@ -6,7 +5,7 @@ using Acb4000ErrorCheckConstants = RetroMediaLab.Emulation.Acorn.Emulators.Acorn
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
 /// <summary>Contrôle de champ et correction de rafale, sans modifier les pistes ni posséder le tampon du contrôleur.</summary>
-public static class Acb4000ErrorCheck
+public static partial class Acb4000ErrorCheck
 {
     private static readonly uint[] Table = CreateTable();
 
@@ -95,4 +94,33 @@ public static class Acb4000ErrorCheck
         Crc32Msb.FillTable(table, Acb4000ErrorCheckConstants.Polynomial);
         return table;
     }
+    private static partial class Crc32Msb
+    {
+        public static void FillTable(uint[] table, uint polynomial)
+        {
+            ArgumentNullException.ThrowIfNull(table);
+            if (table.Length != 1 << BitsPerByte) throw new ArgumentException(null, nameof(table));
+            table[0] = 0;
+            for (int value = 1; value < table.Length; value++)
+            {
+                uint residue = table[value >> 1];
+                // F(2n) = step(F(n)); F(2n + 1) = F(2n) XOR polynomial.
+                table[value] = (residue << 1)
+                    ^ ((residue & HighBit) != 0 ? polynomial : 0u)
+                    ^ ((value & 1) != 0 ? polynomial : 0u);
+            }
+        }
+
+        public static uint AdvanceByte(uint residue, byte value, uint[] table) =>
+            (residue << BitsPerByte) ^ table[(byte)((residue >> HighByteShift) ^ value)];
+
+        public static uint AdvanceByte(uint residue, byte value, uint polynomial)
+        {
+            residue ^= (uint)value << HighByteShift;
+            for (int bit = 0; bit < BitsPerByte; bit++)
+                residue = (residue << 1) ^ ((residue & HighBit) != 0 ? polynomial : 0u);
+            return residue;
+        }
+    }
+
 }

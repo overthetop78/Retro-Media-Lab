@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Ecc.Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 

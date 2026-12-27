@@ -1,37 +1,36 @@
-using RetroMediaLab.Chips.Common.Memory;
+using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 public sealed partial class Mce
 {
     public void SwitchWordRam(byte mode)
     {
-        unchecked
+        Span<ushort> interleaved = MemoryMarshal.Cast<byte, ushort>(_wordRam2M.AsSpan());
+        Span<ushort> bank0 = MemoryMarshal.Cast<byte, ushort>(WordRam[WordRamBank0].Span);
+        Span<ushort> bank1 = MemoryMarshal.Cast<byte, ushort>(WordRam[WordRamBank1].Span);
+        if ((mode & WordRam1MMode) != 0)
         {
-            ArrayPointer<ushort> ptr1 = new ArrayPointer<byte>(_wordRam2M).Cast<ushort>();
-            ArrayPointer<ushort> ptr2 = _wordRam[(0)].Cast<ushort>();
-            ArrayPointer<ushort> ptr3 = _wordRam[(1)].Cast<ushort>();
-            if (((unchecked((int)(mode)) & 4) != 0))
+            for (int i = 0; i < WordRamInterleavedPairs; i++)
             {
-                for (int i = 0; (i < WordRamInterleavedWords); i++)
-                {
-                    (ptr2++)[0] = (ptr1++)[0];
-                    (ptr3++)[0] = (ptr1++)[0];
-                }
-
-                _bus.ApplyMemoryMapping(MceMemoryMapping.MainWordRam1MDirect);
-                _bus.ApplyMemoryMapping(MceMemoryMapping.SubWordRam1MDirect);
+                int sourceIndex = i * WordRamInterleaveWidth;
+                bank0[i] = interleaved[sourceIndex];
+                bank1[i] = interleaved[sourceIndex + 1];
             }
-            else
+
+            _bus.ApplyMemoryMapping(MceMemoryMapping.MainWordRam1MDirect);
+            _bus.ApplyMemoryMapping(MceMemoryMapping.SubWordRam1MDirect);
+        }
+        else
+        {
+            for (int i = 0; i < WordRamInterleavedPairs; i++)
             {
-                for (int i = 0; (i < WordRamInterleavedWords); i++)
-                {
-                    (ptr1++)[0] = (ptr2++)[0];
-                    (ptr1++)[0] = (ptr3++)[0];
-                }
-
-                _bus.ApplyMemoryMapping(MceMemoryMapping.MainWordRam2MAddress);
-                _bus.ApplyMemoryMapping(MceMemoryMapping.SubWordRamOpenBus);
+                int destinationIndex = i * WordRamInterleaveWidth;
+                interleaved[destinationIndex] = bank0[i];
+                interleaved[destinationIndex + 1] = bank1[i];
             }
+
+            _bus.ApplyMemoryMapping(MceMemoryMapping.MainWordRam2MAddress);
+            _bus.ApplyMemoryMapping(MceMemoryMapping.SubWordRamOpenBus);
         }
     }
 }

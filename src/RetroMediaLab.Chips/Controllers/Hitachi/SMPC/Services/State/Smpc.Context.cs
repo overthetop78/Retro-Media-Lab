@@ -5,8 +5,6 @@ namespace RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 
 public sealed partial class Smpc
 {
-    private const int ContextVersion = 1;
-
     public void CaptureContext(BinaryWriter writer)
     {
         writer.Write(ContextVersion);
@@ -17,8 +15,6 @@ public sealed partial class Smpc
         writer.Write(_state.ResetButton);
         writer.Write(_state.Ste);
         writer.Write(_state.ResetDisabled);
-        writer.Write(_state.Intback);
-        writer.Write(_state.IntbackInput0);
         writer.Write(_state.FirstPeripheral);
         writer.Write((byte)_state.RegionId);
         writer.Write(_state.Timing);
@@ -50,7 +46,6 @@ public sealed partial class Smpc
         WritePortContext(writer, _state.Port1);
         WritePortContext(writer, _state.Port2);
         writer.Write(_state.Rtc.Data);
-        writer.Write(_state.Rtc.Valid);
         writer.Write(_state.Rtc.Microseconds);
         writer.Write(_intbackWaitForLine);
         writer.Write(_lastContinueInput);
@@ -68,8 +63,6 @@ public sealed partial class Smpc
         state.ResetButton = reader.ReadByte();
         state.Ste = reader.ReadByte();
         state.ResetDisabled = reader.ReadByte();
-        state.Intback = reader.ReadByte();
-        state.IntbackInput0 = reader.ReadByte();
         state.FirstPeripheral = reader.ReadByte();
         state.RegionId = (SmpcRegion)reader.ReadByte();
         state.Timing = reader.ReadInt32();
@@ -101,13 +94,22 @@ public sealed partial class Smpc
         ReadPortContext(reader, state.Port1);
         ReadPortContext(reader, state.Port2);
         reader.BaseStream.ReadExactly(state.Rtc.Data);
-        state.Rtc.Valid = reader.ReadBoolean();
         state.Rtc.Microseconds = reader.ReadInt64();
         bool waiting = reader.ReadBoolean();
         byte continueInput = reader.ReadByte();
         if (state.IntbackPhase > SmpcIntbackPhase.PeripheralTransfer || state.IntbackElapsed < 0
             || state.IntbackElapsed > IntbackMaximumMicroseconds || state.Rtc.Microseconds < 0 || state.Rtc.Microseconds >= MicrosecondsPerSecond
-            || state.Timing < 0 || (state.CommandActive && state.Timing == 0))
+            || state.Timing < 0 || (state.CommandActive && state.Timing == 0)
+            || state.ElapsedMicroseconds < 0 || state.LastVBlankIn < -1
+            || state.LastVBlankIn > state.ElapsedMicroseconds || state.VideoPeriod < 0
+            || state.CollectionStart < -1 || state.CollectionStart > state.ElapsedMicroseconds
+            || state.CollectionScheduled < -1 || state.CollectionDuration < 0
+            || (state.CollectionKnown && state.CollectionDuration == 0)
+            || waiting != (state.IntbackPhase == SmpcIntbackPhase.WaitingForVBlankOut)
+            || (state.IntbackPhase != SmpcIntbackPhase.Idle && state.ActiveCommand != (byte)SmpcCommand.Intback)
+            || ((state.IntbackPhase is SmpcIntbackPhase.StatusPending or SmpcIntbackPhase.WaitingForVBlankOut
+                or SmpcIntbackPhase.PeripheralTransfer) && !state.CommandActive)
+            || (state.IntbackPhase == SmpcIntbackPhase.WaitingForContinue && state.CommandActive))
             throw new ChipException(ChipError.InvalidContext, ChipName);
         _state = state;
         _intbackWaitForLine = waiting;

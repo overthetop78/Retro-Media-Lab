@@ -1,43 +1,26 @@
 namespace RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 public sealed partial class Mce
 {
-    public void WriteCell0Byte(uint address, uint data) => cell_ram_0_write8(address, data);
-    public void WriteCell0Word(uint address, uint data) => cell_ram_0_write16(address, data);
-    public void WriteCell1Byte(uint address, uint data) => cell_ram_1_write8(address, data);
-    public void WriteCell1Word(uint address, uint data) => cell_ram_1_write16(address, data);
-    private void cell_ram_0_write16(uint address, uint data)
+    public void WriteCell0Byte(uint address, uint data) => WriteCellByte(address, data, WordRamBank0);
+    public void WriteCell0Word(uint address, uint data) => WriteCellWord(address, data, WordRamBank0);
+    public void WriteCell1Byte(uint address, uint data) => WriteCellByte(address, data, WordRamBank1);
+    public void WriteCell1Word(uint address, uint data) => WriteCellWord(address, data, WordRamBank1);
+
+    private void WriteCellWord(uint address, uint data, int bank)
     {
         unchecked
         {
-            address = (unchecked((uint)(CellAddressTable[(int)(((address >> 2) & CellTableAddressMask))])) | (address & CellWordLaneMask));
-            (_wordRam[(0)] + unchecked((int)(address))).Cast<ushort>()[0] = unchecked((ushort)(data));
+            address = CellAddressTable[(int)((address >> CellTableAddressShift) & CellTableAddressMask)] | (address & CellWordLaneMask);
+            (_wordRam[bank] + (int)address).Cast<ushort>()[0] = (ushort)data;
         }
     }
 
-    private void cell_ram_1_write16(uint address, uint data)
+    private void WriteCellByte(uint address, uint data, int bank)
     {
         unchecked
         {
-            address = (unchecked((uint)(CellAddressTable[(int)(((address >> 2) & CellTableAddressMask))])) | (address & CellWordLaneMask));
-            (_wordRam[(1)] + unchecked((int)(address))).Cast<ushort>()[0] = unchecked((ushort)(data));
-        }
-    }
-
-    private void cell_ram_0_write8(uint address, uint data)
-    {
-        unchecked
-        {
-            address = (unchecked((uint)(CellAddressTable[(int)(((address >> 2) & CellTableAddressMask))])) | (address & CellByteLaneMask));
-            _wordRam[(0)][(int)((address ^ unchecked((uint)(1))))] = unchecked((byte)((data & unchecked((uint)(255)))));
-        }
-    }
-
-    private void cell_ram_1_write8(uint address, uint data)
-    {
-        unchecked
-        {
-            address = (unchecked((uint)(CellAddressTable[(int)(((address >> 2) & CellTableAddressMask))])) | (address & CellByteLaneMask));
-            _wordRam[(1)][(int)((address ^ unchecked((uint)(1))))] = unchecked((byte)((data & unchecked((uint)(255)))));
+            address = CellAddressTable[(int)((address >> CellTableAddressShift) & CellTableAddressMask)] | (address & CellByteLaneMask);
+            _wordRam[bank][(int)(address ^ WordRamByteOrderXor)] = (byte)data;
         }
     }
 }

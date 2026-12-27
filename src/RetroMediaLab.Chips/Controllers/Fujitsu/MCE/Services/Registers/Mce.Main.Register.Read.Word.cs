@@ -5,48 +5,41 @@ public sealed partial class Mce
     {
         unchecked
         {
-            byte index = unchecked((byte)((address & unchecked((uint)(63)))));
-            if ((unchecked((int)(index)) == 2))
+            uint index = address & MainRegisterAddressMask;
+            if (index == (MemoryControlRegister << RegisterWordAddressShift))
             {
-                _bus.DetectMainPolling(unchecked((uint)((1 << 3))));
-                return unchecked((uint)((unchecked((int)(_registers[((3 >> 1))].Word)) & 65479)));
+                _bus.DetectMainPolling(1u << (int)MemoryControlLowAddress);
+                return _registers[MemoryControlRegister].Word & MainMemoryWordReadMask;
             }
 
-            if ((unchecked((int)(index)) == 8))
+            if (index == (CdcHostDataRegister << RegisterWordAddressShift))
             {
-                if ((!((unchecked((int)(_registers[((4 >> 1))].High)) & 64) != 0)))
-                {
+                if ((_registers[CdcControlRegister].High & CdcDataReadyBit) == 0)
                     _bus.SynchronizeSubCpu();
-                }
-
-                return unchecked((uint)(_bus.ReadCdcHost(unchecked((byte)(66)))));
+                return ReadCdcHost(CdcMainHostAccess);
             }
 
-            if ((unchecked((int)(index)) == 6))
-            {
-                return unchecked((uint)(_bus.BootLatch));
-            }
+            if (index == MainBootLatchAddress)
+                return _bus.BootLatch;
 
-            if ((unchecked((int)(index)) == 12))
+            if (index == (StopwatchRegister << RegisterWordAddressShift))
             {
                 uint cycles = _bus.MainCycleInSubClock;
-                return ((unchecked((uint)(_registers[((12 >> 1))].Word)) + ((cycles - unchecked((uint)(Stopwatch))) / unchecked((uint)((384 * 4))))) & unchecked((uint)(4095)));
+                return ((uint)_registers[StopwatchRegister].Word +
+                    ((cycles - (uint)Stopwatch) / (uint)TimerCyclesPerTick)) & (uint)StopwatchCounterMask;
             }
 
-            if ((unchecked((int)(index)) == 4))
-            {
-                return unchecked((uint)((unchecked((int)(_registers[((unchecked((int)(index)) >> 1))].High)) << 8)));
-            }
+            if (index == CdcControlHighAddress)
+                return (uint)_registers[CdcControlRegister].High << RegisterByteBits;
 
-            if ((unchecked((int)(index)) < 48))
+            if (index < MainReadableRegisterLimit)
             {
-                if ((unchecked((int)(index)) >= 32))
+                if (index >= MainCommunicationStart)
                 {
                     _bus.SynchronizeSubCpu();
-                    _bus.DetectMainPolling(unchecked((uint)((3 << (unchecked((int)(index)) - 16)))));
+                    _bus.DetectMainPolling(RegisterWordPollingMask << (int)(index - MainPollingAddressOffset));
                 }
-
-                return unchecked((uint)(_registers[((unchecked((int)(index)) >> 1))].Word));
+                return _registers[(int)(index >> RegisterWordAddressShift)].Word;
             }
 
             return _bus.ReadMainBusWord(address);

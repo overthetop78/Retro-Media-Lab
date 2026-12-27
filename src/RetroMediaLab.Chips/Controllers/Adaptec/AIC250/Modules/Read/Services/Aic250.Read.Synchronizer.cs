@@ -1,21 +1,11 @@
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Interfaces;
-using Aic250ReadSynchronizerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants.Aic250ReadSynchronizerConstants;
+using Aic250ReadConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Modules.Read.Constants.Aic250ReadConstants;
 using Aic250MfmConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants.Aic250MfmConstants;
 
-namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Services;
+namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Modules.Read.Services;
 
 /// <summary>Qualification numérique du préambule et latch AMD de l'AIC-250.</summary>
-internal sealed class Aic250ReadSynchronizer : IAic250ReadSynchronizer
+internal sealed partial class Aic250ReadSynchronizer
 {
-    private ushort shift;
-    private int alternatingCells;
-    private int count;
-    private int oscillatorCells;
-    private bool previousCell;
-    private bool clockCell;
-    private bool acquired;
-    private bool found;
-
     public void Reset()
     {
         shift = 0;
@@ -37,17 +27,17 @@ internal sealed class Aic250ReadSynchronizer : IAic250ReadSynchronizer
         {
             alternatingCells = cell != previousCell ? alternatingCells + 1 : 1;
             previousCell = cell;
-            if (!cell && alternatingCells >= Aic250ReadSynchronizerConstants.AcquisitionCells)
+            if (!cell && alternatingCells >= Aic250ReadConstants.AcquisitionCells)
             {
                 acquired = true;
-                count = Aic250ReadSynchronizerConstants.AcquisitionBits;
+                count = Aic250ReadConstants.AcquisitionBits;
                 clockCell = false;
             }
             return false;
         }
         clockCell = !clockCell;
         if (clockCell) return false;
-        if (count < Aic250ReadSynchronizerConstants.AddressSearchBits && cell)
+        if (count < Aic250ReadConstants.AddressSearchBits && cell)
         {
             acquired = false;
             alternatingCells = 1;
@@ -55,16 +45,16 @@ internal sealed class Aic250ReadSynchronizer : IAic250ReadSynchronizer
             return false;
         }
         count++;
-        if (count >= Aic250ReadSynchronizerConstants.AddressSearchBits && shift == Aic250MfmConstants.MissingClockA1)
+        if (count >= Aic250ReadConstants.AddressSearchBits && shift == Aic250MfmConstants.MissingClockA1)
         {
             found = true;
             return true;
         }
-        if (count == Aic250ReadSynchronizerConstants.SearchLimitBits)
+        if (count == Aic250ReadConstants.SearchLimitBits)
         {
             acquired = false;
             alternatingCells = 0;
-            oscillatorCells = Aic250ReadSynchronizerConstants.OscillatorBits * Aic250MfmConstants.CellsPerBit;
+            oscillatorCells = Aic250ReadConstants.OscillatorBits * Aic250MfmConstants.CellsPerBit;
         }
         return false;
     }

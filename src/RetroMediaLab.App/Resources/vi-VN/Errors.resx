@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: Định dạng không được hỗ trợ.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC — việc xác thực bị lỗi.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Tham số: {1}&#xA;Giá trị: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Không có hậu phương bản địa sẵn sàng cho tiến trình này ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Bố trí thực hiện không hợp lệ.</value></data>
+  <data name="Dynarec.Error.State"><value>Mô tả trạng thái khách không hợp lệ.</value></data>
+  <data name="Dynarec.Error.Service"><value>Hợp đồng dịch vụ bản xứ không hợp lệ.</value></data>
+  <data name="Dynarec.Error.Code"><value>Mã biên dịch không hợp lệ hoặc phụ thuộc dịch thuật.</value></data>
+  <data name="Dynarec.Error.Session"><value>Phiên chạy bản xứ đang hoạt động hoặc thuộc về một mạch khác.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>Khả năng thực hiện bản địa là không đủ.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Trình đại diện trung gian không hợp lệ.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Thông tin hay đăng ký tự động gỡ bỏ không hợp lệ.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>Một lỗi hệ thống bị ngắt quãng thực hiện tự nhiên.</value></data>
+  <data name="Multithreading.Error.Session"><value>Phiên chạy thi hành án được hoạt động, đóng hoặc sở hữu bởi một sợi tơ khác.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>Một thao tác độc quyền không thể đợi phiên chạy của mình được.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Nhóm hành quyết vẫn còn đăng ký hoặc hoạt động.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>Xe đạp sinh tử hoặc yêu cầu công nhân không có hiệu lực.</value></data>
 </root>

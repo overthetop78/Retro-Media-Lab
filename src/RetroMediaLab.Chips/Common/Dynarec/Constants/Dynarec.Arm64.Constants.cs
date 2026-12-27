@@ -2,7 +2,7 @@ namespace RetroMediaLab.Chips.Common.Dynarec;
 
 internal static partial class Dynarec
 {
-    internal static class ArmEncoding
+    private static class ArmEncoding
     {
         internal const uint FloatMultiplyAdd32 = 0x1F000000;
         internal const int AddendRegisterShift = 10;
@@ -76,6 +76,10 @@ internal static partial class Dynarec
         internal const uint WriteFpcr = 0xD51B4400;
         internal const uint ReadFpsr = 0xD53B4420;
         internal const uint WriteFpsr = 0xD51B4420;
+        internal const int IntegerReturnRegister = 0;
+        internal const int VectorReturnRegister = 0;
+        internal const int VectorScratch = 0;
+        internal const int SecondVectorScratch = 1;
         internal const int Scratch = 16;
         internal const int SecondScratch = 17;
         internal const int ThirdScratch = 15;

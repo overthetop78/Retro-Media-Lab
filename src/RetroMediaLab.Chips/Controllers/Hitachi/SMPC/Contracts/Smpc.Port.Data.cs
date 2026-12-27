@@ -2,7 +2,7 @@ namespace RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 
 public sealed class SmpcPortData
 {
-    public int Offset;
+    internal int Offset;
     public int Size;
     public readonly byte[] Data = new byte[Smpc.PeripheralBufferLength];
 }

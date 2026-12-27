@@ -2,76 +2,74 @@ namespace RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 
 public sealed partial class Smpc
 {
-
     // Mednafen smpc.cpp, CMD_SETTIME and RTC_IncTime.
     private void SetTime()
     {
         _state.Rtc.Microseconds = 0;
-        _state.Rtc.Valid = true;
         _state.Ste = 1;
         _state.CommandInputs.AsSpan(0, RtcDataLength).CopyTo(_state.Rtc.Data);
     }
 
     private static int IncrementRtcBcd(byte value)
     {
-        int next = (value & 0xF) + 1;
-        if (next >= 0xA)
-            next += 0x06;
-        next += value & 0xF0;
-        if (next >= 0xA0)
-            next += 0x60;
+        int next = (value & BcdLowMask) + 1;
+        if (next >= BcdRadix)
+            next += BcdLowCorrection;
+        next += value & BcdHighMask;
+        if (next >= BcdHighLimit)
+            next += BcdHighCorrection;
         return next;
     }
 
     private void IncrementRtcTime()
     {
         Span<byte> rtc = _state.Rtc.Data;
-        if (rtc[6] != RtcLastSecond)
+        if (rtc[RtcSecondIndex] != RtcLastSecond)
         {
-            rtc[6] = unchecked((byte)IncrementRtcBcd(rtc[6]));
+            rtc[RtcSecondIndex] = unchecked((byte)IncrementRtcBcd(rtc[RtcSecondIndex]));
             return;
         }
-        rtc[6] = 0;
-        if (rtc[5] != RtcLastSecond)
+        rtc[RtcSecondIndex] = 0;
+        if (rtc[RtcMinuteIndex] != RtcLastSecond)
         {
-            rtc[5] = unchecked((byte)IncrementRtcBcd(rtc[5]));
+            rtc[RtcMinuteIndex] = unchecked((byte)IncrementRtcBcd(rtc[RtcMinuteIndex]));
             return;
         }
-        rtc[5] = 0;
-        if (rtc[4] != RtcLastHour)
+        rtc[RtcMinuteIndex] = 0;
+        if (rtc[RtcHourIndex] != RtcLastHour)
         {
-            rtc[4] = unchecked((byte)IncrementRtcBcd(rtc[4]));
+            rtc[RtcHourIndex] = unchecked((byte)IncrementRtcBcd(rtc[RtcHourIndex]));
             return;
         }
-        rtc[4] = 0;
+        rtc[RtcHourIndex] = 0;
 
-        if (rtc[2] >= 0x60)
-            rtc[2] &= 0x0F;
+        if (rtc[RtcWeekMonthIndex] >= RtcWeekdayLast)
+            rtc[RtcWeekMonthIndex] &= BcdLowMask;
         else
-            rtc[2] += 0x10;
+            rtc[RtcWeekMonthIndex] += RtcWeekdayStep;
 
         ReadOnlySpan<byte> monthDays = RtcMonthDays;
-        int month = rtc[2] & 0x0F;
+        int month = rtc[RtcWeekMonthIndex] & BcdLowMask;
         int lastDay = monthDays[month];
-        if (month == 2 && (rtc[1] & 0x1F) < 0x1A && ((rtc[1] + ((rtc[1] & 0x10) >> 3)) & 3) == 0)
+        if (month == RtcFebruary && (rtc[RtcYearIndex] & RtcLeapYearLowMask) < RtcLeapYearLowLimit && ((rtc[RtcYearIndex] + ((rtc[RtcYearIndex] & RtcLeapYearTensMask) >> RtcLeapYearTensShift)) & RtcLeapYearRemainderMask) == 0)
             lastDay++;
 
-        if (rtc[3] < lastDay)
+        if (rtc[RtcDayIndex] < lastDay)
         {
-            rtc[3] = unchecked((byte)IncrementRtcBcd(rtc[3]));
+            rtc[RtcDayIndex] = unchecked((byte)IncrementRtcBcd(rtc[RtcDayIndex]));
             return;
         }
-        rtc[3] = 1;
-        if (month != 0x0C)
+        rtc[RtcDayIndex] = 1;
+        if (month != RtcDecember)
         {
-            rtc[2]++;
+            rtc[RtcWeekMonthIndex]++;
             return;
         }
 
-        rtc[2] = (byte)((rtc[2] & 0xF0) | 1);
-        int year = IncrementRtcBcd(rtc[1]);
-        rtc[1] = unchecked((byte)year);
-        if (year >= 0x100)
-            rtc[0] = unchecked((byte)IncrementRtcBcd(rtc[0]));
+        rtc[RtcWeekMonthIndex] = (byte)((rtc[RtcWeekMonthIndex] & BcdHighMask) | 1);
+        int year = IncrementRtcBcd(rtc[RtcYearIndex]);
+        rtc[RtcYearIndex] = unchecked((byte)year);
+        if (year >= BcdByteLimit)
+            rtc[RtcCenturyIndex] = unchecked((byte)IncrementRtcBcd(rtc[RtcCenturyIndex]));
     }
 }

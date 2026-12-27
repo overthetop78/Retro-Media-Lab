@@ -15,7 +15,9 @@ public sealed partial class Hd63463
             WriteBufferWord(value);
             return;
         }
-        if (Busy || _phase == Phase.OpenReadBuffer || _parameterWrite > Hd63463Constants.ParameterBytes - Hd63463Constants.ParameterWordBytes)
+        if ((_status & (Hd63463Constants.Busy | Hd63463Constants.ParameterReject)) != 0
+            || _phase == Phase.OpenReadBuffer
+            || _parameterWrite > Hd63463Constants.ParameterBytes - Hd63463Constants.ParameterWordBytes)
         {
             _status |= Hd63463Constants.ParameterReject;
             return;

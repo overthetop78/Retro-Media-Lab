@@ -18,12 +18,12 @@ public sealed partial class Smpc
         if ((SmpcCommand)command == SmpcCommand.Intback)
         {
             _state.IntbackElapsed = 0;
-            _state.IntbackPortModes = (byte)(_state.CommandInputs[1] >> PeripheralDataShift);
+            _state.IntbackPortModes = (byte)(_state.CommandInputs[IntbackPeripheralInputIndex] >> PeripheralDataShift);
             _state.FirstPeripheral = 1;
             _state.PeripheralPortsLatched = false;
-            _state.IntbackPhase = (_state.CommandInputs[0] & 1) != 0
+            _state.IntbackPhase = (_state.CommandInputs[IntbackStatusInputIndex] & IntbackStatusRequestMask) != 0
                 ? SmpcIntbackPhase.StatusPending
-                : (_state.CommandInputs[1] & PeripheralEnableMask) != 0
+                : (_state.CommandInputs[IntbackPeripheralInputIndex] & PeripheralEnableMask) != 0
                     ? SmpcIntbackPhase.WaitingForVBlankOut : SmpcIntbackPhase.Idle;
         }
         SetTiming();
@@ -37,8 +37,8 @@ public sealed partial class Smpc
             case SmpcCommand.MshOn: _bus.SetMasterCpuRunning(true); break;
             case SmpcCommand.SshOn: _state.SlaveRunning = true; _bus.SetSecondaryCpuRunning(true); break;
             case SmpcCommand.SshOff: _state.SlaveRunning = false; _bus.SetSecondaryCpuRunning(false); break;
-            case SmpcCommand.SoundOn: StartSound(); break;
-            case SmpcCommand.SoundOff: StopSound(); break;
+            case SmpcCommand.SoundOn: SetSoundRunning(true); break;
+            case SmpcCommand.SoundOff: SetSoundRunning(false); break;
             case SmpcCommand.CdOn: _state.CdRunning = true; _bus.SetCdBlockRunning(true); break;
             case SmpcCommand.CdOff: _state.CdRunning = false; _bus.SetCdBlockRunning(false); break;
             case SmpcCommand.SystemReset: _bus.RequestSystemReset(); break;
@@ -47,7 +47,7 @@ public sealed partial class Smpc
             case SmpcCommand.Intback: Intback(); return;
             case SmpcCommand.SetTime: SetTime(); break;
             case SmpcCommand.SetSmem: SetSmem(); break;
-            case SmpcCommand.NmiRequest: RequestNmi(); break;
+            case SmpcCommand.NmiRequest: _bus.RequestMasterNmi(); break;
             case SmpcCommand.ResetEnable: EnableReset(); break;
             case SmpcCommand.ResetDisable: DisableReset(); break;
         }

@@ -2,7 +2,6 @@ namespace RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 
 public sealed partial class Smpc
 {
-
     public void WriteByte(uint address, byte value)
     {
         address &= RegisterAddressMask;
@@ -41,7 +40,7 @@ public sealed partial class Smpc
                 return;
             case StatusFlagAddress:
                 if ((value & StatusFlagSetMask) != 0)
-                    _state.StatusFlag = 1;
+                    _state.StatusFlag = StatusFlagSetMask;
                 return;
             case Port1Address:
             case Port2Address:
@@ -57,8 +56,8 @@ public sealed partial class Smpc
                 break;
             case IoSelectAddress:
                 _state.IoSelect = (byte)(value & PortSelectMask);
-                UpdateDirectPort(0);
-                UpdateDirectPort(1);
+                UpdateDirectPort(Port1Index);
+                UpdateDirectPort(Port2Index);
                 break;
             case ExternalLatchAddress:
                 _state.ExternalLatchEnable = (byte)(value & PortSelectMask);

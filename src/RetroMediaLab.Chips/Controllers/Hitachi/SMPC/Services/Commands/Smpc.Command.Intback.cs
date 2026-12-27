@@ -2,23 +2,21 @@ namespace RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 
 public sealed partial class Smpc
 {
-
     private void IntbackStatus()
     {
         Span<byte> output = _state.Output;
-        output[0] = (byte)((_state.Ste != 0 ? RtcInitializedMask : 0) | (_state.ResetDisabled << ResetDisabledShift));
+        output[StatusOutputIndex] = (byte)((_state.Ste != 0 ? RtcInitializedMask : 0) | (_state.ResetDisabled << ResetDisabledShift));
 
         _state.Rtc.Data.AsSpan().CopyTo(output[RtcOutputOffset..]);
 
-        output[8] = 0;
+        output[ReservedOutputIndex] = 0;
         output[RegionOutputIndex] = (byte)_state.RegionId;
-        output[SystemStatusOutputIndex] = (byte)(SystemStatusFixedBits | (_state.SlaveRunning ? SecondaryRunningMask : 0) | (_state.DotSelect << DotClockShift) | (_state.MasterNmi << 3) |
-            (_state.SystemReset << 1) | _state.SoundReset);
-        output[11] = (byte)(_state.CdRunning ? CdRunningMask : 0);
+        output[SystemStatusOutputIndex] = (byte)(SystemStatusFixedBits | (_state.SlaveRunning ? SecondaryRunningMask : 0) | (_state.DotSelect << DotClockShift) | (_state.MasterNmi << MasterNmiShift) |
+            (_state.SystemReset << SystemResetShift) | _state.SoundReset);
+        output[CdStatusOutputIndex] = (byte)(_state.CdRunning ? CdRunningMask : 0);
         for (int index = 0; index < SmemLength; index++)
             output[SmemOutputOffset + index] = _state.Smem[index];
     }
-
 
     private void Intback()
     {
@@ -26,8 +24,7 @@ public sealed partial class Smpc
         if (_state.IntbackPhase == SmpcIntbackPhase.StatusPending)
         {
             IntbackStatus();
-            bool peripherals = (_state.CommandInputs[1] & PeripheralEnableMask) != 0;
-            _state.Intback = (byte)(peripherals ? 1 : 0);
+            bool peripherals = (_state.CommandInputs[IntbackPeripheralInputIndex] & PeripheralEnableMask) != 0;
             _state.Status = (byte)(PeripheralStatusReady | PeripheralModeBitsMask
                 | (peripherals ? PeripheralRemainingMask : 0)
                 | (_state.ResetButton != 0 ? PeripheralResetButtonMask : 0));
@@ -39,6 +36,7 @@ public sealed partial class Smpc
         {
             _state.CommandActive = false;
             _state.StatusFlag = 0;
+            StartPendingCommand();
             return;
         }
         _state.CommandActive = false;
@@ -60,9 +58,8 @@ public sealed partial class Smpc
         SetTiming();
     }
 
-    public void EndIntback()
+    private void EndIntback()
     {
-        _state.Intback = 0;
         _state.IntbackPhase = SmpcIntbackPhase.Idle;
         _state.IntbackElapsed = 0;
         _intbackWaitForLine = false;

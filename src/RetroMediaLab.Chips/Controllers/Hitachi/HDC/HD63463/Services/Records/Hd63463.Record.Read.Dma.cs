@@ -9,7 +9,7 @@ public sealed partial class Hd63463
     {
         var value = BinaryPrimitives.ReadUInt16LittleEndian(_buffers[_buffer].AsSpan(_bufferOffset));
         _bufferOffset += Hd63463Constants.ParameterWordBytes;
-        if (_bufferOffset == Hd63463Constants.SectorBytes)
+        if (_bufferOffset == Hd63463Constants.BufferBytes)
         {
             SetDrq(false);
             _readyBuffers[_buffer] = false;

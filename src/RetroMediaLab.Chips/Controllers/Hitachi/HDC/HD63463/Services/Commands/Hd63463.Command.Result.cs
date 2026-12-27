@@ -14,8 +14,8 @@ public sealed partial class Hd63463
         _phase = Phase.Idle;
         _status = (byte)(Hd63463Constants.ParameterReject | Hd63463Constants.CommandEnd | (error != 0 ? Hd63463Constants.AbnormalEnd : 0));
         Array.Copy(_parameters, 0, _parameters, Hd63463Constants.ResultPrefixBytes, Hd63463Constants.TransferResultBytes);
-        _parameters[0] = 0;
-        _parameters[1] = error;
+        _parameters[Hd63463Constants.ResultReservedParameter] = 0;
+        _parameters[Hd63463Constants.ResultSubStatusParameter] = error;
         _parameterRead = _parameterWrite = 0;
         UpdateInterrupt();
     }

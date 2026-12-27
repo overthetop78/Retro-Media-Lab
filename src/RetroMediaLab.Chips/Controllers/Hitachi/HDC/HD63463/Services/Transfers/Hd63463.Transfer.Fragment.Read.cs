@@ -15,8 +15,9 @@ public sealed partial class Hd63463
 
         var sector = ReadSector(image, index);
 
-        if (sector.IntegrityValid == false &&
-            sector.RecordedErrorCheckCode.IsEmpty)
+        var data = sector.Data.Span;
+        if (data.Length != sectorSize ||
+            ((sector.DataIntegrityValid ?? sector.IntegrityValid) == false && sector.RecordedErrorCheckCode.IsEmpty))
         {
             Finish(Hd63463Constants.DataError);
             return false;
@@ -24,12 +25,12 @@ public sealed partial class Hd63463
 
         if (storeInBuffer)
         {
-            sector.Data.Span
-                .Slice((int)offset, Hd63463Constants.SectorBytes)
+            data
+                .Slice((int)offset, Hd63463Constants.BufferBytes)
                 .CopyTo(_buffers[buffer]);
         }
 
         return _recordOffset != 0 ||
-            CheckRecordedData(sector, buffer, storeInBuffer);
+            CheckRecordedData(sector, sectorSize, buffer, storeInBuffer);
     }
 }

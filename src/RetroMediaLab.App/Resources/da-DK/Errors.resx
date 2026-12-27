@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: ikke understøttet format.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - Det mislykkedes at verificere det.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Værdi: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Ingen indfødte bagende er tilgængelig for denne proces ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Ugyldigt layout for lokal udførelse.</value></data>
+  <data name="Dynarec.Error.State"><value>Ugyldig gæstebeskrivelse.</value></data>
+  <data name="Dynarec.Error.Service"><value>Ugyldig kontrakt om lokal tjeneste.</value></data>
+  <data name="Dynarec.Error.Code"><value>Ugyldig kompileret kode eller oversættelsesafhængighed.</value></data>
+  <data name="Dynarec.Error.Session"><value>Den indfødte session er aktiv eller tilhører en anden tråd.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>Den lokale henrettelseskapacitet er utilstrækkelig.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Ugyldig repræsentation.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Ugyldig indfødte unwind information eller registrering.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>En systemfejl afbrød den indfødte udførelse.</value></data>
+  <data name="Multithreading.Error.Session"><value>Henrettelsen er aktiv, lukket eller ejet af en anden tråd.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>En eksklusiv operation kan ikke vente på sin egen eksekvering.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Eksekutivgruppen indeholder stadig registreringer eller aktive operationer.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>Arbejderlivscyklussen eller arbejdsanmodningen er ugyldig.</value></data>
 </root>

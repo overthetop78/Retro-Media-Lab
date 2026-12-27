@@ -26,10 +26,11 @@ public sealed partial class Hd63463
             ? image.GetTrackSectors(_tracks[_unit], _parameters[Hd63463Constants.PhysicalHeadParameter])
             : null;
         if (!CheckAddress()) return;
-        _identifierSectors = _identifierTrackSectors?.Count
-            ?? checked(image.SectorsPerTrack * image.SectorSize / RecordBytes);
-        if (_identifierSectors <= 0) { Finish(Hd63463Constants.DataError); return; }
-        if (!TrackFitsRotation(_identifierSectors)) { Finish(Hd63463Constants.Timeout); return; }
+        var records = _identifierTrackSectors?.Count
+            ?? (long)image.SectorsPerTrack * image.SectorSize / RecordBytes;
+        if (records <= 0) { Finish(Hd63463Constants.DataError); return; }
+        if (records > int.MaxValue || !TrackFitsRotation((int)records)) { Finish(Hd63463Constants.Timeout); return; }
+        _identifierSectors = (int)records;
         _sector = _parameters[Hd63463Constants.IdentifierOffsetParameter] % _identifierSectors;
         _remaining = _parameters[Hd63463Constants.IdentifierCountParameter];
         _identifierIndex = _identifierDmaBytes = 0;

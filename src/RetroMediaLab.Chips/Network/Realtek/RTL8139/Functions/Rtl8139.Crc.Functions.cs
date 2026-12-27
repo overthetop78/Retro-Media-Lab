@@ -1,3 +1,4 @@
+
 namespace RetroMediaLab.Chips.Network.Realtek.RTL8139;
 
 public sealed partial class Rtl8139
@@ -6,14 +7,8 @@ public sealed partial class Rtl8139
 
     private static uint[] CreateNetCrc32Table()
     {
-        var table = new uint[256];
-        for (int i = 0; i < table.Length; i++)
-        {
-            uint crc = (uint)i << 24;
-            for (int bit = 0; bit < 8; bit++)
-                crc = (crc << 1) ^ ((crc & 0x80000000u) != 0 ? 0x04c11db7u : 0u);
-            table[i] = crc;
-        }
+        var table = new uint[NetCrcTableLength];
+        Crc32Msb.FillTable(table, NetCrcPolynomial);
         return table;
     }
 
@@ -29,4 +24,23 @@ public sealed partial class Rtl8139
         }
         return crc;
     }
+    private static partial class Crc32Msb
+    {
+        public static void FillTable(uint[] table, uint polynomial)
+        {
+            ArgumentNullException.ThrowIfNull(table);
+            if (table.Length != 1 << BitsPerByte) throw new ArgumentException(null, nameof(table));
+            table[0] = 0;
+            for (int value = 1; value < table.Length; value++)
+            {
+                uint residue = table[value >> 1];
+                // F(2n) = step(F(n)); F(2n + 1) = F(2n) XOR polynomial.
+                table[value] = (residue << 1)
+                    ^ ((residue & HighBit) != 0 ? polynomial : 0u)
+                    ^ ((value & 1) != 0 ? polynomial : 0u);
+            }
+        }
+
+    }
+
 }

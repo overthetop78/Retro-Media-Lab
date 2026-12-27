@@ -1,94 +1,102 @@
+using System;
+using System.Diagnostics;
+using System.Numerics;
+
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed partial class Sh4BusStateController
 {
-    private const uint Bcr1 = 0xFF800000;
-    private const uint Bcr2 = 0xFF800004;
-    private const uint Wcr1 = 0xFF800008;
-    private const uint Wcr2 = 0xFF80000C;
-    private const uint Wcr3 = 0xFF800010;
-    private const uint Mcr = 0xFF800014;
-    private const uint Pcr = 0xFF800018;
-    private const uint Rtcsr = 0xFF80001C;
-    private const uint Rtcnt = 0xFF800020;
-    private const uint Rtcor = 0xFF800024;
-    private const uint Rfcr = 0xFF800028;
-    private const uint Pctra = 0xFF80002C;
-    private const uint Pdtra = 0xFF800030;
-    private const uint Pctrb = 0xFF800040;
-    private const uint Pdtrb = 0xFF800044;
-    private const uint Gpioic = 0xFF800048;
+    internal Sh4BusStateController(Sh4Platform platform) => _platform = platform;
 
     internal uint PortAData { set => SetValue(Pdtra, value); }
-
     internal uint PortAControl { set => SetValue(Pctra, value); }
 
-    private void WritePortAArcade(uint address, ushort data)
+    private uint GetValue(uint offset) => Registers[offset / sizeof(uint)];
+    private void SetValue(uint offset, uint value) => Registers[offset / sizeof(uint)] = value;
+
+    internal uint Read(uint address, int size)
     {
-        SetValue(Pdtra, data);
-        _platform.WriteBoardId(data);
+        uint offset = address & AddressMask;
+        if ((address & AlignmentMask) == 0)
+        {
+            switch (offset)
+            {
+                case Bcr1 or Wcr1 or Wcr2 or Wcr3 or Mcr or Pctra or Pctrb
+                    when size == sizeof(uint): return GetValue(offset);
+                case Bcr2 or Pcr or Rtcsr or Rtcnt or Rtcor or Rfcr or Pdtrb or Gpioic
+                    when size == sizeof(ushort): return (ushort)GetValue(offset);
+                case Pdtra when size == sizeof(ushort):
+                    return _arcadePort ? _platform.ReadBoardId() : ReadPortA();
+            }
+        }
+        if ((address & AlignmentMask) == 0 && offset < RegisterCount * sizeof(uint))
+            ValidateSize(size);
+        Trace.TraceInformation(InvalidRead, nameof(Sh4BusStateController), nameof(Read), size, address);
+        return 0;
     }
 
-    private void WritePortA(uint address, ushort data) => SetValue(Pdtra, data);
-
-    private ushort ReadPortAArcade(uint address) => _platform.ReadBoardId();
-
-    private ushort ReadPortA(uint address)
+    internal void Write<T>(uint address, int size, T data) where T : unmanaged, IBinaryInteger<T>
     {
-        uint control = GetValue(Pctra);
-        uint data = GetValue(Pdtra);
-        ushort result = 0;
-
-        if ((control & 0xF) == 0x8)
-            result = 3;
-        else if ((control & 0xF) == 0xB)
-            result = 3;
-        else
-            result = 0;
-
-        if ((control & 0xF) == 0xB && (data & 0xF) == 2)
-            result = 0;
-        else if ((control & 0xF) == 0xC && (data & 0xF) == 2)
-            result = 3;
-
-        result |= (ushort)(_platform.Cable << 8);
-        return result;
+        uint offset = address & AddressMask;
+        uint value = uint.CreateTruncating(data);
+        if ((address & AlignmentMask) == 0)
+        {
+            switch (offset)
+            {
+                case Bcr1 when size == sizeof(uint): SetValue(offset, value & Bcr1Mask); return;
+                case Bcr2 when size == sizeof(ushort): SetValue(offset, value & Bcr2Mask); return;
+                case Wcr1 when size == sizeof(uint): SetValue(offset, value & Wcr1Mask); return;
+                case Wcr2 when size == sizeof(uint): SetValue(offset, value & Wcr2Mask); return;
+                case Wcr3 when size == sizeof(uint): SetValue(offset, value & Wcr3Mask); return;
+                case Mcr when size == sizeof(uint): SetValue(offset, value & McrMask); return;
+                case Pcr or Gpioic when size == sizeof(ushort): SetValue(offset, (ushort)value); return;
+                case Rtcsr or Rtcnt or Rtcor when size == sizeof(ushort): SetValue(offset, (byte)value); return;
+                case Pctra when size == sizeof(uint): SetValue(offset, value); return;
+                case Pdtra when size == sizeof(ushort):
+                    SetValue(offset, (ushort)value);
+                    if (_arcadePort) _platform.WriteBoardId((ushort)value);
+                    return;
+                case Pctrb when size == sizeof(uint): SetValue(offset, (byte)value); return;
+                case Pdtrb when size == sizeof(ushort): SetValue(offset, value & PortBDataMask); return;
+            }
+        }
+        if ((address & AlignmentMask) == 0 && offset < RegisterCount * sizeof(uint))
+            ValidateSize(size);
+        Trace.TraceInformation(InvalidWrite, nameof(Sh4BusStateController), nameof(Write), size, address, value);
     }
 
-    internal override void Initialize()
+    private ushort ReadPortA()
     {
-        base.Initialize();
-        SetReadWrite(Bcr1, 4, 0x033EFFFD);
-        SetReadWrite(Bcr2, 2, 0x3FFD);
-        SetReadWrite(Wcr1, 4, 0x77777777);
-        SetReadWrite(Wcr2, 4, 0xFFFEEFFF);
-        SetReadWrite(Wcr3, 4, 0x07777777);
-        SetReadWrite(Mcr, 4, 0xF8BBFFFF);
-        SetReadWrite(Pcr, 2);
-        SetReadWrite(Rtcsr, 2, 0x00FF);
-        SetReadWrite(Rtcnt, 2, 0x00FF);
-        SetReadWrite(Rtcor, 2, 0x00FF);
-        SetReadOnly(Rfcr, 2);
-        SetReadWrite(Pctra, 4);
-        SetReadWrite(Pdtra, 2);
-        SetReadWrite(Pctrb, 4, 0x000000FF);
-        SetReadWrite(Pdtrb, 2, 0x000F);
-        SetReadWrite(Gpioic, 2);
-        Reset();
+        uint control = GetValue(Pctra) & PortLowMask;
+        uint data = GetValue(Pdtra) & PortLowMask;
+        ushort result = control switch
+        {
+            PortAlwaysHigh => PortHighResult,
+            PortHighUnlessData when data != PortSelectedData => PortHighResult,
+            PortHighIfData when data == PortSelectedData => PortHighResult,
+            _ => 0
+        };
+        return (ushort)(result | (_platform.Cable << CableShift));
     }
 
-    internal override void Reset()
-    {
-        base.Reset();
-        SetValue(Bcr2, 0x3FFC);
-        SetValue(Wcr1, 0x77777777);
-        SetValue(Wcr2, 0xFFFEEFFF);
-        SetValue(Wcr3, 0x07777777);
-        SetValue(Rfcr, 17);
+    internal void Initialize() => Reset();
 
-        if (_platform.IsNaomi || _platform.IsSystemSp)
-            SetHandlers16(Pdtra, ReadPortAArcade, WritePortAArcade);
-        else
-            SetHandlers16(Pdtra, ReadPortA, WritePortA);
+    internal void Reset()
+    {
+        Array.Clear(Registers);
+        SetValue(Bcr2, Bcr2Reset);
+        SetValue(Wcr1, Wcr1Mask);
+        SetValue(Wcr2, Wcr2Mask);
+        SetValue(Wcr3, Wcr3Mask);
+        SetValue(Rfcr, RefreshReset);
+        _arcadePort = _platform.IsNaomi || _platform.IsSystemSp;
+    }
+
+    internal void Terminate() { }
+
+    private static void ValidateSize(int size)
+    {
+        if (size is not (sizeof(byte) or sizeof(ushort) or sizeof(uint)))
+            throw new ArgumentOutOfRangeException(nameof(size), size, null);
     }
 }

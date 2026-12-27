@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: format tidak didukung.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - verifikasi gagal.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Nilai: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Tak ada backend asli yang tersedia bagi proses ini ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Tata letak eksekusi asli tidak valid.</value></data>
+  <data name="Dynarec.Error.State"><value>Deskripsi keadaan tamu tidak valid.</value></data>
+  <data name="Dynarec.Error.Service"><value>Kontrak layanan asli tidak valid.</value></data>
+  <data name="Dynarec.Error.Code"><value>Ketergantungan kode atau terjemahan tidak valid.</value></data>
+  <data name="Dynarec.Error.Session"><value>Sesi asli aktif atau dimiliki oleh benang lain.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>Kapasitas eksekusi asli tidak cukup.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Representasi perantara tidak valid.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Informasi unwind asli tidak valid atau registrasi.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>Sebuah kesalahan sistem mengganggu eksekusi asli.</value></data>
+  <data name="Multithreading.Error.Session"><value>Sesi eksekusi aktif, ditutup, atau dimiliki oleh thread lain.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>Operasi eksklusif tidak dapat menunggu untuk sesi eksekusi sendiri.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Kelompok eksekusi masih berisi registrasi atau operasi aktif.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>Lifecycle pekerja atau permintaan kerja tidak valid.</value></data>
 </root>

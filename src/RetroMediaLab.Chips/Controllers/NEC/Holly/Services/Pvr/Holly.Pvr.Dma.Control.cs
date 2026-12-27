@@ -14,14 +14,14 @@ public sealed unsafe partial class HollyPvrDma
     {
         BurstWriteCycles = (int)_holly.CyclesForTransfer(BurstBytes, 640_000_000);
         _holly.Host.Dma.BindChannel2Service(RunChannel2);
-        _holly.Registers.SetWriteHandler<uint>(SB_PDST_addr, WriteSbPvrDmaStart);
-        _holly.Registers.SetWriteHandler<uint>(SB_PDEN_addr, (_, data) =>
+        _holly.Registers.SetWriteHandler(SB_PDST_addr, WriteSbPvrDmaStart);
+        _holly.Registers.SetWriteHandler(SB_PDEN_addr, (_, data) =>
         {
             _holly.SB_PDEN = data & 1;
             if (_holly.SB_PDEN == 0) _holly.SB_PDST = 0;
         });
-        _holly.Registers.SetWriteHandler<uint>(SB_C2DST_addr, WriteSbChannel2Start);
-        _holly.Registers.SetWriteHandler<uint>(SB_SDST_addr, WriteSbSortDmaStart);
+        _holly.Registers.SetWriteHandler(SB_C2DST_addr, WriteSbChannel2Start);
+        _holly.Registers.SetWriteHandler(SB_SDST_addr, WriteSbSortDmaStart);
     }
 
     internal void Term()

@@ -91,40 +91,4 @@ internal sealed partial class Scd
             ? Cdc.ExtendedAddressMask : Cdc.StandardAddressMask;
         _cdc.Initialize();
     }
-
-    private byte cdc_reg_r()
-    {
-        byte data = _cdc.ReadRegister(_mce.Registers[Cdc.ControlRegister].Low);
-        AdvanceCdcAddress();
-        return data;
-    }
-
-    private void cdc_reg_w(byte data)
-    {
-        _cdc.WriteRegister(_mce.Registers[Cdc.ControlRegister].Low, data);
-        AdvanceCdcAddress();
-    }
-
-    private void AdvanceCdcAddress()
-    {
-        ref var address = ref _mce.Registers[Cdc.ControlRegister];
-        if (address.Low != 0) address.Low = (byte)((address.Low + 1) & _cdcAddressMask);
-    }
-
-    private ushort cdc_host_r(byte access)
-    {
-        ushort data = _mce.Registers[Cdc.HostDataRegister].Word;
-        ref var control = ref _mce.Registers[Cdc.ControlRegister];
-        if ((control.High & Cdc.HostAccessMask) != access) return data;
-        if ((control.High & Cdc.TransferComplete) != 0)
-            control.High &= Cdc.DataReadyClear;
-        else
-        {
-            _mce.Registers[Cdc.HostDataRegister].Word = _cdc.PeekTransferWord();
-            _cdc.AdvanceTransferWord();
-        }
-        return data;
-    }
-
-    internal ushort ReadCdcHost(byte access) => cdc_host_r(access);
 }

@@ -1,4 +1,5 @@
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
+using Aic010Ecc = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Ecc.Services.Aic010Ecc;
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Ecc.Constants;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants;
 

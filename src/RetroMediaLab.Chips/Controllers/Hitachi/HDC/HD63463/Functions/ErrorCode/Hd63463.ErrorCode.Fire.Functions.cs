@@ -13,7 +13,7 @@ internal static partial class Hd63463ErrorCodeFunctions
 
     private static uint[] BuildFireTable()
     {
-        var table = new uint[256];
+        var table = new uint[Hd63463ErrorCodeConstants.ByteTableSize];
 
         for (var index = 0; index < table.Length; index++)
         {

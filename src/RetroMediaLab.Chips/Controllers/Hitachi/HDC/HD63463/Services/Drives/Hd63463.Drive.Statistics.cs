@@ -23,7 +23,7 @@ public sealed partial class Hd63463
 
     private void RecordAccessCompleted()
     {
-        if (_phase is Phase.Reading or Phase.Checking) _reads[_unit]++;
+        if (_phase is Phase.Reading or Phase.Checking or Phase.Comparing) _reads[_unit]++;
         else if (_phase is Phase.Writing or Phase.Formatting) _writes[_unit]++;
         _driveSignals?.Invoke(_unit)?.Seek(_tracks[_unit], _parameters[Hd63463Constants.PhysicalHeadParameter], PhysicalRecord);
     }

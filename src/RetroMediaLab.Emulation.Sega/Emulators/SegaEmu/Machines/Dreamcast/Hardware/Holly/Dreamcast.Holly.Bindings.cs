@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Common.Memory;
-using RetroMediaLab.Chips.Common.Timing;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
@@ -25,7 +24,7 @@ internal sealed unsafe class DreamcastHollyHost(Sh4Machine sh4, AicaChip aica, D
         _memory.CopyBlockWithoutMmu(destination, source, size);
     public void WriteBlockWithoutMmu(uint address, uint* source, uint size) =>
         _memory.WriteBlockWithoutMmu(address, source, size);
-    public int Register(int tag, ChipSchedulerCallback callback) => sh4.RegisterPeripheralEvent(tag, callback);
+    public int Register(int tag, System.Func<int, int, int, nint, int> callback) => sh4.RegisterPeripheralEvent(tag, callback);
     public void Request(int id, int cycles) => sh4.RequestPeripheralEvent(id, cycles);
     public void Unregister(int id) => sh4.UnregisterPeripheralEvent(id);
     public void SetPending(HollyInterruptLevel level, bool pending) => sh4.SetExternalInterrupt((int)level, pending);
@@ -82,6 +81,6 @@ internal sealed unsafe class DreamcastHollyHost(Sh4Machine sh4, AicaChip aica, D
             get => _port.Channel2StopRequested;
             set => _port.Channel2StopRequested = value;
         }
-        public void BindChannel2Service(ChipSchedulerCallback? service) => _port.BindChannel2Service(service);
+        public void BindChannel2Service(System.Func<int, int, int, nint, int>? service) => _port.BindChannel2Service(service);
     }
 }

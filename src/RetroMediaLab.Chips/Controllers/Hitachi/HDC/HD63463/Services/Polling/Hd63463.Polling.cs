@@ -34,7 +34,7 @@ public sealed partial class Hd63463
         Array.Clear(_parameters);
         _parameters[Hd63463Constants.DriveResultSelection] = (byte)(unit + 1);
         _parameters[Hd63463Constants.SeekResultUnits] = _validUnits;
-        _parameters[1] = error;
+        _parameters[Hd63463Constants.ResultSubStatusParameter] = error;
         _parameterRead = _parameterWrite = 0;
         _status = (byte)(Hd63463Constants.ParameterReject | (error == 0 ? Hd63463Constants.SeekEnd : Hd63463Constants.DriveError | Hd63463Constants.AbnormalEnd));
         UpdateInterrupt();

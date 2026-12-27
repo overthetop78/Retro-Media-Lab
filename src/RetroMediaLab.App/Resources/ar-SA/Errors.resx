@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: شكل غير مدعوم</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - فشل التحقق.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;البارامترات: {1}&#xA;القيمة: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>لا توجد أي دعم من السكان الأصليين لهذه العملية ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>مخطط إعدام السكان الأصليين غير المستقرين</value></data>
+  <data name="Dynarec.Error.State"><value>وصف ضيف غير مُحترم</value></data>
+  <data name="Dynarec.Error.Service"><value>عقد خدمة السكان الأصليين غير المستقرين</value></data>
+  <data name="Dynarec.Error.Code"><value>تبعية غير متوافرة في الرموز أو الترجمة.</value></data>
+  <data name="Dynarec.Error.Session"><value>الدورة الأصلية نشطة أو تنتمي إلى خيط آخر.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>لا تكفي القدرة على التنفيذ المحلي.</value></data>
+  <data name="Dynarec.Error.Graph"><value>التمثيل الوسيط غير المستقر.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>معلومات أو تسجيل غير مأمونين من السكان الأصليين.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>خطأ في النظام أوقف إعدام السكان الأصليين</value></data>
+  <data name="Multithreading.Error.Session"><value>ودورة التنفيذ نشطة أو مغلقة أو مملوكة لخط آخر.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>ولا يمكن لعملية حصرية أن تنتظر دورة التنفيذ الخاصة بها.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>ولا يزال فريق التنفيذ يتضمن تسجيلات أو عمليات نشطة.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>ولا يمكن إبطال دورة حياة العمال أو طلب العمل.</value></data>
 </root>

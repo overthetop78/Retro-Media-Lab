@@ -1,55 +1,49 @@
 namespace RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 public sealed partial class Mce
 {
-    public void Update(int cycles) => UpdateGraphics(cycles);
-    private void UpdateGraphics(int cycles)
+    public void Update(int cycles)
     {
         unchecked
         {
-            if (((unchecked((int)(_registers[((2 >> 1))].Low)) & 5) != 1))
+            if ((_registers[MemoryControlRegister].Low & GraphicsMemoryModeMask) == GraphicsMainWordRamOwner)
             {
-                cycles -= unchecked((int)(_graphicsState.Cycles));
-                if ((cycles > 0))
+                _graphicsState.Cycles = (uint)cycles;
+                return;
+            }
+
+            int elapsed = cycles - (int)_graphicsState.Cycles;
+            if (elapsed <= 0)
+                return;
+
+            uint cyclesPerLine = _graphicsState.CyclesPerLine;
+            uint requestedLines = ((uint)elapsed + cyclesPerLine - 1) / cyclesPerLine;
+            uint remainingLines = _registers[GraphicsHeightRegister].Low;
+            bool completed = requestedLines >= remainingLines;
+            uint lines = completed ? remainingLines : requestedLines;
+            _registers[GraphicsHeightRegister].Low -= (byte)lines;
+            _graphicsState.Cycles += lines * cyclesPerLine;
+            if (completed)
+            {
+                _registers[GraphicsControlRegister].High = 0;
+                if ((SubStopped & GraphicsPollingMask) != 0)
                 {
-                    uint lines = (((unchecked((uint)(cycles)) + _graphicsState.CyclesPerLine) - unchecked((uint)(1))) / _graphicsState.CyclesPerLine);
-                    if ((lines < unchecked((uint)(_registers[((100 >> 1))].Low))))
-                    {
-                        _registers[((100 >> 1))].Low -= unchecked((byte)(lines));
-                        _graphicsState.Cycles += (lines * _graphicsState.CyclesPerLine);
-                    }
-                    else
-                    {
-                        lines = unchecked((uint)(_registers[((100 >> 1))].Low));
-                        _registers[((100 >> 1))].Low = unchecked((byte)(0));
-                        _graphicsState.Cycles += (lines * _graphicsState.CyclesPerLine);
-                        _registers[((88 >> 1))].High = unchecked((byte)(0));
-                        if (((SubStopped & unchecked((uint)((1 << 8)))) != 0))
-                        {
-                            if ((unchecked((uint)(SubCycles)) < _graphicsState.Cycles))
-                            {
-                                SubCycles = unchecked((int)(_graphicsState.Cycles));
-                            }
+                    if ((uint)SubCycles < _graphicsState.Cycles)
+                        SubCycles = (int)_graphicsState.Cycles;
+                    SubStopped = 0;
+                }
 
-                            SubStopped = unchecked((uint)(0));
-                        }
-
-                        if (((unchecked((int)(_registers[((50 >> 1))].Low)) & 2) != 0))
-                        {
-                            PendingInterrupts |= unchecked((byte)((1 << 1)));
-                            UpdateSubIrq(unchecked((uint)(((unchecked((int)(PendingInterrupts)) & unchecked((int)(_registers[((50 >> 1))].Low))) >> 1))));
-                        }
-                    }
-
-                    while (((lines--) != 0))
-                    {
-                        RenderLine(_graphicsState.BufferStart, unchecked((uint)((unchecked((int)(_registers[((98 >> 1))].Word)) & 511))));
-                        _graphicsState.BufferStart += unchecked((uint)(8));
-                    }
+                if ((_registers[InterruptMaskRegister].Low & GraphicsInterruptMask) != 0)
+                {
+                    PendingInterrupts |= GraphicsInterruptMask;
+                    UpdateSubIrq((uint)((PendingInterrupts & _registers[InterruptMaskRegister].Low) >> 1));
                 }
             }
-            else
+
+            uint width = (uint)(_registers[GraphicsWidthRegister].Word & GraphicsWidthMask);
+            while (lines-- != 0)
             {
-                _graphicsState.Cycles = unchecked((uint)(cycles));
+                RenderLine(_graphicsState.BufferStart, width);
+                _graphicsState.BufferStart += GraphicsNextLineAdvance;
             }
         }
     }

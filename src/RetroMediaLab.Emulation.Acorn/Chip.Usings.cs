@@ -42,9 +42,7 @@ global using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 global using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 
 global using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Contracts;
-global using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Interfaces;
 global using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Services;
 
-global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Contracts;
-global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Interfaces;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Enums;
 global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Services;

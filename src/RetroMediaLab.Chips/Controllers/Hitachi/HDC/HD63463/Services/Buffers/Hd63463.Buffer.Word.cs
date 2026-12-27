@@ -7,7 +7,7 @@ public sealed partial class Hd63463
 {
     private ushort ReadBufferWord()
     {
-        if (_bufferOffset > Hd63463Constants.SectorBytes - Hd63463Constants.ParameterWordBytes) return ushort.MaxValue;
+        if (_bufferOffset > Hd63463Constants.BufferBytes - Hd63463Constants.ParameterWordBytes) return ushort.MaxValue;
         var value = BinaryPrimitives.ReadUInt16LittleEndian(_buffers[_buffer].AsSpan(_bufferOffset));
         _bufferOffset += Hd63463Constants.ParameterWordBytes;
         return value;
@@ -15,7 +15,7 @@ public sealed partial class Hd63463
 
     private void WriteBufferWord(ushort value)
     {
-        if (_bufferOffset > Hd63463Constants.SectorBytes - Hd63463Constants.ParameterWordBytes) return;
+        if (_bufferOffset > Hd63463Constants.BufferBytes - Hd63463Constants.ParameterWordBytes) return;
         BinaryPrimitives.WriteUInt16LittleEndian(_buffers[_buffer].AsSpan(_bufferOffset), value);
         _bufferOffset += Hd63463Constants.ParameterWordBytes;
     }

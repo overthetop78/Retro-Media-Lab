@@ -7,11 +7,11 @@ public sealed partial class Hd63463
 {
     private ushort ReadIdentifierWord()
     {
-        var buffer = _identifierDmaBytes / Hd63463Constants.SectorBytes;
-        var offset = _identifierDmaBytes % Hd63463Constants.SectorBytes;
+        var buffer = _identifierDmaBytes / Hd63463Constants.BufferBytes;
+        var offset = _identifierDmaBytes % Hd63463Constants.BufferBytes;
         var value = BinaryPrimitives.ReadUInt16LittleEndian(_buffers[buffer].AsSpan(offset));
         _identifierDmaBytes += Hd63463Constants.ParameterWordBytes;
-        if (_identifierDmaBytes == Hd63463Constants.BufferCount * Hd63463Constants.SectorBytes) Finish();
+        if (_identifierDmaBytes == Hd63463Constants.BufferCount * Hd63463Constants.BufferBytes) Finish();
         return value;
     }
 }

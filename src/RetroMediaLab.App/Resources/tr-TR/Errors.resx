@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: Desteksiz format.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - doğrulama başarısız oldu.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parametre: Parametre: {1}&#xA;Değer: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Bu süreç için yerli geri dönüş mevcut değildir ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Invalid yerli yürütme düzeni.</value></data>
+  <data name="Dynarec.Error.State"><value>Invalid guest state Description.</value></data>
+  <data name="Dynarec.Error.Service"><value>Invalid yerel hizmet sözleşmesi.</value></data>
+  <data name="Dynarec.Error.Code"><value>Invalid, kod veya çeviri bağımlılığı derledi.</value></data>
+  <data name="Dynarec.Error.Session"><value>Yerli seans aktif veya başka bir konuya ait.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>Yerli yürütme kapasitesi yetersizdir.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Invalid orta gösterimi.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Invalid yerli bilgi veya kayıt tutar.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>Bir sistem hatası yerli infazı kesintiye uğrattı.</value></data>
+  <data name="Multithreading.Error.Session"><value>Yürütme oturumu aktif, kapalı veya başka bir konuya ait.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>Özel bir operasyon kendi yürütme seansını bekleyemez.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Yürütme grubu hala kayıt veya aktif operasyonlar içerir.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>İşçi hayatı döngüsü veya iş isteği geçersizdir.</value></data>
 </root>

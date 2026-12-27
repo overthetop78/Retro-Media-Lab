@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: nieobsługiwany format.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - weryfikacja nie powiodła się.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parametr: {1}&#xA;Wartość: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Nie jest dostępne żadne natywne tło dla tego procesu ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Nieprawidłowy układ rodzimej realizacji.</value></data>
+  <data name="Dynarec.Error.State"><value>Nieprawidłowy opis państwa.</value></data>
+  <data name="Dynarec.Error.Service"><value>Nieprawidłowa umowa o świadczenie usług krajowych.</value></data>
+  <data name="Dynarec.Error.Code"><value>Nieprawidłowy skompilowany kod lub tłumaczenie zależności.</value></data>
+  <data name="Dynarec.Error.Session"><value>Sesja native jest aktywna lub należy do innego wątku.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>Lokalna zdolność do wykonywania zleceń jest niewystarczająca.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Nieprawidłowa reprezentacja pośrednia.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Nieprawidłowe informacje lub rejestracja.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>Błąd systemowy przerwany w wykonaniu rodzimym.</value></data>
+  <data name="Multithreading.Error.Session"><value>Sesja egzekucyjna jest aktywna, zamknięta lub jest własnością innego wątku.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>Wyłączne operacje nie mogą czekać na własną sesję egzekucyjną.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Grupa wykonująca nadal zawiera rejestracje lub aktywne operacje.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>Zapytanie o cykl życia lub pracę pracownika jest nieważne.</value></data>
 </root>

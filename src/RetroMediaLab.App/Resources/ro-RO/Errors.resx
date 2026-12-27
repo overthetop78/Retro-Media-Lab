@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: format nesuportat.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC </value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parametru: {1}&#xA;Valoare: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Nu există suport nativ este disponibil pentru acest proces ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Invalidă execuție nativă.</value></data>
+  <data name="Dynarec.Error.State"><value>Descrierea nevalidă a statului de oaspeţi.</value></data>
+  <data name="Dynarec.Error.Service"><value>Contract de servicii nativ nevalabil.</value></data>
+  <data name="Dynarec.Error.Code"><value>Cod compilat sau dependență de traducere nevalidă.</value></data>
+  <data name="Dynarec.Error.Session"><value>Sesiunea nativă este activă sau aparține unui alt fir.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>Capacitatea de execuţie nativă este insuficientă.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Reprezentare intermediară nevalidă.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Informații sau înregistrare native nevalide.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>O eroare de sistem a întrerupt execuţia nativă.</value></data>
+  <data name="Multithreading.Error.Session"><value>Sesiunea de execuţie este activă, închisă sau deţinută de un alt fir.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>O operaţiune exclusivă nu poate aştepta propria sesiune de execuţie.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Grupul de execuţie conţine încă înregistrări sau operaţiuni active.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>Ciclul de viață sau cererea de muncă a lucrătorilor este invalidă.</value></data>
 </root>

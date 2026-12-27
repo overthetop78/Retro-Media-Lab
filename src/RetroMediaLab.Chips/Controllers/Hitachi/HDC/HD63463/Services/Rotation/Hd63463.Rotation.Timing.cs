@@ -64,8 +64,8 @@ public sealed partial class Hd63463
 
     private void ScheduleDataFragment()
     {
-        var end = DataStartByte + _recordOffset + Hd63463Constants.SectorBytes;
-        if (_recordOffset + Hd63463Constants.SectorBytes == RecordBytes) end += ErrorCodeBytes + PadBytes;
+        var end = DataStartByte + _recordOffset + Hd63463Constants.BufferBytes;
+        if (_recordOffset + Hd63463Constants.BufferBytes == RecordBytes) end += ErrorCodeBytes + PadBytes;
         _delay = TicksToByte(end);
     }
 }

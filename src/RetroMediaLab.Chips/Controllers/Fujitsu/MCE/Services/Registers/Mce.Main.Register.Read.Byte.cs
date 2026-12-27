@@ -3,55 +3,45 @@ public sealed partial class Mce
 {
     public uint ReadMainByte(uint address)
     {
-        unchecked
+        uint index = address & MainRegisterAddressMask;
+        if (index == MemoryControlLowAddress)
         {
-            byte index = unchecked((byte)((address & unchecked((uint)(63)))));
-            if ((unchecked((int)(index)) == 3))
-            {
-                _bus.DetectMainPolling(unchecked((uint)((1 << 3))));
-                return unchecked((uint)((unchecked((int)(_registers[((3 >> 1))].Low)) & 199)));
-            }
-
-            if ((unchecked((int)(index)) == 4))
-            {
-                _bus.SynchronizeSubCpu();
-                return unchecked((uint)((unchecked((int)(_registers[((4 >> 1))].High)) & 199)));
-            }
-
-            if ((unchecked((int)(index)) == 5))
-            {
-                return unchecked((uint)(0));
-            }
-
-            if ((unchecked((int)(index)) == 15))
-            {
-                _bus.SynchronizeSubCpu();
-                _bus.DetectMainPolling(unchecked((uint)((1 << 15))));
-                return unchecked((uint)(_registers[((15 >> 1))].Low));
-            }
-
-            if ((unchecked((int)(index)) == 0))
-            {
-                _bus.SynchronizeSubCpu();
-                return unchecked((uint)(_registers[((0 >> 1))].High));
-            }
-
-            if ((unchecked((int)(index)) < 48))
-            {
-                if ((unchecked((int)(index)) >= 32))
-                {
-                    _bus.DetectMainPolling(unchecked((uint)((1 << (unchecked((int)(index)) - 16)))));
-                }
-
-                if (((address & unchecked((uint)(1))) != 0))
-                {
-                    return unchecked((uint)(_registers[((unchecked((int)(index)) >> 1))].Low));
-                }
-
-                return unchecked((uint)(_registers[((unchecked((int)(index)) >> 1))].High));
-            }
-
-            return _bus.ReadMainBusByte(address);
+            _bus.DetectMainPolling(1u << (int)MemoryControlLowAddress);
+            return _registers[MemoryControlRegister].Low & MainMemoryByteReadMask;
         }
+
+        if (index == CdcControlHighAddress)
+        {
+            _bus.SynchronizeSubCpu();
+            return _registers[CdcControlRegister].High & MainCdcStatusReadMask;
+        }
+
+        if (index == CdcControlLowAddress)
+            return 0;
+
+        if (index == CommunicationFlagsLowAddress)
+        {
+            _bus.SynchronizeSubCpu();
+            _bus.DetectMainPolling(1u << (int)CommunicationFlagsLowAddress);
+            return _registers[CommunicationFlagsRegister].Low;
+        }
+
+        if (index == (ResetRegister << RegisterWordAddressShift))
+        {
+            _bus.SynchronizeSubCpu();
+            return _registers[ResetRegister].High;
+        }
+
+        if (index < MainReadableRegisterLimit)
+        {
+            if (index >= MainCommunicationStart)
+                _bus.DetectMainPolling(1u << (int)(index - MainPollingAddressOffset));
+
+            return (address & RegisterByteLaneMask) != 0
+                ? _registers[(int)(index >> RegisterWordAddressShift)].Low
+                : _registers[(int)(index >> RegisterWordAddressShift)].High;
+        }
+
+        return _bus.ReadMainBusByte(address);
     }
 }

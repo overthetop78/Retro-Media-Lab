@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: ei-kannattava muoto.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC ... tarkastus epäonnistui.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parametri: {1}&#xA;Arvo: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Tähän prosessiin ei ole saatavilla alkuperäisiä taustaosia ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Virheellinen natiivi suoritusasettelu.</value></data>
+  <data name="Dynarec.Error.State"><value>Virheellinen vierasvaltion kuvaus.</value></data>
+  <data name="Dynarec.Error.Service"><value>Virheellinen alkuperäinen palvelusopimus.</value></data>
+  <data name="Dynarec.Error.Code"><value>Virheellinen koodattu koodi tai käännösriippuvuus.</value></data>
+  <data name="Dynarec.Error.Session"><value>Natiivi-istunto on aktiivinen tai kuuluu toiseen lankaan.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>Alkuperäinen täytäntöönpanokapasiteetti on riittämätön.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Virheellinen väliedustus.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Virheellinen natiivi rentoutumistiedot tai rekisteröinti.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>Järjestelmävirhe keskeytti natiivin suorituksen.</value></data>
+  <data name="Multithreading.Error.Session"><value>Toteutusistunto on aktiivinen, suljettu tai toisen säikeen omistuksessa.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>Yksinomaan operaatio ei voi odottaa omaa teloitusistuntoaan.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Toteutusryhmä sisältää edelleen rekisteröinnit tai aktiiviset toiminnot.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>Työntekijöiden elinkaari tai työpyyntö on pätemätön.</value></data>
 </root>

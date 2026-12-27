@@ -1,12 +1,12 @@
-using Aic010SequencerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
+using Aic010SequencerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Sequencer.Constants.Aic010SequencerConstants;
 
-namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
+namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Sequencer.Services;
 
 internal sealed partial class Aic010Sequencer
 {
     public byte ReadBranch()
     {
-        var next = !Stopped && StateIsDocumented ? currentNext & Aic010SequencerConstants.StateMask : Aic010SequencerConstants.StopState;
+        var next = ActiveState ? currentNext & Aic010SequencerConstants.StateMask : Aic010SequencerConstants.StopState;
         return (byte)(next | (carry ? Aic010SequencerConstants.AddressMark : 0) | (eccError ? Aic010SequencerConstants.Ecc : 0)
             | (bit == Aic010SequencerConstants.LastBit ? Aic010SequencerConstants.EnableBitRing : 0));
     }
@@ -25,9 +25,9 @@ internal sealed partial class Aic010Sequencer
 
     public byte ReadOperation()
     {
-        var result = (byte)(operation | events | Aic010SequencerConstants.OperationUnusedHigh
-            | (index ? Aic010SequencerConstants.IndexPast : 0) | (sector ? Aic010SequencerConstants.SectorPast : 0));
-        events = (byte)((index ? Aic010SequencerConstants.IndexPast : 0) | (sector ? Aic010SequencerConstants.SectorPast : 0));
+        var levels = (byte)((index ? Aic010SequencerConstants.IndexPast : 0) | (sector ? Aic010SequencerConstants.SectorPast : 0));
+        var result = (byte)(operation | events | Aic010SequencerConstants.OperationUnusedHigh | levels);
+        events = levels;
         return result;
     }
 

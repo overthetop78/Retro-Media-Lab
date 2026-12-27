@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: サポートされていないフォーマット。</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC — 検証が失敗しました。</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;パラメーター: {1}&#xA;価値: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>ネイティブのバックエンドは、このプロセスでは使用できません ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>無効なネイティブ実行レイアウト。</value></data>
+  <data name="Dynarec.Error.State"><value>Invalidゲストの州の説明。</value></data>
+  <data name="Dynarec.Error.Service"><value>無効なネイティブサービス契約。</value></data>
+  <data name="Dynarec.Error.Code"><value>無効なコンパイルされたコードや翻訳の依存関係。</value></data>
+  <data name="Dynarec.Error.Session"><value>ネイティブセッションはアクティブまたは別のスレッドに所属します。</value></data>
+  <data name="Dynarec.Error.Capacity"><value>ネイティブの実行能力は不十分です。</value></data>
+  <data name="Dynarec.Error.Graph"><value>無効な中間表現。</value></data>
+  <data name="Dynarec.Error.Unwind"><value>ネイティブの情報や登録を怠った情報</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>ネイティブ実行を中断したシステムエラー。</value></data>
+  <data name="Multithreading.Error.Session"><value>実行セッションは、別のスレッドによってアクティブ、クローズ、または所有されます。</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>独自の実行セッションを待つことができない。</value></data>
+  <data name="Multithreading.Error.Registrations"><value>実行グループには、登録や活動的な操作がまだ含まれています。</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>作業者のライフサイクルや作業のリクエストは無効です。</value></data>
 </root>

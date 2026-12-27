@@ -36,7 +36,5 @@ internal static partial class Hd63463Constants
 
     public const int SeekParameterLength = 4;
 
-    public const int SeekResultLength = 4;
-
     public const int SeekResultUnits = 3;
 }

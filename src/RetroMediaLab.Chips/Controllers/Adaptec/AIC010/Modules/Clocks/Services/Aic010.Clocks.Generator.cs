@@ -1,36 +1,23 @@
-using Aic010ClockConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010ClockConstants;
-using Aic010RegisterConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
+using Aic010ClockConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Clocks.Constants.Aic010ClockConstants;
 
-namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
+namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Clocks.Services;
 
 /// <summary>Horloges divisées et demande périphérique ; le propriétaire fournit les demi-cycles sources.</summary>
 /// <remarks>Les périodes sont celles des sources fournies, jamais des temps d'attente hôte.
 /// Les sorties non définies sont distinctes d'un niveau logique bas.</remarks>
-internal sealed class Aic010Clocks
+internal sealed partial class Aic010Clocks
 {
-    private int systemPhase;
-    private int referencePhase;
-    private bool pending;
-    private bool requestActive;
-    private int systemDivider = Aic010ClockConstants.SystemQuarterDivider;
-    private int referenceDivider = Aic010ClockConstants.BitsPerByte / Aic010RegisterConstants.TwoCyclesPerByte;
-    private int selectedDivider = Aic010ClockConstants.SystemQuarterDivider;
-    private bool outputsDriven = true;
-    private bool bufferClockRequired;
-    private bool peripheralStrobeRequired;
     /// <summary>Front descendant CLKA utile au tampon demandeur ; les phases avancent aussi sans demande.</summary>
     public event Action? BufferClockFell;
     /// <summary>La demande CLKB est engagée ou complètement relâchée.</summary>
     public event Action<bool>? TransferPendingChanged;
-    public byte Control { get; private set; }
-    public bool ReferenceSelected { get; private set; }
-    public bool OutputsEnabled => (Control & Aic010RegisterConstants.ClocksHighImpedance) == 0;
-    public bool SourceIsDefined => ReferenceSelected || SystemSelection != Aic010RegisterConstants.UnstableNonTransferClock;
-    public bool? ClockA => OutputsEnabled && SourceIsDefined ? Phase < Divider : null;
+    public bool OutputsEnabled => (Control & Aic010ClockConstants.ClocksHighImpedance) == 0;
+    public bool SourceIsDefined => ReferenceSelected || SystemSelection != Aic010ClockConstants.UnstableNonTransferClock;
+    public bool? ClockA => outputsDriven ? Phase < Divider : null;
     /// <summary>CLKB est actif à zéro ; son impulsion encadre le front descendant CLKA.</summary>
-    public bool? ClockB => OutputsEnabled && SourceIsDefined ? !requestActive : null;
+    public bool? ClockB => outputsDriven ? !requestActive : null;
     public bool TransferPending => pending || requestActive;
-    private int SystemSelection => (Control >> Aic010RegisterConstants.NonTransferClockShift) & Aic010RegisterConstants.NonTransferClockMask;
+    private int SystemSelection => (Control >> Aic010ClockConstants.NonTransferClockShift) & Aic010ClockConstants.NonTransferClockMask;
     private int Divider => selectedDivider;
     private int Phase => ReferenceSelected ? referencePhase : systemPhase;
     public void SetBufferClockRequired(bool required, bool peripheralStrobe)
@@ -48,8 +35,8 @@ internal sealed class Aic010Clocks
             Aic010ClockConstants.SystemHalfSelection => Aic010ClockConstants.SystemHalfDivider,
             _ => Aic010ClockConstants.SystemDirectDivider
         };
-        referenceDivider = Aic010ClockConstants.BitsPerByte / ((Control & Aic010RegisterConstants.FourTransferClocks) == 0
-            ? Aic010RegisterConstants.TwoCyclesPerByte : Aic010RegisterConstants.FourCyclesPerByte);
+        referenceDivider = Aic010ClockConstants.BitsPerByte / ((Control & Aic010ClockConstants.FourTransferClocks) == 0
+            ? Aic010ClockConstants.TwoCyclesPerByte : Aic010ClockConstants.FourCyclesPerByte);
         selectedDivider = ReferenceSelected ? referenceDivider : systemDivider;
         systemPhase &= systemDivider * Aic010ClockConstants.EdgesPerCycle - 1;
         referencePhase &= referenceDivider * Aic010ClockConstants.EdgesPerCycle - 1;

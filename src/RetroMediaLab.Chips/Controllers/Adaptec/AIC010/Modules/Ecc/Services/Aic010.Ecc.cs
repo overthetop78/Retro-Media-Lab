@@ -1,7 +1,6 @@
-using RetroMediaLab.Chips.Common.Checksums;
-using Aic010EccConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010EccConstants;
+using Aic010EccConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Ecc.Constants.Aic010EccConstants;
 
-namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
+namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Ecc.Services;
 
 /// <summary>Registres ECC AIC-010 : horloge du flux et impulsions logicielles distinctes.</summary>
 /// <remarks>Les registres de polynôme ne sont pas initialisés par RESET. Le propriétaire
@@ -9,15 +8,6 @@ namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 /// documentée : les méthodes TryClock refusent ce mode sans fabriquer de syndrome.</remarks>
 internal sealed partial class Aic010Ecc
 {
-    private uint _taps;
-    private uint _syndrome;
-    private byte _control = Aic010EccConstants.Reset;
-    private bool _shiftPending;
-    private uint _polynomial = 1;
-    private uint _visibleMask = Aic010EccConstants.Mask16;
-    private uint _feedbackPolynomial = 1U << Aic010EccConstants.LowBit16;
-    private bool _dataClockEnabled;
-
     public bool ShiftPending => _shiftPending;
     public byte Control => _control;
     public bool ResetAsserted => (_control & Aic010EccConstants.Reset) != 0;
@@ -114,12 +104,22 @@ internal sealed partial class Aic010Ecc
         if (!_dataClockEnabled) return false;
         if ((_control & (Aic010EccConstants.LengthMask | Aic010EccConstants.DisableFeedback | Aic010EccConstants.Clear)) == Aic010EccConstants.Length32)
         {
-            if (!_byteTableValid || _tablePolynomial != Polynomial) EnsureByteTable();
-            _syndrome = Crc32Msb.AdvanceByte(_syndrome, value, _byteTable);
+            if (_byteTable is null || _tablePolynomial != Polynomial) EnsureByteTable();
+            _syndrome = Crc32Msb.AdvanceByte(_syndrome, value, _byteTable!);
+            return true;
+        }
+        if ((_control & Aic010EccConstants.Clear) != 0)
+        {
+            _syndrome = 0;
+            return true;
+        }
+        if ((_control & Aic010EccConstants.DisableFeedback) != 0)
+        {
+            _syndrome = (_syndrome << Aic010EccConstants.BitsPerByte) | value;
             return true;
         }
         for (var bit = Aic010EccConstants.BitsPerByte - 1; bit >= 0; bit--)
-            TryClockDataBit((value & (1 << bit)) != 0);
+            Advance((value & (1 << bit)) != 0);
         return true;
     }
 

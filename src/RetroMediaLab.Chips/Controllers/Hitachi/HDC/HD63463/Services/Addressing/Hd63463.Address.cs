@@ -15,11 +15,11 @@ public sealed partial class Hd63463
         var image = Image;
         if (image is null) { Finish(Hd63463Constants.NotReady); return false; }
         var trackBytes = (long)image.SectorsPerTrack * image.SectorSize;
-        if (image.SectorSize < Hd63463Constants.SectorBytes || image.SectorSize % Hd63463Constants.SectorBytes != 0
+        if (image.SectorSize < Hd63463Constants.BufferBytes || image.SectorSize % Hd63463Constants.BufferBytes != 0
             || image.Cylinders <= 0 || image.Heads <= 0 || image.SectorsPerTrack <= 0
             || trackBytes % RecordBytes != 0)
         { Finish(Hd63463Constants.InvalidParameter); return false; }
-        if (requireIdentifier && !IdentifierPresent)
+        if (requireIdentifier && !IsIdentifierPresent(image))
         { Finish(Hd63463Constants.Timeout); return false; }
         return true;
     }

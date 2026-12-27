@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: Utelukket format.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC verifisering mislyktes.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Verdi: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Ingen innfødte motorer er tilgjengelige for denne prosessen ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Ugyldig opprinnelig utførelsesoppsett.</value></data>
+  <data name="Dynarec.Error.State"><value>Ugyldig gjestestatlig beskrivelse.</value></data>
+  <data name="Dynarec.Error.Service"><value>Ugyldig hjemmehørende tjenestekontrakt.</value></data>
+  <data name="Dynarec.Error.Code"><value>Ugyldig kompilert kode eller oversettelsesavhengighet.</value></data>
+  <data name="Dynarec.Error.Session"><value>Den innfødte sesjonen er aktiv eller tilhører en annen tråd.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>Den lokale kapasiteten er utilstrekkelig.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Ugyldig mellomproduktrepresentasjon.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Ugyldig innfødte avvinde informasjon eller registrering.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>En systemfeil avbrutt den opprinnelige utførelsen.</value></data>
+  <data name="Multithreading.Error.Session"><value>Utførelsesøkten er aktiv, lukket eller eid av en annen tråd.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>En eksklusiv operasjon kan ikke vente på sin egen henrettelse.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Utførelsesgruppen inneholder fortsatt registreringer eller aktive operasjoner.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>Arbeidsgiverens livssyklus eller arbeidsforespørsel er ugyldig.</value></data>
 </root>

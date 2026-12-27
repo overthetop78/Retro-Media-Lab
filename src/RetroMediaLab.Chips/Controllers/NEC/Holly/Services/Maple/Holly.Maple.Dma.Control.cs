@@ -70,11 +70,11 @@ public sealed unsafe partial class HollyMapleDma
 
     internal void Init()
     {
-        _holly.Registers.SetWriteHandler<uint>(SB_MDST_addr, WriteMdst);
-        _holly.Registers.SetWriteHandler<uint>(SB_MDEN_addr, WriteMden);
-        _holly.Registers.SetWriteHandler<uint>(SB_MSHTCL_addr, WriteMshtcl);
-        _holly.Registers.SetWriteOnly<uint>(SB_MDAPRO_addr, WriteMdapro);
-        _holly.Registers.SetWriteHandler<uint>(SB_MDSTAR_addr, WriteMdstar);
+        _holly.Registers.SetWriteHandler(SB_MDST_addr, WriteMdst);
+        _holly.Registers.SetWriteHandler(SB_MDEN_addr, WriteMden);
+        _holly.Registers.SetWriteHandler(SB_MSHTCL_addr, WriteMshtcl);
+        _holly.Registers.SetWriteOnly(SB_MDAPRO_addr, WriteMdapro);
+        _holly.Registers.SetWriteHandler(SB_MDSTAR_addr, WriteMdstar);
 
         _schedulerId = _holly.Host.Register(0, Schedule);
     }

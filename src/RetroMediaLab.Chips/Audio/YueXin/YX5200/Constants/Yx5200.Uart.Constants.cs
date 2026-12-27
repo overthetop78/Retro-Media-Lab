@@ -17,6 +17,8 @@ public sealed partial class Yx5200
         internal const byte Version = 0xff;
         internal const byte PayloadLength = 6;
         internal const byte EndMarker = 0xef;
+        internal const int VersionOffset = 1;
+        internal const int PayloadLengthOffset = 2;
         internal const int FeedbackOffset = 4;
         internal const int ChecksumOffset = 7;
         internal const byte IdleCycle = 0;

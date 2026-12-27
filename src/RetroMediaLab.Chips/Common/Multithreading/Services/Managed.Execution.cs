@@ -3,15 +3,8 @@ using System.Threading;
 
 namespace RetroMediaLab.Chips.Common.Multithreading;
 
-public sealed class ManagedExecution : IExecutionWork
+public sealed partial class ManagedExecution : IExecutionWork
 {
-    private readonly Func<ulong, CancellationToken, ExecutionWorkResult> _execute;
-    private readonly Action _requestExit;
-    private readonly Action? _dispose;
-    private readonly int _ownerThreadId = Environment.CurrentManagedThreadId;
-    private ExecutionGroup.Registration? _registration;
-    private bool _running, _disposed;
-
     public ManagedExecution(Func<ulong, CancellationToken, ExecutionWorkResult> execute,
         Action requestExit, Action? dispose = null, ExecutionGroup? group = null)
     {

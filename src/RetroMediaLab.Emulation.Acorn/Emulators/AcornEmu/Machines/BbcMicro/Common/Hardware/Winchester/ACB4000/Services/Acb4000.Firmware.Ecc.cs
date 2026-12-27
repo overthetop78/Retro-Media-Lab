@@ -1,3 +1,5 @@
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
+
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 public sealed partial class Acb4000
 {

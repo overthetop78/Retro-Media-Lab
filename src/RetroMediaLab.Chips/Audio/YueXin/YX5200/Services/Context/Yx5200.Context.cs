@@ -10,16 +10,16 @@ public sealed partial class Yx5200
 
     public static int GetSavedContextSize(ReadOnlySpan<byte> header)
     {
-        if (header.Length < 4)
-            throw new ArgumentException("YX5200 context header is too short.", nameof(header));
+        if (header.Length < sizeof(uint))
+            throw new ArgumentException(null, nameof(header));
         if (BinaryPrimitives.ReadUInt32LittleEndian(header) != Yx5200ContextConstants.Magic)
             return Yx5200ContextConstants.LegacySize;
         if (header.Length < Yx5200ContextConstants.HeaderSize
-            || BinaryPrimitives.ReadInt32LittleEndian(header[4..]) != Yx5200ContextConstants.Version)
-            throw new ArgumentException("Unsupported YX5200 context version.", nameof(header));
-        int size = BinaryPrimitives.ReadInt32LittleEndian(header[8..]);
+            || BinaryPrimitives.ReadInt32LittleEndian(header[Yx5200ContextConstants.VersionOffset..]) != Yx5200ContextConstants.Version)
+            throw new ArgumentException(null, nameof(header));
+        int size = BinaryPrimitives.ReadInt32LittleEndian(header[Yx5200ContextConstants.SizeOffset..]);
         if (size < Yx5200ContextConstants.Size)
-            throw new ArgumentException("Invalid YX5200 context size.", nameof(header));
+            throw new ArgumentException(null, nameof(header));
         return size;
     }
 
@@ -27,10 +27,10 @@ public sealed partial class Yx5200
     {
         int size = ContextSize;
         if (state.Length < size)
-            throw new ArgumentException("YX5200 context buffer is too short.", nameof(state));
+            throw new ArgumentException(null, nameof(state));
         BinaryPrimitives.WriteUInt32LittleEndian(state, Yx5200ContextConstants.Magic);
-        BinaryPrimitives.WriteInt32LittleEndian(state[4..], Yx5200ContextConstants.Version);
-        BinaryPrimitives.WriteInt32LittleEndian(state[8..], size);
+        BinaryPrimitives.WriteInt32LittleEndian(state[Yx5200ContextConstants.VersionOffset..], Yx5200ContextConstants.Version);
+        BinaryPrimitives.WriteInt32LittleEndian(state[Yx5200ContextConstants.SizeOffset..], size);
         Span<byte> payload = state[Yx5200ContextConstants.HeaderSize..];
         WriteState(payload);
         BinaryPrimitives.WriteUInt64LittleEndian(payload[Yx5200ContextConstants.SamplePositionOffset..], _track?.SamplePosition ?? 0);
@@ -79,7 +79,7 @@ public sealed partial class Yx5200
         {
             Yx5200MediaKind.Index => folder == 0 && index <= Yx5200MediaConstants.MaximumTrackIndex,
             Yx5200MediaKind.Mp3 => folder == 0,
-            Yx5200MediaKind.Folder => folder is > 0 and <= 99 && index <= (folder > 15 ? 255 : 4095),
+            Yx5200MediaKind.Folder => folder is > 0 and <= Yx5200MediaConstants.MaximumFolder && index <= (folder > Yx5200MediaConstants.MaximumExtendedFolder ? Yx5200MediaConstants.MaximumFolderTrackIndex : Yx5200MediaConstants.MaximumExtendedFolderTrackIndex),
             _ => false
         };
     }
@@ -88,7 +88,7 @@ public sealed partial class Yx5200
     {
         int size = GetSavedContextSize(state);
         if (state.Length < size)
-            throw new ArgumentException("YX5200 context buffer is too short.", nameof(state));
+            throw new ArgumentException(null, nameof(state));
         bool legacy = size == Yx5200ContextConstants.LegacySize;
         ReadOnlySpan<byte> payload = legacy ? state : state[Yx5200ContextConstants.HeaderSize..];
         byte enabled = payload[Yx5200ContextConstants.PlaybackEnabledOffset];
@@ -109,25 +109,25 @@ public sealed partial class Yx5200
             || payload[Yx5200ContextConstants.PlaybackVolumeOffset] > Yx5200AudioConstants.MaximumVolume
             || (kind == Yx5200MediaKind.Index && index > Yx5200MediaConstants.MaximumTrackIndex)
             || !Enum.IsDefined(device) || device == Yx5200MediaDevice.Sleep
-            || !Enum.IsDefined(kind) || folder > 99 || !Enum.IsDefined(mode)
+            || !Enum.IsDefined(kind) || folder > Yx5200MediaConstants.MaximumFolder || !Enum.IsDefined(mode)
             || (!legacy && (state[Yx5200ContextConstants.EqualizerOffset] > (byte)Yx5200EqualizerPreset.Bass
                 || state[Yx5200ContextConstants.AmplifierEnabledOffset] > 1
-                || state[Yx5200ContextConstants.AmplifierGainOffset] > 31
-                || state[Yx5200ContextConstants.AdKey1Offset] > 10
-                || (state[Yx5200ContextConstants.AdKey2Offset] != 0 && state[Yx5200ContextConstants.AdKey2Offset] is < 11 or > 20)
+                || state[Yx5200ContextConstants.AmplifierGainOffset] > Yx5200AudioConstants.MaximumAmplifierGain
+                || state[Yx5200ContextConstants.AdKey1Offset] > Yx5200InputKeysConstants.LastFirstInputKey
+                || (state[Yx5200ContextConstants.AdKey2Offset] != 0 && state[Yx5200ContextConstants.AdKey2Offset] is < Yx5200InputKeysConstants.FirstSecondInputKey or > Yx5200InputKeysConstants.LastSecondInputKey)
                 || state[Yx5200ContextConstants.KeyModeOffset] > 1 || state[Yx5200ContextConstants.RemotePendingOffset] > 1
-                || BinaryPrimitives.ReadUInt16LittleEndian(state[Yx5200ContextConstants.RemoteNumberOffset..]) > 2999))
+                || BinaryPrimitives.ReadUInt16LittleEndian(state[Yx5200ContextConstants.RemoteNumberOffset..]) > Yx5200MediaConstants.MaximumTrackIndex))
             || (kind != Yx5200MediaKind.Folder && folder != 0)
-            || (kind == Yx5200MediaKind.Folder && (folder == 0 || index > (folder > 15 ? 255 : 4095)))
+            || (kind == Yx5200MediaKind.Folder && (folder == 0 || index > (folder > Yx5200MediaConstants.MaximumExtendedFolder ? Yx5200MediaConstants.MaximumFolderTrackIndex : Yx5200MediaConstants.MaximumExtendedFolderTrackIndex)))
             || !Enum.IsDefined(savedState)
             || (savedState == Yx5200PlaybackState.Playing) != (enabled != 0)
             || ((savedState == Yx5200PlaybackState.Playing || savedState == Yx5200PlaybackState.Paused) && index == 0)
             || (!legacy && (txCount < 0 || txCount != size - Yx5200ContextConstants.Size
                 || state[Yx5200ContextConstants.TxCycleOffset] > Yx5200UartConstants.StopCycle)))
-            throw new ArgumentException("Invalid YX5200 context state.", nameof(state));
+            throw new ArgumentException(null, nameof(state));
 
         if (_transmitConnected && txCount > _transmitBufferLimit)
-            throw new ArgumentException("Saved TX capture exceeds the host buffer budget.", nameof(state));
+            throw new ArgumentException(null, nameof(state));
         bool hasBackground = !legacy && state[Yx5200ContextConstants.BackgroundFlagOffset] != 0;
         if (!legacy && (state[Yx5200ContextConstants.BackgroundFlagOffset] > 1
             || (hasBackground && (kind != Yx5200MediaKind.Advertisement
@@ -135,7 +135,7 @@ public sealed partial class Yx5200
                 || state[Yx5200ContextConstants.BackgroundModeOffset] > (byte)Yx5200PlaybackMode.Random
                 || state[Yx5200ContextConstants.BackgroundLoopOffset] > 1
                 || !IsValidBackgroundAddress(state)))))
-            throw new ArgumentException("Invalid YX5200 background state.", nameof(state));
+            throw new ArgumentException(null, nameof(state));
         bool completed = false;
         try
         {
@@ -175,7 +175,7 @@ public sealed partial class Yx5200
                 try
                 {
                     if (_media.OpenTrack(_backgroundAddress, _cancellation, out background) && background is not null
-                        && background.Channels is 1 or 2)
+                        && background.Channels is > 0 and <= Yx5200AudioConstants.MaximumChannels)
                     {
                         background.TrySetEqualizer(_equalizerPreset);
                         background.SeekSample(BinaryPrimitives.ReadUInt64LittleEndian(state[Yx5200ContextConstants.BackgroundPositionOffset..]));

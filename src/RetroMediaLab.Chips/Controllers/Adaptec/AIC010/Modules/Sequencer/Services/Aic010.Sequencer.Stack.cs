@@ -1,6 +1,6 @@
-using Aic010SequencerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
+using Aic010SequencerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Sequencer.Constants.Aic010SequencerConstants;
 
-namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
+namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Sequencer.Services;
 
 internal sealed partial class Aic010Sequencer
 {

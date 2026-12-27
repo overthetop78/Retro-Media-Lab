@@ -11,17 +11,4 @@ public static class ChipErrorIdentifiers
     public const string OperationInProgress = nameof(ChipError.OperationInProgress);
     public const string UnsupportedFormat = nameof(ChipError.UnsupportedFormat);
     public const string CrcMismatch = nameof(ChipError.CrcMismatch);
-
-    internal static string Get(ChipError error) => error switch
-    {
-        ChipError.InvalidRegister => InvalidRegister,
-        ChipError.InvalidDmaAddress => InvalidDmaAddress,
-        ChipError.FifoOverflow => FifoOverflow,
-        ChipError.InvalidContext => InvalidContext,
-        ChipError.BufferTooSmall => BufferTooSmall,
-        ChipError.OperationInProgress => OperationInProgress,
-        ChipError.UnsupportedFormat => UnsupportedFormat,
-        ChipError.CrcMismatch => CrcMismatch,
-        _ => InvalidConfiguration
-    };
 }

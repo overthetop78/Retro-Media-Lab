@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: ฟอร์แมตที่ยังไม่รองรับ</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC -การตรวจสอบล้มเหลว</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;พารามิเตอร์: {1}&#xA;ค่า: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>ไม่มีแบ็คเอนต์จัดการแฟ้มสําหรับโพรเซสนี้ ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>ผังการประมวลผลเดิมไม่ถูกต้อง</value></data>
+  <data name="Dynarec.Error.State"><value>รายละเอียดสถานะแขกไม่ถูกต้อง</value></data>
+  <data name="Dynarec.Error.Service"><value>สัญญาบริการเดิมไม่ถูกต้อง</value></data>
+  <data name="Dynarec.Error.Code"><value>การแก้ไขโค้ดหรือการเชื่อมโยงการแปลไม่ถูกต้อง</value></data>
+  <data name="Dynarec.Error.Session"><value>วาระงานของตัวดั้งเดิมทํางาน หรือเป็นของเธรดอื่น</value></data>
+  <data name="Dynarec.Error.Capacity"><value>ความสามารถในการประหารชีวิตของคนพื้นเมือง ไม่เพียงพอ</value></data>
+  <data name="Dynarec.Error.Graph"><value>การแทนที่ด้วยค่ากลางไม่ถูกต้อง</value></data>
+  <data name="Dynarec.Error.Unwind"><value>ข้อมูลการจองเล่นหรือการลงทะเบียนข้อมูลเดิมไม่ถูกต้อง</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>ระบบผิดพลาดที่ขัดจังหวะการประมวลผลแบบพื้นเมือง</value></data>
+  <data name="Multithreading.Error.Session"><value>ช่วง การ ประหาร ชีวิต มี การ ทํา งาน, ปิด, หรือ เป็น ของ อีก เส้นด้าย หนึ่ง.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>ปฏิบัติการพิเศษไม่สามารถรอการประมวลผลของมันได้</value></data>
+  <data name="Multithreading.Error.Registrations"><value>กลุ่มการประหารชีวิตนี้ยังคงมี การลงทะเบียน หรือปฏิบัติการที่ดําเนินการอยู่</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>รถ ชูชีพ หรือ คํา ขอ ทํา งาน ใช้ ไม่ ได้.</value></data>
 </root>

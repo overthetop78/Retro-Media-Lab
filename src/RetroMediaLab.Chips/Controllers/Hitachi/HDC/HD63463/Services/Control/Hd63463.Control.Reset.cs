@@ -21,10 +21,11 @@ public sealed partial class Hd63463
         Array.Clear(_specification);
         Array.Clear(_specified);
         Array.Clear(_tracks);
-        Array.Fill(_recordLengths, Hd63463Constants.SectorBytes);
+        Array.Fill(_recordLengths, Hd63463Constants.MinimumRecordBytes);
         ResetRecord();
         ResetErrorCode();
         Array.Clear(_seekDelays);
+        Array.Clear(_seekImages);
         _validUnits = _completedSeeks = 0;
         foreach (var buffer in _buffers) Array.Clear(buffer);
         _phase = Phase.Resetting;

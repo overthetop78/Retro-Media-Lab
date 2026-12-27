@@ -12,5 +12,5 @@ internal static partial class Hd63463Constants
 
     public const int PhysicalHeadParameter = 1;
 
-    public const int MaximumTrackIdentifiers = BufferCount * SectorBytes / IdentifierBytes;
+    public const int MaximumTrackIdentifiers = BufferCount * BufferBytes / IdentifierBytes;
 }

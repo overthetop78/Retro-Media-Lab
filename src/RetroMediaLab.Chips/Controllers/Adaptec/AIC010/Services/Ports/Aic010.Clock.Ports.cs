@@ -15,4 +15,12 @@ public sealed partial class Aic010
         => Clocks.SetBufferClockRequired(required, peripheralStrobe);
 
     public void AdvanceSystemHalfCycles(long count) => Clocks.AdvanceSystemHalfCycles(count);
+
+    public void ConfigureClockedBufferTransfers(bool enabled)
+    {
+        Sequencer.ConfigureClockedBufferTransfers(enabled);
+        Clocks.ResetPhase();
+    }
+    public void AdvanceSystemHalfCycles(int count) => Clocks.AdvanceSystemHalfCycles(count);
+    public void AdvanceReferenceHalfCycles(int count) => Clocks.AdvanceReferenceHalfCycles(count);
 }

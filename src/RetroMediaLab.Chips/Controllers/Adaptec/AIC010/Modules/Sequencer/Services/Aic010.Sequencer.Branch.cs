@@ -1,13 +1,13 @@
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Contracts;
-using Aic010SequencerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
+using Aic010SequencerConstants = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Sequencer.Constants.Aic010SequencerConstants;
 
-namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
+namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Sequencer.Services;
 
 internal sealed partial class Aic010Sequencer
 {
     private void CheckImmediateBranch()
     {
-        if (Stopped || !StateIsDocumented || (currentNext & Aic010SequencerConstants.BranchMask) == 0
+        if (!ActiveState || (currentNext & Aic010SequencerConstants.BranchMask) == 0
             || ecc.ResetAsserted || ReadGate && EccField) return;
         TryBranch(false);
     }
@@ -15,7 +15,6 @@ internal sealed partial class Aic010Sequencer
     private bool TryBranch(bool readEcc)
     {
         var condition = (Aic010SequencerBranch)(currentNext >> Aic010SequencerConstants.BranchShift);
-        var indexOrSector = index || ecc.SectorBranchEnabled && sector;
         var take = readEcc ? condition switch
         {
             Aic010SequencerBranch.StopOnInputOrEccError or Aic010SequencerBranch.BranchOnInputOrEccError => eccError,
@@ -26,7 +25,7 @@ internal sealed partial class Aic010Sequencer
         } : condition switch
         {
             Aic010SequencerBranch.StopOnInputOrEccError or Aic010SequencerBranch.BranchOnInputOrEccError => input,
-            Aic010SequencerBranch.StopOnIndexOrMismatch or Aic010SequencerBranch.BranchOnIndexOrMismatch => indexOrSector,
+            Aic010SequencerBranch.StopOnIndexOrMismatch or Aic010SequencerBranch.BranchOnIndexOrMismatch => index || ecc.SectorBranchEnabled && sector,
             Aic010SequencerBranch.StopOnMismatchOrReadError or Aic010SequencerBranch.BranchOnMismatchOrReadError => !equal,
             Aic010SequencerBranch.BranchOnCarryOrGoodRead => carry,
             _ => false

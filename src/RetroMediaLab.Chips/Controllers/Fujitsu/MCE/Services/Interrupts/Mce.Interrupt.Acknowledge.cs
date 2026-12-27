@@ -1,18 +1,15 @@
 namespace RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 public sealed partial class Mce
 {
-    public int AcknowledgeInterrupt(int level)
+    public void AcknowledgeInterrupt(int level)
     {
         unchecked
         {
-            PendingInterrupts &= unchecked((byte)((~(1 << level))));
-            if ((level == 2))
-            {
-                _registers[(0)].High &= unchecked((byte)((~1)));
-            }
+            PendingInterrupts &= (byte)~(1 << level);
+            if (level == MainCpuInterruptLevel)
+                _registers[ResetRegister].High &= (byte)~MainCpuInterruptRequestMask;
 
-            UpdateSubIrq(unchecked((uint)(((unchecked((int)(PendingInterrupts)) & unchecked((int)(_registers[((50 >> 1))].Low))) >> 1))));
-            return unchecked((int)(4294967295u));
+            UpdateSubIrq((uint)((PendingInterrupts & _registers[InterruptMaskRegister].Low) >> InterruptPriorityShift));
         }
     }
 }

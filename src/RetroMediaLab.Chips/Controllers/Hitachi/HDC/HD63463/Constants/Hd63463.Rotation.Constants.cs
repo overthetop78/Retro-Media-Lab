@@ -28,4 +28,5 @@ internal static partial class Hd63463Constants
 
     public const int ExcludedAddressMarkPadBytes = 2;
     public const int ByteAngleDivisor = DataBitsPerSecond / (ByteBits * DefaultSpeedPercent);
+    public const int IdentifierAndDataFieldCount = 2;
 }

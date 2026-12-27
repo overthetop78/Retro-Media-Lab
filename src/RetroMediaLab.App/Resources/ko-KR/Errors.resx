@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: 지원되지 않은 형식.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - 검증 실패.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;모수: {1}&#xA;가치: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>이 과정에는 기본 백엔드가 없습니다. ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>잘못된 기본 실행 레이아웃.</value></data>
+  <data name="Dynarec.Error.State"><value>잘못된 게스트 상태 설명.</value></data>
+  <data name="Dynarec.Error.Service"><value>잘못된 기본 서비스 계약.</value></data>
+  <data name="Dynarec.Error.Code"><value>잘못된 컴파일된 코드 또는 번역 의존성.</value></data>
+  <data name="Dynarec.Error.Session"><value>네이티브 세션은 활성 또는 다른 스레드에 속합니다.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>기본 실행 능력은 충분합니다.</value></data>
+  <data name="Dynarec.Error.Graph"><value>잘못된 중간 표현.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>잘못된 기본 정보 또는 등록.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>시스템 오류가 발생했습니다.</value></data>
+  <data name="Multithreading.Error.Session"><value>실행 세션은 활성, 닫히거나 다른 스레드에 의해 소유됩니다.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>독점적 인 운영은 자체 실행 세션을 기다릴 수 없습니다.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>실행 그룹은 여전히 등록 또는 활성 작업을 포함합니다.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>worker lifecycle 또는 작업 요청은 유효하지 않습니다.</value></data>
 </root>

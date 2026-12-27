@@ -1,27 +1,12 @@
-using RetroMediaLab.Chips.Common.Timing;
 using System.Diagnostics;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed partial class Sh4DmaRegisters
 {
-    private const int BurstBytes = 32;
-    private const uint TransferEnd = 2;
-    private const uint AddressError = 4;
-    private const uint OperationAddress = 0xFFA00040;
-    internal int Channel2ScheduleId { get; private set; } = -1;
-    internal bool Channel2StopRequested { get; set; }
-    internal ChipSchedulerCallback? Channel2Service { get; set; }
-
     internal uint Channel2Control => Registers[11];
 
     internal uint DmaOperation { set => SetValue(OperationAddress, value); }
-
-    private static readonly Sh4InterruptId[] ChannelInterrupts =
-    [
-        Sh4InterruptId.DmacDmte0, Sh4InterruptId.DmacDmte1,
-        Sh4InterruptId.DmacDmte2, Sh4InterruptId.DmacDmte3
-    ];
 
     private void WriteChannelControl(int channel, uint value)
     {
@@ -135,49 +120,31 @@ internal sealed partial class Sh4DmaRegisters
         }
     }
 
-    internal override void Initialize()
+    internal Sh4DmaRegisters(Sh4AddressSpace memory, Sh4Interrupts interrupts)
     {
-        base.Initialize();
+        _memory = memory;
+        _interrupts = interrupts;
+    }
+
+    internal void Initialize()
+    {
         if (Channel2ScheduleId < 0 && Channel2Service is { } service)
             Channel2ScheduleId = _memory.Scheduler.Register(0, service);
-        SetReadWrite(0xFFA00000, 4);
-        SetReadWrite(0xFFA00004, 4);
-        SetReadWrite(0xFFA00008, 4, 0x00FFFFFF);
-        SetWriteHandler32(0xFFA0000C, (_, value) => WriteChannelControl(0, value));
-
-        SetReadWrite(0xFFA00010, 4);
-        SetReadWrite(0xFFA00014, 4);
-        SetReadWrite(0xFFA00018, 4, 0x00FFFFFF);
-        SetWriteHandler32(0xFFA0001C, (_, value) => WriteChannelControl(1, value));
-
-        SetReadWrite(0xFFA00020, 4);
-        SetReadWrite(0xFFA00024, 4);
-        SetReadWrite(0xFFA00028, 4, 0x00FFFFFF);
-        SetWriteHandler32(0xFFA0002C, (_, value) => WriteChannelControl(2, value));
-
-        SetReadWrite(0xFFA00030, 4);
-        SetReadWrite(0xFFA00034, 4);
-        SetReadWrite(0xFFA00038, 4, 0x00FFFFFF);
-        SetWriteHandler32(0xFFA0003C, (_, value) => WriteChannelControl(3, value));
-
-        SetReadWrite(OperationAddress, 4, 0x00008307);
         Reset();
     }
 
-    internal override void Reset()
+    internal void Reset()
     {
-        base.Reset();
+        Array.Clear(Registers);
         if (Channel2ScheduleId >= 0)
             _memory.Scheduler.Request(Channel2ScheduleId, -1);
         Channel2StopRequested = false;
     }
 
-    internal override void Terminate()
+    internal void Terminate()
     {
         if (Channel2ScheduleId >= 0)
-            if (Channel2ScheduleId >= 0)
             _memory.Scheduler.Unregister(Channel2ScheduleId);
         Channel2ScheduleId = -1;
-        base.Terminate();
     }
 }

@@ -18,8 +18,11 @@ public sealed partial class Hd63463
     private int Delay(int microseconds)
     {
         var speed = _speeds[_unit];
-        return speed == 0 ? 1 : (int)Math.Clamp((long)_clock * microseconds * Hd63463Constants.DefaultSpeedPercent
-            / Hd63463Constants.MicrosecondsPerSecond / speed, 1, int.MaxValue);
+        // Cancel the fixed percent factor before multiplication to keep the
+        // intermediate product within long for all accepted int inputs.
+        return speed == 0 ? 1 : (int)Math.Clamp((long)_clock * microseconds
+            / (Hd63463Constants.MicrosecondsPerSecond / Hd63463Constants.DefaultSpeedPercent)
+            / speed, 1, int.MaxValue);
     }
 
     private int ControllerCycles(int cycles) =>

@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Controllers.Common.Interfaces;
 using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
@@ -5,9 +6,8 @@ namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 public sealed partial class Hd63463
 {
     /// <summary>Compare les adresses logiques des ID de la piste sélectionnée, sans déplacer les têtes.</summary>
-    private bool LocateRecord()
+    private bool LocateRecord(IDiskSectors image)
     {
-        var image = Image!;
         var unit = _unit;
         var track = _tracks[unit];
         var physicalHead = _parameters[Hd63463Constants.PhysicalHeadParameter];
@@ -22,7 +22,7 @@ public sealed partial class Hd63463
         if (image.SectorSize != RecordBytes)
         {
             _physicalRecord = _sector;
-            return IdentifierPresent;
+            return IsIdentifierPresent(image);
         }
 
         var trackSectors = _recordTrackSectors!;

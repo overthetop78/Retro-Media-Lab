@@ -8,7 +8,6 @@ using System.Numerics;
 using System.Reflection;
 using System.IO;
 using RetroMediaLab.Chips.Common.Memory;
-using RetroMediaLab.Chips.Common.Timing;
 using RetroMediaLab.Chips.Tests.Controllers.NEC.Holly;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.ARM.ARM7DI;
@@ -2999,7 +2998,7 @@ public sealed class DreamcastMemoryTests
     {
         public uint Frequency => Sh4Machine.MainClock;
         public int ServiceQuantum => Sh4Machine.PeripheralServiceQuantum;
-        public int Register(int tag, ChipSchedulerCallback callback) => scheduler.Register(tag, callback);
+        public int Register(int tag, System.Func<int, int, int, nint, int> callback) => scheduler.Register(tag, callback);
         public void Request(int id, int cycles) => scheduler.Request(id, cycles);
         public void Unregister(int id) => scheduler.Unregister(id);
     }

@@ -602,6 +602,7 @@ Scénario : **NiGHTS Into Dreams PAL v1.001**, Saturn PAL, deux SH-2, RAM systè
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | ae54dc7f9c | [33.465](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | — | [150.190](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — |
 | Référence | 36107b1f9 + worktree | 16.513 | 1.512 | 134.087 | 7.131 | 132.018 | 7.459 |
+| Refonte chip | 2b2cb4b93e + worktree | 3.998 | 0.123 | 40.455 | 0.334 | 43.322 | 0.336 |
 
 
 
@@ -617,6 +618,7 @@ Scénario : **BOMBER**, mission 1 en vol, sol et cibles visibles, SC-3000 avec e
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | ae54dc7f9c | [216.574](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [289.151](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [3340.036](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [3704.692](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 216.093 | 36.674 | 4421.199 | 304.139 | 4371.828 | 301.137 |
+| Refonte chip | 2b2cb4b93e + worktree | 391.767 | 388.661 | 4701.190 | 2199.309 | 4693.273 | 2203.469 |
 
 
 
@@ -636,3 +638,5 @@ Scénario : Dreamcast PAL, SH-4 200 MHz, RAM 16 Mio ; Mortal Kombat Gold Europe 
 | Optimisation 1 | af521cc5b + worktree | 10.683 | 30.671 | 85.509 | 84.398 | 90.802 | 90.864 |
 | Refonte ×1 | 7bded0dc77 + worktree | 2.373 | 30.123 | 25.652 | 94.977 | 24.615 | 99.356 |
 | Refonte ×8 | 7bded0dc77 + worktree | 10.763 | 104.586 | 96.871 | 348.631 | 96.838 | 353.188 |
+| Refonte chip | 2b2cb4b93e + worktree | 10.164 | 91.862 | 87.524 | 272.720 | 87.605 | 288.721 |
+| Refonte chip ×1 | 2b2cb4b93e + worktree | 1.986 | 24.982 | 20.759 | 80.048 | 20.993 | 81.566 |

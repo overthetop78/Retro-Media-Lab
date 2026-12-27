@@ -4,7 +4,7 @@ public sealed partial class Smpc
 {
     public void SetupQuickLoad()
     {
-        _state.Command = 0x10;
+        _state.Command = (byte)SmpcCommand.Intback;
         _state.ResetDisabled = 0;
     }
 
@@ -38,8 +38,6 @@ public sealed partial class Smpc
         _state.SoundReset = 0;
         _state.ResetDisabled = 1;
         _state.ResetButton = 0;
-        _state.Intback = 0;
-        _state.IntbackInput0 = 0;
         _state.FirstPeripheral = 0;
         _state.Timing = 0;
 
@@ -55,7 +53,6 @@ public sealed partial class Smpc
         Array.Clear(_state.Smem);
         ColdResetRtc.CopyTo(_state.Rtc.Data);
         _state.Rtc.Microseconds = 0;
-        _state.Rtc.Valid = false;
         _state.Ste = 0;
         Reset();
     }

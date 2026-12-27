@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: непідтримуваний формат.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC — не вдалося перевірити.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Параметри: {1}&#xA;Вартість: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Ні рідний спандувач доступний для цього процесу ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Незакінченна верстка виконання.</value></data>
+  <data name="Dynarec.Error.State"><value>Незакінчений гостьовий державний опис.</value></data>
+  <data name="Dynarec.Error.Service"><value>Недійсний договір на обслуговування.</value></data>
+  <data name="Dynarec.Error.Code"><value>Неоцінний складений код або залежність перекладу.</value></data>
+  <data name="Dynarec.Error.Session"><value>Нативна сесія є активним або належить до іншої нитки.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>Недостатня продуктивність носіння.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Неточне проміжне представлення.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Неоцінна інформація або реєстрація на носій.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>Система перервнула на рідне виконання.</value></data>
+  <data name="Multithreading.Error.Session"><value>Заняття здійснюється активним, закритим або володіючи іншою ниткою.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>Виключна операція не може чекати сеансу виконання.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Група виконання все ще містить записи або активні операції.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>Робочий життєвий цикл або запит на роботу недійсний.</value></data>
 </root>

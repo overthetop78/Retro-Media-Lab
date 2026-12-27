@@ -7,6 +7,8 @@ using System.Text.Json;
 using RetroMediaLab.App.Constants.Localization;
 using RetroMediaLab.App.Localization.Extensions;
 using RetroMediaLab.Chips.Common.Diagnostics;
+using RetroMediaLab.Chips.Common.Dynarec;
+using RetroMediaLab.Chips.Common.Multithreading;
 using RetroMediaLab.Infrastructure.Hardware.Greaseweazle;
 using AmigaDirectoryNotEmptyException = Hst.Amiga.FileSystems.Exceptions.DirectoryNotEmptyException;
 using AmigaDiskFullException = Hst.Amiga.FileSystems.Exceptions.DiskFullException;
@@ -26,6 +28,14 @@ internal static class ExceptionDescriptionFunctions
 
         if (exceptions.OfType<ChipException>().FirstOrDefault() is { } chipError)
             return Describe(chipError);
+
+        if (exceptions.OfType<IDynarecDiagnostic>().FirstOrDefault() is { } dynarecDiagnostic)
+            return LocExtension.Get(dynarecDiagnostic.LocalizationKey,
+                dynarecDiagnostic.Arguments.Select(argument => argument!).ToArray());
+
+        if (exceptions.OfType<IMultithreadingDiagnostic>().FirstOrDefault() is { } multithreadingDiagnostic)
+            return LocExtension.Get(multithreadingDiagnostic.LocalizationKey,
+                multithreadingDiagnostic.Arguments.Select(argument => argument!).ToArray());
 
         if (exceptions.OfType<HttpRequestException>().FirstOrDefault(candidate => candidate.StatusCode is not null)
             is { StatusCode: { } statusCode })

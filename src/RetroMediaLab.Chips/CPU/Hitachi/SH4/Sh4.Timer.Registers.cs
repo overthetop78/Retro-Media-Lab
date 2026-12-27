@@ -5,26 +5,6 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed partial class Sh4TimerRegisters
 {
-    private const uint StartAddress = 0xFFD80004;
-    private const uint ReloadAddress = 0xFFD80008;
-    private const uint CounterAddress = 0xFFD8000C;
-    private const uint ControlAddress = 0xFFD80010;
-    private const uint ChannelStride = 12;
-    private const uint Underflow = 0x100;
-    private const uint UnderflowInterruptEnable = 0x20;
-
-    private static readonly Sh4InterruptId[] ChannelInterrupts =
-        [Sh4InterruptId.Tmu0Tuni0, Sh4InterruptId.Tmu1Tuni1, Sh4InterruptId.Tmu2Tuni2];
-    private readonly uint[] _shift = new uint[3];
-    private readonly ulong[] _mask = new ulong[3];
-    private readonly uint[] _oldMode = [0xFFFF, 0xFFFF, 0xFFFF];
-    private readonly int[] _schedulerIds = [-1, -1, -1];
-    internal ReadOnlySpan<int> SchedulerIds => _schedulerIds;
-    private readonly long[] _channelBase = new long[3];
-    private Sh4Context _context = null!;
-    private Sh4Scheduler _scheduler = null!;
-    private Sh4Interrupts _interrupts = null!;
-
     internal void Attach(Sh4Context context, Sh4Scheduler scheduler, Sh4Interrupts interrupts)
     {
         _context = context;
@@ -164,29 +144,16 @@ internal sealed partial class Sh4TimerRegisters
         return 0;
     }
 
-    internal override void Initialize()
+    internal void Initialize()
     {
-        base.Initialize();
-        SetReadWrite(0xFFD80000, 1, 1);
-        SetWriteHandler8(StartAddress, WriteStart);
-        SetReadWrite(ReloadAddress, 4);
-        SetHandlers32(CounterAddress, _ => ReadCounterRegister(0), (_, value) => WriteCounter(0, value));
-        SetWriteHandler16(ControlAddress, (_, value) => WriteControl(0, value));
-        SetReadWrite(ReloadAddress + ChannelStride, 4);
-        SetHandlers32(CounterAddress + ChannelStride, _ => ReadCounterRegister(1), (_, value) => WriteCounter(1, value));
-        SetWriteHandler16(ControlAddress + ChannelStride, (_, value) => WriteControl(1, value));
-        SetReadWrite(ReloadAddress + 2 * ChannelStride, 4);
-        SetHandlers32(CounterAddress + 2 * ChannelStride, _ => ReadCounterRegister(2), (_, value) => WriteCounter(2, value));
-        SetWriteHandler16(ControlAddress + 2 * ChannelStride, (_, value) => WriteControl(2, value));
-        SetHandlers32(0xFFD8002C, ReadCapture, WriteCapture);
         for (int channel = 0; channel < _schedulerIds.Length; channel++)
             _schedulerIds[channel] = _scheduler.Register(channel, ScheduledCallback);
         Reset();
     }
 
-    internal override void Reset()
+    internal void Reset()
     {
-        base.Reset();
+        Array.Clear(Registers);
         Array.Clear(_shift);
         Array.Clear(_mask);
         Array.Fill(_oldMode, uint.MaxValue);
@@ -205,19 +172,12 @@ internal sealed partial class Sh4TimerRegisters
             WriteCounter(channel, uint.MaxValue);
     }
 
-    internal override void Terminate()
+    internal void Terminate()
     {
-        try
+        foreach (ref int schedulerId in _schedulerIds.AsSpan())
         {
-            base.Terminate();
-        }
-        finally
-        {
-            foreach (ref int schedulerId in _schedulerIds.AsSpan())
-            {
-                _scheduler.Unregister(schedulerId);
-                schedulerId = -1;
-            }
+            _scheduler.Unregister(schedulerId);
+            schedulerId = -1;
         }
     }
 

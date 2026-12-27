@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using RetroMediaLab.Chips.Common.Memory;
-using RetroMediaLab.Chips.Common.Timing;
 using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 
@@ -23,7 +22,7 @@ internal sealed unsafe class HollyTestHost : IHollyHost, IHollyCpuDma
     private const int MemorySize = 64 * 1024;
     private readonly byte[] _memory = GC.AllocateArray<byte>(MemorySize, pinned: true);
     private int _nextEvent;
-    internal Dictionary<int, ChipSchedulerCallback> Events { get; } = [];
+    internal Dictionary<int, System.Func<int, int, int, nint, int>> Events { get; } = [];
     internal Dictionary<int, int> Requests { get; } = [];
     internal Dictionary<HollyInterruptLevel, bool> Interrupts { get; } = new()
     {
@@ -33,7 +32,7 @@ internal sealed unsafe class HollyTestHost : IHollyHost, IHollyCpuDma
     };
     internal Action<HollyInterruptId, bool, bool>? ExternalInterrupt { get; private set; }
     internal Action<bool>? SoundInterrupt { get; private set; }
-    internal ChipSchedulerCallback? Channel2Service { get; private set; }
+    internal System.Func<int, int, int, nint, int>? Channel2Service { get; private set; }
     internal bool FailInitialization { get; set; }
     internal int ReadCount { get; private set; }
     internal uint LastRead { get; private set; }
@@ -59,7 +58,7 @@ internal sealed unsafe class HollyTestHost : IHollyHost, IHollyCpuDma
         new ReadOnlySpan<byte>(GetMemoryPointer(source, size), (int)size).CopyTo(new Span<byte>(GetMemoryPointer(destination, size), (int)size));
     public void WriteBlockWithoutMmu(uint address, uint* source, uint size) =>
         new ReadOnlySpan<byte>(source, (int)size).CopyTo(new Span<byte>(GetMemoryPointer(address, size), (int)size));
-    public int Register(int tag, ChipSchedulerCallback callback) { int id = _nextEvent++; Events.Add(id, callback); return id; }
+    public int Register(int tag, System.Func<int, int, int, nint, int> callback) { int id = _nextEvent++; Events.Add(id, callback); return id; }
     public void Request(int id, int cycles) => Requests[id] = cycles;
     public void Unregister(int id) { Events.Remove(id); Requests.Remove(id); }
     public void SetPending(HollyInterruptLevel level, bool pending)
@@ -77,7 +76,7 @@ internal sealed unsafe class HollyTestHost : IHollyHost, IHollyCpuDma
     public void BindExternalInterrupts(Action<HollyInterruptId, bool, bool>? callback) => ExternalInterrupt = callback;
     public void NotifyGraphicsVblank() { }
     public void SynchronizeExternalInterrupts() { }
-    public void BindChannel2Service(ChipSchedulerCallback? service) => Channel2Service = service;
+    public void BindChannel2Service(System.Func<int, int, int, nint, int>? service) => Channel2Service = service;
 }
 
 internal sealed unsafe class HollyTestGraphics : IHollyPvrDevice

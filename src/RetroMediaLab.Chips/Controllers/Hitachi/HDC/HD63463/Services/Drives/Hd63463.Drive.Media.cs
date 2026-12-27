@@ -15,7 +15,8 @@ public sealed partial class Hd63463
             _recordTrackSectors = null;
             _identifierTrackSectors = null;
         }
-        if (image is not null)
+        var seekReplaced = _seekDelays[unit] > 0 && !ReferenceEquals(_seekImages[unit], image);
+        if (image is not null && !seekReplaced)
         {
             if (replaced && _selected && Busy) Finish(Hd63463Constants.NotReady);
             return;
@@ -23,6 +24,7 @@ public sealed partial class Hd63463
         _validUnits &= (byte)~UnitBit(unit);
         _completedSeeks &= (byte)~UnitBit(unit);
         _seekDelays[unit] = 0;
+        _seekImages[unit] = null;
         if (_polling && _specified[unit]) EndPolling(unit, Hd63463Constants.NotReady);
         else if (_selected && _unit == unit && Busy) Finish(Hd63463Constants.NotReady);
     }

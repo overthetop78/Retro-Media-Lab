@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Modules.Write.Constants;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Contracts;

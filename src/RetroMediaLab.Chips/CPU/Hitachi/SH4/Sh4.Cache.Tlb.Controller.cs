@@ -76,25 +76,19 @@ internal sealed partial class Sh4CacheAndTlbController
 
     private static uint ReadProcessorRevision(uint address) => 0;
 
-    internal override void Initialize()
+    internal Sh4CacheAndTlbController(Sh4Context context, Sh4AddressSpace addressSpace,
+        Action resetCodeCache, Sh4Configuration configuration,
+        Sh4InstructionCache instructionCache, Sh4OperandCache operandCache)
     {
-        base.Initialize();
-        SetWriteHandler32(PageTableEntryHighAddress, WritePageTableEntryHigh);
-        SetReadWrite(PageTableEntryLowAddress, 4, 0x1FFFFDFF);
-        SetReadWrite(TranslationTableBaseAddress, 4);
-        SetReadWrite(Sh4MemoryMappedRegisters.TranslationExceptionAddress, 4);
-        SetWriteHandler32(MmuControlAddress, WriteMmuControl);
-        SetReadWrite(BusAccessStatusAAddress, 1);
-        SetReadWrite(BusAccessStatusBAddress, 1);
-        SetWriteHandler32(CacheControlAddress, WriteCacheControl);
-        SetReadWrite(TrapRegisterAddress, 4, 0x000003FC);
-        SetReadWrite(ExceptionEventAddress, 4, 0x00000FFF);
-        SetReadWrite(InterruptEventAddress, 4, 0x00000FFF);
-        SetReadOnly32(CpuVersionAddress, ReadCpuVersion);
-        SetReadWrite(PageTableEntryAssistanceAddress, 4, 0x0000000F);
-        SetWriteHandler32(Sh4MemoryMappedRegisters.QueueAddress0, WriteQueueAddress);
-        SetWriteHandler32(Sh4MemoryMappedRegisters.QueueAddress1, WriteQueueAddress);
-        SetReadOnly32(ProcessorRevisionAddress, ReadProcessorRevision);
-        Reset();
+        _context = context;
+        _addressSpace = addressSpace;
+        _resetCodeCache = resetCodeCache;
+        _configuration = configuration;
+        _instructionCache = instructionCache;
+        _operandCache = operandCache;
     }
+
+    internal void Initialize() => Reset();
+    internal void Reset() => Array.Clear(Registers);
+    internal void Terminate() { }
 }

@@ -15,7 +15,7 @@ public sealed partial class Hd63463
         if (!StoreOrCompareFragment(_diskBuffer)) return;
         _readyBuffers[_diskBuffer] = false;
         _diskBuffer = (_diskBuffer + 1) % Hd63463Constants.BufferCount;
-        _recordOffset += Hd63463Constants.SectorBytes;
+        _recordOffset += Hd63463Constants.BufferBytes;
         if (_recordOffset == RecordBytes)
         {
             RecordAccessCompleted();

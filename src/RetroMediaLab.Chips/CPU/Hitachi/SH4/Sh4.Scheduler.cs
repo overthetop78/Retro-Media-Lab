@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Common.Timing;
 using System.IO;
 using System.Runtime.InteropServices;
 
@@ -7,7 +6,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 internal sealed partial class Sh4Scheduler(Sh4Context context)
 {
 
-    private record struct Entry(ChipSchedulerCallback? Callback, nint Argument, int Tag, int Start, int End, ulong Generation);
+    private record struct Entry(System.Func<int, int, int, nint, int>? Callback, nint Argument, int Tag, int Start, int End, ulong Generation);
 
     private readonly List<Entry> _entries = [];
     private ulong _futureBase;
@@ -48,7 +47,7 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
         _eventsChanged = false;
     }
 
-    internal int Register(int tag, ChipSchedulerCallback callback, nint argument = 0)
+    internal int Register(int tag, System.Func<int, int, int, nint, int> callback, nint argument = 0)
     {
         _eventsChanged = true;
         var entry = new Entry(callback, argument, tag, -1, -1, ++_registrationGeneration);

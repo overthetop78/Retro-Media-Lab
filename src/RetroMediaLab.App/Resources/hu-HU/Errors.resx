@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: nem támogatott formátum.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - az ellenőrzés nem sikerült.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Paraméter: {1}&#xA;Érték: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Ehhez a folyamathoz nem áll rendelkezésre anyanyelvi háttér ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Érvénytelen anyanyelvi kivitelezési elrendezés.</value></data>
+  <data name="Dynarec.Error.State"><value>Érvénytelen vendégkori leírás.</value></data>
+  <data name="Dynarec.Error.Service"><value>Érvénytelen belföldi szolgáltatási szerződés.</value></data>
+  <data name="Dynarec.Error.Code"><value>Érvénytelen a kód vagy a fordítási függőség.</value></data>
+  <data name="Dynarec.Error.Session"><value>A natív munkamenet aktív, vagy egy másik szálhoz tartozik.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>A kivégzés nem elegendő.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Érvénytelen közbenső képviselet.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Érvénytelen anyanyelvi fellazulásra vonatkozó információ vagy regisztráció.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>Egy rendszerhiba megszakította a bennszülött kivégzést.</value></data>
+  <data name="Multithreading.Error.Session"><value>A kivégzés aktív, zárt vagy egy másik szál tulajdonában van.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>Egy exkluzív művelet nem várhat a saját kivégzésére.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>A végrehajtási csoport még mindig nyilvántartásokat vagy aktív műveleteket tartalmaz.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>A munkavállaló életciklusa vagy munkaigénye érvénytelen.</value></data>
 </root>

@@ -9,7 +9,9 @@ public sealed partial class Yx5200
         internal const int LegacySize = NativeSize + sizeof(ulong);
         internal const uint Magic = 0x32355859;
         internal const int Version = 1;
-        internal const int HeaderSize = 12;
+        internal const int VersionOffset = sizeof(uint);
+        internal const int SizeOffset = VersionOffset + sizeof(int);
+        internal const int HeaderSize = SizeOffset + sizeof(int);
         internal const int PlaybackStateOffset = HeaderSize + LegacySize;
         internal const int TxCycleOffset = PlaybackStateOffset + 1;
         internal const int TxByteOffset = TxCycleOffset + 1;

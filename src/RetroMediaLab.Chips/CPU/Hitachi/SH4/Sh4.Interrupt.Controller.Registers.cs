@@ -1,78 +1,84 @@
+using System;
+using System.Diagnostics;
+using System.Numerics;
+
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed partial class Sh4InterruptControllerRegisters
 {
-    private const uint InterruptControlAddress = 0xFFD00000;
-    private const uint PriorityAAddress = 0xFFD00004;
-    private const uint PriorityBAddress = 0xFFD00008;
-    private const uint PriorityCAddress = 0xFFD0000C;
-    private const uint PriorityDAddress = 0xFFD00010;
+    internal Sh4InterruptControllerRegisters(Sh4Interrupts interrupts) => _interrupts = interrupts;
 
-    internal uint PriorityA => GetValue(PriorityAAddress);
-    internal uint PriorityB => GetValue(PriorityBAddress);
-    internal uint PriorityC => GetValue(PriorityCAddress);
-    internal bool IndependentPins => (GetValue(InterruptControlAddress) & 0x80) != 0;
+    internal uint PriorityA => Registers[1];
+    internal uint PriorityB => Registers[2];
+    internal uint PriorityC => Registers[3];
+    internal bool IndependentPins => (Registers[0] & IndependentPinsMask) != 0;
 
-    private void WriteInterruptControl(uint address, ushort value)
+    internal uint Read(uint address, int size)
     {
-        bool previousMode = IndependentPins;
-        SetValue(address, 0x8000u | ((uint)value & 0x4380));
-        if (previousMode != IndependentPins)
-            _interrupts.RebuildSortedInterruptTable();
-    }
-
-    private void WritePriorityA(uint address, ushort value)
-    {
-        if (GetValue(PriorityAAddress) != value)
+        uint offset = address & AddressMask;
+        if ((address & AlignmentMask) == 0 && offset < RegisterCount * sizeof(uint))
         {
-            SetValue(PriorityAAddress, value);
-            _interrupts.RebuildSortedInterruptTable();
+            if (size == sizeof(ushort))
+                return offset == 16 ? 0u : (ushort)Registers[offset / sizeof(uint)];
+            ValidateSize(size);
         }
+        Trace.TraceInformation(InvalidRead, nameof(Sh4InterruptControllerRegisters), nameof(Read), size, address);
+        return 0;
     }
 
-    private void WritePriorityB(uint address, ushort value)
+    internal void Write<T>(uint address, int size, T data) where T : unmanaged, IBinaryInteger<T>
     {
-        value &= 0xFFF0;
-        if (GetValue(PriorityBAddress) != value)
+        uint offset = address & AddressMask;
+        uint value = uint.CreateTruncating(data);
+        if ((address & AlignmentMask) == 0 && offset < RegisterCount * sizeof(uint))
         {
-            SetValue(PriorityBAddress, value);
-            _interrupts.RebuildSortedInterruptTable();
+            if (size == sizeof(ushort))
+            {
+                value = (ushort)value;
+                switch (offset)
+                {
+                    case 0:
+                        bool previousMode = IndependentPins;
+                        Registers[0] = ControlFixedBits | (value & ControlWriteMask);
+                        if (previousMode != IndependentPins)
+                            _interrupts.RebuildSortedInterruptTable();
+                        return;
+                    case 4:
+                    case 8:
+                    case 12:
+                        if (offset == 8) value &= PriorityBWriteMask;
+                        uint index = offset / sizeof(uint);
+                        if (Registers[index] != value)
+                        {
+                            Registers[index] = value;
+                            _interrupts.RebuildSortedInterruptTable();
+                        }
+                        return;
+                }
+            }
+            ValidateSize(size);
         }
+        Trace.TraceInformation(InvalidWrite, nameof(Sh4InterruptControllerRegisters), nameof(Write), size, address, value);
     }
 
-    private void WritePriorityC(uint address, ushort value)
+    internal void Initialize()
     {
-        if (GetValue(PriorityCAddress) != value)
-        {
-            SetValue(PriorityCAddress, value);
-            _interrupts.RebuildSortedInterruptTable();
-        }
-    }
-
-    private static ushort ReadPriorityD(uint address) => 0;
-
-    internal override void Initialize()
-    {
-        base.Initialize();
-        SetWriteHandler16(InterruptControlAddress, WriteInterruptControl);
-        SetWriteHandler16(PriorityAAddress, WritePriorityA);
-        SetWriteHandler16(PriorityBAddress, WritePriorityB);
-        SetWriteHandler16(PriorityCAddress, WritePriorityC);
-        SetReadOnly16(PriorityDAddress, ReadPriorityD);
         _interrupts.Initialize();
         Reset();
     }
 
-    internal override void Reset()
+    internal void Reset()
     {
-        base.Reset();
-        SetValue(InterruptControlAddress, 0x8000);
+        Array.Clear(Registers);
+        Registers[0] = ControlFixedBits;
         _interrupts.Reset();
     }
 
-    internal override void Terminate()
+    internal void Terminate() => _interrupts.Terminate();
+
+    private static void ValidateSize(int size)
     {
-        base.Terminate();
-        _interrupts.Terminate();
+        if (size is not (sizeof(byte) or sizeof(ushort) or sizeof(uint)))
+            throw new ArgumentOutOfRangeException(nameof(size), size, null);
     }
 }

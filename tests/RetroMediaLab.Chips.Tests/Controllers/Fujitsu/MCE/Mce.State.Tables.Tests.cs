@@ -98,7 +98,8 @@ public sealed class MceStateTablesTests
         Assert.Equal(3072, chip.Timer);
         chip.AdvanceTimer(3071); Assert.Equal(0, chip.PendingInterrupts);
         chip.AdvanceTimer(1); Assert.Equal(8, chip.PendingInterrupts); Assert.Equal(4u, bus.Interrupts[^1]);
-        Assert.Equal(-1, chip.AcknowledgeInterrupt(3)); Assert.Equal(0, chip.PendingInterrupts);
+        chip.AcknowledgeInterrupt(3); Assert.Equal(0, chip.PendingInterrupts);
+        Assert.Equal(0u, bus.Interrupts[^1]);
         chip.Stopwatch = 0; chip.RebaseStopwatch(3072);
         Assert.Equal(2, chip.Registers[6].Word); Assert.Equal(0, chip.Stopwatch);
     }

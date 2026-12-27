@@ -7,9 +7,10 @@ internal sealed partial class Scd
     void IMceBus.DetectSubPolling(uint mask) => s68k_poll_detect(mask);
     void IMceBus.SynchronizeSubPolling(uint mask) => s68k_poll_sync(mask);
     void IMceBus.SynchronizeMainCpu() => m68k_sync();
-    byte IMceBus.ReadCdcRegister() => cdc_reg_r();
-    void IMceBus.WriteCdcRegister(byte value) => cdc_reg_w(value);
-    ushort IMceBus.ReadCdcHost(byte access) => cdc_host_r(access);
+    byte IMceBus.ReadCdcRegister(byte address) => _cdc.ReadRegister(address);
+    void IMceBus.WriteCdcRegister(byte address, byte value) => _cdc.WriteRegister(address, value);
+    ushort IMceBus.PeekCdcTransferWord() => _cdc.PeekTransferWord();
+    void IMceBus.AdvanceCdcTransferWord() => _cdc.AdvanceTransferWord();
     byte IMceBus.CdcAddressMask => _cdcAddressMask;
 
     bool IMceBus.HasCdcDma => cdc_dma is not null;
@@ -26,7 +27,7 @@ internal sealed partial class Scd
     }
 
     void IMceBus.ResetSystem() => scd_reset(0);
-    Memory<ushort> IMceBus.DriveFader => _cdd.Fader;
+    void IMceBus.WriteDriveFader(uint value) => WriteDriveFader(value);
 
     void IMceBus.ProcessDriveCommand() => cdd_process();
     private uint MainCycleInSubClock => unchecked((uint)MainCycles * cycles_per_line / MainCyclesPerLine);

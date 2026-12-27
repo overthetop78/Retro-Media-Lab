@@ -1,5 +1,4 @@
 ﻿using RetroMediaLab.Chips.Audio.Yamaha.AICA.Modules.Dsp;
-using RetroMediaLab.Chips.Common.Registers;
 using System.Diagnostics;
 using System.Numerics;
 
@@ -58,12 +57,12 @@ internal sealed unsafe partial class AicaMemory
             return T.CreateTruncating(value);
         }
 
-        return RegisterMemory.Read<T>(Registers, address);
+        return AicaRegisterMemory.Read<T>(Registers, address);
     }
 
     private void WriteCommonRegister8(uint register, byte data)
     {
-        RegisterMemory.Write(Registers, register, data);
+        AicaRegisterMemory.Write(Registers, register, data);
         if (register == RingControlAddress || register == RingControlAddress + 1)
         {
             _aica.Dsp.RefreshRingBuffer();
@@ -85,14 +84,14 @@ internal sealed unsafe partial class AicaMemory
         {
             uint channel = address >> ChannelRegisterShift;
             uint register = address & ChannelRegisterMask;
-            RegisterMemory.Write(Registers, address, data);
+            AicaRegisterMemory.Write(Registers, address, data);
             _aica.SoundGenerator.WriteChannelReg(channel, register, size);
             return;
         }
 
         if (address < CommonDataAddress)
         {
-            RegisterMemory.Write(Registers, address, data);
+            AicaRegisterMemory.Write(Registers, address, data);
             return;
         }
 
@@ -169,8 +168,8 @@ internal sealed unsafe partial class AicaMemory
                 return;
             }
 
-            T previous = RegisterMemory.Read<T>(Registers, address);
-            RegisterMemory.Write(Registers, address, data);
+            T previous = AicaRegisterMemory.Read<T>(Registers, address);
+            AicaRegisterMemory.Write(Registers, address, data);
             // Every stored bit also participates in whole-program stopped/IsZero detection.
             if (previous != data)
             {

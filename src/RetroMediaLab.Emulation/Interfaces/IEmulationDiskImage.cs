@@ -43,6 +43,12 @@ public interface IEmulationDiskImage : IDisposable, RetroMediaLab.Chips.Controll
         => WriteTrackWindow(cylinder, head, Functions.EmulationDiskImageFunctions.EncodingId(encoding),
             bitCellNanoseconds, indexTimeNanoseconds, startNanoseconds, durationNanoseconds,
             transitionOffsetsNanoseconds, attributes, includeEndingInstant);
+    /// <summary>Écrit les données et leur marque lorsqu’elle est prise en charge par le fournisseur média.</summary>
+    void WriteSector(long index, ReadOnlySpan<byte> data, bool deletedDataMark)
+    {
+        if (deletedDataMark) throw new NotSupportedException();
+        WriteSector(index, data);
+    }
     Task FlushAsync(CancellationToken cancellationToken = default);
     void FormatTrack(int cylinder, int head, IReadOnlyList<RetroMediaLab.Chips.Controllers.Common.Interfaces.IDiskSector> sectors,
         int? dataRate = null, bool? mfm = null) => throw new NotSupportedException();

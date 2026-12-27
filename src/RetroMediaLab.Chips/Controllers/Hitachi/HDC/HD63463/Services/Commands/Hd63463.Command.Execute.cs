@@ -57,8 +57,6 @@ public sealed partial class Hd63463
                 BeginTransfer(length);
                 break;
             default:
-                // Les autres commandes seront raccordées après confrontation au manuel complet.
-                // Le contrôleur n'est pas encore enregistré dans les modèles utilisables.
                 Finish(Hd63463Constants.InvalidCommand);
                 break;
         }

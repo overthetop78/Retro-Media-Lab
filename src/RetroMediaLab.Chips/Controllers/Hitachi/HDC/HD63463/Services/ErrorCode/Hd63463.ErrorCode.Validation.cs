@@ -9,27 +9,28 @@ namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
 public sealed partial class Hd63463
 {
-    private bool CheckRecordedData(IDiskSector sector, int buffer, bool storeInBuffer)
+    private bool CheckRecordedData(IDiskSector sector, int sectorSize, int buffer, bool storeInBuffer)
     {
         var code = sector.RecordedErrorCheckCode.Span;
         if (code.IsEmpty) return true;
-        if (sector.Data.Length != RecordBytes || Image!.SectorSize != RecordBytes)
+        var data = sector.Data.Span;
+        if (data.Length != RecordBytes || sectorSize != RecordBytes)
         { Finish(Hd63463Constants.DataError); return false; }
         var prefix = sector.RecordedDataPrefix.Span;
         if ((_specification[Hd63463Constants.ModeParameter] & Hd63463ErrorCodeConstants.AddressMarkExcluded) != 0 && !prefix.IsEmpty)
-            prefix = prefix[Hd63463ErrorCodeConstants.AddressMarkBytes..];
+            prefix = prefix[Hd63463Constants.AddressMarkBytes..];
         var mode = _specification[Hd63463Constants.OperationModeParameter];
         if ((mode & Hd63463ErrorCodeConstants.EccMode) == 0)
         {
             if (code.Length != Hd63463ErrorCodeConstants.CrcBytes) { Finish(Hd63463Constants.DataError); return false; }
             var polynomial = (mode & Hd63463ErrorCodeConstants.CrcPolynomialSelect) != 0 ? Hd63463ErrorCodeConstants.CcittPolynomial : Hd63463ErrorCodeConstants.AlternateCrcPolynomial;
             var initial = (mode & Hd63463ErrorCodeConstants.CrcInitialOnes) != 0 ? ushort.MaxValue : (ushort)0;
-            if (Codes.Crc(prefix, sector.Data.Span, polynomial, initial) != BinaryPrimitives.ReadUInt16BigEndian(code))
+            if (Codes.Crc(prefix, data, polynomial, initial) != BinaryPrimitives.ReadUInt16BigEndian(code))
             { Finish(Hd63463Constants.DataError); return false; }
             return true;
         }
         if (code.Length != Hd63463ErrorCodeConstants.FireBytes) { Finish(Hd63463ErrorCodeConstants.Uncorrectable); return false; }
-        var syndrome = Codes.Fire(prefix, sector.Data.Span) ^ BinaryPrimitives.ReadUInt32BigEndian(code);
+        var syndrome = Codes.Fire(prefix, data) ^ BinaryPrimitives.ReadUInt32BigEndian(code);
         if (syndrome == 0) return true;
         _lastEccAvailable = true;
         _lastEccSyndrome = syndrome;

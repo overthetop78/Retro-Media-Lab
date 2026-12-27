@@ -74,7 +74,7 @@ internal sealed partial class Scd
         _nativeWordWrite8 = word_ram_s68k_write_byte; _nativeWordWrite16 = word_ram_s68k_write_word;
         _nativeProgramWrite8 = _mce.WriteProgramByte; _nativeProgramWrite16 = _mce.WriteProgramWord;
     }
-    internal int NativeWriteProtection => _mce.Registers[1].High << 9;
+    internal int NativeWriteProtection => _mce.ProgramWriteProtectionLength;
     private CartridgeMemoryBank NativeReadBank(int page)
     {
         var bank = sub_memory_map[page];

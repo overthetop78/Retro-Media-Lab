@@ -2,13 +2,6 @@ namespace RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 
 public sealed partial class Mce
 {
-    public void InitializeMemory()
-    {
-        Array.Clear(_programRam);
-        Array.Clear(_wordRam1M);
-        Array.Clear(_wordRam2M);
-    }
-
     public void ClearHardwareRegisters()
     {
         Array.Clear(_registers);
@@ -35,12 +28,12 @@ public sealed partial class Mce
 
         _registers[CddControlRegister].Word = CddControlResetValue;
 
-        _registers[FontColorRegister].Word = FontColorResetValue;
-        _registers[FontDataRegister].Word = PeripheralResetWord;
-        _registers[FontOutput0Register].Word = PeripheralResetWord;
-        _registers[FontOutput1Register].Word = PeripheralResetWord;
-        _registers[FontOutput2Register].Word = PeripheralResetWord;
-        _registers[FontOutput3Register].Word = PeripheralResetWord;
+        _registers[CddStatus4Register].Word = CddStatus4ResetValue;
+        _registers[CddCommand0Register].Word = PeripheralResetWord;
+        _registers[CddCommand1Register].Word = PeripheralResetWord;
+        _registers[CddCommand2Register].Word = PeripheralResetWord;
+        _registers[CddCommand3Register].Word = PeripheralResetWord;
+        _registers[CddCommand4Register].Word = PeripheralResetWord;
 
         _registers[CdcRegisterData].Low = CdcRegisterDataResetValue;
 

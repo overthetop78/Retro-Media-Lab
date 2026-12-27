@@ -1,5 +1,6 @@
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
+using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory.SaturnMemoryImage;
 using System.IO;
-using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Modem;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
@@ -36,7 +37,7 @@ internal sealed partial class SaturnCartridge
                 _rom = new byte[0x40000];
                 _dram = new byte[0x400000];
                 _cartridgeId = 0x5C;
-                if (!Load(_rom, 2, image))
+                if (!Load(_rom, SaturnMemoryImageLayout.WordSwapped, image))
                     return false;
 
                 _vendorId = 0x1F;
@@ -53,7 +54,7 @@ internal sealed partial class SaturnCartridge
             case CartridgeType.BackupRam4Mbit:
                 _backupRam = new byte[0x100000];
                 _cartridgeId = 0x21;
-                if (!Load(_backupRam, 1, image))
+                if (!Load(_backupRam, SaturnMemoryImageLayout.Linear, image))
                     _formatBackupRam(_backupRam);
 
                 _cs1ReadByte = BUP4MBITCs1ReadByte;
@@ -66,7 +67,7 @@ internal sealed partial class SaturnCartridge
             case CartridgeType.BackupRam8Mbit:
                 _backupRam = new byte[0x200000];
                 _cartridgeId = 0x22;
-                if (!Load(_backupRam, 1, image))
+                if (!Load(_backupRam, SaturnMemoryImageLayout.Linear, image))
                     _formatBackupRam(_backupRam);
 
                 _cs1ReadByte = BUP8MBITCs1ReadByte;
@@ -79,7 +80,7 @@ internal sealed partial class SaturnCartridge
             case CartridgeType.BackupRam16Mbit:
                 _backupRam = new byte[0x400000];
                 _cartridgeId = 0x23;
-                if (!Load(_backupRam, 1, image))
+                if (!Load(_backupRam, SaturnMemoryImageLayout.Linear, image))
                     _formatBackupRam(_backupRam);
 
                 _cs1ReadByte = BUP16MBITCs1ReadByte;
@@ -92,7 +93,7 @@ internal sealed partial class SaturnCartridge
             case CartridgeType.BackupRam32Mbit:
                 _backupRam = new byte[0x800000];
                 _cartridgeId = 0x24;
-                if (!Load(_backupRam, 1, image))
+                if (!Load(_backupRam, SaturnMemoryImageLayout.Linear, image))
                     _formatBackupRam(_backupRam);
 
                 _cs1ReadByte = BUP32MBITCs1ReadByte;
@@ -126,7 +127,7 @@ internal sealed partial class SaturnCartridge
                 return false;
             case CartridgeType.Rom16Mbit:
                 _rom = new byte[0x200000];
-                if (!Load(_rom, 1, image))
+                if (!Load(_rom, SaturnMemoryImageLayout.Linear, image))
                     return false;
 
                 _cs0ReadByte = ROM16MBITCs0ReadByte;
@@ -155,7 +156,7 @@ internal sealed partial class SaturnCartridge
                 _rom = new byte[0x40000];
                 _dram = new byte[0x400000];
                 _cartridgeId = 0;
-                if (!Load(_rom, 2, image))
+                if (!Load(_rom, SaturnMemoryImageLayout.WordSwapped, image))
                     return false;
 
                 _vendorId = 0xBF;
@@ -177,10 +178,10 @@ internal sealed partial class SaturnCartridge
     public bool Flush(Stream? image)
     {
         if (_type == CartridgeType.ActionReplay && _rom.Length != 0)
-            return Save(_rom, 2, image);
+            return Save(_rom, SaturnMemoryImageLayout.WordSwapped, image);
 
         if (_backupRam.Length != 0)
-            return Save(_backupRam, 1, image);
+            return Save(_backupRam, SaturnMemoryImageLayout.Linear, image);
 
         return true;
     }

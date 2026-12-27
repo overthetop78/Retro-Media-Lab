@@ -4,6 +4,8 @@ internal static partial class Hd63463Constants
 {
     public const int BufferCount = 2;
 
+    public const int BufferBytes = 256;
+
     public const int BufferParameterLength = 2;
 
     public const ushort BufferSelect = 0x8000;
@@ -15,4 +17,5 @@ internal static partial class Hd63463Constants
     public const int OpenBufferCycles = 100;
 
     public const int BufferDmaCycles = 150;
+    public const ushort BufferPointerAlignmentMask = sizeof(ushort) - 1;
 }

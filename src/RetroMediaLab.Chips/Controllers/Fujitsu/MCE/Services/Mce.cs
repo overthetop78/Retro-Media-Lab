@@ -4,9 +4,6 @@ using RetroMediaLab.Chips.Common.Registers;
 namespace RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 public sealed partial class Mce
 {
-    private readonly IMceBus _bus;
-    private readonly MceGraphicsState _graphicsState;
-    private readonly BytePageMap _wordRam;
     private ref Register16 CdcDataAddress => ref _bus.CdcDataAddress;
     private ArrayPointer<byte> CdcRam => new(_bus.CdcRam);
     private int SubCycles { get => _bus.SubCycles; set => _bus.SubCycles = value; }

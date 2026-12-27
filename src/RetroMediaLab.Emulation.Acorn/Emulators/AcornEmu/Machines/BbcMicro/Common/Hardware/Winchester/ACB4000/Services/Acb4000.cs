@@ -91,7 +91,7 @@ public sealed partial class Acb4000 : IAcb4000
         _registerBus = registerBus;
         _aicOwnerTicksPerSecond = ticksPerSecond;
         _aicSystemHalfCyclesPerSecond = (long)sequencerTStatesPerSecond
-            * IAic010.SystemClockEdgesPerCycle;
+            * Aic010.SystemClockEdgesPerCycle;
         _aicSystemEdgesPerTick = (int)Math.DivRem(_aicSystemHalfCyclesPerSecond, ticksPerSecond,
             out _aicSystemEdgeRemainder);
         _sequencerBuffer = new(_buffer);

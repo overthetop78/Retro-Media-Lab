@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: פורמט לא נתמך.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC אימות נכשל.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;פרדוקס: {1}&#xA;ערך: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>שום חזרה לא זמינה לתהליך הזה ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>הפריסה של Native Publishing.</value></data>
+  <data name="Dynarec.Error.State"><value>תיאור מצב אורח לא חוקי</value></data>
+  <data name="Dynarec.Error.Service"><value>החוזה שירות Native Invalid</value></data>
+  <data name="Dynarec.Error.Code"><value>קוד או תלות בתרגום לא חוקי.</value></data>
+  <data name="Dynarec.Error.Session"><value>המפגש של הילידים פעיל או שייך לחוט אחר.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>יכולת ההוצאה להורג של הילידים אינה מספיקה.</value></data>
+  <data name="Dynarec.Error.Graph"><value>ייצוג ביניים לא חוקי</value></data>
+  <data name="Dynarec.Error.Unwind"><value>מידע לא תקין או רישום.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>טעות במערכת הפריעה להוצאה להורג של הילידים.</value></data>
+  <data name="Multithreading.Error.Session"><value>ביצוע ההשתתפות פעיל, סגור או בבעלותו של חוט אחר.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>פעולה בלעדית לא יכולה לחכות לפגישת ביצוע משלה.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>קבוצת ההוצאה להורג עדיין מכילה רישומים או פעולות פעילות.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>מחזור החיים או בקשת העבודה הוא בלתי חוקי.</value></data>
 </root>

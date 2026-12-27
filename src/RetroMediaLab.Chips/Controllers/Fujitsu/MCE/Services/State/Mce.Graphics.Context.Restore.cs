@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Common.Diagnostics;
 using System.Buffers.Binary;
 
 namespace RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
@@ -6,7 +7,7 @@ public sealed partial class Mce
     public int LoadContext(ReadOnlySpan<byte> state)
     {
         if (state.Length < ContextSize)
-            throw new ArgumentException(MceDiagnostics.GraphicsContextTooShort, nameof(state));
+            throw new ChipException(ChipError.BufferTooSmall, nameof(Mce), nameof(state), state.Length);
         _graphicsState.Cycles = BinaryPrimitives.ReadUInt32LittleEndian(state[CyclesOffset..]);
         _graphicsState.CyclesPerLine = BinaryPrimitives.ReadUInt32LittleEndian(state[CyclesPerLineOffset..]);
         _graphicsState.DotMask = BinaryPrimitives.ReadUInt32LittleEndian(state[DotMaskOffset..]);

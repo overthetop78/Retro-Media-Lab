@@ -3,48 +3,51 @@ using RetroMediaLab.Chips.Common.Memory;
 namespace RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 public sealed partial class Mce
 {
-    public void Start(uint address, int cycles) => StartGraphics(address, cycles);
-    private void StartGraphics(uint @base, int cycles)
+    public void Start(uint address, int cycles)
     {
         unchecked
         {
-            uint mask = default;
-            _graphicsState.TracePointer = (new ArrayPointer<byte>(_wordRam2M) + unchecked((int)(((@base << 2) & unchecked((uint)(262136)))))).Cast<ushort>();
-            switch (((unchecked((int)(_registers[((88 >> 1))].Low)) >> 1) & 3))
+            uint mapMask = default;
+            _graphicsState.TracePointer = (new ArrayPointer<byte>(_wordRam2M) + (int)((address << GraphicsTableAddressShift) & TracePointerMask)).Cast<ushort>();
+            switch ((_registers[GraphicsControlRegister].Low >> GraphicsModeShift) & GraphicsModeMask)
             {
                 case 0:
-                    _graphicsState.DotMask = ProgramRamByteMask;
-                    _graphicsState.StampShift = unchecked((byte)((11 + 4)));
-                    _graphicsState.MapShift = unchecked((byte)(4));
-                    mask = unchecked((uint)(261632));
+                    _graphicsState.DotMask = SmallMapDotMask;
+                    _graphicsState.StampShift = SmallStampCoordinateShift;
+                    _graphicsState.MapShift = SmallMapSmallStampShift;
+                    mapMask = SmallMapSmallStampBaseMask;
                     break;
                 case 1:
-                    _graphicsState.DotMask = ProgramRamByteMask;
-                    _graphicsState.StampShift = unchecked((byte)((11 + 5)));
-                    _graphicsState.MapShift = unchecked((byte)(3));
-                    mask = unchecked((uint)(262016));
+                    _graphicsState.DotMask = SmallMapDotMask;
+                    _graphicsState.StampShift = LargeStampCoordinateShift;
+                    _graphicsState.MapShift = SmallMapLargeStampShift;
+                    mapMask = SmallMapLargeStampBaseMask;
                     break;
                 case 2:
-                    _graphicsState.DotMask = unchecked((uint)(8388607));
-                    _graphicsState.StampShift = unchecked((byte)((11 + 4)));
-                    _graphicsState.MapShift = unchecked((byte)(8));
-                    mask = unchecked((uint)(131072));
+                    _graphicsState.DotMask = LargeMapDotMask;
+                    _graphicsState.StampShift = SmallStampCoordinateShift;
+                    _graphicsState.MapShift = LargeMapSmallStampShift;
+                    mapMask = LargeMapSmallStampBaseMask;
                     break;
                 case 3:
-                    _graphicsState.DotMask = unchecked((uint)(8388607));
-                    _graphicsState.StampShift = unchecked((byte)((11 + 5)));
-                    _graphicsState.MapShift = unchecked((byte)(7));
-                    mask = unchecked((uint)(229376));
+                    _graphicsState.DotMask = LargeMapDotMask;
+                    _graphicsState.StampShift = LargeStampCoordinateShift;
+                    _graphicsState.MapShift = LargeMapLargeStampShift;
+                    mapMask = LargeMapLargeStampBaseMask;
                     break;
             }
 
-            _graphicsState.MapPointer = (new ArrayPointer<byte>(_wordRam2M) + unchecked((int)((unchecked((uint)((unchecked((int)(_registers[((90 >> 1))].Word)) << 2))) & mask)))).Cast<ushort>();
-            _graphicsState.BufferOffset = unchecked((ushort)(((((unchecked((int)(_registers[((92 >> 1))].Low)) & 31) + 1) << 6) - 7)));
-            _graphicsState.BufferStart = unchecked((uint)(((unchecked((int)(_registers[((94 >> 1))].Word)) << 3) & 524224)));
-            _graphicsState.BufferStart += unchecked((uint)((unchecked((int)(_registers[((96 >> 1))].Low)) & 63)));
-            _graphicsState.Cycles = unchecked((uint)(cycles));
-            _graphicsState.CyclesPerLine = unchecked((uint)(((4 * 3) * ((4 + (2 * (unchecked((int)(_registers[((98 >> 1))].Word)) & 511))) + ((((unchecked((int)(_registers[((98 >> 1))].Word)) & 511) + (unchecked((int)(_registers[((96 >> 1))].Low)) & 3)) + 3) >> 2)))));
-            _registers[((88 >> 1))].High = unchecked((byte)(128));
+            int bufferOffset = _registers[GraphicsBufferOffsetRegister].Low;
+            int width = _registers[GraphicsWidthRegister].Word & GraphicsWidthMask;
+            _graphicsState.MapPointer = (new ArrayPointer<byte>(_wordRam2M) + (int)(((uint)_registers[GraphicsMapBaseRegister].Word << GraphicsTableAddressShift) & mapMask)).Cast<ushort>();
+            _graphicsState.BufferOffset = (ushort)((((_registers[GraphicsBufferLayoutRegister].Low & GraphicsBufferColumnMask) + 1) << GraphicsBufferColumnShift) - GraphicsBufferColumnBias);
+            _graphicsState.BufferStart = ((uint)_registers[GraphicsBufferBaseRegister].Word << GraphicsBufferAddressShift) & GraphicsBufferAddressMask;
+            _graphicsState.BufferStart += (uint)(bufferOffset & GraphicsBufferOffsetMask);
+            _graphicsState.Cycles = (uint)cycles;
+            _graphicsState.CyclesPerLine = (uint)(GraphicsCyclesPerAccess *
+                (GraphicsTraceReadsPerLine + GraphicsStampReadsPerPixel * width +
+                    ((width + (bufferOffset & GraphicsBufferAlignmentMask) + GraphicsBufferAlignmentMask) >> GraphicsBufferAlignmentShift)));
+            _registers[GraphicsControlRegister].High = GraphicsBusyValue;
         }
     }
 }

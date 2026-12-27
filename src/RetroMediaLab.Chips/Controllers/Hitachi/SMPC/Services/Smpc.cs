@@ -14,16 +14,15 @@ public sealed partial class Smpc
         _bus = bus;
         _state.RegionId = region;
         Span<byte> rtc = _state.Rtc.Data;
-        rtc[0] = ToBcd(initialTime.Year / 100);
-        rtc[1] = ToBcd(initialTime.Year % 100);
-        rtc[2] = (byte)(((int)initialTime.DayOfWeek << 4) | initialTime.Month);
-        rtc[3] = ToBcd(initialTime.Day);
-        rtc[4] = ToBcd(initialTime.Hour);
-        rtc[5] = ToBcd(initialTime.Minute);
-        rtc[6] = ToBcd(initialTime.Second);
-        _state.Rtc.Valid = true;
+        rtc[RtcCenturyIndex] = ToBcd(initialTime.Year / YearsPerCentury);
+        rtc[RtcYearIndex] = ToBcd(initialTime.Year % YearsPerCentury);
+        rtc[RtcWeekMonthIndex] = (byte)(((int)initialTime.DayOfWeek << BcdNibbleShift) | initialTime.Month);
+        rtc[RtcDayIndex] = ToBcd(initialTime.Day);
+        rtc[RtcHourIndex] = ToBcd(initialTime.Hour);
+        rtc[RtcMinuteIndex] = ToBcd(initialTime.Minute);
+        rtc[RtcSecondIndex] = ToBcd(initialTime.Second);
         _state.Ste = 1;
     }
 
-    private static byte ToBcd(int value) => (byte)(((value / 10) << 4) | value % 10);
+    private static byte ToBcd(int value) => (byte)(((value / BcdRadix) << BcdNibbleShift) | value % BcdRadix);
 }

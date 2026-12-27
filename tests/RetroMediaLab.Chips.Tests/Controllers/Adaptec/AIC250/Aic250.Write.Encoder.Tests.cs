@@ -1,3 +1,5 @@
+using Aic250WriteEncoder = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Modules.Write.Services.Aic250WriteEncoder;
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Modules.Write.Constants;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;

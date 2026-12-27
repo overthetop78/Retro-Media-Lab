@@ -13,9 +13,6 @@ global using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums;
 global using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 global using RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants;
 global using RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Services;
-global using RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants;
-global using RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums;
-global using RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 global using RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants;
 global using RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums;
 global using RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
@@ -74,9 +71,7 @@ global using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 global using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 
 global using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
-global using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Interfaces;
 global using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Services;
 
 global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants;
-global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Interfaces;
 global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Services;

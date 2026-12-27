@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: Ostödd format.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC verifiering misslyckades.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Värde: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Ingen infödd backend är tillgänglig för denna process ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Ogiltig inhemsk utförande layout.</value></data>
+  <data name="Dynarec.Error.State"><value>Ogiltig gäststatsbeskrivning.</value></data>
+  <data name="Dynarec.Error.Service"><value>Invalid inhemsk servicekontrakt.</value></data>
+  <data name="Dynarec.Error.Code"><value>Ogiltig sammanställd kod eller översättningsberoende.</value></data>
+  <data name="Dynarec.Error.Session"><value>Den infödda sessionen är aktiv eller tillhör en annan tråd.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>Den inhemska exekveringskapaciteten är otillräcklig.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Ogiltig mellanliggande representation.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Ogiltig infödd oavlönad information eller registrering.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>Ett systemfel avbröt inhemsk exekvering.</value></data>
+  <data name="Multithreading.Error.Session"><value>Avrättningssessionen är aktiv, stängd eller ägs av en annan tråd.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>En exklusiv operation kan inte vänta på sin egen avrättningssession.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Exekveringsgruppen innehåller fortfarande registreringar eller aktiva operationer.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>Arbetslivscykeln eller arbetsförfrågan är ogiltig.</value></data>
 </root>

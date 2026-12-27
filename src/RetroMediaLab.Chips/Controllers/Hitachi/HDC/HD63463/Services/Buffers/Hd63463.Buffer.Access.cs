@@ -14,7 +14,7 @@ public sealed partial class Hd63463
             return;
         }
         var pointer = ParameterWord(0);
-        if ((pointer & Hd63463Constants.BufferReservedMask) != 0 || (pointer & 1) != 0)
+        if ((pointer & Hd63463Constants.BufferReservedMask) != 0 || (pointer & Hd63463Constants.BufferPointerAlignmentMask) != 0)
         {
             Finish(Hd63463Constants.InvalidParameter);
             return;
@@ -41,6 +41,15 @@ public sealed partial class Hd63463
         // until Recall. DMA is completed only by the external DONE input.
         if (_phase is Phase.OpenReadBuffer or Phase.OpenWriteBuffer) _status = Hd63463Constants.ParameterReject;
         else SetDrq(true);
+        UpdateInterrupt();
+    }
+
+    private void CompleteBufferDma()
+    {
+        SetDrq(false);
+        _phase = Phase.Idle;
+        _status = Hd63463Constants.ParameterReject | Hd63463Constants.CommandEnd;
+        _parameterRead = _parameterWrite = 0;
         UpdateInterrupt();
     }
 }

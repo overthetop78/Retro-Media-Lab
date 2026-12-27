@@ -1,30 +1,4 @@
-using RetroMediaLab.Chips.Common.Registers;
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
-
-internal sealed partial class Sh4UserBreakRegisters() : RegisterBank(9);
-
-internal sealed partial class Sh4BusStateController(Sh4Platform platform) : RegisterBank(19)
-{
-    private readonly Sh4Platform _platform = platform;
-}
-
-internal sealed partial class Sh4ClockGeneratorRegisters() : RegisterBank(5);
-
-internal sealed partial class Sh4RealTimeClockRegisters() : RegisterBank(16);
-
-internal sealed partial class Sh4InterruptControllerRegisters(Sh4Interrupts interrupts) : RegisterBank(5)
-{
-    private readonly Sh4Interrupts _interrupts = interrupts;
-}
-
-internal sealed partial class Sh4TimerRegisters() : RegisterBank(12);
-
-internal sealed partial class Sh4SerialCommunicationRegisters() : RegisterBank(8);
-
-internal sealed partial class Sh4SerialFifoRegisters(Sh4AddressSpace memory) : RegisterBank(10)
-{
-    private readonly Sh4AddressSpace _memory = memory;
-}
 
 internal sealed partial class Sh4SerialFifoPort : Sh4SerialPort
 {

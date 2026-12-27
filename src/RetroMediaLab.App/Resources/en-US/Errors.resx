@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: unsupported format.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC — verification failed.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Value: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>No native backend is available for this process ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Invalid native execution layout.</value></data>
+  <data name="Dynarec.Error.State"><value>Invalid guest state description.</value></data>
+  <data name="Dynarec.Error.Service"><value>Invalid native service contract.</value></data>
+  <data name="Dynarec.Error.Code"><value>Invalid compiled code or translation dependency.</value></data>
+  <data name="Dynarec.Error.Session"><value>The native session is active or belongs to another thread.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>The native execution capacity is insufficient.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Invalid intermediate representation.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Invalid native unwind information or registration.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>A system error interrupted native execution.</value></data>
+  <data name="Multithreading.Error.Session"><value>The execution session is active, closed, or owned by another thread.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>An exclusive operation cannot wait for its own execution session.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>The execution group still contains registrations or active operations.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>The worker lifecycle or work request is invalid.</value></data>
 </root>

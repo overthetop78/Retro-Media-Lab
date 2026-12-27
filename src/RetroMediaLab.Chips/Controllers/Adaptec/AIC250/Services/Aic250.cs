@@ -1,13 +1,15 @@
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Interfaces;
+using Aic250WriteEncoder = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Modules.Write.Services.Aic250WriteEncoder;
+using Aic250ReadSynchronizer = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Modules.Read.Services.Aic250ReadSynchronizer;
+using Aic250ReadPipeline = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Modules.Read.Services.Aic250ReadPipeline;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Services;
 
 /// <summary>Une seule puce partage ses voies lecture et ecriture entre les commandes de la carte.</summary>
-public sealed class Aic250 : IAic250
+public sealed class Aic250
 {
-    internal Aic250ReadSynchronizer ReadSynchronizer { get; } = new();
-    internal Aic250ReadPipeline ReadPipeline { get; } = new();
-    internal Aic250WriteEncoder WriteEncoder { get; } = new();
+    private Aic250ReadSynchronizer ReadSynchronizer { get; } = new();
+    private Aic250ReadPipeline ReadPipeline { get; } = new();
+    private Aic250WriteEncoder WriteEncoder { get; } = new();
 
     public bool ClockReadSynchronization(bool cell, bool readGate)
         => ReadSynchronizer.ClockCell(cell, readGate);

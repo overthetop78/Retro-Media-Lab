@@ -2,6 +2,7 @@ namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants;
 
 internal static class Hd63463ErrorCodeConstants
 {
+    public const int ByteTableSize = 1 << Hd63463Constants.ByteBits;
     public const uint FirePolynomial = 0x00a00805;
     public const uint FireHighBit = 0x80000000;
     public const ushort CcittPolynomial = 0x1021;
@@ -12,7 +13,6 @@ internal static class Hd63463ErrorCodeConstants
     public const int FireByteShift = 24;
     public const int CrcBytes = 2;
     public const int PatternBytes = 3;
-    public const int PatternHighShift = 16;
     public const int MaximumBurstBits = 11;
     public const uint PatternOverflowMask = 0xff000000;
     public const uint PatternHighByteMask = 0x00ff0000;
@@ -22,7 +22,6 @@ internal static class Hd63463ErrorCodeConstants
     public const byte CrcPolynomialSelect = 0x04;
     public const byte CrcInitialOnes = 0x02;
     public const byte AddressMarkExcluded = 0x02;
-    public const int AddressMarkBytes = 1;
     public const byte HostCorrection = 0x40;
     public const byte Corrected = 0x48;
     public const byte Uncorrectable = 0x4c;

@@ -1,3 +1,4 @@
+using Command = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Command;
 using Hd63463Constants = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
 using System.Buffers.Binary;
@@ -26,6 +27,12 @@ public sealed partial class Hd63463
             }
 
             var recorded = ReadSector(image, sectors[_sector]);
+            if (_command == Command.FindId && recorded.HeaderIntegrityValid == false)
+            {
+                _sector = (_sector + 1) % _identifierSectors;
+                ScheduleIdentifier();
+                return;
+            }
             cylinder = recorded.Cylinder;
             head = recorded.Head;
             number = recorded.Number;
@@ -35,7 +42,7 @@ public sealed partial class Hd63463
             { Finish(Hd63463Constants.DataError); return; }
         }
         var offset = _identifierIndex * Hd63463Constants.IdentifierBytes;
-        var identifier = _buffers[offset / Hd63463Constants.SectorBytes].AsSpan(offset % Hd63463Constants.SectorBytes, Hd63463Constants.IdentifierBytes);
+        var identifier = _buffers[offset / Hd63463Constants.BufferBytes].AsSpan(offset % Hd63463Constants.BufferBytes, Hd63463Constants.IdentifierBytes);
         BinaryPrimitives.WriteUInt16BigEndian(identifier, (ushort)cylinder);
         identifier[Hd63463Constants.ParameterWordBytes] = (byte)head;
         identifier[Hd63463Constants.ParameterWordBytes + 1] = (byte)number;

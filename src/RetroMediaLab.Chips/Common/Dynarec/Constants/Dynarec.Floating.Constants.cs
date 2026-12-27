@@ -2,7 +2,7 @@ namespace RetroMediaLab.Chips.Common.Dynarec;
 
 internal static partial class Dynarec
 {
-    internal static class FloatingEncoding
+    private static class FloatingEncoding
     {
         internal const uint MxcsrDefault = 0x1F80;
         internal const uint MxcsrStatusMask = 0x3F;

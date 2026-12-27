@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: niet ondersteund formaat.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC Verificatie mislukt.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Waarde: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Er is geen native backend beschikbaar voor dit proces ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Ongeldige eigen uitvoeringsindeling.</value></data>
+  <data name="Dynarec.Error.State"><value>Ongeldige gaststatus beschrijving.</value></data>
+  <data name="Dynarec.Error.Service"><value>Ongeldig contract voor inheemse service.</value></data>
+  <data name="Dynarec.Error.Code"><value>Ongeldige gecompileerde code of vertaalafhankelijkheid.</value></data>
+  <data name="Dynarec.Error.Session"><value>De eigen sessie is actief of behoort tot een andere thread.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>De eigen uitvoeringscapaciteit is onvoldoende.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Ongeldige intermediaire vertegenwoordiging.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Ongeldige native ontspannen informatie of registratie.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>Een systeemfout onderbrak de eigen uitvoering.</value></data>
+  <data name="Multithreading.Error.Session"><value>De uitvoeringssessie is actief, gesloten of eigendom van een andere thread.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>Een exclusieve operatie kan niet wachten op zijn eigen uitvoeringssessie.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>De uitvoeringsgroep bevat nog steeds registraties of actieve operaties.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>De levenscyclus of het verzoek om werk is ongeldig.</value></data>
 </root>

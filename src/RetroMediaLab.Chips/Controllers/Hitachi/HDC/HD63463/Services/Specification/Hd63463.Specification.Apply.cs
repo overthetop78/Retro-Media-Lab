@@ -18,7 +18,7 @@ public sealed partial class Hd63463
                 | _specification[Hd63463Constants.SpecifyCylinder + 1]) + 1;
             _heads[unit] = _specification[Hd63463Constants.SpecifyHeads] + 1;
             _sectors[unit] = _specification[Hd63463Constants.SpecifySectors] + 1;
-            _recordLengths[unit] = Hd63463Constants.SectorBytes << (recordLength - Hd63463Constants.SectorLength256);
+            _recordLengths[unit] = Hd63463Constants.MinimumRecordBytes << (recordLength - Hd63463Constants.SectorLength256);
             _specified[unit] = true;
         }
         _validUnits = _specification[Hd63463Constants.SpecifyUnits];

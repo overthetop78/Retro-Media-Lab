@@ -6,10 +6,7 @@ internal sealed unsafe partial class AicaSoundGenerator
     {
         internal uint Full;
 
-        internal uint Fp
-        {
-            readonly get => Full & SamplePositionFractionMask;
-        }
+        internal readonly uint Fp => Full & SamplePositionFractionMask;
 
         internal uint Ip
         {

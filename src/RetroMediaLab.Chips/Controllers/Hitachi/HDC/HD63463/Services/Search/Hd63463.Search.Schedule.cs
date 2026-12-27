@@ -15,7 +15,7 @@ public sealed partial class Hd63463
             ? image.GetTrackSectors(_tracks[_unit], _parameters[Hd63463Constants.PhysicalHeadParameter])
             : null;
         var records = _recordTrackSectors?.Count
-            ?? checked(image.SectorsPerTrack * image.SectorSize / RecordBytes);
+            ?? (long)image.SectorsPerTrack * image.SectorSize / RecordBytes;
         StartSearchTimeout();
         if (records == 0)
         {
@@ -23,8 +23,8 @@ public sealed partial class Hd63463
             _delay = 0;
             return;
         }
-        if (!TrackFitsRotation(records)
-            || (_command == Command.ReadErroneousData ? !IdentifierPresent : !LocateRecord()))
+        if (records > int.MaxValue || !TrackFitsRotation((int)records)
+            || (_command == Command.ReadErroneousData ? !IsIdentifierPresent(image) : !LocateRecord(image)))
         {
             _recordStage = Stage.MissingIdentifier;
             _delay = 0;

@@ -31,8 +31,8 @@ internal sealed unsafe partial class HollyG1Port
     {
         if (hard)
         {
-            _holly.Registers.SetWriteHandler<uint>(Holly.SB_GDST_addr, StartDma);
-            _holly.Registers.SetWriteHandler<uint>(Holly.SB_GDEN_addr, EnableDma);
+            _holly.Registers.SetWriteHandler(Holly.SB_GDST_addr, StartDma);
+            _holly.Registers.SetWriteHandler(Holly.SB_GDEN_addr, EnableDma);
         }
         if (_schedulerId >= 0)
             _holly.Host.Request(_schedulerId, -1);

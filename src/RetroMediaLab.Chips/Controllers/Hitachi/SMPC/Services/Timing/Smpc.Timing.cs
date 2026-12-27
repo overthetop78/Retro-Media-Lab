@@ -6,6 +6,7 @@ public sealed partial class Smpc
     {
         if (microseconds <= 0)
             return;
+        StartPendingCommand();
         if (!_state.CommandActive && _state.IntbackPhase == SmpcIntbackPhase.Idle)
         {
             _state.ElapsedMicroseconds += microseconds;
@@ -16,29 +17,39 @@ public sealed partial class Smpc
         }
         while (microseconds > 0)
         {
+            int available = microseconds;
+            if (_state.IntbackPhase != SmpcIntbackPhase.Idle)
+                available = Math.Min(available, IntbackMaximumMicroseconds - _state.IntbackElapsed);
             if (_intbackWaitForLine && _state.CollectionScheduled >= 0)
             {
                 long wait = _state.CollectionScheduled - _state.ElapsedMicroseconds;
-                if (wait <= microseconds)
+                if (wait <= available)
                 {
                     int elapsedWait = (int)Math.Max(0, wait);
                     AdvanceTime(elapsedWait);
                     microseconds -= elapsedWait;
                     if (_intbackWaitForLine)
                         StartPeripheralCollection();
+                    else
+                        StartPendingCommand();
                     continue;
                 }
             }
             if (!_state.CommandActive || _intbackWaitForLine)
             {
-                AdvanceTime(microseconds);
-                return;
+                AdvanceTime(available);
+                microseconds -= available;
+                StartPendingCommand();
+                continue;
             }
-            int elapsed = Math.Min(microseconds, _state.Timing);
+            int elapsed = Math.Min(available, _state.Timing);
             AdvanceTime(elapsed);
             microseconds -= elapsed;
             if (!_state.CommandActive)
+            {
+                StartPendingCommand();
                 continue;
+            }
             _state.Timing -= elapsed;
             if (_state.Timing != 0)
                 continue;
@@ -89,11 +100,11 @@ public sealed partial class Smpc
     private void SetTiming()
     {
         _state.Timing = CommandLeadMicroseconds;
-        _state.StatusFlag = 1;
+        _state.StatusFlag = StatusFlagSetMask;
         _intbackWaitForLine = _state.IntbackPhase == SmpcIntbackPhase.WaitingForVBlankOut;
         _state.CollectionScheduled = -1;
         if (_intbackWaitForLine && _state.CollectionKnown && _state.VideoPeriod > 0
-            && (_state.CommandInputs[1] & IntbackOptimizationDisableMask) == 0)
+            && (_state.CommandInputs[IntbackPeripheralInputIndex] & IntbackOptimizationDisableMask) == 0)
         {
             long target = _state.LastVBlankIn + _state.VideoPeriod
                 - _state.CollectionDuration - IntbackOptimizationMarginMicroseconds;

@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Common.Timing;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
@@ -16,6 +15,6 @@ public readonly struct Sh4DmaPort
         set => _registers.Channel2StopRequested = value;
     }
 
-    public void BindChannel2Service(ChipSchedulerCallback? service) =>
+    public void BindChannel2Service(System.Func<int, int, int, nint, int>? service) =>
         _registers.Channel2Service = service;
 }

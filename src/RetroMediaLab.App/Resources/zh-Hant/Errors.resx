@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: 不支持的格式 。</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC ——核查失败.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;参数 : {1}&#xA;数值 : {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>此进程没有本地后端 ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>无效的本地执行布局 。</value></data>
+  <data name="Dynarec.Error.State"><value>无效的来宾状态描述 。</value></data>
+  <data name="Dynarec.Error.Service"><value>无效的本地服务合同 。</value></data>
+  <data name="Dynarec.Error.Code"><value>无效的编译代码或翻译依赖性 。</value></data>
+  <data name="Dynarec.Error.Session"><value>本地会话是活动或属于另一个线程 。</value></data>
+  <data name="Dynarec.Error.Capacity"><value>本地执行能力不足。</value></data>
+  <data name="Dynarec.Error.Graph"><value>无效的中间代表 。</value></data>
+  <data name="Dynarec.Error.Unwind"><value>无效的本地倒风信息或注册 。</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>系统错误中断了本地执行 。</value></data>
+  <data name="Multithreading.Error.Session"><value>执行会话是活动、关闭或由另一个线程拥有。</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>独家操作不能等待自己的执行会话.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>执行组仍然包含注册或正在运行的操作.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>工人的生命周期或工作要求无效。</value></data>
 </root>

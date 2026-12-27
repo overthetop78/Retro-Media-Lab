@@ -5,7 +5,7 @@ internal static class MegaCdCdcConstants
     internal const int InterruptMaskRegister = 0x32 >> 1, ControlRegister = 0x04 >> 1, HostDataRegister = 0x08 >> 1;
     internal const int ResetRegister = 0, RamControlRegister = 1;
     internal const byte Interrupt = 0x20, InterruptClear = 0xdf, DestinationMask = 7;
-    internal const byte TransferComplete = 0x80, DataReady = 0x40, DataReadyClear = 0xbf, HostAccessMask = 0x47;
+    internal const byte TransferComplete = 0x80, DataReady = 0x40;
     internal const uint DmaStopped = 0x10;
     internal const int ProgramRamHeld = 2, SplitWordRam = 4, WordRamOwnerOrBank = 1;
     internal const byte RouteNone = 0, RoutePcm = 1, RouteProgram = 2, RouteWord0 = 3, RouteWord1 = 4, RouteWord2M = 5;

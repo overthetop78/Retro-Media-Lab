@@ -26,7 +26,7 @@ public sealed partial class Hd63463
             }
             BinaryPrimitives.WriteUInt16LittleEndian(_buffers[_buffer].AsSpan(_bufferOffset), value);
             _bufferOffset += Hd63463Constants.ParameterWordBytes;
-            if (_bufferOffset == Hd63463Constants.SectorBytes || done) QueueWriteBuffer(done);
+            if (_bufferOffset == Hd63463Constants.BufferBytes || done) QueueWriteBuffer(done);
         }
         finally
         {

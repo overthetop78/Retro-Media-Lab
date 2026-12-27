@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: nepodporovaný formát.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - ověření selhalo.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parametr: {1}&#xA;Hodnota: {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Pro tento proces není k dispozici žádný domácí backend ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Neplatné uspořádání pro nativní provedení.</value></data>
+  <data name="Dynarec.Error.State"><value>Neplatný popis stavu hosta.</value></data>
+  <data name="Dynarec.Error.Service"><value>Neplatná smlouva o poskytování služeb.</value></data>
+  <data name="Dynarec.Error.Code"><value>Neplatná sestavená šifra nebo závislost na překladu.</value></data>
+  <data name="Dynarec.Error.Session"><value>Rodné sezení je aktivní nebo patří do jiné nitě.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>Místní poprava je nedostatečná.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Neplatné zprostředkování.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Neplatné informace nebo registrace.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>Systémová chyba přerušila popravu.</value></data>
+  <data name="Multithreading.Error.Session"><value>Poprava je aktivní, uzavřená nebo vlastní jiný vlákno.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>Exkluzivní operace nemůže čekat na vlastní popravu.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Popravčí skupina stále obsahuje registrace nebo aktivní operace.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>Životní cyklus nebo pracovní požadavek je neplatný.</value></data>
 </root>

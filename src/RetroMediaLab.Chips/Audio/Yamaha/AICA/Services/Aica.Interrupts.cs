@@ -1,5 +1,4 @@
-﻿using RetroMediaLab.Chips.Common.Registers;
-using System.Numerics;
+﻿using System.Numerics;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
@@ -101,27 +100,27 @@ internal sealed unsafe partial class Aica
                 break;
 
             case TIMER_A:
-                RegisterMemory.Write(Memory.Registers, register, data);
+                AicaRegisterMemory.Write(Memory.Registers, register, data);
                 Timers[0].RegisterWrite();
                 break;
 
             case TIMER_B:
-                RegisterMemory.Write(Memory.Registers, register, data);
+                AicaRegisterMemory.Write(Memory.Registers, register, data);
                 Timers[1].RegisterWrite();
                 break;
 
             case TIMER_C:
-                RegisterMemory.Write(Memory.Registers, register, data);
+                AicaRegisterMemory.Write(Memory.Registers, register, data);
                 Timers[2].RegisterWrite();
                 break;
 
             case InternalDmaControlAddress:
-                RegisterMemory.Write(Memory.Registers, register, data);
+                AicaRegisterMemory.Write(Memory.Registers, register, data);
                 AicaInternalDma();
                 break;
 
             default:
-                RegisterMemory.Write(Memory.Registers, register, data);
+                AicaRegisterMemory.Write(Memory.Registers, register, data);
                 break;
         }
     }

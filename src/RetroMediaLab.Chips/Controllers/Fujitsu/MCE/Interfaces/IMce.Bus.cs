@@ -16,9 +16,10 @@ public interface IMceBus
     void DetectSubPolling(uint mask);
     void SynchronizeSubPolling(uint mask);
     void SynchronizeMainCpu();
-    byte ReadCdcRegister();
-    void WriteCdcRegister(byte value);
-    ushort ReadCdcHost(byte access);
+    byte ReadCdcRegister(byte address);
+    void WriteCdcRegister(byte address, byte value);
+    ushort PeekCdcTransferWord();
+    void AdvanceCdcTransferWord();
     byte CdcAddressMask { get; }
 
     bool HasCdcDma { get; }
@@ -27,9 +28,7 @@ public interface IMceBus
     void InitializeCdcDma();
     void SuspendWordRamDma();
     void ResetSystem();
-    byte HardwareType { get; }
-
-    Memory<ushort> DriveFader { get; }
+    void WriteDriveFader(uint value);
 
     void ProcessDriveCommand();
     uint MainCycleInSubClock { get; }

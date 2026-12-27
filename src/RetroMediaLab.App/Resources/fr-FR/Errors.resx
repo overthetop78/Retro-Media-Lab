@@ -84,4 +84,18 @@
   <data name="Error.Description.Chip.UnsupportedFormat"><value>{0} : format non pris en charge.</value></data>
   <data name="Error.Description.Chip.CrcMismatch"><value>{0} : échec de la vérification CRC.</value></data>
   <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Paramètre : {1}&#xA;Valeur : {2}</value></data>
+  <data name="Dynarec.Error.Target"><value>Aucun moteur natif n'est disponible pour ce processus ABI.</value></data>
+  <data name="Dynarec.Error.Layout"><value>Mise en page d'exécution native non valide.</value></data>
+  <data name="Dynarec.Error.State"><value>Description de l'état invité non valide.</value></data>
+  <data name="Dynarec.Error.Service"><value>Contrat de service pour les autochtones non valide.</value></data>
+  <data name="Dynarec.Error.Code"><value>Dépendance de code compilé ou de traduction non valide.</value></data>
+  <data name="Dynarec.Error.Session"><value>La session native est active ou appartient à un autre thread.</value></data>
+  <data name="Dynarec.Error.Capacity"><value>La capacité d'exécution native est insuffisante.</value></data>
+  <data name="Dynarec.Error.Graph"><value>Représentation intermédiaire non valable.</value></data>
+  <data name="Dynarec.Error.Unwind"><value>Informations ou inscription natives non valides.</value></data>
+  <data name="Dynarec.Error.SystemFailure"><value>Une erreur système a interrompu l'exécution native.</value></data>
+  <data name="Multithreading.Error.Session"><value>La session d'exécution est active, fermée ou détenue par un autre thread.</value></data>
+  <data name="Multithreading.Error.ExclusiveReentry"><value>Une opération exclusive ne peut pas attendre sa propre session d'exécution.</value></data>
+  <data name="Multithreading.Error.Registrations"><value>Le groupe d'exécution contient toujours des enregistrements ou des opérations actives.</value></data>
+  <data name="Multithreading.Error.WorkerState"><value>Le cycle de vie ou la demande de travail du travailleur est invalide.</value></data>
 </root>

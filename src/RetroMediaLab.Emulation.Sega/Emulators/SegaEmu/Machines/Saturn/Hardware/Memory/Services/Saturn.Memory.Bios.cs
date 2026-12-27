@@ -1,3 +1,4 @@
+using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory.SaturnMemoryImage;
 using MemoryHandlers = RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts.Sh2MemoryHandlers;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
@@ -20,5 +21,5 @@ public sealed partial class SaturnMemory
     public void BiosRomMemoryWriteWord(uint address, ushort value) { }
     public void BiosRomMemoryWriteLong(uint address, uint value) { }
 
-    public bool LoadBios(Stream? image) => Load(_biosRom, 2, image);
+    public bool LoadBios(Stream? image) => Load(_biosRom, SaturnMemoryImageLayout.WordSwapped, image);
 }

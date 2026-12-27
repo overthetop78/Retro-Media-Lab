@@ -6,9 +6,9 @@ public enum SmpcRegion : byte
     Japan = 1,
     AsiaNtsc = 2,
     NorthAmerica = 4,
-    CentralSouthAmericaNtsc = 5,
-    Korea = 6,
-    AsiaPal = 10,
+    CentralSouthAmericaNtsc = 5, // Historical code; reserved since Sega STN-31.
+    Korea = 6, // Historical code; reserved since Sega STN-31.
+    AsiaPal = 10, // Historical code; reserved since Sega STN-31.
     Europe = 12,
-    CentralSouthAmericaPal = 13
+    CentralSouthAmericaPal = 13 // Historical code; reserved since Sega STN-31.
 }

@@ -13,7 +13,7 @@ internal static partial class Hd63463ErrorCodeFunctions
 
     private static ushort[] BuildCrcTable(ushort polynomial)
     {
-        var table = new ushort[256];
+        var table = new ushort[Hd63463ErrorCodeConstants.ByteTableSize];
 
         for (var index = 0; index < table.Length; index++)
         {

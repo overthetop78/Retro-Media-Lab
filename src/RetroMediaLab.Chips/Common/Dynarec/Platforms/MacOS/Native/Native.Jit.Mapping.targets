@@ -7,7 +7,7 @@
     <RmlMacJitDirectory>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'native', 'macos'))/</RmlMacJitDirectory>
     <RmlMacJitBuild Condition="'$(RmlMacJitLibrary)' == '' And '$(RmlMacJitHost)' == 'true'">true</RmlMacJitBuild>
     <RmlMacJitSource>$(MSBuildThisFileDirectory)Native.Jit.Mapping.c</RmlMacJitSource>
-    <RmlMacJitHeader>$(MSBuildThisFileDirectory)Native.Jit.Mapping.h</RmlMacJitHeader>
+    <RmlMacJitHeader>$(MSBuildThisFileDirectory)Native.Jit.Mapping.h;$(MSBuildThisFileDirectory)Native.Jit.Mapping.Constants.h;$(MSBuildThisFileDirectory)Native.Jit.Mapping.State.h</RmlMacJitHeader>
     <RmlMacJitLibrary Condition="'$(RmlMacJitLibrary)' == '' And '$(RmlMacJitHost)' == 'true'">$(RmlMacJitDirectory)$(RmlMacJitName)</RmlMacJitLibrary>
   </PropertyGroup>
 

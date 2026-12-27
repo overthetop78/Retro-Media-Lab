@@ -2,14 +2,14 @@ namespace RetroMediaLab.Chips.Common.Dynarec;
 
 internal static partial class Dynarec
 {
-    internal static class IntelRegisters
+    private static class IntelRegisters
     {
         internal const int Accumulator = 0;
         internal const int Count = 1;
         internal const int Data = 2;
     }
 
-    internal static class IntelEncoding
+    private static class IntelEncoding
     {
         internal const byte Vex3 = 0xC4;
         internal const byte VexMap0F38 = 2;
@@ -39,7 +39,6 @@ internal static partial class Dynarec
         internal const int RegFieldShift = 3;
         internal const int StackAddress = 4;
         internal const int FrameAddress = 5;
-        internal const byte StackIndex = 0x24;
         internal const byte MoveImmediate = 0xB8;
         internal const byte MoveRegister = 0x89;
         internal const byte Load = 0x8B;
@@ -89,7 +88,6 @@ internal static partial class Dynarec
         internal const byte EqualCondition = 4;
         internal const byte NotEqualCondition = 5;
         internal const byte BelowCondition = 2;
-        internal const byte AboveOrEqualCondition = 3;
         internal const byte LessCondition = 12;
         internal const int RotateRightGroup = 1;
         internal const int ShiftLeftGroup = 4;
@@ -122,7 +120,7 @@ internal static partial class Dynarec
         internal const int LoadMxcsrGroup = 2;
         internal const int StoreMxcsrGroup = 3;
     }
-    internal static class PackedEncoding
+    private static class PackedEncoding
     {
         internal const byte Add64 = 0xD4, Subtract64 = 0xFB, MultiplyUnsigned32 = 0xF4;
         internal const byte And = 0xDB, Or = 0xEB, Xor = 0xEF;

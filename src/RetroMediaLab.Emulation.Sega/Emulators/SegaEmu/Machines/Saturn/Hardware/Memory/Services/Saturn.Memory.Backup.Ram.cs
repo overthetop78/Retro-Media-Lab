@@ -1,3 +1,4 @@
+using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory.SaturnMemoryImage;
 using MemoryHandlers = RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts.Sh2MemoryHandlers;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
@@ -29,9 +30,9 @@ public sealed partial class SaturnMemory
     public void BupRamMemoryWriteLong(uint address, uint value) { }
 
     // Each board-owned external CPU bus has its own six mapping tables.
-    public bool LoadBackupRam(Stream? image) => Load(_backupRam, 1, image);
+    public bool LoadBackupRam(Stream? image) => Load(_backupRam, SaturnMemoryImageLayout.Linear, image);
 
-    public bool SaveBackupRam(Stream output) => Save(_backupRam, 1, output);
+    public bool SaveBackupRam(Stream output) => Save(_backupRam, SaturnMemoryImageLayout.Linear, output);
 
     public void FormatBackupRam() => FormatBackupRam(_backupRam);
 

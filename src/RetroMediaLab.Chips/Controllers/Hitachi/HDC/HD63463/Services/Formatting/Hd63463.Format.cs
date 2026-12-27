@@ -21,11 +21,12 @@ public sealed partial class Hd63463
         _remaining = ParameterWord(Hd63463Constants.FormatCountParameter);
         if (_remaining > Hd63463Constants.MaximumTrackIdentifiers) { Finish(Hd63463Constants.InvalidParameter); return; }
         if (!CheckAddress()) return;
-        if (Image!.IsReadOnly) { Finish(Hd63463Constants.WriteProtected); return; }
+        var image = Image!;
+        if (image.IsReadOnly) { Finish(Hd63463Constants.WriteProtected); return; }
         if (_remaining == 0) { Finish(); return; }
-        // A flat sector image cannot preserve a changed number of IDs or an
-        // arbitrary physical/logical ID layout. Never silently discard them.
-        var records = (long)Image.SectorsPerTrack * Image.SectorSize / RecordBytes;
+        // This sector contract writes payload bytes only; it cannot change
+        // the number or recorded layout of IDs through these operations.
+        var records = (long)image.SectorsPerTrack * image.SectorSize / RecordBytes;
         if (_remaining != records || _remaining != _sectors[_unit]) { Finish(Hd63463Constants.DataError); return; }
         _formatRecordCount = _remaining;
         if (!TrackFitsRotation(_formatRecordCount)) { Finish(Hd63463Constants.DataError); return; }

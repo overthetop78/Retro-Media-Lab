@@ -27,4 +27,7 @@ internal static partial class Hd63463Constants
     public const int ErroneousParameterLength = 4;
 
     public const int ErroneousCountParameter = 2;
+    public const int ResultReservedParameter = 0;
+
+    public const int ResultSubStatusParameter = 1;
 }
