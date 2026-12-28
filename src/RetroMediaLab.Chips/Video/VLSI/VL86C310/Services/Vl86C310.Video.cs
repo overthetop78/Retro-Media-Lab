@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using RetroMediaLab.Chips.Video.VLSI.VL86C310.Enums;
 using RetroMediaLab.Chips.Video.VLSI.VL86C310.Interfaces;
 using Vl86C310Constants = RetroMediaLab.Chips.Video.VLSI.VL86C310.Constants.Vl86C310Constants;
@@ -139,17 +140,26 @@ public sealed partial class Vl86C310
         var x = _x - HorizontalBorderStart;
         var y = _line - VerticalBorderStart;
         if (Interlaced) y = y * Vl86C310Constants.HorizontalUnits + _fieldParity;
-        var scale = HighResolutionMonochrome ? Vl86C310Constants.PixelBytes : 1;
-        x *= scale;
-        if (x < 0 || x + scale > _drawingWidth || y < 0 || y >= _drawingHeight) return;
-        for (var subpixel = 0; subpixel < scale; subpixel++)
+        if (HighResolutionMonochrome)
         {
-            var rgb = color;
-            if (HighResolutionMonochrome)
-            {
-                if (cursorPen != 0) rgb = cursorPen == Vl86C310Constants.CursorWhitePen ? Vl86C310Constants.WhiteRgb : 0;
-                else rgb = (((color >> Vl86C310Constants.BlueOutputShift) / Vl86C310Constants.PaletteScale >> subpixel) & 1) != 0 ? Vl86C310Constants.WhiteRgb : 0;
-            }
+            DrawMonochromePixel(x, y, color, cursorPen);
+            return;
+        }
+        if ((uint)x >= (uint)_drawingWidth || (uint)y >= (uint)_drawingHeight) return;
+        var index = (y * _drawingWidth + x) * Vl86C310Constants.PixelBytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(_drawing.AsSpan(index, Vl86C310Constants.PixelBytes),
+            (uint)color | Vl86C310Constants.OpaquePixelAlpha);
+    }
+
+    private void DrawMonochromePixel(int x, int y, int color, int cursorPen)
+    {
+        x *= Vl86C310Constants.PixelBytes;
+        if (x < 0 || x + Vl86C310Constants.PixelBytes > _drawingWidth || y < 0 || y >= _drawingHeight) return;
+        for (var subpixel = 0; subpixel < Vl86C310Constants.PixelBytes; subpixel++)
+        {
+            var rgb = cursorPen != 0
+                ? cursorPen == Vl86C310Constants.CursorWhitePen ? Vl86C310Constants.WhiteRgb : 0
+                : (((color >> Vl86C310Constants.BlueOutputShift) / Vl86C310Constants.PaletteScale >> subpixel) & 1) != 0 ? Vl86C310Constants.WhiteRgb : 0;
             var index = (y * _drawingWidth + x + subpixel) * Vl86C310Constants.PixelBytes;
             _drawing[index] = (byte)rgb;
             _drawing[index + 1] = (byte)(rgb >> Vl86C310Constants.GreenOutputShift);

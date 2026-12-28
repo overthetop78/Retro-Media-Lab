@@ -163,8 +163,17 @@ public sealed partial class Vl86C410
             var remaining = _timerRemaining[timer] - ticks;
             if (remaining > 0) { _timerRemaining[timer] = remaining; continue; }
             var period = _timerReload[timer] + 1;
-            var transitions = 1 + (-remaining / period);
-            _timerRemaining[timer] = period - (-remaining % period);
+            int transitions;
+            if (remaining == 0)
+            {
+                transitions = 1;
+                _timerRemaining[timer] = period;
+            }
+            else
+            {
+                transitions = 1 + (-remaining / period);
+                _timerRemaining[timer] = period - (-remaining % period);
+            }
             if (timer < Vl86C410Constants.InterruptTimerCount) _irqA |= (byte)(Vl86C410Constants.TimerZeroInterrupt << timer);
             else if (timer == Vl86C410Constants.BaudTimer) BaudTransitions?.Invoke(transitions);
         }

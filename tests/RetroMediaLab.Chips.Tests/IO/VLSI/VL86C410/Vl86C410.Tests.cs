@@ -9,6 +9,41 @@ using static RetroMediaLab.Chips.Tests.Shared.Arm26TestCircuits;
 namespace RetroMediaLab.Chips.Tests.IO.VLSI.VL86C410;
 public sealed class IocTests
 {
+    [Theory]
+    [InlineData(0, 31)]
+    [InlineData(1, 31)]
+    [InlineData(7, 31)]
+    [InlineData(65535, 131073)]
+    public void SingleTicksAndBatchesPreserveTimersAndBaudTransitions(int reload, int ticks)
+    {
+        Vl86C410 Timer()
+        {
+            var chip = new Vl86C410();
+            chip.Reset(false);
+            for (uint timer = 0; timer < 4; timer++)
+            {
+                uint address = 0x40 + timer * 0x10;
+                chip.Write(address, (byte)reload);
+                chip.Write(address + 4, (byte)(reload >> 8));
+                chip.Write(address + 8, 0);
+            }
+            return chip;
+        }
+        var single = Timer(); var batch = Timer();
+        int singleTransitions = 0, batchTransitions = 0;
+        single.BaudTransitions = count => singleTransitions += count;
+        batch.BaudTransitions = count => batchTransitions += count;
+        try
+        {
+            for (int tick = 0; tick < ticks; tick++) single.Advance(1);
+            batch.Advance(ticks);
+            Assert.Equal(ticks / (reload + 1), singleTransitions);
+            Assert.Equal(singleTransitions, batchTransitions);
+            Assert.Equal(single.SaveContext(), batch.SaveContext());
+        }
+        finally { single.BaudTransitions = null; batch.BaudTransitions = null; }
+    }
+
     [Fact]
     public void IocInterruptMasksAndClearRespectLatchedAndLevelInputs()
     {

@@ -39,6 +39,7 @@ internal static class Vl86C310Constants
     public const int WordBits = 32;
     public const int ByteBits = 8;
     public const int PixelBytes = 4;
+    public const uint OpaquePixelAlpha = 0xff000000;
     public const int DefaultWidth = 640;
     public const int DefaultHeight = 256;
     public const int VideoFifoWords = 8;

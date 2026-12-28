@@ -9,6 +9,25 @@ using static RetroMediaLab.Chips.Tests.Shared.Arm26TestCircuits;
 namespace RetroMediaLab.Chips.Tests.Video.VLSI.VL86C310;
 public sealed class VidcTests
 {
+    [Fact]
+    public void HighResolutionMonochromeKeepsItsFourSubpixelsAndOpaqueAlpha()
+    {
+        var memory = CreateMemory();
+        var video = CreateVideo(memory, 0);
+        video.HighResolutionMonochrome = true;
+        for (uint address = 0; address < 1024; address += 4) memory.WritePhysicalWord(address, uint.MaxValue);
+        video.Write(0x04000005);
+        RunVideo(video, memory, 2);
+        int start = (4 + 19 - 1) * 4;
+        Assert.Equal(192, video.Width);
+        Assert.Equal(0xffffff, Pixel(video, start, 0));
+        Assert.Equal(0, Pixel(video, start + 1, 0));
+        Assert.Equal(0xffffff, Pixel(video, start + 2, 0));
+        Assert.Equal(0, Pixel(video, start + 3, 0));
+        for (int subpixel = 0; subpixel < 4; subpixel++)
+            Assert.Equal(byte.MaxValue, video.CompletedFrame[(start + subpixel) * 4 + 3]);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -36,6 +55,7 @@ public sealed class VidcTests
         Assert.Equal(48, vidc.Width);
         Assert.Equal(2, vidc.Height);
         Assert.Equal(depth == 3 ? 0x770000 : 0xff0000, Pixel(vidc, start, 0));
+        Assert.Equal(byte.MaxValue, vidc.CompletedFrame[start * 4 + 3]);
         Assert.Equal(0, Pixel(vidc, start + 1, 0));
     }
 

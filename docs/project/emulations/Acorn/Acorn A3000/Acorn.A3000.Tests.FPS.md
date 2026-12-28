@@ -14,6 +14,8 @@
 
 **Firmwares installés.** RISC OS 2.00, 3.10 et 3.11 viennent des [archives 4corn](https://www.4corn.co.uk/aview.php?sPath=/roms) et se trouvent dans `%APPDATA%/Retro Media Lab/Emulation/Machines/acorn/Firmware`. Leurs SHA-1 sont respectivement `b82a78830dac386f9b649b6d32a34f9c6910546d`, `68533e0a93657a879c1697c04f32d517345b1a61` et `3487729e87bebc9cb51665838c27beff22f7b3bd`. Ces trois identités figurent déjà dans [AcornFirmware.OperatingSystem.cs](../../../../../src/RetroMediaLab.Emulation.Acorn/Common/Machines/Common/Dictionaries/AcornFirmware.OperatingSystem.cs) et [AcornArchimedesModel.cs](../../../../../src/RetroMediaLab.Emulation.Acorn/Common/Machines/Archimedes/Dictionaries/AcornArchimedesModel.cs), qui les classe comme officielles et compatibles pour cette famille. Seule la version 3.11 est utilisée pour ces six mesures. Son SHA-256 `E916A0B84A2C8D96D43731EC9A02C9DFF31312C95BCA725B2B60E7EB3BFE7384` correspond à la référence antérieure.
 
+**Lemmings (1991, Krisalis), niveau 1 « Just dig! ».** Même A3000 ARM2 8 MHz et RISC OS 3.11. Image en lecture seule `G:/Retro/Ordinateurs/Acorn/Acorn Archimedes/Disquettes/Games [ADF]/Lemmings (1991)(Krisalis)/Lemmings (1991)(Krisalis).adf`. Le savestate `States/A3000.Lemmings.Scene.context` commence à la présentation du niveau ; `States/A3000.Lemmings.Replay.json` conserve les 40 actions et leurs durées, soit 2 840 appels de trame, jusqu'au résultat **100 % sauvés**. Cadence portée à **99**, quatre creuseurs utilisés. Après 600 trames de chauffe, le point de départ est restauré ; seule la durée du niveau complet est mesurée, y compris les compilations natives après restauration. Les six passages utilisent le même état et les mêmes entrées. Builds uniquement dans `Current/{Debug,DebugOptimized,Release}` ; `Reference` inchangé. Captures de recherche et une seule série de mesure dans `Captures/Lemmings`. Chaque case a été renseignée à la fin de son passage.
+
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
@@ -21,17 +23,67 @@
 | Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 | Test courant A3000 | worktree courant | 17.480 | 14.546 | 149.278 | 124.175 | 150.813 | 127.612 |
 | Corrections ARM26 et lecteur | 40ef7c0cc7 + worktree | 17.128 | 15.581 | 165.352 | 141.725 | 159.691 | 131.619 |
+| Lemmings · niveau 1 complet | c943e2b9bd | 16.659 | 14.252 | 166.383 | 137.070 | 161.654 | 136.089 |
+| Optimisations · témoin Lemmings | c943e2b9bd | — | — | 150.392 | 129.726 | — | — |
+| Horloge · essai retiré | c943e2b9bd + essai | — | — | 147.097 | 127.655 | — | — |
+| IOC · expiration exacte | c943e2b9bd + worktree | — | — | 154.915 | 127.617 | — | — |
+| IOC et VIDC · couleur directe | c943e2b9bd + worktree | — | — | 154.334 | 139.174 | — | — |
+
+**Comparaison VIDC alternée, après l'IOC.** DebugOptimized, sans compteurs ni profilage, même état initial, 600 trames de chauffe puis restauration, même niveau complet et état final. Ordre par moteur : A/B/B/A, A = IOC seul, B = IOC + couleur directe VIDC. Interpréteur : A = 153,217 puis 156,651 FPS ; B = 144,886 puis 165,100. Dynarec : A = 124,224 puis 131,199 ; B = 141,759 puis 136,683. Les deux lignes présentent `2 × 2 840 / somme des durées`, et non la moyenne arithmétique des FPS. Écart B/A : **−0,38 % en interpréteur**, inférieur à la dispersion de ces passages, et **+9,06 % en dynarec**. La baisse isolée de 5,4 % de l'interpréteur n'est pas reproduite. La variante est conservée pour le gain dynarec mesuré ; aucun gain interpréteur n'est démontré. Chaque passage retrouve le contexte final de référence. L'IOC seul ne démontre pas de gain global reproductible face aux passages antérieurs ; son cas exact supprime bien les divisions sans changer l'état ni les transitions.
+
+**Contrôle du chemin rendu.** Pas de cache de coordonnées, de palette ou de nouvel état. La couleur écrit un mot de 32 bits explicitement petit-boutiste ; le monochrome reste dans sa branche dédiée. Les 8 tests IOC et 19 VIDC passent, plus les 6 contrôles de phases : 33 cas sur les DLL effectivement construites dans `Current/DebugOptimized`. Le désassemblage FullOpts sans PGO des tests conserve `PixelClock` à 488 octets, appelant toujours `DrawPixel` ; ce dernier passe de 428 à 154 octets, son chemin monochrome étant séparé. Ce diagnostic ne prouve pas l'absence de différences sous PGO et ne remplace pas la comparaison du niveau entier.
+
+**MEMC, analyse sans modification.** `RamIndex` utilise déjà une table pour les bits hauts. Son masque bas conserve directement les quatre bits de poids faible ; sur une rafale physique alignée à 16 octets, les quatre mots gardent donc le même index haut et la même ligne DRAM, quel que soit le mode de page. Un éventuel parcours contigu devra vérifier cet alignement, l'index mappé et la présence des 16 octets dans la RAM ; les cas non alignés, non mappés ou aux limites garderont le parcours actuel. Cette piste n'est pas intégrée aux mesures IOC/VIDC.
+
+**Essai horloge retiré.** Même niveau et même état final, DebugOptimized sans compteurs. Les compteurs directs donnaient 152,412 FPS en interpréteur et 121,226 en dynarec ; la variante avec phases précalculées donne les valeurs de la ligne ci-dessus. Un nouveau passage des binaires initiaux donne 152,655 et 124,500 FPS, après 150,392 et 129,726 au premier passage. Aucun gain dynarec reproductible et baisse en interpréteur : les changements d'horloge sont intégralement retirés. Six contrôles indépendants des rapports de fréquence et de restauration des phases passent ; ils restent dans `A3000.Clock.Tests.cs`. Le passage interpréteur 145,129 FPS, lancé avec une validation concurrente, est exclu des conclusions de performances. Détail des passages : `Results/A3000.Lemmings.Optimisations.json` dans le banc.
+
+**Contrôle du rejeu Lemmings.** Les six passages comptent chacun **2 840 trames** et retrouvent exactement le contexte final préparé en jouant : SHA-256 `9827B9D2A6405B5B85141DDFBDD953776BD8E692F7982B0C06F9C3E3607123DF`. Même image initiale `4CBA167E7EBD` et CPU `817E4F0D225E`. Les compteurs natifs sont nuls en interpréteur et comptent 140 154 787 instructions en dynarec. Un seul passage par case ; pas de comparaison de gains avec Elite, dont la charge de travail diffère. Le dynarec reste plus lent dans les trois configurations. Les résultats bruts sont `Results/A3000.Lemmings.<configuration>.<moteur>.json`.
+
+[Départ du niveau](../../../../../artifacts/Tests_Machines/Acorn/Acorn%20A3000/Captures/Lemmings/A3000.Lemmings.Release.Interpreter.Initial.bmp) · [Cadence 99 pendant le test](../../../../../artifacts/Tests_Machines/Acorn/Acorn%20A3000/Captures/Lemmings/A3000.Lemmings.Release.Interpreter.Cadence99.bmp) · [Niveau terminé à 100 %](../../../../../artifacts/Tests_Machines/Acorn/Acorn%20A3000/Captures/Lemmings/A3000.Lemmings.Release.Interpreter.Final.bmp). La série de mesure n'a été capturée qu'en Release interpréteur ; les étapes de recherche de la scène restent également dans `Captures/Lemmings`.
 
 ## Temps par puce et par circuit
 
 [Profil Debug historique](Acorn.A3000.Surcouts.md) · Chips `A3E76E661DE9` · 443 trames interprétées et 294 en dynarec. `≈` indique une estimation du temps de présence sur le thread, obtenue en multipliant sa part des échantillons par la durée écoulée par trame. Les lignes « Pile » incluent les appels imbriqués. Ne pas additionner ces durées. Un tiret indique une mesure absente.
 
-| Puce ou circuit | Opération ou série | Mesure | Interpréteur | Dynarec |
-|---|---|---|---:|---:|
-| Machine entière | Durée écoulée sous profilage | Debug · ms/trame | 67,722 | 102,255 |
-| Processus | Tous les threads | Debug · ms CPU/trame | 68,813 | 105,230 |
-| Dynarec commun | `ExecutionEngine.RunNative` | Fonction seule · ms/trame | — | ≈ 98,134 (95,97 %) |
-| VIDC | `ArchimedesVidc.PixelClock` | Fonction seule · ms/trame | ≈ 2,540 (3,75 %) | ≈ 0,092 (0,09 %) |
-| Horloge de la carte | `Machine.AdvanceMasterTicks` | Fonction seule · ms/trame | ≈ 2,255 (3,33 %) | ≈ 0,143 (0,14 %) |
-| WD1770 | `Wd1770Drive.Tick` | Fonction seule · ms/trame | ≈ 1,097 (1,62 %) | — |
-| MEMC | Temps individuel non isolé | — | — | — |
+Lemmings : collecte unique sur le rejeu complet existant, dynarec DebugOptimized, commit `c943e2b9bd`, 2 840 trames en 24,381 s, contexte final identique. Échantillonnage EventPipe, 2 054 intervalles de piles retenus pendant les actions du niveau ; estimations arrondies en ms/trame. Les piles incluent leurs descendants et ne s'additionnent pas. L'inlining et les passages natifs empêchent une attribution exhaustive : environ 22,904 s restent dans le point d'entrée natif visible, sans séparation fiable entre code généré et rappels matériels. « Non isolé » ne signifie pas un coût nul. Aucun gain avant/après n'est conclu de ce passage instrumenté. Script unique : `artifacts/Tests_Machines/Acorn/Acorn A3000/Benchmarks/A3000.Lemmings.Profile.ps1` ; synthèse : `Results/A3000.Lemmings.Profile.json` dans le même banc. Aucune nouvelle capture ni modification du savestate.
+
+**Relevé natif administrateur.** Même état et mêmes actions jusqu'à 100 %, 2 840 trames en **23,440 s**, même empreinte finale. Un script collecte les adresses du seul thread propriétaire par suspension brève, lecture du contexte Windows x64 puis reprise en `finally`. WPR fournit uniquement les noms et plages des méthodes JIT ; les modules chargés et l'arène de code ARM26 sont exportés hors de la mesure. **1 928 adresses**, intervalle moyen observé **12,175 ms**, **aucun événement ETW perdu**, **2,96 % d'adresses non résolues**. Les parts sont des estimations statistiques du temps écoulé ; elles ne sont ni des comptes d'appels ni une mesure exacte des transitions. L'inlining attribue le code intégré à son corps JIT propriétaire. La fenêtre de collecte inclut environ 33 ms de synchronisation et d'export hors chronomètre sur l'ensemble du niveau. Les petites catégories restent peu échantillonnées.
+
+La nouvelle colonne donne les temps **exclusifs par adresse exécutée** ; les anciennes colonnes de piles peuvent inclure leurs descendants et restent incomparables à ces valeurs pour calculer un gain. Seules les catégories exclusives globales s'additionnent ; les détails de fonctions en sont des sous-ensembles. `AdvanceMasterTicks` représente environ **21,3 %**, `BeginInstruction` **11,6 %**, et le code généré ARM26 **5,3 %**. Les nombres corrigent l'attribution du travail masqué, sans constituer une optimisation. Synthèse : `Results/A3000.Lemmings.Native.Profile.json`. Les collectes noyau rejetées avec événements perdus ont été remplacées ; aucun nouveau scénario de jeu n'a été préparé.
+
+Les compteurs existants, activés par `RmlDynarecCounters=true` pour ce passage DebugOptimized, donnent **4 255 installations et compilations**, **53 188 entrées runtime** et **60 157 sorties `CodeMissing`**, dont 55 972 reprises vers du code déjà présent. Aucune invalidation ni éviction supplémentaire pendant le niveau. Le calcul d'empreinte est appelé une fois dans `NativeRuntime.Install`, soit **4 255 calculs de région** sur ce passage ; aucun recalcul par instruction dans la boucle de recherche d'un bloc existant. `FingerprintWriter.Number` transmet huit octets au SHA-256 à chaque valeur. Ces comptes ne démontrent pas à eux seuls un gain possible. Le tableau FPS sans instrumentation reste inchangé.
+
+| Puce ou circuit | Opération ou série | Mesure initiale | Interpréteur historique | Dynarec historique | Lemmings · piles managées | Lemmings · PC exclusif, ms/trame | IOC + VIDC · relevé natif |
+|---|---|---|---:|---:|---:|---:| ---: |
+| Machine entière | Durée écoulée sous profilage | ms/trame | 67,722 | 102,255 | 8,585 | 8,253 | 7,643 |
+| Processus | Tous les threads | ms CPU/trame | 68,813 | 105,230 | — | — | — |
+| Dynarec commun | `ExecutionEngine.RunNative` historique | Fonction seule · ms/trame | — | ≈ 98,134 (95,97 %) | — | — | — |
+| Exécution native et rappels non résolus | `NativeRuntime.Invoke` | Fonction visible seule · ms/trame | — | — | ≈ 8,065 | — | — |
+| Carte et bus | Ensemble des corps JIT A3000 | — | — | — | — | ≈ 2,808 | ≈ 2,829 |
+| ARM26 | Ensemble des corps JIT C# ARM26 | Pile · ms/trame | — | — | ≈ 8,576 | ≈ 1,888 | ≈ 1,698 |
+| ARM26 | `BeginInstructionService` | Pile · ms/trame | — | — | ≈ 0,035 | ≈ 0,274 | ≈ 0,279 |
+| ARM26 | `BeginInstruction` | — | — | — | — | ≈ 0,959 | ≈ 0,866 |
+| ARM26 | Code généré dans son arène native | — | — | — | — | ≈ 0,437 | ≈ 0,401 |
+| Dynarec commun | Gestion C# hors empreintes et IR | — | — | — | — | ≈ 0,086 | ≈ 0,068 |
+| Dynarec commun | Empreintes des régions | Pile · ms/trame | — | — | ≈ 0,386 | ≈ 0,060 | ≈ 0,021 |
+| Dynarec commun | Optimisation IR | Pile · ms/trame | — | — | ≈ 0,060 | ≈ 0,030 | ≈ 0,034 |
+| VIDC | `ArchimedesVidc.PixelClock` historique | Fonction seule · ms/trame | ≈ 2,540 (3,75 %) | ≈ 0,092 (0,09 %) | — | — | — |
+| VIDC | Ensemble des corps JIT VIDC | Pile · ms/trame | — | — | ≈ 0,026 | ≈ 1,378 | ≈ 0,946 |
+| VIDC | `DrawPixel` | — | — | — | — | ≈ 0,612 | Non isolé |
+| VIDC | `PixelClock` | — | — | — | — | ≈ 0,488 | ≈ 0,650 |
+| Horloge de la carte | `AdvanceMasterTicks` | Fonction seule · ms/trame | ≈ 2,255 (3,33 %) | ≈ 0,143 (0,14 %) | ≈ 0,023 | ≈ 1,759 | ≈ 1,921 |
+| Horloge de la carte | `AdvanceMasterTicks`, descendants compris | Pile · ms/trame | — | — | ≈ 0,055 | — | — |
+| DMA de la carte | `StartDma` | — | — | — | — | ≈ 0,342 | ≈ 0,220 |
+| Bus de la carte | `AccessCycle` | — | — | — | — | ≈ 0,227 | ≈ 0,224 |
+| Lecteur disquette | Ensemble des corps JIT du lecteur | — | — | — | — | ≈ 0,390 | ≈ 0,384 |
+| WD1770 | `Wd1770Drive.Tick` | Fonction seule · ms/trame | ≈ 1,097 (1,62 %) | — | Non isolé | ≈ 0,385 | ≈ 0,372 |
+| WD177x | Contrôleur disquette | Pile · ms/trame | — | — | Non isolé | ≈ 0,026 | ≈ 0,017 |
+| MEMC | Fonctions visibles | Pile · ms/trame | — | — | ≈ 0,0005 | ≈ 0,094 | ≈ 0,101 |
+| IOC | Fonctions visibles | Pile · ms/trame | — | — | ≈ 0,004 | ≈ 0,390 | ≈ 0,393 |
+| Clavier | Fonctions visibles | Pile · ms/trame | — | — | ≈ 0,002 | ≈ 0,034 | ≈ 0,025 |
+| CMOS | Fonctions visibles | Pile · ms/trame | — | — | Non isolé | Non isolé | Non isolé |
+| Runtime CLR | Corps natifs du CLR | — | — | — | — | ≈ 0,351 | ≈ 0,422 |
+| Autres méthodes identifiées | Hors catégories précédentes | — | — | — | — | ≈ 0,039 | ≈ 0,055 |
+| Non résolu | Adresses sans nom ni appartenance connue | — | — | — | — | ≈ 0,244 | ≈ 0,249 |
+
+Relevé après IOC/couleur VIDC : DebugOptimized sans compteurs, même rejeu complet, 2 840 trames en 21,707 s, contexte final identique. 1 810 adresses du thread propriétaire, aucun événement ETW perdu, 3,26 % non résolus. Les catégories exclusives globales s'additionnent ; les détails de fonctions en sont des sous-ensembles. Le relevé natif précédent utilisait les compteurs diagnostiques : ne pas en déduire un gain global par simple comparaison des durées profilées. Les gains sont calculés séparément sur les passages non instrumentés alternés. Synthèse après : `Results/A3000.Lemmings.Native.Profile.json` ; synthèse avant et passages de comparaison conservés dans `Results/A3000.Lemmings.Optimisations.json` du banc.
