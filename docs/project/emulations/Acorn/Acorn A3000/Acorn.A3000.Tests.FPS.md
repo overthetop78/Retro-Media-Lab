@@ -28,6 +28,9 @@
 | Horloge · essai retiré | c943e2b9bd + essai | — | — | 147.097 | 127.655 | — | — |
 | IOC · expiration exacte | c943e2b9bd + worktree | — | — | 154.915 | 127.617 | — | — |
 | IOC et VIDC · couleur directe | c943e2b9bd + worktree | — | — | 154.334 | 139.174 | — | — |
+| Horloges fixes et échéance audio conditionnelle | e94fa78852 + worktree | — | — | 163.775 | 126.521 | — | — |
+
+**Horloges fixes et audio conditionnel.** Un passage DebugOptimized par moteur, sans profilage ni compteurs : même savestate, 600 trames de chauffe puis restauration, même rejeu complet de 2 840 trames. Interpréteur : 17,3408376 s ; dynarec : 22,4468213 s. Les deux états finaux correspondent à la référence. Face aux moyennes IOC + VIDC précédentes : +6,12 % et −9,09 % respectivement. Comparaison non alternée : ces passages seuls ne démontrent pas un gain reproductible. Résultats archivés dans Results/A3000.Lemmings.Optimisations.json, série HorlogesFixesAudioConditionnel, passage B1.
 
 **Comparaison VIDC alternée, après l'IOC.** DebugOptimized, sans compteurs ni profilage, même état initial, 600 trames de chauffe puis restauration, même niveau complet et état final. Ordre par moteur : A/B/B/A, A = IOC seul, B = IOC + couleur directe VIDC. Interpréteur : A = 153,217 puis 156,651 FPS ; B = 144,886 puis 165,100. Dynarec : A = 124,224 puis 131,199 ; B = 141,759 puis 136,683. Les deux lignes présentent `2 × 2 840 / somme des durées`, et non la moyenne arithmétique des FPS. Écart B/A : **−0,38 % en interpréteur**, inférieur à la dispersion de ces passages, et **+9,06 % en dynarec**. La baisse isolée de 5,4 % de l'interpréteur n'est pas reproduite. La variante est conservée pour le gain dynarec mesuré ; aucun gain interpréteur n'est démontré. Chaque passage retrouve le contexte final de référence. L'IOC seul ne démontre pas de gain global reproductible face aux passages antérieurs ; son cas exact supprime bien les divisions sans changer l'état ni les transitions.
 

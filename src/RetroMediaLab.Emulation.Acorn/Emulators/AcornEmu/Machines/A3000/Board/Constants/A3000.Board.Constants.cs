@@ -31,6 +31,8 @@ internal static class A3000BoardConstants
     internal const int DefaultVideoClockHz = A3000HardwareConstants.DefaultVideoClockHz;
     internal const int DefaultCpuClockHz = 8000000;
     internal const int MasterClockHz = 24000000;
+    internal const int IocMasterTicks = MasterClockHz / IocClockHz;
+    internal const int FloppyMasterTicks = MasterClockHz / ReferenceClockHz;
     internal const string CmosFile = "archimedes-cmos.bin";
     internal const int AudioSampleRate = 44100;
     internal const int AudioChannels = 2;

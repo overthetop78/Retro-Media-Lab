@@ -209,15 +209,10 @@ internal partial class A3000Board
         while (ticks > 0)
         {
             var iocRemaining =
-                _iocMasterTicks -
-                (int)(_masterTicks % _iocMasterTicks);
+                A3000BoardConstants.IocMasterTicks -
+                (int)(_masterTicks % A3000BoardConstants.IocMasterTicks);
 
             var elapsed = Math.Min(ticks, iocRemaining);
-
-            elapsed = Math.Min(
-                elapsed,
-                (A3000BoardConstants.MasterClockHz - _audioPhase +
-                 A3000BoardConstants.AudioSampleRate - 1) / A3000BoardConstants.AudioSampleRate);
 
             if (!_cpuBusBusy && !_busLocked)
             {
@@ -231,7 +226,17 @@ internal partial class A3000Board
                 elapsed = Math.Min(elapsed, _dmaTicks);
 
 
-            var floppyTicks = ((int)(_masterTicks % _floppyMasterTicks) + elapsed) / _floppyMasterTicks;
+            var audioRemaining =
+                A3000BoardConstants.MasterClockHz - _audioPhase;
+
+            if (elapsed * A3000BoardConstants.AudioSampleRate > audioRemaining)
+            {
+                elapsed =
+                    (audioRemaining + A3000BoardConstants.AudioSampleRate - 1)
+                    / A3000BoardConstants.AudioSampleRate;
+            }
+
+            var floppyTicks = ((int)(_masterTicks % A3000BoardConstants.FloppyMasterTicks) + elapsed) / A3000BoardConstants.FloppyMasterTicks;
 
             _masterTicks += elapsed;
             ticks -= elapsed;

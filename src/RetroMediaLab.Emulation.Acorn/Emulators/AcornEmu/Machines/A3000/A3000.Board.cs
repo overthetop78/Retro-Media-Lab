@@ -35,8 +35,6 @@ internal partial class A3000Board : IArmBus, IAcornMachine, IDisposable
     private int _lastBusMasterTicks;
     private bool _mergeInternalCyclePending;
     private readonly int _memoryMasterTicks;
-    private readonly int _iocMasterTicks = A3000BoardConstants.MasterClockHz / A3000BoardConstants.IocClockHz;
-    private readonly int _floppyMasterTicks = A3000BoardConstants.MasterClockHz / A3000BoardConstants.ReferenceClockHz;
     private long _masterTicks;
     private long _cpuPhase;
     private int _dmaTicks;
