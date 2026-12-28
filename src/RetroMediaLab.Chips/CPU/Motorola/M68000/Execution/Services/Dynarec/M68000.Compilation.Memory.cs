@@ -8,6 +8,75 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
 {
     private sealed partial class PortableInstructionEmitter
     {
+        private Dynarec.Value Immediate16() => ReadExtension(wide: false);
+        private Dynarec.Value Immediate32() => ReadExtension(wide: true);
+
+        private Dynarec.Value ConditionalImmediate16(Dynarec.Value taken)
+        {
+            if (_cpu._bus is not ICpu68000VersionedCodeBus)
+                return CallValue(M68000NativeConstants.Helper.ConditionalImmediate16, taken);
+
+            Scratch(M68000NativeConstants.Temporary.Extension, Const(0));
+            BeginIf(taken);
+            EmitExtension(wide: false);
+            EndIf();
+            return Scratch(M68000NativeConstants.Temporary.Extension);
+        }
+
+        private Dynarec.Value ReadExtension(bool wide)
+        {
+            if (_cpu._bus is not ICpu68000VersionedCodeBus)
+                return CallValue(wide ? M68000NativeConstants.Helper.Immediate32 : M68000NativeConstants.Helper.Immediate16);
+            EmitExtension(wide);
+            return Scratch(M68000NativeConstants.Temporary.Extension);
+        }
+
+        private void EmitExtension(bool wide)
+        {
+            var service = wide ? M68000NativeConstants.Helper.Immediate32 : M68000NativeConstants.Helper.Immediate16;
+
+            // A stale prefetch queue must be refilled by the bus before consuming it.
+            var pc = Pc;
+            var unavailable = Or(And(pc, 1), Equal(Scratch(M68000NativeConstants.Temporary.WindowReady), 0));
+            if (_cpu._prefetch) unavailable = Or(unavailable, Xor(pc, Load(M68000NativeConstants.PrefetchAddress)));
+            int direct = _b.CreateBlock();
+            int refill = _b.CreateBlock();
+            int done = _b.CreateBlock();
+            _b.Branch(NonZero(unavailable), refill, direct);
+            _b.SelectBlock(refill);
+            Scratch(M68000NativeConstants.Temporary.Extension, CallValue(service));
+            _b.Jump(done);
+
+            _b.SelectBlock(direct);
+            Dynarec.Value value;
+            if (_cpu._prefetch)
+            {
+                value = Load(M68000NativeConstants.PrefetchData);
+                if (wide)
+                {
+                    var second = Add(pc, Const(sizeof(ushort)));
+                    SetPc(second);
+                    value = Or(ShiftLeft(value, M68000Constants.WordBits), ReadMappedWord(second));
+                }
+                var next = Add(Pc, Const(sizeof(ushort)));
+                SetPc(next);
+                Store(M68000NativeConstants.PrefetchAddress, next);
+                Store(M68000NativeConstants.PrefetchData, wide ? ReadEvenWord(next, mapped: true) : ReadMappedWord(next));
+            }
+            else
+            {
+                // Both words of a long observe the advanced PC. The first read
+                // can switch banks before the second one.
+                SetPc(Add(pc, Const(wide ? (uint)sizeof(uint) : sizeof(ushort))));
+                value = ReadMappedWord(pc);
+                if (wide) value = Or(ShiftLeft(value, M68000Constants.WordBits),
+                    ReadEvenWord(Add(pc, Const(sizeof(ushort))), mapped: true));
+            }
+            Scratch(M68000NativeConstants.Temporary.Extension, value);
+            _b.Jump(done);
+            _b.SelectBlock(done);
+        }
+
         private Dynarec.Value GuestPointer(Dynarec.Value address, bool octet)
         {
             Dynarec.Value masked = And(address, M68000NativeConstants.GuestAddressMask);

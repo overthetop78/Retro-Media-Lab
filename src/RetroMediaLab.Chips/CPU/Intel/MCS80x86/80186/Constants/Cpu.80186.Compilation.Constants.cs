@@ -41,11 +41,8 @@ internal static class Cpu80186CompilationConstants
         ExceptionEntered, PrefixCycles, PrefixCount, Recording, ExecutionPrepared, Count
     }
 
-    internal static int Offset(Word word) => checked((int)word * sizeof(uint));
-    internal const int ModeOffset = (((int)Word.Count + 1) & ~1) * sizeof(uint);
-    internal const int VariantOffset = ModeOffset + sizeof(ulong);
-    internal const int StateBytes = VariantOffset + sizeof(ulong);
-    internal const int StateWords = StateBytes / sizeof(uint);
+    internal const int StateWords = (int)Word.Count;
+    internal const int StateBytes = StateWords * sizeof(uint);
     internal const int OpcodeKeyShift = ByteBits;
     internal const int ModRmKeyShift = 2 * ByteBits;
     internal const int CountKeyShift = 3 * ByteBits;
@@ -82,9 +79,9 @@ internal static class Cpu80186CompilationConstants
     internal const int ArenaBytes = 16 * 1024 * 1024;
     internal const ulong ContinuationBudget = 1;
     internal const string FrontendId = "e967a40b-0653-5474-89ba-7622a252cf58";
-    internal const ulong FrontendRevision = 3;
-    internal const ulong StateRevision = 1;
-    internal const ulong HelperRevision = 3;
+    internal const ulong FrontendRevision = 4;
+    internal const ulong StateRevision = 2;
+    internal const ulong HelperRevision = 4;
     internal const string StateError = "80186 native continuation state is inconsistent.";
     internal const string ClockError = "80186 execution clocks were advanced outside instruction finalization.";
 

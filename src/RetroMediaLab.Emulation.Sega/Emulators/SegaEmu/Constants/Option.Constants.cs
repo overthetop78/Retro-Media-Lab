@@ -7,6 +7,12 @@ using System.Net.Sockets;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 internal static class OptionConstants
 {
+    internal const string Z80Cpu = "z80_cpu";
+    internal const string Main68000 = "main_68000";
+    internal const string Sub68000 = "sub_68000";
+    internal const string Sh2 = "32x_sh2";
+    internal const string Sub68000Key = OptionPrefix + Sub68000;
+    internal const string Sh2Key = OptionPrefix + Sh2;
     internal const string SaturnSoundCpu = "saturn_sound_cpu";
     internal const string SaturnCpu = "saturn_cpu";
     internal const string SaturnCpuThreads = "saturn_cpu_threads";
@@ -252,6 +258,22 @@ internal static class OptionConstants
             [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
             Tab: EmulationMachineTab.Audio, RequiresRestart: true,
             MachineIds: new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Saturn }),
+        new(OptionPrefix + Z80Cpu, "Emulation.Option.segaemu.Z80Cpu", null, null,
+            Interpreter, Interpreter,
+            [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: OptionMachineConstants.Z80),
+        new(OptionPrefix + Main68000, "Emulation.Option.segaemu.Main68000", null, null,
+            Interpreter, Interpreter,
+            [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: OptionMachineConstants.Main68000),
+        new(Sub68000Key, "Emulation.Option.segaemu.Sub68000", null, null,
+            Interpreter, Interpreter,
+            [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: OptionMachineConstants.MegaDriveAndCd),
+        new(Sh2Key, "Emulation.Option.segaemu.Sh2", null, null,
+            Interpreter, Interpreter,
+            [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: OptionMachineConstants.MegaDriveAndCd),
         new(OptionPrefix + SvpCpu, SettingsDescriptionFunctionsConstants.ResourceCpuProcessor, null, null,
             Interpreter, Interpreter,
             [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],

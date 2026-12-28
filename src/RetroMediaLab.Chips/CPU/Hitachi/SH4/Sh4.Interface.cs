@@ -172,6 +172,7 @@ internal static class Sh4ContextLayout
     internal const uint TemporaryRegister = 368;
     internal const uint CycleCounter = 372;
     internal const uint StoreQueueWriter = 376;
+    internal const uint IssueState = 412;
 
 #if SH4_HOST_ARM
     internal const int ControlBlockPadding = 0x100000;
@@ -243,6 +244,8 @@ internal struct Sh4ContextData
     [FieldOffset((int)Sh4ContextLayout.TemporaryRegister)] internal uint TemporaryRegister;
     [FieldOffset((int)Sh4ContextLayout.CycleCounter)] internal int CycleCounter;
     [FieldOffset((int)Sh4ContextLayout.StoreQueueWriter)] internal nuint StoreQueueWriter;
+    [FieldOffset(Sh4CompilationConstants.PrepaidCyclesOffset)] internal uint PrepaidCycles;
+    [FieldOffset((int)Sh4ContextLayout.IssueState)] internal uint IssueState;
     [FieldOffset(0)] internal Sh4RawContext Raw;
 }
 
@@ -326,6 +329,9 @@ internal sealed unsafe partial class Sh4Context(nuint nativeAddress, Sh4AddressS
     internal bool InterruptPending => PendingInterruptMask != 0;
     internal ref uint TemporaryRegister => ref Data.TemporaryRegister;
     internal ref int CycleCounter => ref Data.CycleCounter;
+    // The native block reserves its full cost at entry. Peripherals see only the executed prefix.
+    internal ulong InstructionClock => unchecked(Scheduler.Now64() + Sh4Scheduler.TimeSlice
+        - (ulong)(CycleCounter + (int)Data.PrepaidCycles));
     internal delegate* managed<uint, Sh4Context, void> ManagedStoreQueueWriter { get; set; }
 
     internal Span<ulong> Raw => Data.Raw;
@@ -395,6 +401,16 @@ internal sealed unsafe partial class Sh4Context(nuint nativeAddress, Sh4AddressS
 
     internal void SetStoreQueueWriteHandler() => addressSpace.SetStoreQueueWriteHandler();
     internal void WriteStoreQueue(uint address) => ManagedStoreQueueWriter(address, this);
+#if RML_DYNAREC_COUNTERS
+    internal Action? ObserveBoundary { get; set; }
+    internal Action<int, uint>? ObserveCounterRead { get; set; }
+    internal Action? ObserveTick { get; set; }
+    internal Action? ObserveTransformInput { get; set; }
+    internal Action? ObserveTransformOutput { get; set; }
+    internal Action<uint, ulong>? ObserveIrq { get; set; }
+    internal Action<uint, uint>? ObserveException { get; set; }
+#endif
+
     internal void RaiseException(uint pc, Sh4ExceptionEvent exception) => Interrupts.RaiseException(pc, exception);
 }
 

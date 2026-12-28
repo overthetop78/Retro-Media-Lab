@@ -18,9 +18,9 @@ internal sealed partial class PicoMachine
     private int ReadMachineContextLength(ReadOnlySpan<byte> state) => MachineContextSize;
     private void RestoreMachineContextMapping() { }
     private static int Z80ContextSize => IntPtr.Size == 8 ? 88 : 76;
-    public int StateSize => LegacyStateSize + SegaInput.ContextSize + MachineContextSize;
-    private int LegacyStateSize => 17 + (SystemHardware.IsSixteenBit(system_hw) ? 0x12000 + 5 + Cpu68000<MegaDriveCpuBus>.ContextSize : 0x2000) +
-        16 + Vdp.ContextSize + _sound.ContextSize + Z80ContextSize +
+    public int StateSize => LegacyStateSize(_sound.ContextSize) + SegaInput.ContextSize + MachineContextSize;
+    private int LegacyStateSize(int soundSize) => 17 + (SystemHardware.IsSixteenBit(system_hw) ? 0x12000 + 5 + Cpu68000<MegaDriveCpuBus>.ContextSize : 0x2000) +
+        16 + Vdp.ContextSize + soundSize + Z80ContextSize +
         (system_hw == SystemHardware.MegaCd ? 4 + _cd.ContextSize : SystemHardware.IsSixteenBit(system_hw) ? _md.ContextSize : _sms.ContextSize);
 
     public int SaveState(Span<byte> state)
@@ -61,19 +61,19 @@ internal sealed partial class PicoMachine
         if (state.Length < 17 || state[16] != system_hw) return 0;
         if (!state[..16].SequenceEqual(StateSignature)) return 0;
         const bool withInput = true;
-        int legacyLength = LegacyStateSize;
+        bool md = SystemHardware.IsSixteenBit(system_hw);
+        int soundOffset = 17 + (md ? 0x12000 + 5 : 0x2000) + 16 + Vdp.ContextSize;
+        if (state.Length < soundOffset || !_sound.TryGetContextSize(state[soundOffset..], out int soundSize)) return 0;
+        int legacyLength = LegacyStateSize(soundSize);
         int machineOffset = legacyLength + (withInput ? SegaInput.ContextSize : 0);
         if (state.Length < machineOffset) return 0;
         int machineLength = ReadMachineContextLength(state[machineOffset..]);
         if (machineLength < 0 || machineLength > state.Length - machineOffset) return 0;
         bool withMachine = machineLength != 0;
         if (withMachine && !CanLoadMachineContext(state.Slice(machineOffset, machineLength))) return 0;
-        bool md = SystemHardware.IsSixteenBit(system_hw);
-        int soundOffset = 17 + (md ? 0x12000 + 5 : 0x2000) + 16 + Vdp.ContextSize;
-        if (!_sound.CanLoadContext(state[soundOffset..])) return 0;
         if (system_hw == SystemHardware.MegaCd)
         {
-            int marker = soundOffset + _sound.ContextSize + Cpu68000<MegaDriveCpuBus>.ContextSize + Z80ContextSize;
+            int marker = soundOffset + soundSize + Cpu68000<MegaDriveCpuBus>.ContextSize + Z80ContextSize;
             if (!state.Slice(marker, 4).SequenceEqual("SCD!"u8) ||
                 !_cd.CanLoadContext(state.Slice(marker + 4, legacyLength - marker - 4))) return 0;
         }

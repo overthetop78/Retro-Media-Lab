@@ -30,6 +30,24 @@ public sealed partial class Cpu6809 : IDisposable
     }
 
     /// <summary>Releases native resources on their owner thread while retaining the CPU state.</summary>
+    /// <summary>Exécute des instructions entières jusqu'à la prochaine échéance de la carte.</summary>
+    public void RunInstructionsWhile(Func<bool> canContinue)
+    {
+        ObjectDisposedException.ThrowIf(_portable6809Disposed, this);
+        ArgumentNullException.ThrowIfNull(canContinue);
+        if (!_portable6809Enabled)
+        {
+            while (canContinue()) Step();
+            return;
+        }
+        var frontend = _portable6809Frontend ??= new PortableFrontend(this);
+        while (canContinue())
+        {
+            try { frontend.RunInstruction(canContinue); }
+            catch (ResetAcceptedException) { }
+        }
+    }
+
     public void ReleaseExecutionResources()
     {
         ObjectDisposedException.ThrowIf(_portable6809Disposed, this);

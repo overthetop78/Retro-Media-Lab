@@ -47,8 +47,15 @@ internal sealed partial class Ssp1601 : IDisposable
         if (_executing) throw new InvalidOperationException(SspConstants.StateError);
     }
 
-    // La carte appelle ceci avant de modifier sa RAM programme, sous sa sérialisation machine.
-    public void NotifyProgramWrite()
+    // Called from the processor's external port while Run owns the gate.
+    // Previously compiled code also survives a switch to the interpreter.
+    internal void NotifyProgramWordWrite(ushort word, ushort value)
+    {
+        if (_portable is not null && _bus.ReadProgramWord(word) != value)
+            _portable.InvalidateProgram(word);
+    }
+
+    internal void NotifyProgramWrite()
     {
         lock (_executionGate)
         {

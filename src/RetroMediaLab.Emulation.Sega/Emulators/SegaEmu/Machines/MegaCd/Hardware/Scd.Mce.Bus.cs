@@ -5,8 +5,8 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardwar
 internal sealed partial class Scd
 {
     void IMceBus.DetectSubPolling(uint mask) => s68k_poll_detect(mask);
-    void IMceBus.SynchronizeSubPolling(uint mask) => s68k_poll_sync(mask);
-    void IMceBus.SynchronizeMainCpu() => m68k_sync();
+    void IMceBus.SynchronizeSubPolling(uint mask) => SynchronizeMain(mask);
+    void IMceBus.SynchronizeMainCpu() => SynchronizeMain(0);
     byte IMceBus.ReadCdcRegister(byte address) => _cdc.ReadRegister(address);
     void IMceBus.WriteCdcRegister(byte address, byte value) => _cdc.WriteRegister(address, value);
     ushort IMceBus.PeekCdcTransferWord() => _cdc.PeekTransferWord();

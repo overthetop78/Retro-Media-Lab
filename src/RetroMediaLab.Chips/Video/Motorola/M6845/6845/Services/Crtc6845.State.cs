@@ -81,6 +81,7 @@ public sealed partial class Crtc6845
         ArgumentNullException.ThrowIfNull(state);
         if (state.FormatVersion != Crtc6845Constants.StateFormatVersion || state.Model != Model || state.Registers?.Length != Crtc6845Constants.RegisterCount)
             throw new ArgumentException(nameof(state));
+        _linearClocks = 0;
         state.Registers.CopyTo(_registers, 0);
         _busSelected = state.BusSelected;
         _busRegister = state.BusRegister;

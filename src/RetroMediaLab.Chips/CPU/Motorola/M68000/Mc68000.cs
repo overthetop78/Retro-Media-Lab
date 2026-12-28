@@ -20,6 +20,7 @@ public sealed class Mc68000 : IDisposable
             _processor.SetReadWord(bus.ReadWord);
             _processor.SetWriteByte(bus.WriteByte);
             _processor.SetWriteWord(bus.WriteWord);
+            _processor.SetReadWindow(bus.ReadWindow);
             initialized = true;
         }
         finally

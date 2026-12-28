@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.Common.Dynarec;
 
@@ -155,12 +156,13 @@ internal static unsafe partial class Dynarec
             {
                 BlockBuilder block = _blocks[i];
                 Terminal terminal = block.Terminal ?? throw Errors.Create(ErrorCode.Graph);
-                blocks[i] = new IrBlock(i, block.Phis.ToArray(),
-                    block.Instructions.ToArray(), terminal);
+                blocks[i] = new IrBlock(i, CollectionsMarshal.AsSpan(block.Phis),
+                    CollectionsMarshal.AsSpan(block.Instructions), terminal);
             }
             var region = new IrRegion(_identity, _location, _stateBytes, entry,
-                blocks, _types.ToArray(), _fields, _accesses.ToArray(),
-                _exits.ToArray(), _dependencies.ToArray(), _calls.ToArray(), _entries.ToArray());
+                blocks, CollectionsMarshal.AsSpan(_types), _fields, CollectionsMarshal.AsSpan(_accesses),
+                CollectionsMarshal.AsSpan(_exits), CollectionsMarshal.AsSpan(_dependencies),
+                CollectionsMarshal.AsSpan(_calls), CollectionsMarshal.AsSpan(_entries));
             var flow = new ControlFlow(region);
             flow.VerifyValues(region);
             _finished = true;

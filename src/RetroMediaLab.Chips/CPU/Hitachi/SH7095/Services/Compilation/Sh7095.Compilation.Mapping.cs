@@ -13,7 +13,36 @@ public sealed partial class Sh7095
     {
         if (UbcEnabled || _physicalBus is not null) return default; // External reads must complete their physical transaction.
         Sh2NativeReadMap map = _external is ISh2NativeMappedBus provider ? provider.GetNativeReadMap() : default;
+        if (_memoryMode == Sh7095MemoryMode.DirectMapped && !map.WordRegions.IsEmpty)
+        {
+            // Both external areas address the same physical words in this mode.
+            ReadOnlySpan<Sh2WordReadRegion> regions = map.WordRegions.Span;
+            var views = new Sh2WordReadRegion[checked(regions.Length * 2)];
+            for (int i = 0; i < regions.Length; i++)
+            {
+                Sh2WordReadRegion region = regions[i];
+                if ((ulong)region.Start + (uint)region.Memory.Length > Sh7095Constants.PhysicalAddressMask + 1UL)
+                    throw new ArgumentOutOfRangeException(nameof(region));
+                views[i] = region;
+                views[i + regions.Length] = region with { Start = region.Start + Sh7095Constants.PhysicalAddressMask + 1 };
+            }
+            return new(default) { WordRegions = views, StableInstructionWindows = map.StableInstructionWindows };
+        }
         return map.Pages.IsEmpty ? default : new(map.Pages, _io, _nativeReadPolicy);
+    }
+
+    private bool TryMapInstructionWords(uint address, out ReadOnlyMemory<byte> memory, out uint start)
+    {
+        if (!_ubcEnabled && _physicalBus is null && _memoryMode == Sh7095MemoryMode.DirectMapped
+            && DecodeCompatibleRegion(address) < 2
+            && _external.TryMapInstructionWords(address & Sh7095Constants.PhysicalAddressMask, out memory, out start))
+        {
+            start |= address & ~Sh7095Constants.PhysicalAddressMask;
+            return true;
+        }
+        memory = default;
+        start = 0;
+        return false;
     }
 
     private bool TryMapFetch(uint address, out ReadOnlyMemory<byte> memory, out uint start, out int waitStates)

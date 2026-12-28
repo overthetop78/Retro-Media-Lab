@@ -116,13 +116,18 @@ internal sealed partial class Sh4SerialFifoPort
         }
     }
 
-    private void UpdateBaudRate()
+    private void RecomputeTransferTiming()
     {
         uint mode = Registers.Mode;
         _frameSize = 10 - (int)(mode >> 6 & 1) + (int)(mode >> 5 & 1) + (int)(mode >> 3 & 1);
         int baud = Sh4Context.MainClock / 4 / ((int)Registers.BitRate + 1) / 32 / (1 << (int)((mode & 3) * 2));
         _cyclesPerBit = Sh4Context.MainClock / baud;
         Trace.TraceInformation($"SCIF: Frame size {_frameSize} cycles/bit {_cyclesPerBit} ({baud} bauds) pipe {_pipe}");
+    }
+
+    private void UpdateBaudRate()
+    {
+        RecomputeTransferTiming();
         Scheduler.Request(_schedulerId, _frameSize * _cyclesPerBit);
     }
 
@@ -401,6 +406,8 @@ internal sealed partial class Sh4SerialFifoPort
         _transmitting = reader.ReadBoolean();
 
         Registers.BitRate &= 0xFF;
+        // The serialized scheduler entry already owns the remaining transfer time.
+        RecomputeTransferTiming();
     }
 
     internal void SetUpPtyPipe()

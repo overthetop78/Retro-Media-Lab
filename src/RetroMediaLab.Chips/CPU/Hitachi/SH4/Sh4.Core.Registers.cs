@@ -33,7 +33,8 @@ internal sealed partial class Sh4Context
 
     internal void UpdateFpscr(bool updateHostMode = true)
     {
-        Fpscr.Full &= ~0x3F000u;
+        // LDS writes the cause bits. FRCHG changes only the bank selection.
+        Fpscr.Full &= FpscrWritableMask;
         if (Fpscr.Fr != OldFpscr.Fr)
         {
             Span<uint> registers = MemoryMarshal.Cast<float, uint>(FloatingRegisters);

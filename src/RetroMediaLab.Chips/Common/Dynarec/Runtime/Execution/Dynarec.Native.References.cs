@@ -13,8 +13,6 @@ internal static partial class Dynarec
             private SafeHandle? _service;
             private bool _stateReference;
             private bool _serviceReference;
-            internal nint StateAddress { get; private set; }
-            internal nint ServiceAddress { get; private set; }
 
             internal static ExecutionReferences Acquire(
                 SafeHandle state, SafeHandle? serviceOwner)
@@ -28,12 +26,10 @@ internal static partial class Dynarec
                 {
                     state.DangerousAddRef(ref references._stateReference);
                     if (state.IsInvalid) throw Errors.Create(ErrorCode.State);
-                    references.StateAddress = state.DangerousGetHandle();
                     if (serviceOwner is not null)
                     {
                         serviceOwner.DangerousAddRef(ref references._serviceReference);
                         if (serviceOwner.IsInvalid) throw Errors.Create(ErrorCode.Service);
-                        references.ServiceAddress = serviceOwner.DangerousGetHandle();
                     }
                     return references;
                 }
@@ -57,8 +53,6 @@ internal static partial class Dynarec
                 _service = null;
                 _stateReference = false;
                 _serviceReference = false;
-                StateAddress = 0;
-                ServiceAddress = 0;
                 try
                 {
                     if (releaseService) service!.DangerousRelease();

@@ -21,7 +21,7 @@ internal sealed partial class Ssp1601
         private Dynarec.NativeRuntime? _runtime;
         private bool _running;
         private bool _disposed;
-        private bool _programChanged;
+        private ulong _changedStart, _changedEnd;
 
         internal PortableFrontend(Ssp1601 owner)
         {
@@ -40,7 +40,8 @@ internal sealed partial class Ssp1601
                     owner._state.AsMemory(0, SspConstants.InternalRamBytes));
                 _services = CreateServices();
                 _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),
-                    new(SspConstants.DispatchAddressBits, 0), SspConstants.ArenaBytes, false, false);
+                    new(SspConstants.DispatchAddressBits, 0), SspConstants.ArenaBytes, false, false,
+                    boundState: _state, boundServiceOwner: _serviceOwner);
             }
             catch
             {
@@ -72,15 +73,22 @@ internal sealed partial class Ssp1601
                 BinaryPrimitives.ReadUInt16LittleEndian(code.Slice((int)dependency.Address, sizeof(ushort))) == dependency.Generation;
         }
 
-        internal void InvalidateProgram()
+        internal void InvalidateProgram(ushort? word = null)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_thread != Environment.CurrentManagedThreadId)
                 throw new InvalidOperationException(SspConstants.StateError);
             // A helper can write instruction RAM. Finish that instruction before
             // retiring its region, so no successful external access is replayed.
-            if (_running) _programChanged = true;
-            else _runtime!.Invalidate(SspConstants.ProgramSpace, 0, SspConstants.ProgramBytes);
+            ulong start = (ulong)word.GetValueOrDefault() * sizeof(ushort);
+            ulong length = word.HasValue ? (ulong)sizeof(ushort) : SspConstants.ProgramBytes;
+            if (!_running)
+            {
+                _runtime!.Invalidate(SspConstants.ProgramSpace, start, length);
+                return;
+            }
+            _changedStart = _changedEnd == 0 ? start : Math.Min(_changedStart, start);
+            _changedEnd = Math.Max(_changedEnd, start + length);
         }
 
         internal void Run()
@@ -91,20 +99,29 @@ internal sealed partial class Ssp1601
             {
                 do
                 {
-                    _programChanged = false;
                     int before = _owner._cycles;
                     // The interpreter completes an instruction even when its second
                     // cycle exceeds the caller budget. Reserve that same final cycle.
                     ulong budget = checked((ulong)before + SspConstants.MaximumInstructionCycles - 1);
-                    Dynarec.NativeExecutionResult result = _runtime!.Run(_state!, StateBytes,
-                        _serviceOwner, new(unchecked((ushort)_owner.PortablePc), 0, 0, 0),
-                        budget, budget, Dynarec.FloatingEnvironment.Default);
+                    Dynarec.NativeExecutionResult result;
+                    try
+                    {
+                        result = _runtime!.Run(_state!, StateBytes,
+                            _serviceOwner, new(unchecked((ushort)_owner.PortablePc), 0, 0, 0),
+                            budget, budget, Dynarec.FloatingEnvironment.Default);
+                    }
+                    finally
+                    {
+                        if (_changedEnd != 0)
+                        {
+                            _runtime!.Invalidate(SspConstants.ProgramSpace, _changedStart, _changedEnd - _changedStart);
+                            _changedEnd = 0;
+                        }
+                    }
                     if (result.Reason is not (Dynarec.ExitReason.Stop or Dynarec.ExitReason.Budget) ||
                         result.Executed != (ulong)(before - _owner._cycles) ||
                         result.Location.Pc != unchecked((ushort)_owner.PortablePc))
                         throw new InvalidOperationException(SspConstants.StateError);
-                    if (_programChanged)
-                        _runtime.Invalidate(SspConstants.ProgramSpace, 0, SspConstants.ProgramBytes);
                 }
                 while (_owner._cycles > 0 && Volatile.Read(ref _owner._stopRequested) == 0 && !_owner._bus.ShouldYield);
             }
@@ -209,7 +226,7 @@ internal sealed partial class Ssp1601
             {
                 PortableFrontend frontend = Owner(context);
                 frontend._owner._cycles = unchecked(frontend._owner._cycles - checked((int)cycles));
-                return frontend._owner._cycles <= 0 || frontend._programChanged ||
+                return frontend._owner._cycles <= 0 || frontend._changedEnd != 0 ||
                     Volatile.Read(ref frontend._owner._stopRequested) != 0 ||
                     frontend._owner._bus.ShouldYield ? 1u : 0u;
             }

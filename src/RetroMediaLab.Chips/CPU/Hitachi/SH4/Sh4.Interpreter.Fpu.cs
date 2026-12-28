@@ -1170,6 +1170,9 @@ internal partial class Sh4Interpreter
             || context.Fpscr.EnableUnderflow || context.Fpscr.EnableInexact);
         for (int row = 0; row < 4; row++)
             context.FloatingBits(n + row) = results[row];
+#if RML_DYNAREC_COUNTERS
+        context.ObserveTransformOutput?.Invoke();
+#endif
     }
     private static void Unimplemented(string operation) =>
         Trace.TraceWarning($"Unimplemented SH4 FPU op: {operation}");

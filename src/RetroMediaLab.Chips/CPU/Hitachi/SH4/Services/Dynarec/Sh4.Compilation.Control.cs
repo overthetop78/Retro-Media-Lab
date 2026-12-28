@@ -13,7 +13,14 @@ internal sealed partial class Sh4PortableEmitter
     private Dynarec.Value ContextWord(uint offset) => LoadState(checked((int)offset), Dynarec.DataType.I32);
     private void ContextWord(uint offset, Dynarec.Value value) => StoreState(checked((int)offset), value);
 
-    private int Destination(Dynarec.Value pc)
+    private Dynarec.Value DispatchAddress(Dynarec.Value pc)
+    {
+        Dynarec.Value address = Extend(pc, false);
+        return _dispatchIssue == 0 ? address : EmitBinary(Dynarec.IrOp.Or, address,
+            Constant(Sh4CompilationConstants.DispatchAddress(0, _dispatchIssue)), Dynarec.DataType.I64);
+    }
+
+    private int Destination(Dynarec.Value pc, bool publishControl = false)
     {
         Dynarec.Value mode = EmitBinary(Dynarec.IrOp.Or,
             Extend(And(ContextWord(Sh4ContextLayout.Fpscr), Sh4CompilationConstants.FpscrCodeMask), false),
@@ -23,9 +30,17 @@ internal sealed partial class Sh4PortableEmitter
             Extend(And(ContextWord(Sh4ContextLayout.SrStatus), Sh4CompilationConstants.StatusCodeMask), false),
             EmitBinary(Dynarec.IrOp.And, LoadState(Sh4CompilationConstants.KeyVariantOffset, Dynarec.DataType.I64),
                 Constant(~(ulong)uint.MaxValue), Dynarec.DataType.I64), Dynarec.DataType.I64);
-        return _b.AddExit(new Dynarec.TranslationLocation(_root.Pc, _key.Mode, _key.Variant, 0), [], true,
+        // A linked block skips CommitKey. Its checkpoints must see the same control
+        // words as the dispatcher, even when FSCHG ran without a managed service.
+        Dynarec.StateBinding[] bindings = publishControl
+            ? [
+                new(Field(Sh4CompilationConstants.KeyModeOffset, Dynarec.DataType.I64), mode),
+                new(Field(Sh4CompilationConstants.KeyVariantOffset, Dynarec.DataType.I64), variant)
+            ]
+            : [];
+        return _b.AddExit(new Dynarec.TranslationLocation(_root.Pc, _key.Mode, _key.Variant, 0), bindings, true,
         [
-            new(Dynarec.LocationField.Pc, Extend(pc, false)),
+            new(Dynarec.LocationField.Pc, DispatchAddress(pc)),
             new(Dynarec.LocationField.Mode, mode),
             new(Dynarec.LocationField.Variant, variant)
         ]);
@@ -160,6 +175,13 @@ internal sealed partial class Sh4PortableEmitter
 
     private void FinishNativeDestination(Dynarec.Value pc, bool controlMayChange)
     {
+#if RML_DYNAREC_COUNTERS
+        if (_block.ObserveBoundary)
+        {
+            _b.Exit(Dynarec.ExitReason.Stop, Destination(pc));
+            return;
+        }
+#endif
         // A normal entry has a fixed domain unless an instruction or helper changed it.
         // Resumed entries and directly written controls retain their full publication.
         if (!controlMayChange && _key.Continuation == 0 &&
@@ -167,7 +189,7 @@ internal sealed partial class Sh4PortableEmitter
         {
             int destination = _b.AddExit(
                 new Dynarec.TranslationLocation(_root.Pc, _key.Mode, _key.Variant, 0), [], true,
-                [new(Dynarec.LocationField.Pc, Extend(pc, false))]);
+                [new(Dynarec.LocationField.Pc, DispatchAddress(pc))]);
             _b.Exit(Dynarec.ExitReason.None, destination);
             return;
         }
@@ -176,6 +198,6 @@ internal sealed partial class Sh4PortableEmitter
             LoadState(Sh4CompilationConstants.KeyModeOffset, Dynarec.DataType.I64), Constant(Sh4CompilationConstants.MmuMode), Dynarec.DataType.I64);
         Dynarec.Value translated = EmitBinary(Dynarec.IrOp.LessUnsigned, Constant(0UL), mmu, Dynarec.DataType.I32);
         Guard(translated, pc, Dynarec.ExitReason.Stop, _block.GuestCycles);
-        _b.Exit(Dynarec.ExitReason.None, Destination(pc));
+        _b.Exit(Dynarec.ExitReason.None, Destination(pc, publishControl: _directControlWrite));
     }
 }

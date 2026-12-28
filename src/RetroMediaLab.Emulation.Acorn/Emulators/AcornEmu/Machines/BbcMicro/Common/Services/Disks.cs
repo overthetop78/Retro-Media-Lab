@@ -14,6 +14,8 @@ internal sealed partial class Disks
     private readonly Intel8271? _controller;
     private readonly Intel8271Drive? _intelDrive;
     private readonly Wd1770Drive? _wd;
+    private long _intelClock;
+    private long _nextIntelClock;
     private byte _control;
     private bool _nmi;
     internal Action<bool>? NmiChanged { get; set; }
@@ -36,6 +38,9 @@ internal sealed partial class Disks
                 static output => (output & DiskConstants.IntelSideSelect) != 0 ? 1 : 0);
             _controller.NmiChanged = SetNmi;
             SetNmi(_controller.Nmi);
+            _intelClock = _controller.InputClockCount;
+            _intelDrive.ClockGroupingChanged += OnClockGroupingChanged;
+            ScheduleIntelClock();
         }
     }
     internal bool Nmi => _nmi;
@@ -46,14 +51,55 @@ internal sealed partial class Disks
         NmiChanged?.Invoke(asserted);
     }
     // /MR resets the controller; it does not gate the board's 8 MHz clock.
-    internal void Tick() { if (_enabled) { if (_wd1770) _wd!.Tick(); else _intelDrive!.Tick(); } }
-    internal void Reset() { if (_enabled) { if (_wd1770) { _control = 0; _wd!.SetReset(true); _wd.Selected = false; } else { _controller!.Reset(); _intelDrive!.Reset(); } } }
+    internal void Tick()
+    {
+        if (_intelDrive is null)
+        {
+            _wd?.Tick();
+            return;
+        }
+
+        if (++_intelClock < _nextIntelClock) return;
+        if (_nextIntelClock == 0) _intelDrive.Tick();
+        else
+        {
+            _intelDrive.AdvanceTo(_intelClock);
+            ScheduleIntelClock();
+        }
+    }
+
+    // Pendant un transfert de flux, le lecteur observe chaque horloge.
+    private void OnClockGroupingChanged(bool allowed) =>
+        _nextIntelClock = allowed ? _intelClock + 1 : 0;
+
+    private void ScheduleIntelClock() =>
+        _nextIntelClock = _intelDrive!.CanGroupClocks ? _intelDrive.NextClockEvent ?? long.MaxValue : 0;
+
+    internal void Reset()
+    {
+        if (_wd is not null)
+        {
+            _control = 0;
+            _wd.SetReset(true);
+            _wd.Selected = false;
+        }
+        else if (_intelDrive is not null)
+        {
+            _intelDrive.AdvanceTo(_intelClock);
+            _controller!.Reset();
+            _intelDrive.Reset();
+            ScheduleIntelClock();
+        }
+    }
     internal byte Read(ushort address)
     {
         if (!_enabled) return 0xfe;
         if (_wd1770) return (address & 4) != 0 ? _wd!.Read(address & 3) : (byte)0xfe;
-        _intelDrive!.SynchronizeClock();
-        return _controller!.Read(address & 7);
+        _intelDrive!.AdvanceTo(_intelClock);
+        _intelDrive.SynchronizeClock();
+        var result = _controller!.Read(address & 7);
+        ScheduleIntelClock();
+        return result;
     }
     internal void Write(ushort address, byte value)
     {
@@ -74,10 +120,12 @@ internal sealed partial class Disks
             }
             return;
         }
-        _intelDrive!.SynchronizeClock();
+        _intelDrive!.AdvanceTo(_intelClock);
+        _intelDrive.SynchronizeClock();
         if ((address & 7) == 0) _controller!.MechanicalSpeedPercent = _speeds[(value & 0x80) == 0 ? 0 : 1];
         _controller!.Write(address & 7, value);
-        _intelDrive!.Synchronize();
+        _intelDrive.Synchronize();
+        ScheduleIntelClock();
     }
     internal bool Active(int drive) => _enabled && _images[drive] is not null && (_wd1770 ? _wd!.Selected && _wd.Motor && _wd.Drive == drive : _controller!.Motor && _controller.ActiveDrive == drive);
     internal bool Motor(int drive) => _enabled && (_wd1770 ? _wd!.Selected && _wd.Motor && _wd.Drive == drive : _controller!.Motor && _controller.ActiveDrive == drive);
@@ -95,12 +143,22 @@ internal sealed partial class Disks
     {
         if (drive < 0 || drive >= DiskConstants.DriveCount) throw new ArgumentOutOfRangeException(nameof(drive));
         if (!_enabled && image is not null) throw new InvalidOperationException("The disk interface is not installed.");
-        if (_enabled)
+        if (_wd is not null && _wd.Active && _wd.Drive == drive) _wd.Reset();
+        if (_intelDrive is not null)
         {
-            if (_wd1770) { if (_wd!.Active && _wd.Drive == drive) _wd.Reset(); }
-            else if (_controller!.Active && _controller.ActiveDrive == drive) { _controller.Reset(); _intelDrive!.Reset(); }
+            _intelDrive.AdvanceTo(_intelClock);
+            if (_controller!.Active && _controller.ActiveDrive == drive)
+            {
+                _controller.Reset();
+                _intelDrive.Reset();
+            }
         }
         _images[drive] = image;
-        if (_enabled) { if (_wd1770) _wd!.MediaChanged(drive); else _intelDrive!.MediaChanged(drive); }
+        _wd?.MediaChanged(drive);
+        if (_intelDrive is not null)
+        {
+            _intelDrive.MediaChanged(drive);
+            ScheduleIntelClock();
+        }
     }
 }

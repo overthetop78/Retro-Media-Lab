@@ -112,7 +112,6 @@ internal sealed partial class BbcMasterEtBoard : ICpuBus, IAcornMachine
         _masterClock = new MasterClock((byte)econetStation, diskInterface ? (byte)9 : (byte)8, () => _ticks);
         _ram = new byte[memoryBytes];
         _memoryExtension = new(memoryExtension);
-        _deferredReadCycles = false;
         _mos = mos.ToArray();
         _roms = new SidewaysRoms(basic, optionRoms, sidewaysExpansion, master: true, masterBasicBank: MasterConstants.BasicBank);
         _disks = new Disks(diskInterface, wd1770);
@@ -230,7 +229,7 @@ internal sealed partial class BbcMasterEtBoard : ICpuBus, IAcornMachine
         return Video.Render();
     }
     /// <summary>La carte remet ses échantillons au cœur ; le Common possède la sortie audio physique.</summary>
-    public short[] DrainAudio() => _audio.DrainSamples();
+    public short[] DrainAudio(bool discard = false) => _audio.DrainSamples(discard);
     public void Tick()
     {
         CompleteViaBusCycle();

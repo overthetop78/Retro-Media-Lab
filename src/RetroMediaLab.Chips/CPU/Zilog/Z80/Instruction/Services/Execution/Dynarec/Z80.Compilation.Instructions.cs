@@ -10,6 +10,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
         private sealed partial class InstructionEmitter
         {
             private readonly CpuZ80<TBus> _translationCpu;
+            private readonly bool _versionedCode;
             private bool _instructionBlock, _captureAvailable, _captureIndexedBits;
             private uint _captureAddress;
             private Dynarec.TranslationLocation _effectLocation;
@@ -18,32 +19,33 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 => _b.AddExit(_effectLocation, [], committed);
             private byte _capturedOpcode;
             private Z80InstructionCompilationConstants.Page _capturedPage;
-            private static readonly bool[] BlockEndOpcodes = CreateBlockEndOpcodes();
+            private bool IsRelativeCondition => _capturedOpcode == 0x10 || (_capturedOpcode & 0xE7) == 0x20;
+            private bool IsBlockRepeat => (_capturedOpcode & 0xF4) == 0xB0;
 
-            private static bool[] CreateBlockEndOpcodes()
+            private bool EndsInstructionBlock => _capturedPage switch
             {
-                var table = new bool[byte.MaxValue + 1];
-                for (int opcode = 0; opcode < table.Length; opcode++)
-                {
-                    // Same control-flow boundaries as the original Z80NativeInstruction.EndsBlock.
-                    table[opcode] = opcode == 0x76 || (opcode & 0xE7) == 0x20 ||
-                        opcode is 0x10 or 0x18 ||
-                        opcode >= 0xC0 && ((opcode & 7) is 0 or 2 or 4 or 7 ||
-                            opcode is 0xC3 or 0xC9 or 0xCD or 0xE9);
-                }
-                return table;
-            }
+                Z80InstructionCompilationConstants.Page.Cb or
+                    Z80InstructionCompilationConstants.Page.IndexedCb => false,
+                // RETN/RETI et les transferts qui peuvent répéter l'instruction ED.
+                Z80InstructionCompilationConstants.Page.Ed =>
+                    (_capturedOpcode & 0xC7) == 0x45 || IsBlockRepeat,
+                // HALT, JR, JP, RET, CALL, JP indirect et RST.
+                _ => _capturedOpcode is 0x76 or 0x18 or 0xC3 or 0xC9 or 0xCD or 0xE9 ||
+                    (_capturedOpcode & 0xC7) == 0xC7
+            };
 
-            private bool EndsInstructionBlock
-                => _capturedPage == Z80InstructionCompilationConstants.Page.Ed ||
-                    _capturedPage is not (Z80InstructionCompilationConstants.Page.Cb or
-                        Z80InstructionCompilationConstants.Page.IndexedCb) &&
-                    BlockEndOpcodes[_capturedOpcode];
+            private bool IsConditionalTransfer =>
+                _capturedPage is Z80InstructionCompilationConstants.Page.Base or
+                    Z80InstructionCompilationConstants.Page.Ix or Z80InstructionCompilationConstants.Page.Iy &&
+                (IsRelativeCondition ||
+                    _capturedOpcode >= 0xC0 && (_capturedOpcode & 7) is 0 or 2 or 4);
 
-            private bool TryCaptureOpcode(out byte opcode)
+            private bool TryCaptureOpcode(out byte opcode) => TryCaptureByte(_captureAddress, out opcode);
+
+            private bool TryCaptureByte(uint address, out byte opcode)
             {
-                int page = (int)(_captureAddress >> Z80InstructionCompilationConstants.WindowPageShift);
-                int offset = (int)(_captureAddress & (Z80InstructionCompilationConstants.WindowPageBytes - 1));
+                int page = (int)(address >> Z80InstructionCompilationConstants.WindowPageShift);
+                int offset = (int)(address & (Z80InstructionCompilationConstants.WindowPageBytes - 1));
                 if ((uint)page < (uint)_translationCpu._readMap.Length)
                 {
                     ReadOnlySpan<byte> view = _translationCpu._readMap[page].Span;
@@ -63,8 +65,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                     (ulong)Z80InstructionCompilationConstants.Stage.Boundary, _key.Variant, 0);
                 Guard(NotBool(Bin(Dynarec.IrOp.LessUnsigned,
                         Load(Z80InstructionCompilationConstants.Word.Cycles),
-                        Load(Z80InstructionCompilationConstants.Word.Target))),
-                    Destination(), Dynarec.ExitReason.Stop);
+                        Load(Z80InstructionCompilationConstants.Word.Target))), Dynarec.ExitReason.Stop);
 
                 Dynarec.Value interrupt = Bin(Dynarec.IrOp.And,
                     NonZero(Load(Z80InstructionCompilationConstants.Word.IrqState)),
@@ -73,22 +74,59 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                         NotBool(NonZero(Load(Z80InstructionCompilationConstants.Word.AfterEi)))));
                 BeginIf(interrupt);
                 Dynarec.Value status = CallValue(Z80InstructionCompilationConstants.BeforeHelper, []);
-                Guard(Equal(status, Const(Z80InstructionCompilationConstants.BoundaryConsumed)),
-                    Destination(), Dynarec.ExitReason.Stop);
+                Guard(Equal(status, Const(Z80InstructionCompilationConstants.BoundaryConsumed)), Dynarec.ExitReason.Stop);
                 EndIf();
 
-                Guard(NotBool(Equal(PairWord(Z80InstructionCompilationConstants.Word.Pc), Const(address))),
-                    Destination(), Dynarec.ExitReason.None);
+                // Remap only at an instruction boundary, after any interrupt bus activity.
+                // All instruction bytes are fetched before the instruction can change banks.
+                if (_versionedCode)
+                    Guard(NotBool(Load(Z80InstructionCompilationConstants.Word.WindowReady)), Dynarec.ExitReason.Stop);
+                Guard(NotBool(Equal(Load(Z80InstructionCompilationConstants.Word.Pc), Const(address))), Dynarec.ExitReason.None);
                 Dynarec.Value variant = _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I64,
                     auxiliary: Field(Z80InstructionCompilationConstants.VariantOffset));
                 Guard(NotBool(_b.Emit(Dynarec.IrOp.Equal, Dynarec.DataType.I32,
-                        variant, _b.Constant(Dynarec.DataType.I64, _key.Variant))),
-                    Destination(), Dynarec.ExitReason.None);
+                        variant, _b.Constant(Dynarec.DataType.I64, _key.Variant))), Dynarec.ExitReason.None);
                 Store(Z80InstructionCompilationConstants.Word.AfterEi, Const(0));
             }
 
-            private Dynarec.IrRegion CompileInstructionBlock()
+            private void LinkLocalJump(List<(uint Address, int Entry)> localEntries)
             {
+                uint target;
+                if (_capturedPage == Z80InstructionCompilationConstants.Page.Ed)
+                {
+                    if (!IsBlockRepeat) return;
+                    target = unchecked((ushort)(_captureAddress - 2));
+                }
+                else if (_capturedPage is Z80InstructionCompilationConstants.Page.Base or
+                    Z80InstructionCompilationConstants.Page.Ix or Z80InstructionCompilationConstants.Page.Iy)
+                {
+                    if (_capturedOpcode == 0x18 || IsRelativeCondition)
+                    {
+                        if (!TryCaptureByte(unchecked((ushort)(_captureAddress - 1)), out byte distance)) return;
+                        target = unchecked((ushort)((int)_captureAddress + (sbyte)distance));
+                    }
+                    else
+                    {
+                        if (_capturedOpcode != 0xC3 && (_capturedOpcode & 0xC7) != 0xC2) return;
+                        if (!TryCaptureByte(unchecked((ushort)(_captureAddress - 2)), out byte low) ||
+                            !TryCaptureByte(unchecked((ushort)(_captureAddress - 1)), out byte high)) return;
+                        target = (uint)(low | (high << Z80InstructionCompilationConstants.ByteBits));
+                    }
+                }
+                else return;
+
+                foreach (var location in localEntries)
+                {
+                    if (location.Address != target) continue;
+                    LinkJump(target, location.Entry);
+                    break;
+                }
+            }
+
+            private Dynarec.IrRegion CompileInstructionBlock(List<(uint Address, int Entry)> localEntries)
+            {
+                localEntries.Clear();
+                localEntries.Add((_captureAddress, _entry));
                 _instructionBlock = true;
                 int limit = Math.Max(1, _translationCpu._nativeBlockInstructionLimit);
                 Dynarec.TranslationLocation? tail = null;
@@ -102,7 +140,9 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                             _key.Variant, _key.MemoryView, _key.Continuation);
                         if (_nativeRuntime.HasEntry(location))
                         {
-                            tail = location;
+                            // Sans nouvelle entrée locale, InstructionBoundary ne vérifiera
+                            // pas le PC. Un saut pris garde sa destination effective.
+                            if (!IsConditionalTransfer) tail = location;
                             break;
                         }
 
@@ -110,6 +150,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                         _b.Jump(body);
                         int entry = _b.CreateBlock();
                         _b.AddEntry(location, entry);
+                        localEntries.Add((address, entry));
                         _b.SelectBlock(entry);
                         EmitEntry(location);
                         _b.Jump(body);
@@ -129,6 +170,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                         if (_captureIndexedBits)
                             Acquire(Z80InstructionCompilationConstants.Page.IndexedCb, false, opcodeFetch: false);
                     }
+                    if (complete && limit > 1) LinkLocalJump(localEntries);
                     if (!complete || EndsInstructionBlock || !TryCaptureOpcode(out _)) break;
                 }
 
@@ -137,13 +179,9 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                             Const((uint)Z80InstructionCompilationConstants.Stage.Boundary)),
                         NotBool(Bin(Dynarec.IrOp.LessUnsigned,
                             Load(Z80InstructionCompilationConstants.Word.Cycles),
-                            Load(Z80InstructionCompilationConstants.Word.Target)))),
-                    Destination(), Dynarec.ExitReason.Stop);
-                ChargeContinuation();
-                _b.Exit(Dynarec.ExitReason.None,
-                    tail is { } tailLocation ? _b.AddExit(tailLocation, [], true) : Destination());
+                            Load(Z80InstructionCompilationConstants.Word.Target)))), Dynarec.ExitReason.Stop);
                 // Every captured opcode belongs to this image; operands remain live reads.
-                return _b.Finish(_entry);
+                return FinishRegion(tail);
             }
         }
     }

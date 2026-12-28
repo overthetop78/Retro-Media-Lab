@@ -8,6 +8,8 @@ public interface ITubeUla
 
     bool HostIrq { get; }
 
+    bool HostInterruptEnabled { get; }
+
     bool ParasiteIrq { get; }
 
     bool ParasiteNmi { get; }

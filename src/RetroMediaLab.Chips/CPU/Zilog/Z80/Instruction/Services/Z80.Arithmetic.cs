@@ -71,13 +71,13 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
     private void OR(int value) { A |= value; F = SZP[A]; }
     private void XOR(int value) { A ^= value; F = SZP[A]; }
     private void CP(int value) { int ah = AFD & 0xff00; int result = ((ah >> 8) - value) & 255; F = (SZHVC_sub[ah | result] & ~(YF | XF)) | (value & (YF | XF)); }
-    private void EX_AF() { var temporary = _state.af; _state.af = _state.af2; _state.af2 = temporary; }
-    private void EX_DE_HL() { var temporary = _state.de; _state.de = _state.hl; _state.hl = temporary; }
+    private void EX_AF() { var temporary = _executionState.Registers.af; _executionState.Registers.af = _executionState.Registers.af2; _executionState.Registers.af2 = temporary; }
+    private void EX_DE_HL() { var temporary = _executionState.Registers.de; _executionState.Registers.de = _executionState.Registers.hl; _executionState.Registers.hl = temporary; }
     private void EXX()
     {
-        var temporary = _state.bc; _state.bc = _state.bc2; _state.bc2 = temporary;
-        temporary = _state.de; _state.de = _state.de2; _state.de2 = temporary;
-        temporary = _state.hl; _state.hl = _state.hl2; _state.hl2 = temporary;
+        var temporary = _executionState.Registers.bc; _executionState.Registers.bc = _executionState.Registers.bc2; _executionState.Registers.bc2 = temporary;
+        temporary = _executionState.Registers.de; _executionState.Registers.de = _executionState.Registers.de2; _executionState.Registers.de2 = temporary;
+        temporary = _executionState.Registers.hl; _executionState.Registers.hl = _executionState.Registers.hl2; _executionState.Registers.hl2 = temporary;
     }
     private void EXSP(ref CpuZ80Pair register)
     {

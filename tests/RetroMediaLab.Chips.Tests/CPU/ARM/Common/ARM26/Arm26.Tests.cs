@@ -421,11 +421,12 @@ public sealed partial class Arm26Tests
     }
 
     [Theory]
-    [InlineData(Arm26Model.Arm2)]
-    [InlineData(Arm26Model.Arm250)]
-    [InlineData(Arm26Model.Arm3)]
-    public void ContextRestoresPendingPipelineWithoutBusAccess(Arm26Model model)
+    [InlineData((int)Arm26Model.Arm2)]
+    [InlineData((int)Arm26Model.Arm250)]
+    [InlineData((int)Arm26Model.Arm3)]
+    public void ContextRestoresPendingPipelineWithoutBusAccess(int modelId)
     {
+        var model = (Arm26Model)modelId;
         var (cpu, bus) = Machine(model, 0xe2800001, 0xeafffffd);
         Run(cpu, 5);
         byte[] snapshot = cpu.SaveContext();

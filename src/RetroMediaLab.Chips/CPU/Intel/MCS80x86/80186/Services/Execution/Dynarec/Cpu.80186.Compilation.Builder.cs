@@ -17,20 +17,10 @@ public sealed partial class Cpu80186
             private static readonly Dynarec.StateField[] Fields = CreateFields();
             private static Dynarec.StateField[] CreateFields()
             {
-                var fields = new List<Dynarec.StateField>();
-                for (int offset = 0; offset < Cpu80186CompilationConstants.StateBytes; offset += sizeof(uint))
-                {
-                    bool wide = offset == Cpu80186CompilationConstants.ModeOffset || offset == Cpu80186CompilationConstants.VariantOffset;
-                    fields.Add(new(fields.Count, offset, wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32));
-                    if (wide) offset += sizeof(uint);
-                }
-                return fields.ToArray();
-            }
-            private static int Field(int offset)
-            {
-                for (int field = 0; field < Fields.Length; field++)
-                    if (Fields[field].Offset == offset) return field;
-                throw new InvalidOperationException(Cpu80186CompilationConstants.StateError);
+                var fields = new Dynarec.StateField[Cpu80186CompilationConstants.StateWords];
+                for (int i = 0; i < fields.Length; i++)
+                    fields[i] = new(i, i * sizeof(uint), Dynarec.DataType.I32);
+                return fields;
             }
 
             internal InstructionEmitter(Dynarec.TranslationLocation key)
@@ -47,10 +37,10 @@ public sealed partial class Cpu80186
 
             private Dynarec.Value Const(uint value) => _b.Constant(Dynarec.DataType.I32, value);
             private Dynarec.Value Load(Cpu80186CompilationConstants.Word slot)
-                => _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I32, auxiliary: Field(Cpu80186CompilationConstants.Offset(slot)));
+                => _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I32, auxiliary: (int)slot);
             private void Store(Cpu80186CompilationConstants.Word slot, Dynarec.Value value)
                 => _b.Effect(Dynarec.IrOp.StoreState, value, Dynarec.Value.None, Dynarec.Value.None,
-                    auxiliary: Field(Cpu80186CompilationConstants.Offset(slot)));
+                    auxiliary: (int)slot);
             private Dynarec.Value Binary(Dynarec.IrOp op, Dynarec.Value a, Dynarec.Value b)
                 => _b.Emit(op, Dynarec.DataType.I32, a, b);
             private Dynarec.Value Unary(Dynarec.IrOp operation, Dynarec.Value value, Dynarec.DataType type)
@@ -156,9 +146,8 @@ public sealed partial class Cpu80186
                     Choose(withCount, ShiftLeft(Load(Cpu80186CompilationConstants.Word.AcquiredCount), Cpu80186CompilationConstants.CountKeyShift), Const(0))));
                 return _b.AddExit(new(0, 0, 0, 0), [], true,
                 [
-                    new(Dynarec.LocationField.Pc, Unary(Dynarec.IrOp.ZeroExtend, Load(Cpu80186CompilationConstants.Word.Ip), Dynarec.DataType.I64)),
-                    new(Dynarec.LocationField.Mode, Unary(Dynarec.IrOp.ZeroExtend, mode, Dynarec.DataType.I64)),
-                    new(Dynarec.LocationField.Variant, Unary(Dynarec.IrOp.ZeroExtend, Segment(Cpu80186Constants.Cs), Dynarec.DataType.I64))
+                    new(Dynarec.LocationField.Pc, Unary(Dynarec.IrOp.ZeroExtend, Word(mode), Dynarec.DataType.I64)),
+                    new(Dynarec.LocationField.Mode, Unary(Dynarec.IrOp.ZeroExtend, And(mode, ~Cpu80186CompilationConstants.WordMask), Dynarec.DataType.I64))
                 ]);
             }
 
@@ -206,8 +195,9 @@ public sealed partial class Cpu80186
 
             private void Finish(Dynarec.Value cycles)
             {
-                Call(Cpu80186CompilationConstants.FinishHelper, [cycles]);
-                _exit = Dynarec.ExitReason.Stop;
+                Dynarec.Value status = CallValue(Cpu80186CompilationConstants.FinishHelper, [cycles]);
+                Guard(Equal(status, Const(Cpu80186CompilationConstants.BoundaryConsumed)),
+                    _b.AddExit(new((uint)Cpu80186CompilationConstants.Stage.Boundary, 0, 0, 0), [], false), Dynarec.ExitReason.Stop);
             }
             private void Finish(int cycles) => Finish(Const(checked((uint)cycles)));
             private void TransferControl(Dynarec.Value offset, Dynarec.Value? segment = null)

@@ -52,7 +52,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
             Dynarec.Value taken = Condition(condition);
             if (_descriptor.HandlerWidth == M68000Constants.WordBits)
             {
-                Dynarec.Value offset = CallValue(M68000NativeConstants.Helper.ConditionalImmediate16, taken);
+                Dynarec.Value offset = ConditionalImmediate16(taken);
                 Dynarec.Value target = Add(Sub(Pc, Const(sizeof(ushort))), M68000Arithmetic.SignExtend(_b, offset, M68000Constants.WordBits));
                 SetPc(Choose(taken, target, Add(Pc, Const(sizeof(ushort)))));
                 ChargeClocks(Choose(taken, Const(0), SignedClocks(2)));
@@ -71,7 +71,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
             Dynarec.Value value = And(Sub(before, Const(1)), M68000Constants.WordMask);
             Write(destination, Choose(satisfied, before, M68000Arithmetic.MergeRegister(_b, before, value, M68000Constants.WordBits)));
             Dynarec.Value taken = Binary(Dynarec.IrOp.And, NotCondition(satisfied), NotCondition(Equal(value, M68000Constants.WordMask)));
-            Dynarec.Value offset = CallValue(M68000NativeConstants.Helper.ConditionalImmediate16, taken);
+            Dynarec.Value offset = ConditionalImmediate16(taken);
             Dynarec.Value target = Add(Sub(Pc, Const(sizeof(ushort))), M68000Arithmetic.SignExtend(_b, offset, M68000Constants.WordBits));
             SetPc(Choose(taken, target, Add(Pc, Const(sizeof(ushort)))));
             Dynarec.Value clocks = Choose(taken, SignedClocks(-2), SignedClocks(2));

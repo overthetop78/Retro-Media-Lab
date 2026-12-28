@@ -22,10 +22,9 @@ public sealed partial class Cpu80186 : IDisposable
         }
     }
 
-    private void RunPortable80186Step()
+    private void RunPortable80186Step(long targetCycles)
     {
-        ObjectDisposedException.ThrowIf(_portable80186Disposed, this);
-        (_portable80186Frontend ??= new PortableFrontend(this)).RunInstruction();
+        (_portable80186Frontend ??= new PortableFrontend(this)).RunInstruction(targetCycles);
     }
 
     private void ResetPortable80186()

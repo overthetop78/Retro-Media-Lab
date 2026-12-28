@@ -17,7 +17,16 @@ public sealed partial class Holly
     public void WriteGraphicsStream<T>(uint address, T value, bool upper) where T : unmanaged =>
         PvrMemory.WriteArea4(_graphicsModule, address, value, upper ? SB_LMMODE1 : SB_LMMODE0);
 
-    public unsafe void WriteGraphicsStoreQueue(uint address, MemoryBurst32* data) =>
+#if RML_DYNAREC_COUNTERS
+    internal Action<uint, nint>? ObserveGraphicsQueue { get; set; }
+#endif
+
+    public unsafe void WriteGraphicsStoreQueue(uint address, MemoryBurst32* data)
+    {
+#if RML_DYNAREC_COUNTERS
+        ObserveGraphicsQueue?.Invoke(address, (nint)data);
+#endif
         PvrMemory.WriteStoreQueueData(_graphicsModule, address, data, SB_LMMODE0, SB_LMMODE1);
+    }
 
 }

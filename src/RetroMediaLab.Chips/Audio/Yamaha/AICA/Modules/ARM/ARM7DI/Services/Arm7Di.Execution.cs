@@ -21,11 +21,21 @@ internal sealed unsafe partial class Arm7Di
         }
     }
 
+    private void RestoreCycleCarry()
+    {
+        // A saved native budget has the opposite sign to the interpreter's carry.
+        Arm7ClockTicks = unchecked(Arm7ClockTicks - (int)NativeCycleBudget);
+        NativeCycleBudget = 0;
+    }
+
     internal void AvoidRaceCondition()
     {
-        if (UseDynarec)
-            Reg[(int)CYCL_CNT].I = unchecked((uint)Math.Max(unchecked((int)Reg[(int)CYCL_CNT].I), InterruptSynchronizationCycles));
+        if (_nativeSampleActive)
+            NativeCycleBudget = unchecked((uint)Math.Max(unchecked((int)NativeCycleBudget), InterruptSynchronizationCycles));
         else
+        {
+            RestoreCycleCarry();
             Arm7ClockTicks = Math.Min(Arm7ClockTicks, -InterruptSynchronizationCycles);
+        }
     }
 }

@@ -8,7 +8,8 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 
 
 using System.IO;
-using System.Buffers.Binary;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Security.Cryptography;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 using RetroMediaLab.Chips.Controllers.Sega;
@@ -190,9 +191,9 @@ internal sealed partial class ManagedCore : IEmulatorCore
         bool transferred = false;
         try
         {
-            next = Factories.BoardFactory.Create(_configuration!.Model,
-                new(_settings, _bitmap, BitmapWidth, BitmapHeight, BitmapPitch,
-                    SampleRate, OpenMedia, LoadFirmware, _lifetime.Token));
+            var resources = new MachineResources(_settings, _bitmap, BitmapWidth, BitmapHeight, BitmapPitch,
+                SampleRate, OpenMedia, LoadFirmware, _lifetime.Token);
+            next = Factories.BoardFactory.Create(_configuration!.Model, resources);
             _system = next;
             if (next is Sf7000Machine sf7000)
             {
@@ -489,17 +490,34 @@ internal sealed partial class ManagedCore : IEmulatorCore
         int pitch = width * bytesPerPixel;
         int? parity = video.DisplayFieldParity;
         int height = parity.HasValue ? video.DisplayHeight / 2 : video.DisplayHeight;
-        ReadOnlySpan<uint> source = video.DisplayBuffer;
-        byte[] pixels = new byte[checked(pitch * height)];
+        // La trame publiée peut survivre au rendu suivant. Tous les octets sont écrits ici.
+        byte[] pixels = GC.AllocateUninitializedArray<byte>(checked(pitch * height));
+        ReadOnlySpan<byte> source = MemoryMarshal.AsBytes(video.DisplayBuffer);
+        // R V B A → B V R 0 pour quatre pixels contigus.
+        var order = Vector128.Create((byte)2, 1, 0, byte.MaxValue, 6, 5, 4, byte.MaxValue,
+            10, 9, 8, byte.MaxValue, 14, 13, 12, byte.MaxValue);
         for (int y = 0; y < height; y++)
         {
             int sourceRow = parity is { } field ? y * 2 + field : y;
-            var row = source.Slice(sourceRow * width, width);
-            for (int x = 0; x < width; x++)
+            var row = source.Slice(sourceRow * pitch, pitch);
+            var output = pixels.AsSpan(y * pitch, pitch);
+            int i = 0;
+            if (Vector128.IsHardwareAccelerated)
             {
-                uint rgb = BitConverter.IsLittleEndian ? row[x] : BinaryPrimitives.ReverseEndianness(row[x]);
-                uint xrgb = ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF);
-                BinaryPrimitives.WriteUInt32LittleEndian(pixels.AsSpan(y * pitch + x * bytesPerPixel), xrgb);
+                ref byte input = ref MemoryMarshal.GetReference(row);
+                ref byte target = ref MemoryMarshal.GetReference(output);
+                for (; i <= pitch - Vector128<byte>.Count; i += Vector128<byte>.Count)
+                {
+                    var color = Vector128.LoadUnsafe(ref input, (nuint)i);
+                    Vector128.Shuffle(color, order).StoreUnsafe(ref target, (nuint)i);
+                }
+            }
+            for (; i < pitch; i += bytesPerPixel)
+            {
+                output[i] = row[i + 2];
+                output[i + 1] = row[i + 1];
+                output[i + 2] = row[i];
+                output[i + 3] = 0;
             }
         }
         LatestVideoFrame = new(pixels, width, height, pitch, EmulationPixelFormat.Xrgb8888, 4f / 3f, _sequence, _timestamp)
@@ -533,7 +551,13 @@ internal sealed partial class ManagedCore : IEmulatorCore
             int count;
             if (_dreamcast is { } dreamcast)
             {
-                count = ExecuteDreamcastFrame(dreamcast);
+                if (!ExecuteDreamcastFrame(dreamcast))
+                {
+                    // A stopped producer has no new audio or video to publish.
+                    completed = true;
+                    return;
+                }
+                count = _dreamcastAudioSamples / 2;
             }
             else if (_saturn is { } saturn)
             {

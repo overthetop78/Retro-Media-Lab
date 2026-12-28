@@ -68,6 +68,8 @@ internal sealed class C68kInterface
     {
     }
 
+    internal void SetReadWindow(Func<M68000ReadWindow?>? provider) => Core.ReadWindowProvider = provider;
+
     internal void SetReadByte(Func<uint, uint> read) => Core.SetReadByte(read);
     internal void SetReadWord(Func<uint, uint> read) => Core.SetReadWord(read);
     internal void SetWriteByte(Action<uint, uint> write) => Core.SetWriteByte(write);

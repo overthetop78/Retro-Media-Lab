@@ -63,7 +63,7 @@ internal sealed partial class MegaCdMachine : ICpuZ80NativeMemoryBus
         _mainCpuComponent?.Halt();
         try { _mainCpuComponent?.Dispose(); }
         finally { _mainCpuComponent = null; }
-        _mainCpuComponent = Functions.CpuConfigurationFunctions.CreateMain(new(_addresses.Main, _vdp, MachineInterruptAcknowledger), _useDynamicCpuBlocks);
+        _mainCpuComponent = Functions.CpuConfigurationFunctions.CreateMain(new(_addresses.Main, _vdp, MachineInterruptAcknowledger), config.UseMain68000Dynarec);
     }
     private void s68k_init() => _cd.ClearSubExecutionState();
     private void z80_init(int index, Func<int, int> callback)
@@ -74,14 +74,14 @@ internal sealed partial class MegaCdMachine : ICpuZ80NativeMemoryBus
             _z80 = Functions.CpuConfigurationFunctions.CreateZ80(
                 this,
                 callback,
-                _useDynamicCpuBlocks || _useNative68000Blocks);
+                config.UseZ80Dynarec);
         }
         finally
         {
             previous?.Dispose();
         }
     }
-    private void m68k_run(uint cycles) { if (_useNative68000Blocks) _mainCpu.RunNative(cycles); else if (_useDynamicCpuBlocks) _mainCpu.RunDynamic(cycles); else _mainCpu.Run(cycles); }
+    private void m68k_run(uint cycles) => _mainCpu.Run(cycles);
     private void m68k_pulse_reset() => _mainCpu.Reset();
     private void m68k_pulse_halt() => _mainCpuComponent?.Halt();
     private uint m68k_cycles() => unchecked((uint)_mainCpu.InstructionCycles);
@@ -259,8 +259,7 @@ internal sealed partial class MegaCdMachine : ICpuZ80NativeMemoryBus
     void IVdpBus.SetMainIrqDelay(uint level)
     {
         uint mapped = Math.Max(MapVideoInterruptLevel(level), AuxiliaryInterruptLevel);
-        if (_useNative68000Blocks) _mainCpu.SetIrqDelayNative(mapped);
-        else _mainCpu.SetIrqDelay(mapped);
+        _mainCpu.SetIrqDelay(mapped);
     }
     void IVdpBus.SetZ80Irq(uint level) => _z80.SetIrqLine(level);
 

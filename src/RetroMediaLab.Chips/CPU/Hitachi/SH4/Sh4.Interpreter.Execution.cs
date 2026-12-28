@@ -18,6 +18,9 @@ internal partial class Sh4Interpreter
             throw new Sh4InstructionException(Context.ProgramCounter - 2, Sh4ExceptionEvent.FpuDisabled);
         descriptor.InterpreterOpcode!(this, Context, opcode);
         _cycles.ExecuteCycles(descriptor);
+#if RML_DYNAREC_COUNTERS
+        _interrupts.ObserveHandlerEntry();
+#endif
     }
 
     private ushort ReadNextOpcode()
@@ -55,7 +58,11 @@ internal partial class Sh4Interpreter
                             throw new Sh4InstructionException(data.ProgramCounter - 2, Sh4ExceptionEvent.FpuDisabled);
 
                         descriptor.InterpreterOpcode!(this, context, opcode);
-                        data.CycleCounter -= _cycles.CountCycles(descriptor);
+                        data.CycleCounter -= _cycles.CountCycles(descriptor, ref data.IssueState);
+#if RML_DYNAREC_COUNTERS
+                        _interrupts.ObserveHandlerEntry();
+                        context.ObserveBoundary?.Invoke();
+#endif
                     } while (data.CycleCounter > 0);
                     data.CycleCounter += Sh4Scheduler.TimeSlice;
                     UpdateSystemInterrupts();
@@ -63,7 +70,7 @@ internal partial class Sh4Interpreter
                 catch (Sh4InstructionException exception)
                 {
                     RaiseException(exception.ProgramCounter, exception.Event);
-                    _cycles.AddCycles(5 * _cycles.CpuCycleRatio);
+                    _cycles.AddCycles(Sh4Cycles.ExceptionClocks * _cycles.CpuCycleRatio);
                 }
             } while (data.CpuRunning != 0);
         }
@@ -73,6 +80,7 @@ internal partial class Sh4Interpreter
         finally
         {
             context.CpuRunning = false;
+            Sh4Context.SetDefaultRoundingMode();
         }
     }
 
@@ -94,10 +102,14 @@ internal partial class Sh4Interpreter
         catch (Sh4InstructionException exception)
         {
             RaiseException(exception.ProgramCounter, exception.Event);
-            _cycles.AddCycles(5 * _cycles.CpuCycleRatio);
+            _cycles.AddCycles(Sh4Cycles.ExceptionClocks * _cycles.CpuCycleRatio);
         }
         catch (Sh4DebuggerStopException)
         {
+        }
+        finally
+        {
+            Sh4Context.SetDefaultRoundingMode();
         }
     }
 
@@ -192,7 +204,12 @@ internal partial class Sh4Interpreter
         Context.SchedulerNext -= Sh4Scheduler.TimeSlice;
         if (Context.SchedulerNext < 0)
             Scheduler.Tick(Sh4Scheduler.TimeSlice);
-        return Context.InterruptPending ? _interrupts.Update() : 0;
+        if (!Context.InterruptPending) return 0;
+        int taken = _interrupts.Update();
+#if RML_DYNAREC_COUNTERS
+        _interrupts.ObserveHandlerEntry();
+#endif
+        return taken;
     }
 
     internal override void Initialize()

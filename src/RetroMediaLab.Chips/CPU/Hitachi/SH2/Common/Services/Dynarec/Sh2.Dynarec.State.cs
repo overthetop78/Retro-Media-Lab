@@ -1,6 +1,5 @@
 using Contracts = RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 using Sh2CompilationConstants = RetroMediaLab.Chips.CPU.Hitachi.SH2.Common.Sh2CompilationConstants;
 
@@ -10,26 +9,38 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
 {
     private uint _portablePoint;
     private uint _portableOpcode;
+    private ulong _portableWords;
+    private int _portableLength;
     private uint _portableFetchAddress;
     private uint _portableReadValue;
     private uint _portableReadSucceeded;
     private uint _portableReadAllowed;
     private uint _portableMemoryFlags;
+    private uint _chainEnabled;
     private ulong _portableMode;
     private ulong _portableVariant;
     private nint _portableStatePointer;
 
+    // Single words use their value. Sequences receive dense, immutable IDs in
+    // this frontend. The actual instruction address remains in the guest state.
+    private ulong OpcodeAddress => (ulong)_portableOpcode << Sh2CompilationConstants.InstructionAlignmentShift;
+
     private Dynarec.TranslationLocation GetPortableKey()
     {
-        _portableMode = _portablePoint | ((ulong)_portableOpcode << Sh2CompilationConstants.PointBits);
-        _portableVariant = (AccelerateIdleLoops && !ObserveInstructions ? Sh2CompilationConstants.IdleAccelerationProfile : 0)
-            | (_useNativeMappedReads ? Sh2CompilationConstants.MappedReadProfile : 0)
+        _portableMode = _portablePoint;
+        bool observed = ObserveInstructions;
+        _portableVariant = (AccelerateIdleLoops && !observed ? Sh2CompilationConstants.IdleAccelerationProfile : 0)
+            | (_useNativeMappedReads && !observed && !_nativeReadMap.WordRegions.IsEmpty ? Sh2CompilationConstants.WordReadProfile : 0)
+            | (!observed && (_portableMemoryFlags & (uint)Sh2CompilationConstants.MemoryFlags.WordWrites) != 0
+                ? Sh2CompilationConstants.WordWriteProfile : 0)
+            | (_useNativeMappedReads && !observed && !_nativeReadMap.Pages.IsEmpty ? Sh2CompilationConstants.MappedReadProfile : 0)
+            | (_chainEnabled != 0 && !observed ? Sh2CompilationConstants.ChainedReadProfile : 0)
+            | (_deferClockUpdates ? Sh2CompilationConstants.DeferredClockProfile : 0)
             | (_useNativeCachedReads ? Sh2CompilationConstants.CachedReadProfile : 0);
-        return new(_portableFetchAddress, _portableMode, _portableVariant, 0);
+        ulong address = _portablePoint == (uint)Sh2CompilationConstants.Point.Execute
+            ? OpcodeAddress : _portableFetchAddress;
+        return new(address, _portableMode, _portableVariant, 0);
     }
-    private unsafe nint PortableRegisterPointer
-        => (nint)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(R));
-
     private sealed class PortableStateLayout
     {
         private static readonly object CacheGate = new();
@@ -85,6 +96,15 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             AddWide(Sh2CompilationConstants.Word.BusDeadline, ref cpu._busDeadline);
             AddWide(Sh2CompilationConstants.Word.Mode, ref cpu._portableMode);
             AddWide(Sh2CompilationConstants.Word.Variant, ref cpu._portableVariant);
+            AddWide(Sh2CompilationConstants.Word.ExecutionEnd, ref cpu._executionEnd);
+            AddWide(Sh2CompilationConstants.Word.Words, ref cpu._portableWords);
+            Add(Sh2CompilationConstants.Word.Length, ref Unsafe.As<int, uint>(ref cpu._portableLength));
+            Add(Sh2CompilationConstants.Word.PendingClocks, ref Unsafe.As<int, uint>(ref cpu._pendingBusClocks));
+            Add(Sh2CompilationConstants.Word.ExecutionRequests, ref Unsafe.As<int, uint>(ref cpu._executionRequests));
+            Add(Sh2CompilationConstants.Word.IrqLevel, ref Unsafe.As<int, uint>(ref cpu._irqLevel));
+            Add(Sh2CompilationConstants.Word.ChainEnabled, ref cpu._chainEnabled);
+            for (int i = 0; i < Sh2CompilationConstants.RegisterCount; i++)
+                Add(Sh2CompilationConstants.Word.Register0 + i, ref cpu._registers[i]);
             long minimum = relative.Min();
             long maximum = minimum;
             var offsets = new int[relative.Length];

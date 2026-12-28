@@ -25,8 +25,6 @@ internal static class Sh1CompilationConstants
     internal const uint RegisterBits = sizeof(uint) * 8;
     internal const int RegisterPageShift = 6;
     internal const int OpcodeBits = sizeof(ushort) * 8;
-    internal const int PointBits = sizeof(byte) * 8;
-    internal const ulong PointMask = byte.MaxValue;
     internal const uint Sh1Profile = 1;
     internal const ulong RegisterSpace = 1;
     internal const ulong CodeSpace = 2;
@@ -35,7 +33,7 @@ internal static class Sh1CompilationConstants
     internal const int InstructionAlignmentShift = 1;
     internal const int ArenaBytes = 16 * 1024 * 1024;
     internal const string FrontendId = "3cf5a8e1-7c03-4bc5-8e76-1cb7ce844850";
-    internal const ulong FrontendRevision = 2, StateRevision = 1, HelperRevision = 2;
+    internal const ulong FrontendRevision = 3, StateRevision = 1, HelperRevision = 2;
     internal const ulong BodyBudget = 1;
     internal const string StateError = "Invalid SH-1/SH-2 native continuation.";
 }

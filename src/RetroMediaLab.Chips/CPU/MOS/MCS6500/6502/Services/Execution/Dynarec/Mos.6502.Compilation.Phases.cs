@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums;
 using Cpu6502CompilationConstants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502CompilationConstants;
 using Cpu6502Constants = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502Constants;
@@ -14,7 +13,7 @@ public partial class Cpu6502
     private sealed unsafe partial class PortableFrontend
     {
         private Dynarec.IrRegion CompilePhase(Dynarec.TranslationLocation key)
-            => new PhaseEmitter(key).Compile(MemoryMarshal.AsBytes(_metadata.AsSpan()));
+            => new PhaseEmitter(key).Compile();
 
         private sealed partial class PhaseEmitter
         {
@@ -143,7 +142,9 @@ public partial class Cpu6502
             {
                 Dynarec.Value pc = Unary(Dynarec.IrOp.ZeroExtend,
                     Load(Cpu6502CompilationConstants.Word.Pc), Dynarec.DataType.I64);
-                if (_directRegisters is null)
+                if (_single)
+                    pc = _b.Constant(Dynarec.DataType.I64, Cpu6502CompilationConstants.PhaseRecipeKeyPc);
+                else if (_directRegisters is null)
                 {
                     Dynarec.Value phase = And(ShiftRight(Load(Cpu6502CompilationConstants.Word.ModeLow),
                         Cpu6502CompilationConstants.PhaseKeyShift), Cpu6502CompilationConstants.ByteMask);
@@ -219,7 +220,7 @@ public partial class Cpu6502
                 Guard(Equal(And(encoded, Cpu6502CompilationConstants.ReadSuccess), Const(0)), Destination(), _return, checked(_completedCycles + _cycles));
             }
 
-            internal Dynarec.IrRegion Compile(ReadOnlySpan<byte> snapshot)
+            internal Dynarec.IrRegion Compile()
             {
                 Checkpoint(_key.Pc, 0);
                 uint totalCycles;
@@ -297,10 +298,8 @@ public partial class Cpu6502
                 if (!_single && !_present)
                     Guard(finalDeadline, Destination(), Dynarec.ExitReason.Budget, totalCycles);
                 if (_instructions is not null)
-                {
                     EmittedInstructions = Math.Min(_instructions.Length, instructionIndex + 1);
-                    snapshot = snapshot[..(EmittedInstructions * Cpu6502CompilationConstants.CapturedInstructionBytes)];
-                }
+
                 // RTI ends this native instruction quantum before its arbitrary return PC.
                 // The frontend can rejoin an existing block instead of compiling a suffix.
                 Dynarec.ExitReason reason = _return;

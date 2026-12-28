@@ -60,13 +60,31 @@ internal sealed partial class BbcMaster512Board
         finally { if (!ready) CloseCoprocessorWorker(); }
     }
 
-    private void BeginCoprocessorTick()
+    private int _pendingHostCycles;
+    private bool _inHostFrame;
+
+    private void DispatchPendingCycles()
     {
+        if (_pendingHostCycles == 0) return;
+        WaitForCoprocessor();
+        int elapsed = _pendingHostCycles;
+        _pendingHostCycles = 0;
+        if (_coprocessorWorker is null)
+        {
+            _master512.RunHostCycles(elapsed);
+            return;
+        }
         Volatile.Write(ref _coprocessorDone, false);
-        _coprocessorSequence = _coprocessorWorker!.Dispatch(1);
+        _coprocessorSequence = _coprocessorWorker.Dispatch((ulong)elapsed);
     }
 
-    private void CompleteCoprocessorTick()
+    private void SynchronizeCoprocessor()
+    {
+        DispatchPendingCycles();
+        WaitForCoprocessor();
+    }
+
+    private void WaitForCoprocessor()
     {
         long sequence = _coprocessorSequence;
         if (sequence == 0) return;
@@ -82,7 +100,7 @@ internal sealed partial class BbcMaster512Board
 
     private void CloseCoprocessorWorker()
     {
-        try { CompleteCoprocessorTick(); }
+        try { SynchronizeCoprocessor(); }
         finally
         {
             try { _coprocessorWorker?.Dispose(); }

@@ -78,7 +78,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
             {
                 uint failed = unchecked((uint)Sh4OpcodeTable.ExecuteProtectedFallback(
                     _driver, _context, opcode, pc));
-                if (failed != 0) AbandonPrepayment();
+                if (failed != 0) ChargeException();
                 return failed;
             }
 
@@ -94,7 +94,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 }

@@ -12,6 +12,15 @@ public interface ISh2Bus
     uint FetchMapVersion => 0;
     bool TryMapFetch(uint address, out ReadOnlyMemory<byte> memory, out uint start, out int waitStates)
     { memory = default; start = 0; waitStates = 0; return false; }
+    /// <summary>
+    /// Borrow live, host-order instruction words for aligned, zero-wait, side-effect-free fetches.
+    /// The owner excludes concurrent writers until its next event or the end of the slice.
+    /// Mapping changes must advance FetchMapVersion. Contents are read again on every entry.
+    /// </summary>
+    bool TryMapInstructionWords(uint address, out ReadOnlyMemory<byte> memory, out uint start)
+    { memory = default; start = 0; return false; }
+    /// <summary>Peek a zero-wait byte with no read effects, stable until the next event or slice boundary.</summary>
+    bool TryPeekStableByte(uint address, out byte value) { value = 0; return false; }
     uint Read32(uint address);
     /// <summary>DMA data reads are not CPU polling instructions. Ordinary buses may share their implementation.</summary>
     byte ReadDma8(uint address) => Read8(address);

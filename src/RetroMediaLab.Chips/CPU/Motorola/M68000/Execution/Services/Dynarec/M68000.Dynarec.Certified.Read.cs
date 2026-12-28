@@ -19,20 +19,16 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
                 ObserveWindows();
                 if (_cpu.JitScratch(M68000NativeConstants.Temporary.WindowReady) == 0) return false;
             }
-            else
-            {
-                RefreshWindows();
-                ReleaseRetiredWindows();
-            }
+            else RefreshWindows();
             int bank = (int)(address >> M68000NativeConstants.BankShift);
-            BorrowedWindow? window = _windows[(int)M68000NativeConstants.WindowKind.MappedRead * M68000NativeConstants.BankCount + bank];
-            if (window is null ||
+            var window = _banks[bank].Code;
+            if (window.IsEmpty ||
                 !stable.TryGetCodeMemory(address, out var memory, out uint logicalBase) ||
                 logicalBase != (uint)bank << M68000NativeConstants.BankShift || memory.Length < M68000NativeConstants.BankBytes ||
-                !window.Memory.Equals(memory[..M68000NativeConstants.BankBytes]) ||
+                !window.Equals(memory[..M68000NativeConstants.BankBytes]) ||
                 !stable.IsCodeContentStable(address, memory, logicalBase)) return false;
             int offset = (int)(address - logicalBase);
-            value = BinaryPrimitives.ReadUInt16LittleEndian(window.Memory.Span.Slice(offset, sizeof(ushort)));
+            value = BinaryPrimitives.ReadUInt16LittleEndian(window.Span.Slice(offset, sizeof(ushort)));
             return true;
         }
     }

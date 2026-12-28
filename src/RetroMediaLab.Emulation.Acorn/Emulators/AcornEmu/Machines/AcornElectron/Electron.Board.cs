@@ -40,16 +40,28 @@ internal sealed partial class ElectronMachine : ICpuBus, ICpuBusCyclePins, IAcor
     public Action<ReadOnlyMemory<byte>>? NetworkFrameTransmitted { get; set; }
     public Action<int>? NetworkPoll { get; set; }
 
+    private long _runningField;
+    private Func<bool>? _framePending;
+    private bool FramePending() => _ula.VideoFrame == _runningField;
+
     public byte[] RunFrame()
     {
         var frame = _ula.VideoFrame;
-        while (_ula.VideoFrame == frame) _cpu.Step();
+        if (_cpu.UseDynarec)
+        {
+            _runningField = frame;
+            _cpu.RunInstructionsWhile(_framePending ??= FramePending);
+        }
+        else
+        {
+            while (_ula.VideoFrame == frame) _cpu.Step();
+        }
         return _ula.CompletedVideoFrame;
     }
 
-    public short[] DrainAudio()
+    public short[] DrainAudio(bool discard = false)
     {
-        var result = _audio.ToArray();
+        var result = discard ? Array.Empty<short>() : _audio.ToArray();
         _audio.Clear();
         return result;
     }

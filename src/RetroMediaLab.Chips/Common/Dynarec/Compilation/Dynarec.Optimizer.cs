@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.Common.Dynarec;
 
@@ -13,6 +14,7 @@ internal static partial class Dynarec
             flow.VerifyValues(source);
             source = ForwardLocals(source, services, flow);
             var facts = new Fact[source.Types.Length];
+            var rewrite = new bool[source.Blocks.Length];
             bool changed;
             do
             {
@@ -33,6 +35,7 @@ internal static partial class Dynarec
                         }
                         if (!equal) continue;
                         facts[phi.Result.Id] = candidate;
+                        rewrite[block.Id] = true;
                         changed = true;
                     }
                     foreach (IrInstruction instruction in block.Instructions)
@@ -40,18 +43,31 @@ internal static partial class Dynarec
                         if (instruction.Result.IsNone || facts[instruction.Result.Id].Known) continue;
                         if (!Fold(instruction, facts, out Fact result)) continue;
                         facts[instruction.Result.Id] = result;
+                        if (instruction.Op != IrOp.Constant) rewrite[block.Id] = true;
                         changed = true;
                     }
                 }
             } while (changed);
 
             bool controlChanged = false;
-            var blocks = new IrBlock[source.Blocks.Length];
-            for (int b = 0; b < blocks.Length; b++)
+            IrBlock[]? blocks = null;
+            var phis = new List<Phi>();
+            var instructions = new List<IrInstruction>();
+            foreach (IrBlock block in source.Blocks)
             {
-                IrBlock block = source.Blocks[b];
-                var phis = new List<Phi>();
-                var instructions = new List<IrInstruction>();
+                Terminal terminal = block.Terminal;
+                if (terminal.Kind == TerminalKind.Branch && facts[terminal.Condition.Id].Known)
+                {
+                    int target = facts[terminal.Condition.Id].Low != 0 ? terminal.Taken : terminal.NotTaken;
+                    terminal = new(TerminalKind.Jump, target, Limits.NoIndex, Value.None,
+                        ExitReason.None, Limits.NoIndex);
+                    controlChanged = true;
+                }
+                else if (!rewrite[block.Id]) continue;
+
+                blocks ??= source.Blocks.ToArray();
+                phis.Clear();
+                instructions.Clear();
                 foreach (Phi phi in block.Phis)
                 {
                     Fact fact = facts[phi.Result.Id];
@@ -61,17 +77,10 @@ internal static partial class Dynarec
                 foreach (IrInstruction instruction in block.Instructions)
                     instructions.Add(!instruction.Result.IsNone && facts[instruction.Result.Id].Known
                         ? Constant(instruction.Result, facts[instruction.Result.Id]) : instruction);
-                Terminal terminal = block.Terminal;
-                if (terminal.Kind == TerminalKind.Branch && facts[terminal.Condition.Id].Known)
-                {
-                    int target = facts[terminal.Condition.Id].Low != 0 ? terminal.Taken : terminal.NotTaken;
-                    terminal = new(TerminalKind.Jump, target, Limits.NoIndex, Value.None,
-                        ExitReason.None, Limits.NoIndex);
-                    controlChanged = true;
-                }
-                blocks[b] = new(block.Id, phis.ToArray(), instructions.ToArray(), terminal);
+                blocks[block.Id] = new(block.Id, CollectionsMarshal.AsSpan(phis),
+                    CollectionsMarshal.AsSpan(instructions), terminal);
             }
-            IrRegion folded = Rebuild(source, blocks);
+            IrRegion folded = blocks is null ? source : Rebuild(source, blocks);
             if (controlChanged) folded = RemoveUnreachableBlocks(folded);
             IrRegion resultRegion = RemoveDeadValues(folded);
             IrRegion predicates = LowerBooleanPredicates(resultRegion);

@@ -3,7 +3,7 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 
 /// <summary>Board-owned external routes; the connected chip owns cache and on-chip registers.</summary>
-internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBus, ISh2ReadWaitBus
+internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBus, ISh2ReadWaitBus, ISh2NativeMappedBus
 {
     private const int PageCount = 0x1000;
     private const int PageShift = 16;
@@ -15,6 +15,7 @@ internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBu
     private readonly Action<uint, ushort>[] _writeWord = new Action<uint, ushort>[PageCount];
     private readonly Func<uint, uint>[] _readLong = new Func<uint, uint>[PageCount];
     private readonly Action<uint, uint>[] _writeLong = new Action<uint, uint>[PageCount];
+    private readonly SaturnMemory? _directMemory;
     private readonly Func<uint, ushort> _fetch;
     private readonly Func<uint, uint> _refill;
     private readonly Func<uint, uint, bool, int, uint> _dma;
@@ -40,7 +41,7 @@ internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBu
         Action<uint, int> markCode,
         Func<uint, bool> unhandledInstruction,
         Action<int, int> acknowledgeInterrupt,
-        Func<uint, int, bool>? readWait)
+        Func<uint, int, bool>? readWait, SaturnMemory? directMemory)
     {
         ArgumentNullException.ThrowIfNull(fetch);
         ArgumentNullException.ThrowIfNull(refill);
@@ -53,6 +54,7 @@ internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBu
         ArgumentNullException.ThrowIfNull(markCode);
         ArgumentNullException.ThrowIfNull(unhandledInstruction);
         ArgumentNullException.ThrowIfNull(acknowledgeInterrupt);
+        _directMemory = directMemory;
         _fetch = fetch;
         _refill = refill;
         _dma = dma;
@@ -95,6 +97,27 @@ internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBu
     public void Write8(uint address, byte value) => _writeByte[(address >> PageShift) & PageMask](address, value);
     public void Write16(uint address, ushort value) => _writeWord[(address >> PageShift) & PageMask](address, value);
     public void Write32(uint address, uint value) => _writeLong[(address >> PageShift) & PageMask](address, value);
+    public Sh2NativeReadMap GetNativeReadMap() => _directMemory?.WordDataMap() ?? default;
+
+    public bool TryMapInstructionWords(uint address, out ReadOnlyMemory<byte> memory, out uint start)
+    {
+        memory = _directMemory?.InstructionWords(address) ?? default;
+        start = memory.IsEmpty ? 0 : address & ~(uint)(memory.Length - 1);
+        return !memory.IsEmpty;
+    }
+
+    public bool TryPeekStableByte(uint address, out byte value)
+    {
+        // Only plain memory, and only while this CPU owns the board's time slice.
+        if (_directMemory is not null && ((address >> 20) & 0xff) is 0x00 or 0x02 or (>= 0x60 and <= 0x7f))
+        {
+            value = Read8(address);
+            return true;
+        }
+        value = 0;
+        return false;
+    }
+
     public ushort Fetch16(uint address) => _fetch(address);
     public uint Fetch32(uint address) => _refill(address);
     internal uint AccessDma(uint address, uint data, bool read, int size)

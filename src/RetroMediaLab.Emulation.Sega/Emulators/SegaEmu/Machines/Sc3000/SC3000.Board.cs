@@ -35,8 +35,6 @@ internal sealed partial class Sc3000Machine : ISegaComputer, ICpuZ80Bus, IVdpBus
     private readonly Func<string, Stream?> _openFile;
     private readonly Func<int, Memory<byte>, int> _loadFirmware;
     private readonly CancellationToken _cancellation;
-    private readonly bool _useDynamicCpuBlocks;
-    private readonly bool _useNative68000Blocks;
     private CpuZ80<Sc3000Machine> _z80;
     private SoundUnit _sound = null!;
     private bool _disposed;
@@ -81,13 +79,11 @@ internal sealed partial class Sc3000Machine : ISegaComputer, ICpuZ80Bus, IVdpBus
     {
     }
 
-    private Sc3000Machine(byte hardware, SystemConfiguration configuration, byte[] framebuffer, int width, int height, int pitch, int sampleRate, Func<string, Stream?> openFile, Func<int, Memory<byte>, int> loadFirmware, CancellationToken cancellation, bool useDynamicCpuBlocks = false, bool useNative68000Blocks = false)
+    private Sc3000Machine(byte hardware, SystemConfiguration configuration, byte[] framebuffer, int width, int height, int pitch, int sampleRate, Func<string, Stream?> openFile, Func<int, Memory<byte>, int> loadFirmware, CancellationToken cancellation)
     {
         config = configuration;
         system_hw = hardware;
         _sampleRate = sampleRate;
-        _useDynamicCpuBlocks = useDynamicCpuBlocks;
-        _useNative68000Blocks = useNative68000Blocks;
         cart = new(SystemHardware.IsSixteenBit(hardware) ? CartridgeState.MaximumRomCapacity : 0x800000);
         if (config.system == 0)
             config.system = hardware;
@@ -96,7 +92,7 @@ internal sealed partial class Sc3000Machine : ISegaComputer, ICpuZ80Bus, IVdpBus
         _cancellation = cancellation;
         z80_readmap = new(_readMap, NativeZ80MappingChanged);
         _mainAudio = new(sampleRate / 10);
-        _z80 = Functions.CpuConfigurationFunctions.CreateZ80(this, z80_irq_callback, _useDynamicCpuBlocks || _useNative68000Blocks);
+        _z80 = Functions.CpuConfigurationFunctions.CreateZ80(this, z80_irq_callback, config.UseZ80Dynarec);
         _input = new(this)
         {
             HasExtensionPort = config.HasExtensionPort

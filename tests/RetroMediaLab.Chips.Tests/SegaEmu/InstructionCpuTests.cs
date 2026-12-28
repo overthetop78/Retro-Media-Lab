@@ -89,8 +89,8 @@ public sealed class InstructionCpuTests
         }
         finally
         {
-            cpu.Cycles = uint.MaxValue; cpu.State.irq_callback = null;
-            if (restored is not null) { restored.Cycles = uint.MaxValue; restored.State.irq_callback = null; }
+            try { restored?.Dispose(); }
+            finally { cpu.Dispose(); }
         }
     }
 
@@ -110,7 +110,7 @@ public sealed class InstructionCpuTests
             Assert.Equal(returnAddress, bus.Memory[0x7ffe] | bus.Memory[0x7fff] << 8);
             Assert.Equal(0x8000, cpu.Context.sp.Word);
         }
-        finally { cpu.Cycles = uint.MaxValue; cpu.State.irq_callback = null; }
+        finally { cpu.Dispose(); }
     }
 
     private sealed class Z80Bus : ICpuZ80Bus

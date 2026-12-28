@@ -16,7 +16,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         long TotalTicks, long CompilationTicks, long ExecutionTicks, long UniqueBuildAddresses);
 
     private bool _portableProfiling;
-    private bool _useNativeGuestRegisters;
+    private bool _useNativeGuestRegisters = true;
     private bool _useNativeStableCode;
     private Dictionary<ushort, long>? _portableFallbacks;
     private NativeDiagnostics _portableRetiredDiagnostics;

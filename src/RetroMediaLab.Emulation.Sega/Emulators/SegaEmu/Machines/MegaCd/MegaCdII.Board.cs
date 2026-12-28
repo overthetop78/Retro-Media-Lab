@@ -53,11 +53,9 @@ internal sealed partial class MegaCdIIMachine : ISegaMachine, ICpuZ80Bus, IVdpBu
     private readonly Func<int, Memory<byte>, int> _loadFirmware;
     private readonly CancellationToken _cancellation;
     private readonly Gpu32XFrameComposer? _gpu32XComposer;
-    private readonly bool _useDynamicCpuBlocks;
-    private readonly bool _useNative68000Blocks;
 
     private Cpu68000<MegaDriveCpuBus>? _mainCpuComponent;
-    private Cpu68000<MegaDriveCpuBus> _mainCpu => _mainCpuComponent ??= Functions.CpuConfigurationFunctions.CreateMain(new(_addresses.Main, _vdp, MachineInterruptAcknowledger), _useDynamicCpuBlocks);
+    private Cpu68000<MegaDriveCpuBus> _mainCpu => _mainCpuComponent ??= Functions.CpuConfigurationFunctions.CreateMain(new(_addresses.Main, _vdp, MachineInterruptAcknowledger), config.UseMain68000Dynarec);
     private MdCartridge? _mdComponent;
     private MdCartridge _md => _mdComponent ??= new(this,cart,rominfo,_backup,_addresses,_input,config.Cartridge);
     private Scd? _cdComponent;
@@ -69,7 +67,7 @@ internal sealed partial class MegaCdIIMachine : ISegaMachine, ICpuZ80Bus, IVdpBu
             {
                 _cdComponent = new(this,_addresses,_pcmAudio,_cdAudio,_openFile,_cancellation,config.CdMceRevision ?? throw new InvalidOperationException(),config.CdDataControllerProfile);
                 _cdComponent.ConfigureSubCpuExecution(
-                    _useDynamicCpuBlocks, _useNative68000Blocks, config.UseMegaCdSubCpuThread);
+                    config.UseSub68000Dynarec, config.UseMegaCdSubCpuThread);
             }
             return _cdComponent;
         }
@@ -121,14 +119,12 @@ internal sealed partial class MegaCdIIMachine : ISegaMachine, ICpuZ80Bus, IVdpBu
     private MegaCdIIMachine(byte hardware, SystemConfiguration configuration, byte[] framebuffer,
         int width, int height, int pitch, int sampleRate, Func<string, Stream?> openFile,
         Func<int, Memory<byte>, int> loadFirmware, CancellationToken cancellation,
-        Gpu32XFrameComposer? gpu32XComposer = null, bool useDynamicCpuBlocks = false, bool useNative68000Blocks = false)
+        Gpu32XFrameComposer? gpu32XComposer = null)
     {
         config = configuration; system_hw = hardware; _sampleRate = sampleRate;
         _nativeZ80RamRead = z80_memory_r; _nativeZ80RamWrite = z80_memory_w;
         _machineBitmap = framebuffer; _machinePitch = pitch;
         _gpu32XComposer = gpu32XComposer;
-        _useDynamicCpuBlocks = useDynamicCpuBlocks;
-        _useNative68000Blocks = useNative68000Blocks;
         cart = new(SystemHardware.IsSixteenBit(hardware) ? CartridgeState.MaximumRomCapacity : 0x800000, _addresses.Mapping);
         if (config.system == 0) config.system = hardware;
         _openFile = openFile; _loadFirmware = loadFirmware; _cancellation = cancellation;
@@ -137,7 +133,7 @@ internal sealed partial class MegaCdIIMachine : ISegaMachine, ICpuZ80Bus, IVdpBu
         _z80 = Functions.CpuConfigurationFunctions.CreateZ80(
             this,
             z80_irq_callback,
-            _useDynamicCpuBlocks || _useNative68000Blocks);
+            config.UseZ80Dynarec);
         _input = new(this) { HasExtensionPort = config.HasExtensionPort };
         _vdp = new(hardware, this, config.Video, framebuffer, width, height, pitch);
 

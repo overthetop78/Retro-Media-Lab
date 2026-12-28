@@ -21,6 +21,26 @@ internal sealed partial class ElectronMachine
         _cpuPrepared = false;
     }
 
+    public bool TryReadCode(ushort address, out byte value)
+    {
+        // The ULA arbitrates RAM and drives the keyboard and I/O windows.
+        // Look only at the ROM selected now. The actual fetch still uses the bus.
+        if (address >= ElectronConstants.MosStart
+            && (address < ElectronConstants.IoStart || address >= ElectronConstants.IoEnd))
+        {
+            value = _mos[address - ElectronConstants.MosStart];
+            return true;
+        }
+        if (address >= ElectronConstants.PagedRomStart && address < ElectronConstants.MosStart
+            && _ula.RomPage is ElectronConstants.BasicPage or ElectronConstants.BasicPageMirror)
+        {
+            value = _basic[address - ElectronConstants.PagedRomStart];
+            return true;
+        }
+        value = 0;
+        return false;
+    }
+
     public byte Read(ushort address)
     {
         SynchronizeBus(address, false, 0);

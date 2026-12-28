@@ -1733,6 +1733,22 @@ internal static class M68000InstructionMetadata
         new(Operation.LineF, 0), // 1700: m68k_op_1111
     ];
 
+    internal static int GroupCount => Handlers.Length;
+
+    internal static byte[] UniformClocks(ReadOnlySpan<ushort> groups, ReadOnlySpan<byte> clocks)
+    {
+        var seen = new bool[Handlers.Length];
+        var costs = new byte[Handlers.Length];
+        for (int i = 0; i < groups.Length; i++)
+        {
+            int group = groups[i];
+            // Zero selects ordinary accounting for exceptions and variable-cost groups.
+            costs[group] = !seen[group] || costs[group] == clocks[i] ? clocks[i] : (byte)0;
+            seen[group] = true;
+        }
+        return costs;
+    }
+
     internal static Descriptor Get(uint group)
     {
         if (group >= (uint)Handlers.Length) throw new ArgumentOutOfRangeException(nameof(group));

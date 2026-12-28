@@ -118,7 +118,6 @@ internal sealed partial class BbcMasterTurboBoard : ICpuBus, IAcornMachine
         _tube.ResetParasite = _turbo.RequestReset;
         _ram = new byte[memoryBytes];
         _memoryExtension = new(memoryExtension);
-        _deferredReadCycles = false;
         _mos = mos.ToArray();
         _roms = new SidewaysRoms(basic, optionRoms, sidewaysExpansion, master: true, masterBasicBank: MasterConstants.BasicBank);
         _disks = new Disks(diskInterface, wd1770);
@@ -223,36 +222,52 @@ internal sealed partial class BbcMasterTurboBoard : ICpuBus, IAcornMachine
     }
     public byte[] RunFrame()
     {
-        EnsureCoprocessorWorker();
+        if (!_tube.HostInterruptEnabled) EnsureCoprocessorWorker();
+        _inHostFrame = true;
         try
         {
-        // Les commandes hôtes sont sérialisées entre les frames : le mode de chargement
-        // ne change pas dans cette boucle. La lecture matérielle n'a aucun appel MOS à intercepter.
-        if (_tape.Settings.Mode == EmulationTapePlaybackMode.Direct)
+            // Les commandes hôtes sont sérialisées entre les frames : le mode de chargement
+            // ne change pas dans cette boucle. La lecture matérielle n'a aucun appel MOS à intercepter.
+            if (_tape.Settings.Mode == EmulationTapePlaybackMode.Direct)
+            {
+                while (_ticks < _nextFrame) { if (!BbcTapeFunctions.TryDirectLoad(Cpu, this, _tape)) Cpu.Step(); }
+            }
+            else if (Cpu.UseDynarec)
+            {
+                Cpu.RunInstructionsWhile(_framePending);
+                while (_ticks < _nextFrame) Cpu.Step();
+            }
+            else while (_ticks < _nextFrame) Cpu.Step();
+            CompleteViaBusCycle();
+            _nextFrame += _cyclesPerFrame;
+            return Video.Render();
+        }
+        finally
         {
-            while (_ticks < _nextFrame) { if (!BbcTapeFunctions.TryDirectLoad(Cpu, this, _tape)) Cpu.Step(); }
+            _inHostFrame = false;
+            SynchronizeCoprocessor();
         }
-        else if (Cpu.UseDynarec)
-        {
-            Cpu.RunInstructionsWhile(_framePending);
-            while (_ticks < _nextFrame) Cpu.Step();
-        }
-        else while (_ticks < _nextFrame) Cpu.Step();
-        CompleteViaBusCycle();
-        _nextFrame += _cyclesPerFrame;
-        return Video.Render();
-        }
-        finally { CompleteCoprocessorTick(); }
     }
     /// <summary>La carte remet ses échantillons au cœur ; le Common possède la sortie audio physique.</summary>
-    public short[] DrainAudio() => _audio.DrainSamples();
+    public short[] DrainAudio(bool discard = false) => _audio.DrainSamples(discard);
     public void Tick()
     {
         CompleteViaBusCycle();
         _ticks++;
-        if (_coprocessorWorker is not null) BeginCoprocessorTick();
-        else _turbo.RunHostCycle();
-        if ((_ticks & 127) == 0) NetworkPoll?.Invoke(128);
+        // Only elapsed host cycles are available to the coprocessor. While
+        // host IRQ is masked its private work is observable at Tube accesses.
+        if (_tube.HostInterruptEnabled)
+            _turbo.RunHostCycle();
+        else
+        {
+            _pendingHostCycles++;
+            if (!_inHostFrame) SynchronizeCoprocessor();
+        }
+        if ((_ticks & 127) == 0)
+        {
+            if (_coprocessorWorker is not null) DispatchPendingCycles();
+            NetworkPoll?.Invoke(128);
+        }
         _audio.Tick();
         if (_tapeClockRequired) _tape.Tick();
         else _serial.Tick();
@@ -270,7 +285,6 @@ internal sealed partial class BbcMasterTurboBoard : ICpuBus, IAcornMachine
             else _keyboardColumn = _via.OutputA & 15;
             _via.SetKeyboardLine(_keyboard.ColumnPressed(_keyboardColumn));
         }
-        if (_coprocessorWorker is not null) CompleteCoprocessorTick();
     }
     private byte ReadBus(ushort address)
     {

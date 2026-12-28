@@ -26,7 +26,6 @@ internal static class Sh4CompilationConstants
     internal const int DirectReadRegionShift = 24;
     internal const int KeyModeOffset = 384, KeyVariantOffset = 392;
     internal const int CapturedInstructionBytes = sizeof(uint) + sizeof(ushort);
-    internal const int ColdExceptionCycles = 5, NativeExceptionRefund = 4;
     internal const uint MainRamBase = 0x0C000000, MainRamWindowEnd = 0x20000000;
     internal const uint FirstRamWindowMask = 0x1FFF0000, PhysicalAddressMask = 0x1FFFFFFF;
     internal const uint RamMirrorBytes = 64 * 1024 * 1024;
@@ -43,6 +42,17 @@ internal static class Sh4CompilationConstants
     internal const ulong MmuMode = 1UL << 32;
     internal const ulong RollbackMode = 1UL << 33;
     internal const ulong ConfigurationModeMask = MmuMode | RollbackMode;
+    // Le solde identifie uniquement les préfixes qui se terminent à l'échéance.
+    // Les adresses de bus, le point de faute et les dépendances restent sur 32 bits.
+    internal const int PcBits = sizeof(uint) * 8;
+    internal const int IssueBits = 5;
+    internal const int BudgetShift = PcBits + IssueBits;
+    internal const int DispatchBits = BudgetShift + 15;
+    internal const ulong FullBlockMask = (1UL << BudgetShift) - 1;
+    internal static ulong DispatchAddress(uint pc, uint issue) => pc | ((ulong)issue << PcBits);
+    internal static uint IssueAt(ulong address) => (uint)((address & FullBlockMask) >> PcBits);
+    internal static uint BudgetAt(ulong address) => (uint)(address >> BudgetShift);
+    internal static uint GuestPc(ulong address) => unchecked((uint)address);
     internal const int InstructionPointOffset = 400;
     internal const int PrepaidCyclesOffset = InstructionPointOffset + sizeof(ulong);
     internal const int ResumeWordOffset = 416, ResumeWideOffset = 424;
@@ -65,7 +75,7 @@ internal static class Sh4CompilationConstants
     internal const string ContextCommitError = "SH-4 context reservation was not committed at its requested address.";
     internal const string ContextAlreadyBound = "SH-4 context storage is already bound.";
     internal const string FrontendId = "1d14acc1-d365-4453-8772-ce69863d71e2";
-    internal const ulong FrontendRevision = 19, StateRevision = 3, HelperRevision = 9;
+    internal const ulong FrontendRevision = 23, StateRevision = 4, HelperRevision = 10;
     internal const int HostMxcsrRoundingShift = 13, HostFpcrRoundingShift = 22;
     internal const uint HostRoundingMask = 3, HostRoundTowardZero = 3;
     internal const uint HostMxcsrFlushOutput = 1u << 15;

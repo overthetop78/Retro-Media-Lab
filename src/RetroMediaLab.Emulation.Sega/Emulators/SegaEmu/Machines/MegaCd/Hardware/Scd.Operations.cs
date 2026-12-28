@@ -306,35 +306,32 @@ internal sealed partial class Scd
             SubPollingProgramCounter = SubProgramCounter;
         }
     }
-    private void s68k_poll_sync(uint reg_mask)
+    private void SynchronizeMain(uint pollingMask)
     {
-        unchecked
-        {
-            uint cycles = (unchecked((uint)((SubCycles * 3420))) / cycles_per_line);
-            if ((!(MainSuspensionMask != 0))) {
-            if ((!(MainRunDeadline != 0))) {
-            m68k_run(cycles);
-            }
-            }
-            if (((MainSuspensionMask & reg_mask) != 0)) {
-            MainCycles = unchecked((int)(cycles));
-            MainSuspensionMask = unchecked((uint)(0));
-            }
-            SubPollingFlags &= (~reg_mask);
-            MainPollingFlags &= (~reg_mask);
-        }
+        int subClock = SubCycles;
+        if (NeedsHostCpuDispatch)
+            ExecuteHostCpuOperation((subClock, pollingMask), static (board, request) =>
+                board.SynchronizeMainOnOwner(request.subClock, request.pollingMask));
+        else SynchronizeMainOnOwner(subClock, pollingMask);
+
+        if (pollingMask != 0) SubPollingFlags &= ~pollingMask;
     }
-    private void m68k_sync()
+
+    private void SynchronizeMainOnOwner(int subClock, uint pollingMask)
     {
-        unchecked
+        // A main CPU access can already be waiting for this sub CPU request.
+        // Never start a second slice on that stack.
+        uint cycles = unchecked((uint)subClock * MainCyclesPerLine) / cycles_per_line;
+        if (_host.MainSuspensionMask == 0 && _host.MainRunDeadline == 0)
+            _host.RunMain(cycles);
+        if (pollingMask == 0) return;
+
+        if ((_host.MainSuspensionMask & pollingMask) != 0)
         {
-            if ((!(MainSuspensionMask != 0))) {
-            if ((!(MainRunDeadline != 0))) {
-            uint cycles = (unchecked((uint)((SubCycles * 3420))) / cycles_per_line);
-            m68k_run(cycles);
-            }
-            }
+            _host.MainCycles = unchecked((int)cycles);
+            _host.MainSuspensionMask = 0;
         }
+        _host.MainPollingFlags &= ~pollingMask;
     }
 
     private void word_ram_switch(byte mode) => _mce.SwitchWordRam(mode);
@@ -584,12 +581,19 @@ internal sealed partial class Scd
         {
             _mce.RebaseStopwatch(cycles);
 
-            SubCycles -= unchecked((int)(cycles));
+            if (NeedsSubCpuDispatch)
+                ExecuteSubCpuOperation(cycles, static (board, ticks) => board.RebaseSubClock(ticks));
+            else RebaseSubClock(cycles);
             _mce.Cycles -= cycles;
-            _cdc.RebaseCycles(unchecked((int)cycles));
-            MainPollingDeadline = unchecked((uint)(0));
-            SubPollingDeadline = unchecked((uint)(0));
+            _cdc.RebaseCycles((int)cycles);
+            MainPollingDeadline = 0;
         }
+    }
+
+    private void RebaseSubClock(uint cycles)
+    {
+        _cpu.Cycles = unchecked(_cpu.Cycles - (int)cycles);
+        _cpu.PollingDeadline = 0;
     }
 
     private void RestoreMemoryMap()

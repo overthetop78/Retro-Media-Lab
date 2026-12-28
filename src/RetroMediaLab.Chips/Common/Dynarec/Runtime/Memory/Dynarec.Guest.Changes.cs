@@ -6,6 +6,11 @@ internal static partial class Dynarec
 {
     internal sealed partial class GuestMemory
     {
+#if RML_DYNAREC_COUNTERS
+        internal ulong WriteNotifications { get; private set; }
+        internal ulong ChangeNotifications { get; private set; }
+        internal ulong ObserverNotifications { get; private set; }
+#endif
         internal IDisposable Subscribe(ICodeInvalidationTarget target)
         {
             EnsureOwner();
@@ -18,6 +23,9 @@ internal static partial class Dynarec
 
         private void NotifyChanged(ulong space, ulong address, ulong bytes)
         {
+#if RML_DYNAREC_COUNTERS
+            ChangeNotifications++;
+#endif
             Exception? first = null;
             for (int i = 0; i < _observers.Count; i++)
             {
@@ -26,6 +34,9 @@ internal static partial class Dynarec
                     _observers.RemoveAt(i--);
                     continue;
                 }
+#if RML_DYNAREC_COUNTERS
+                ObserverNotifications++;
+#endif
                 try { target.Invalidate(space, address, bytes); }
                 catch (Exception error) { first ??= error; }
             }

@@ -36,9 +36,17 @@ internal sealed partial class Scd
     {
         ref var control = ref _mce.Registers[Cdc.ControlRegister];
         control.High = dma ? (byte)((control.High & Cdc.DestinationMask) | Cdc.TransferComplete) : (byte)(control.High | Cdc.TransferComplete);
-        if (!dma || (SubSuspensionMask & Cdc.DmaStopped) == 0) return;
-        if (SubCycles < cycle) SubCycles = cycle;
-        SubSuspensionMask = 0;
+        if (!dma) return;
+        if (NeedsSubCpuDispatch)
+            ExecuteSubCpuOperation(cycle, static (board, clock) => board.FinishDmaOnSubCpu(clock));
+        else FinishDmaOnSubCpu(cycle);
+    }
+
+    private void FinishDmaOnSubCpu(int cycle)
+    {
+        if ((_cpu.SuspensionMask & Cdc.DmaStopped) == 0) return;
+        if (_cpu.Cycles < cycle) _cpu.Cycles = cycle;
+        _cpu.SuspensionMask = 0;
     }
 
     void ILc8951Bus.StartTransfer(bool restarted)

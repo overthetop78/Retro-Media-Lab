@@ -110,6 +110,25 @@ public partial class Cpu6502
             _cpu._irqPending = branch ? branchIrq : _cpu._irqPrevious && (interruptFlags & InterruptDisable) == 0;
             _cpu._nmiAccepted = branch ? branchNmi : _cpu._nmiPrevious;
             _cpu._clockPhaseAdvanced = true;
+            return DirectInstructionStatus();
+        }
+
+        private void PublishDirectWrite()
+        {
+            // The input registers are already visible to the bus. On a normal NMOS write
+            // only RMW flags/data, stack, call target and phase can change. A write cannot
+            // change decimal mode or the instruction variant while the block continues.
+            uint[] words = _cpu.PortableWords;
+            words[(int)Cpu6502CompilationConstants.Word.Phase] = (uint)Phase.Opcode;
+            words[(int)Cpu6502CompilationConstants.Word.P] = _cpu._p;
+            words[(int)Cpu6502CompilationConstants.Word.Data] = _cpu._nmosData;
+            words[(int)Cpu6502CompilationConstants.Word.S] = _cpu._s;
+            words[(int)Cpu6502CompilationConstants.Word.Base] = _cpu._nmosBase;
+            words[(int)Cpu6502CompilationConstants.Word.Pc] = _cpu._pc;
+        }
+
+        private uint DirectInstructionStatus()
+        {
             uint result = 0;
             if (_canContinue?.Invoke() != true) result |= Cpu6502CompilationConstants.ReadBudgetReached;
             if (_cpu._irqPending || _cpu._nmiAccepted) result |= Cpu6502CompilationConstants.ReadInterruptPending;

@@ -649,7 +649,6 @@ internal sealed partial class Sh4AddressSpace
         CacheRegisters.WriteQueueAddress(0xFF00003C, CacheRegisters.QueueAddress1);
         reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(RecompilerContext.Raw));
         Scheduler.DeserializeState(reader);
-        SerialFifoPort.PostDeserialize();
     }
 
     internal void SerializeTimerAndMmu(BinaryWriter writer)

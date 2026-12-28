@@ -22,7 +22,58 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
     private readonly Queue<Dynarec.TranslationLocation> _compileOrder = [];
     private int _capturesSinceMetadataSweep;
     private bool _running;
+    private bool _roundingChanged;
     private bool _disposed;
+
+#if RML_DYNAREC_COUNTERS
+    private readonly ulong[] _serviceCalls = new ulong[Enum.GetValues<Sh4CompilationConstants.Helper>().Length];
+    private readonly ulong[] _resumeCalls = new ulong[Sh4CompilationConstants.ResumeKinds];
+    private readonly ulong[] _protectedOpcodes = new ulong[ushort.MaxValue + 1];
+    private readonly ulong[] _fallbackOpcodes = new ulong[ushort.MaxValue + 1];
+    private ulong _issueOnly, _toPrefix, _fromPrefix, _coldSteps;
+
+    private void ObserveMissing(Dynarec.TranslationLocation from, Dynarec.TranslationLocation to)
+    {
+        if (to.Continuation != 0)
+        {
+            _resumeCalls[(to.Continuation - 1) % Sh4CompilationConstants.ResumeKinds]++;
+            return;
+        }
+        if (Sh4CompilationConstants.BudgetAt(to.Pc) != 0) _toPrefix++;
+        else if (Sh4CompilationConstants.BudgetAt(from.Pc) != 0) _fromPrefix++;
+        else if (from.Continuation == 0 && from.Variant == to.Variant && from.MemoryView == to.MemoryView &&
+            from.Mode == to.Mode && Sh4CompilationConstants.IssueAt(from.Pc) != Sh4CompilationConstants.IssueAt(to.Pc))
+            _issueOnly++;
+    }
+
+    private void AppendCounters(Dictionary<string, ulong> counters)
+    {
+        counters["Sh4.IssueOnly"] = _issueOnly;
+        counters["Sh4.ToPrefix"] = _toPrefix;
+        counters["Sh4.FromPrefix"] = _fromPrefix;
+        counters["Sh4.ColdSteps"] = _coldSteps;
+        foreach (var helper in Enum.GetValues<Sh4CompilationConstants.Helper>())
+            counters[$"Sh4.Service.{helper}"] = _serviceCalls[(int)helper];
+        for (int kind = 0; kind < _resumeCalls.Length; kind++)
+        {
+            if (_resumeCalls[kind] == 0) continue;
+            string name = kind switch
+            {
+                Sh4CompilationConstants.ResumeReadWord => "ReadWord",
+                Sh4CompilationConstants.ResumeReadWide => "ReadWide",
+                Sh4CompilationConstants.ResumeWrite => "Write",
+                Sh4CompilationConstants.ResumeProtectedFloating => "ProtectedFloating",
+                _ => ((Sh4CompilationConstants.Helper)kind).ToString()
+            };
+            counters[$"Sh4.Resume.{name}"] = _resumeCalls[kind];
+        }
+        for (int op = 0; op < _fallbackOpcodes.Length; op++)
+        {
+            if (_fallbackOpcodes[op] != 0) counters[$"Sh4.Fallback.{op:X4}"] = _fallbackOpcodes[op];
+            if (_protectedOpcodes[op] != 0) counters[$"Sh4.Protected.{op:X4}"] = _protectedOpcodes[op];
+        }
+    }
+#endif
 
     internal Sh4PortableFrontend(Sh4RecompilerDriver driver)
     {
@@ -54,7 +105,12 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
             _memory!.MapRom(Sh4CompilationConstants.FscaSpace, 0, _fscaView.Memory);
             _services = CreateServices();
             _runtime = new(_execution, _memory!, _services, this, Dynarec.CreateBackend(),
-                new(32, 1), Sh4CompilationConstants.ArenaBytes, true, true);
+                new(Sh4CompilationConstants.DispatchBits, 1), Sh4CompilationConstants.ArenaBytes, true, true,
+                boundState: _state, boundServiceOwner: _serviceOwner);
+#if RML_DYNAREC_COUNTERS
+            _runtime.ObserveMissing = ObserveMissing;
+            _runtime.AppendCounters = AppendCounters;
+#endif
             RefreshControlKey();
         }
         catch { Dispose(); throw; }
@@ -71,11 +127,19 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
             throw new InvalidOperationException(Sh4CompilationConstants.StateError);
     }
 
+    private bool MatchesInstructionKey(Dynarec.TranslationLocation location)
+    {
+        uint remaining = Sh4CompilationConstants.BudgetAt(location.Pc);
+        return (remaining == 0 || remaining == (uint)_context.CycleCounter) &&
+            new Dynarec.TranslationLocation(location.Pc & Sh4CompilationConstants.FullBlockMask,
+                location.Mode, location.Variant, location.MemoryView) == GetInstructionKey();
+    }
+
     public Dynarec.IrRegion Translate(Dynarec.TranslationLocation location, Dynarec.GuestMemory memory)
     {
         EnsureOwner();
         if (!ReferenceEquals(memory, _memory) ||
-            (location.Continuation == 0 && location != GetInstructionKey()))
+            (location.Continuation == 0 && !MatchesInstructionKey(location)))
             throw new InvalidOperationException(Sh4CompilationConstants.StateError);
         Dynarec.IrRegion? region = location.Continuation != 0
             ? TranslateContinuation(location) : _driver.CapturePortableIR(location);
@@ -83,7 +147,7 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
         {
             // The architectural cold fetch raises its own instruction/address exception.
             var builder = new Dynarec.RegionBuilder(Identity, location, StateBytes, []);
-            uint physical = _driver.Mmu.Enabled ? _driver.PortablePhysicalPC : checked((uint)location.Pc);
+            uint physical = _driver.Mmu.Enabled ? _driver.PortablePhysicalPC : Sh4CompilationConstants.GuestPc(location.Pc);
             uint canonical = _driver.CanonicalCodeAddress(physical);
             builder.AddDependency(new(Sh4CompilationConstants.CodeSpace, canonical, 1, CodeGeneration(canonical)));
             int entry = builder.CreateBlock();
@@ -143,6 +207,11 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
                 result = _runtime!.Run(_state!, StateBytes, _serviceOwner,
                     GetKey(), GetFloatingEnvironment());
                 _floatingEnvironment = result.Floating;
+                if (_roundingChanged)
+                {
+                    _context.RestoreHostRoundingMode();
+                    _roundingChanged = false;
+                }
                 var failure = _serviceException;
                 _serviceException = null;
                 if (failure is not null)
@@ -152,10 +221,16 @@ internal sealed unsafe partial class Sh4PortableFrontend : Dynarec.IRegionFronte
                 }
                 CommitKey(result.Location);
             } while (_continuationKey is not null);
+#if RML_DYNAREC_COUNTERS
+            _context.ObserveBoundary?.Invoke();
+#endif
             ReleaseRetiredResumeSources();
 
             if (_context.CpuRunning && result.Reason == Dynarec.ExitReason.Unsupported)
             {
+#if RML_DYNAREC_COUNTERS
+                _coldSteps++;
+#endif
                 _driver.ExecutePortableColdStep();
                 RefreshControlKey();
             }

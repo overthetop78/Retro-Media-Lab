@@ -78,6 +78,7 @@ internal sealed partial class Intel8271Drive
         _writingDrive = state.WritingDrive;
         _writeStarted = state.WriteStarted;
         _writePhase = state.WritePhase;
+        PublishClockGrouping();
     }
 
     private int? FindStateImage(IEmulationDiskImage? image)

@@ -36,7 +36,15 @@ internal sealed partial class SaturnScspHost : IDisposable
         try
         {
             _soundCpu = new RetroMediaLab.Chips.CPU.Motorola.M68000.Mc68000(new(
-                SoundCpuReadByte, SoundCpuReadWord, SoundCpuWriteByte, SoundCpuWriteWord));
+                SoundCpuReadByte, SoundCpuReadWord, SoundCpuWriteByte, SoundCpuWriteWord)
+            {
+                ReadWindow = () =>
+                {
+                    var memory = Chip.SoundMemory;
+                    return new RetroMediaLab.Chips.CPU.Motorola.M68000.M68000ReadWindow(
+                        0, 0x100000, memory.Ram, memory.DataMask, true);
+                }
+            });
             Chip = chip = new Scsp(hardware with
             {
                 SendMainInterrupt = RequestMainInterrupt,

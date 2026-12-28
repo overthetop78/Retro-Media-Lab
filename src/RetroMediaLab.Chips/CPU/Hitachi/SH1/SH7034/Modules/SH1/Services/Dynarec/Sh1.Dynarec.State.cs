@@ -16,11 +16,16 @@ internal sealed partial class Sh1State
     internal ulong JitVariant;
     internal nint JitStatePointer;
 
+    // Fetch and delay-slot addresses belong to the current execution. Only the
+    // word already fetched and the processor profile determine its native body.
+    internal ulong OpcodeAddress => (ulong)JitOpcode << Sh1CompilationConstants.InstructionAlignmentShift;
+
     internal Dynarec.TranslationLocation GetJitKey()
     {
-        JitMode = JitPoint | ((ulong)JitOpcode << Sh1CompilationConstants.PointBits);
+        JitMode = JitPoint;
         JitVariant = JitProfile;
-        return new(JitFetchAddress, JitMode, JitVariant, 0);
+        ulong address = JitPoint == (uint)Sh1CompilationConstants.Point.Execute ? OpcodeAddress : JitFetchAddress;
+        return new(address, JitMode, JitVariant, 0);
     }
     internal unsafe nint JitRegisterPointer
         => (nint)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(R));

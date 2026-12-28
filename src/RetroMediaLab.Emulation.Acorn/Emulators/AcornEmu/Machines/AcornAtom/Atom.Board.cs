@@ -92,17 +92,29 @@ internal sealed partial class AtomMachine : ICpuBus, IAcornMachine
     public Action<ReadOnlyMemory<byte>>? NetworkFrameTransmitted { get; set; }
     public Action<int>? NetworkPoll { get; set; }
 
+    private long _runningField;
+    private Func<bool>? _framePending;
+    private bool FramePending() => _video.Frame == _runningField;
+
     public byte[] RunFrame()
     {
         var frame = _video.Frame;
-        while (_video.Frame == frame) _cpu.Step();
+        if (_cpu.UseDynarec)
+        {
+            _runningField = frame;
+            _cpu.RunInstructionsWhile(_framePending ??= FramePending);
+        }
+        else
+        {
+            while (_video.Frame == frame) _cpu.Step();
+        }
         _fdcDrive?.AdvanceTo(_diskClock);
         return _video.CompletedFrame;
     }
 
-    public short[] DrainAudio()
+    public short[] DrainAudio(bool discard = false)
     {
-        var samples = _samples.ToArray();
+        var samples = discard ? Array.Empty<short>() : _samples.ToArray();
         _samples.Clear();
         return samples;
     }

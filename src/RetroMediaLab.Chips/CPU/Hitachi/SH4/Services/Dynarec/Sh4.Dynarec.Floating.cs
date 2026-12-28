@@ -64,5 +64,8 @@ internal sealed unsafe partial class Sh4PortableFrontend
         _context.Fpscr.PublishCauses(causes);
         for (int row = 0; row < results.Length; row++)
             ((uint*)(_context.NativeAddress + destination))[row] = results[row];
+#if RML_DYNAREC_COUNTERS
+        _context.ObserveTransformOutput?.Invoke();
+#endif
     }
 }

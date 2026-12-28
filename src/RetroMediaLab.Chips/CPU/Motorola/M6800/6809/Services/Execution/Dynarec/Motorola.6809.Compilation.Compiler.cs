@@ -14,17 +14,20 @@ public sealed partial class Cpu6809
         private sealed partial class InstructionEmitter
         {
             private Dynarec.ExitReason _exit = Dynarec.ExitReason.None;
-            private byte Opcode => (byte)(_key.Mode >> Cpu6809NativeConstants.OpcodeKeyShift);
+            private Dynarec.Value _stopAfterInstruction = Dynarec.Value.None;
+            private byte Opcode => (byte)(_key.Pc >> Cpu6809NativeConstants.OpcodeKeyShift);
             private int Page => (byte)(_key.Mode >> Cpu6809NativeConstants.PageKeyShift);
             private byte Post => (byte)(_key.Mode >> Cpu6809NativeConstants.PostKeyShift);
 
             private int Destination()
                 => _b.AddExit(new(0, 0, 0, 0), [], true,
                 [
-                    new(Dynarec.LocationField.Pc, Unary(Dynarec.IrOp.ZeroExtend,
-                        Load(Cpu6809NativeConstants.Word.Pc), Dynarec.DataType.I64)),
-                    new(Dynarec.LocationField.Mode, LoadWide(Cpu6809NativeConstants.Word.ModeLow)),
-                    new(Dynarec.LocationField.Variant, LoadWide(Cpu6809NativeConstants.Word.VariantLow))
+                    new(Dynarec.LocationField.Pc, _b.Emit(Dynarec.IrOp.And, Dynarec.DataType.I64,
+                        LoadWide(Cpu6809NativeConstants.Word.ModeLow),
+                        _b.Constant(Dynarec.DataType.I64, Cpu6809NativeConstants.WordMask))),
+                    new(Dynarec.LocationField.Mode, _b.Emit(Dynarec.IrOp.And, Dynarec.DataType.I64,
+                        LoadWide(Cpu6809NativeConstants.Word.ModeLow),
+                        _b.Constant(Dynarec.DataType.I64, ~(ulong)Cpu6809NativeConstants.WordMask)))
                 ]);
             private void ChargeContinuation()
                 => _b.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None,
@@ -71,9 +74,7 @@ public sealed partial class Cpu6809
             private void FinishInstruction(Dynarec.Value cycles, byte opcode, int page)
             {
                 RememberStoreFlags(opcode, page);
-                Call(Cpu6809NativeConstants.PadHelper, [cycles]);
-                Next(Cpu6809NativeConstants.Stage.Boundary);
-                _exit = Dynarec.ExitReason.Stop;
+                _stopAfterInstruction = CallService(Cpu6809NativeConstants.PadHelper, Dynarec.DataType.I32, [cycles]);
             }
 
             private void FinishInstruction(int cycles, byte opcode, int page)
@@ -213,7 +214,7 @@ public sealed partial class Cpu6809
 
             internal Dynarec.IrRegion Compile()
             {
-                Cpu6809NativeConstants.Stage stage = (Cpu6809NativeConstants.Stage)(byte)_key.Mode;
+                Cpu6809NativeConstants.Stage stage = (Cpu6809NativeConstants.Stage)(byte)_key.Pc;
                 switch (stage)
                 {
                     case Cpu6809NativeConstants.Stage.Boundary:
@@ -256,9 +257,12 @@ public sealed partial class Cpu6809
                         throw new InvalidOperationException(Cpu6809NativeConstants.StateError);
                 }
                 Synchronize();
+                if (_stopAfterInstruction != Dynarec.Value.None)
+                    Guard(Equal(_stopAfterInstruction, Const(Cpu6809NativeConstants.BoundaryConsumed)),
+                        Destination(), Dynarec.ExitReason.Stop);
                 ChargeContinuation();
                 _b.Exit(_exit, Destination());
-                _b.AddDependency(new(Cpu6809NativeConstants.CodeSpace, _key.Pc, 1, _key.Mode));
+                _b.AddDependency(new(Cpu6809NativeConstants.CodeSpace, _key.Pc, 1, _key.Mode | _key.Pc));
                 return _b.Finish(_entry);
             }
         }

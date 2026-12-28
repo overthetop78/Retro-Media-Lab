@@ -34,7 +34,7 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
                     Dynarec.Value result = Sub(Register(Rn), U(1));
                     Register(Rn, result);
                     SetT(Equal(result, 0));
-                    if ((_key.Variant & Sh2CompilationConstants.IdleAccelerationProfile) != 0)
+                    if (_index + 1 == _length && (_key.Variant & Sh2CompilationConstants.IdleAccelerationProfile) != 0)
                     {
                         Dynarec.Value window = CallService(Sh2CompilationConstants.Helper.DtIdleWindow, Dynarec.DataType.I64, [U((uint)Rn)]);
                         Dynarec.Value loops = Low32(window);
@@ -216,7 +216,6 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             return true;
         }
 
-        private void Charge(Dynarec.Value clocks) => Call(Sh2CompilationConstants.Helper.Charge, clocks);
         private void StoreLow(Dynarec.Value result) => StoreAccumulatorParts(AccumulatorHigh, result);
         private bool TryEmitExtendedArithmetic()
         {

@@ -26,7 +26,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
     {
         PublishPendingRamPages();
         RefreshControlKey();
-        return new(_context.ProgramCounter,
+        return new(Sh4CompilationConstants.DispatchAddress(_context.ProgramCounter, _context.Data.IssueState),
             *(ulong*)(_context.NativeAddress + Sh4CompilationConstants.KeyModeOffset),
             *(ulong*)(_context.NativeAddress + Sh4CompilationConstants.KeyVariantOffset), 0);
     }
@@ -39,15 +39,13 @@ internal sealed unsafe partial class Sh4PortableFrontend
             return;
         }
         _continuationKey = null;
-        uint prepaid = *(uint*)(_context.NativeAddress + Sh4CompilationConstants.PrepaidCyclesOffset);
-        AbandonPrepayment();
-        if (_context.CpuRunning)
-            _context.CycleCounter += checked((int)prepaid);
-        _context.ProgramCounter = unchecked((uint)key.Pc);
+        RefundPrepayment();
+        _context.ProgramCounter = Sh4CompilationConstants.GuestPc(key.Pc);
         RefreshControlKey();
         ulong actualMode = *(ulong*)(_context.NativeAddress + Sh4CompilationConstants.KeyModeOffset);
         ulong actualVariant = *(ulong*)(_context.NativeAddress + Sh4CompilationConstants.KeyVariantOffset);
-        if (actualMode != key.Mode || actualVariant != key.Variant)
+        if (Sh4CompilationConstants.IssueAt(key.Pc) != _context.Data.IssueState ||
+            actualMode != key.Mode || actualVariant != key.Variant)
             throw new InvalidOperationException(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 Sh4CompilationConstants.KeyStateError, key.Pc, key.Mode, key.Variant, actualMode, actualVariant));
     }
@@ -72,7 +70,18 @@ internal sealed unsafe partial class Sh4PortableFrontend
         return new(mxcsr, fpcr, current.Fpsr);
     }
 
-    internal void AbandonPrepayment()
-        => *(uint*)(_context.NativeAddress + Sh4CompilationConstants.PrepaidCyclesOffset) = 0;
+    private void RefundPrepayment()
+    {
+        ref uint balance = ref _context.Data.PrepaidCycles;
+        if (_context.CpuRunning)
+            _context.CycleCounter += checked((int)balance);
+        balance = 0;
+    }
+
+    internal void ChargeException()
+    {
+        RefundPrepayment();
+        _context.CycleCounter -= Sh4Cycles.ExceptionClocks * _context.AddressSpace.Configuration.CpuCycleRatio;
+    }
 
 }

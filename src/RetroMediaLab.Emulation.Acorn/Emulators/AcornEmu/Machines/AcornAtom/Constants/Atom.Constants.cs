@@ -6,6 +6,7 @@ internal static class AtomConstants
     internal const int CpuClock = 1000000;
     internal const int ViaClock = CpuClock;
     internal const int CpuRamBytes = 1024;
+    internal const int CpuPageBytes = byte.MaxValue + 1;
     internal const int RamBlockBytes = 1024;
     internal const int TextRamStart = 0x2800;
     internal const int TextRamMaximumBytes = 5120;

@@ -14,7 +14,8 @@ internal sealed partial class C68k
             new(C68kConstants.DataRegisterSpace, C68kConstants.RegisterPageShift, C68kConstants.RegisterPageShift),
             new(C68kConstants.AddressRegisterSpace, C68kConstants.RegisterPageShift, C68kConstants.RegisterPageShift),
             new(C68kConstants.FetchSpace, C68kConstants.FetchAddressBits, C68kConstants.FetchPageShift),
-            new(C68kConstants.CodeSpace, C68kConstants.DispatchAddressBits, C68kConstants.FetchPageShift)
+            new(C68kConstants.CodeSpace, C68kConstants.DispatchAddressBits, C68kConstants.FetchPageShift),
+            new(C68kConstants.ReadDataSpace, C68kConstants.FetchAddressBits, C68kConstants.FetchPageShift)
         ];
         private byte[]? _fetchBuffer;
         private bool _fetchInstalled;
@@ -65,7 +66,7 @@ internal sealed partial class C68k
         }
         private void AfterService(Dynarec.NativeContext* context)
         {
-            try { ObserveFetchBuffer(); }
+            try { ObserveFetchBuffer(); ObserveReadWindow(); }
             finally { context->Location = _cpu.GetJitKey(); }
         }
 

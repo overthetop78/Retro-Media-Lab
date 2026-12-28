@@ -18,7 +18,10 @@ internal static partial class Dynarec
         private readonly INativeBackend _backend;
         private readonly HostLayout _layout;
         private readonly DispatchGeometry _dispatch;
+        private BindingDomain? _lastDomain;
         private readonly Dictionary<TranslationDomainKey, BindingDomain> _domains = [];
+        private readonly LinkedList<(BindingDomain Owner, ulong Pc)> _retirementOrder = new();
+        private readonly int _maximumBindings;
         private readonly NativeImage _entryFrame;
         private readonly SharedCodeCache _codeCache = new();
         private CodeArena.ArenaOwner? _arena;
@@ -26,6 +29,8 @@ internal static partial class Dynarec
         private SharedCodeCache.CodeLease? _missing;
         private ServiceSet.ServiceLease? _serviceLease;
         private GuestMemory.ExecutionLease? _memoryLease;
+        private IDisposable? _memorySubscription;
+        private bool _emptyDomainsPending;
         private ExecutionGroup.Registration? _groupRegistration;
         private bool _running;
         private bool _disposed;

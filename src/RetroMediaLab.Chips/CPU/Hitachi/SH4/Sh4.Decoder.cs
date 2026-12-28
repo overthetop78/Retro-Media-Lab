@@ -816,7 +816,7 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
             {
                 if (e==1)
                 {
-                    if (MatchDiv32u(opcode, _state.Cpu.ProgramCounter))
+                    if (!_block.EndsAtDeadline && MatchDiv32u(opcode, _state.Cpu.ProgramCounter))
                     {
                         Sh4HostRuntime.Verify(!_state.Cpu.IsDelaySlot);
 
@@ -830,7 +830,8 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
                         for (int i = 1; i <= 64; i++)
                         {
                             ushort stepOpcode = driver.ReadInstruction16(_state.Cpu.ProgramCounter + (uint)i * 2);
-                            _block.GuestCycles += (uint)_cycles.CountCycles(stepOpcode);
+                            _block.CyclesBeforeLast = _block.GuestCycles;
+                            _block.GuestCycles += (uint)_cycles.CountCycles(driver.OpcodeTable[stepOpcode], ref _block.IssueState);
                         }
 
                         _state.Cpu.ProgramCounter += 128;
@@ -846,7 +847,7 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
                 }
                 else
                 {
-                    if (MatchDiv32s(opcode, _state.Cpu.ProgramCounter))
+                    if (!_block.EndsAtDeadline && MatchDiv32s(opcode, _state.Cpu.ProgramCounter))
                     {
                         Sh4HostRuntime.Verify(!_state.Cpu.IsDelaySlot);
 
@@ -866,7 +867,8 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
                         for (int i = 1; i <= 64; i++)
                         {
                             ushort stepOpcode = driver.ReadInstruction16(_state.Cpu.ProgramCounter + (uint)i * 2);
-                            _block.GuestCycles += (uint)_cycles.CountCycles(stepOpcode);
+                            _block.CyclesBeforeLast = _block.GuestCycles;
+                            _block.GuestCycles += (uint)_cycles.CountCycles(driver.OpcodeTable[stepOpcode], ref _block.IssueState);
                         }
 
                         _state.Cpu.ProgramCounter += 128;
@@ -934,10 +936,27 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
         _state.Info.HasFpu = false;
     }
 
-    internal void UpdateBlockCycles(Sh4RuntimeBlockInfo block, ushort opcode)
+    private Sh4OpcodeDescriptor? _pendingBranch;
+
+    private void UpdateBlockCycles(Sh4RuntimeBlockInfo block, ushort opcode)
     {
-        block.InstructionCyclesBefore[unchecked((int)(_state.Cpu.ProgramCounter - block.VirtualAddress))] = block.GuestCycles;
-        block.GuestCycles += (uint)_cycles.CountCycles(opcode);
+        int offset = unchecked((int)(_state.Cpu.ProgramCounter - block.VirtualAddress));
+        block.InstructionTimingBefore[offset] = (block.GuestCycles, block.IssueState);
+        if (!_state.Cpu.IsDelaySlot)
+            block.CyclesBeforeLast = block.GuestCycles;
+        var descriptor = driver.OpcodeTable[opcode];
+        if (!_state.Cpu.IsDelaySlot && descriptor.HasDelaySlot)
+        {
+            // The interpreter completes the slot before it charges the branch.
+            _pendingBranch = descriptor;
+            return;
+        }
+        block.GuestCycles += (uint)_cycles.CountCycles(descriptor, ref block.IssueState);
+        if (_pendingBranch is { } branch)
+        {
+            block.GuestCycles += (uint)_cycles.CountCycles(branch, ref block.IssueState);
+            _pendingBranch = null;
+        }
     }
 
     internal bool DecodeBlock(Sh4RuntimeBlockInfo block, uint maxCycles)
@@ -947,7 +966,7 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
         SetupState(block.VirtualAddress, block.FpuConfiguration);
         block.GuestOpcodes = 0;
         _cycles.Initialize(driver.Context);
-        _cycles.Reset();
+        _pendingBranch = null;
 
         uint maxPc = driver.Mmu.Enabled ? ((_state.Cpu.ProgramCounter >> 12) + 1) << 12 : uint.MaxValue;
         for (;;)
@@ -962,7 +981,8 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
                 case Sh4NextDecoderOperation.Next:
                 {
                     uint pc = _state.Cpu.ProgramCounter;
-                    if ((block.GuestOpcodes >= Sh4CompilationConstants.BlockInstructions || block.GuestCycles >= maxCycles || pc >= maxPc)
+                    if ((block.GuestOpcodes >= Sh4CompilationConstants.BlockInstructions || pc >= maxPc ||
+                        (block.EndsAtDeadline ? block.ScaleCycles(block.GuestCycles) : block.GuestCycles) >= maxCycles)
                         && !_state.Cpu.IsDelaySlot)
                     {
                         EndBlock(pc, BET_StaticJump, false);
@@ -1060,9 +1080,8 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
         block.BlockType = _state.BlockType;
 
         Sh4HostRuntime.Verify(block.Opcodes.Count <= BlockOpcodeHardLimit);
-        block.GuestCycles = (uint)MathF.Round(block.GuestCycles * 200f / Math.Max(1f, driver.Sh4Clock),
-            MidpointRounding.AwayFromZero);
-        block.GuestCycles = Math.Max(1u, block.GuestCycles);
+        block.GuestCycles = block.ScaleCycles(block.GuestCycles);
+        block.CyclesBeforeLast = block.ScaleCycles(block.CyclesBeforeLast);
         _block = null!;
         return true;
     }

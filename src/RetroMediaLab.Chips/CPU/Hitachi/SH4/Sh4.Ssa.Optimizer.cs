@@ -25,7 +25,6 @@ internal sealed partial class Sh4SsaOptimizer
         CombineShifts();
         RemoveDeadRegisters();
         RemoveIdentityMoves();
-        SingleBranchTargetPass();
 
 #if false
         if (_stats.PropagatedConstants > 0 || _stats.DeadCodeOperations > 0 || _stats.ConstantOperationsReplaced > 0
@@ -372,38 +371,19 @@ internal sealed partial class Sh4SsaOptimizer
         {
             var opcode = _block.Opcodes[index];
             var operation = opcode.Operation;
-            bool dead = false;
-            if (opcode.HasFpscrEffects || (operation is shop_ifb or shop_guard_sr) || HasScalarFpscrEffects(operation)
-                || (Driver.Mmu.Enabled && operation is shop_readm or shop_writem))
+            // The next instruction can be entered from a fresh translation after
+            // a memory or control service, even with address translation off.
+            bool dead = operation == shop_pref && opcode.Source1.IsImmediate
+                && (opcode.Source1.ImmediateValue & 0xFC000000) != 0xE0000000;
+            if (!dead && (opcode.HasFpscrEffects || HasScalarFpscrEffects(operation)
+                || operation is shop_ifb or shop_guard_sr or shop_readm or shop_writem
+                    or shop_pref or shop_sync_sr or shop_sync_fpscr))
             {
                 Array.Fill(lastVersions, uint.MaxValue);
                 continue;
             }
-            if (operation == shop_pref)
-            {
-                if (opcode.Source1.IsImmediate && (opcode.Source1.ImmediateValue & 0xFC000000) != 0xE0000000)
-                    dead = true;
-                else if (Driver.Mmu.Enabled)
-                {
-                    Array.Fill(lastVersions, uint.MaxValue);
-                    continue;
-                }
-            }
-            if (operation == shop_sync_sr)
-            {
-                lastVersions[(int)reg_sr_T] = lastVersions[(int)reg_sr_status] = uint.MaxValue;
-                Array.Fill(lastVersions, uint.MaxValue, (int)reg_r0, 8);
-                Array.Fill(lastVersions, uint.MaxValue, (int)reg_r0_Bank, 8);
-                continue;
-            }
             if (operation == shop_div1)
                 lastVersions[(int)reg_sr_status] = uint.MaxValue;
-            if (operation == shop_sync_fpscr)
-            {
-                lastVersions[(int)reg_fpscr] = lastVersions[(int)reg_old_fpscr] = uint.MaxValue;
-                Array.Fill(lastVersions, uint.MaxValue, (int)reg_fr_0, (int)(reg_xf_15 - reg_fr_0) + 1);
-                continue;
-            }
 
             if (opcode.Destination.IsRegister)
                 dead |= IsUnusedDestination(opcode.Destination, lastVersions, uses);
@@ -620,34 +600,4 @@ internal sealed partial class Sh4SsaOptimizer
         }
     }
 
-    private bool SkipSingleBranchTarget(ref uint address, bool updateCycles)
-    {
-        if (address == NullAddress)
-            return false;
-        bool success = false;
-        uint startPage = _block.VirtualAddress >> 12;
-        uint endPage = (_block.VirtualAddress + (_block.GuestOpcodes - 1) * 2) >> 12;
-        for (int i = 0; i < 5; i++)
-        {
-            if ((address >> 12) < startPage || ((address + 2) >> 12) > endPage)
-                break;
-            ushort opcode = Driver.ReadInstruction16(address);
-            if ((opcode & 0xF000) != 0xA000)
-                break;
-            ushort delayOpcode = Driver.ReadInstruction16(address + 2);
-            if (delayOpcode is not (0x0000 or 0x0009))
-                break;
-            int displacement = GetSImm12(opcode) * 2 + 4;
-            if (displacement == 0)
-                break;
-            address = unchecked(address + (uint)displacement);
-            if (updateCycles)
-            {
-                Driver.Decoder.UpdateBlockCycles(_block, opcode);
-                Driver.Decoder.UpdateBlockCycles(_block, delayOpcode);
-            }
-            success = true;
-        }
-        return success;
-    }
 }

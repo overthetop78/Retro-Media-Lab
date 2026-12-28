@@ -15,8 +15,13 @@ internal static partial class Dynarec
         private readonly nint _missing;
         private readonly nint[] _empty;
         private readonly List<nint> _allocations = [];
+#if RML_DYNAREC_COUNTERS
+        internal int AllocatedTables => _allocations.Count;
+        internal ulong AllocatedBytes => (ulong)_allocations.Count * (ulong)_geometry.EntriesPerTable * (ulong)IntPtr.Size;
+#endif
         private nint _root;
         private bool _disposed;
+        internal DispatchGeometry CompilationDispatch => _geometry.Bind(this);
         internal nint Address { get { EnsureOwner(); return _root; } }
 
         internal NativeAddressTable(ExecutionStorage execution,
@@ -77,6 +82,11 @@ internal static partial class Dynarec
                 throw Errors.Create(ErrorCode.Code);
             ulong index = pc >> _geometry.AlignmentShift;
             nint table = _root;
+            if (_geometry.DirectEntries != 0)
+            {
+                if (index >= (ulong)_geometry.DirectEntries) throw Errors.Create(ErrorCode.Code);
+                return &((nint*)table)[(int)index];
+            }
             for (int level = _geometry.Levels - 1; level > 0; level--)
             {
                 int part = (int)((index >> (level * Limits.DispatchIndexBits)) & Limits.DispatchMask);
@@ -95,11 +105,11 @@ internal static partial class Dynarec
         private nint AllocateTable(nint fill)
         {
             _allocations.EnsureCapacity(checked(_allocations.Count + 1));
-            nuint bytes = checked((nuint)Limits.DispatchEntries * (nuint)sizeof(nint));
+            nuint bytes = checked((nuint)_geometry.EntriesPerTable * (nuint)sizeof(nint));
             nint table = (nint)NativeMemory.Alloc(bytes);
             if (table == 0) throw new OutOfMemoryException();
             _allocations.Add(table);
-            new Span<nint>((void*)table, Limits.DispatchEntries).Fill(fill);
+            new Span<nint>((void*)table, _geometry.EntriesPerTable).Fill(fill);
             return table;
         }
 

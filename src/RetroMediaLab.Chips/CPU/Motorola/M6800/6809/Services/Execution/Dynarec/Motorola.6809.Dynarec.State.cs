@@ -68,7 +68,9 @@ public sealed partial class Cpu6809
         words[(int)Cpu6809NativeConstants.Word.ModeHigh] = (uint)(mode >> Cpu6809NativeConstants.StateWordBits);
         words[(int)Cpu6809NativeConstants.Word.VariantLow] = 0;
         words[(int)Cpu6809NativeConstants.Word.VariantHigh] = 0;
-        return new(PC, mode, 0, 0);
+        // A continuation fetches live bytes. PC is guest state, not a specialization.
+        return new(mode & Cpu6809NativeConstants.WordMask,
+            mode & ~(ulong)Cpu6809NativeConstants.WordMask, 0, 0);
     }
 
     private void ImportPortable6809()

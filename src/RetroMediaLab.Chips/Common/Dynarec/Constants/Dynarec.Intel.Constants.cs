@@ -37,6 +37,7 @@ internal static partial class Dynarec
         internal const byte ModDisp8 = 0x40;
         internal const byte ModDisp32 = 0x80;
         internal const int RegFieldShift = 3;
+        internal const int SibScaleShift = 6;
         internal const int StackAddress = 4;
         internal const int FrameAddress = 5;
         internal const byte MoveImmediate = 0xB8;

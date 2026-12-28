@@ -11,7 +11,8 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
     {
         private static readonly Dynarec.MemorySpaceSpec[] Layouts =
         [
-            new(Sh2CompilationConstants.RegisterSpace, Sh2CompilationConstants.RegisterPageShift, Sh2CompilationConstants.RegisterPageShift),
+            new(Sh2CompilationConstants.Space.Words, Sh2CompilationConstants.DispatchAddressBits, Sh2CompilationConstants.WordPageShift),
+            new(Sh2CompilationConstants.Space.Chains, Sh2CompilationConstants.ChainTableBits, Sh2CompilationConstants.ReadPageShift),
             new(Sh2CompilationConstants.Space.Physical, Sh2CompilationConstants.PhysicalBits, Sh2CompilationConstants.ReadPageShift),
             new(Sh2CompilationConstants.Space.Cache, Sh2CompilationConstants.ReadPageShift, Sh2CompilationConstants.ReadPageShift),
             new(Sh2CompilationConstants.Space.Tags, Sh2CompilationConstants.ReadPageShift, Sh2CompilationConstants.ReadPageShift),
@@ -23,7 +24,7 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
             new(Sh2CompilationConstants.Space.ShadowPointers, Sh2CompilationConstants.PointerTableBits, Sh2CompilationConstants.ReadPageShift),
             new(Sh2CompilationConstants.Space.MapControl, Sh2CompilationConstants.ReadPageShift, Sh2CompilationConstants.ReadPageShift),
             new(Sh2CompilationConstants.Space.MapPolicy, Sh2CompilationConstants.ReadPageShift, Sh2CompilationConstants.ReadPageShift),
-            new(Sh2CompilationConstants.CodeSpace, Sh2CompilationConstants.DispatchAddressBits, Sh2CompilationConstants.ReadPageShift)
+            new(Sh2CompilationConstants.OpcodeSpace, Sh2CompilationConstants.DispatchAddressBits, Sh2CompilationConstants.ReadPageShift)
         ];
         private sealed class PinnedReadView(ulong space, MemoryHandle handle, BorrowedMemory storage)
         {
@@ -33,6 +34,10 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
             internal int MappedPages;
         }
         private readonly List<PinnedReadView> _readPins = [];
+        private readonly HashSet<uint> _wordPages = [];
+        private ulong[]? _chains;
+        private ReadOnlyMemory<byte> _chainSource;
+        private uint _chainStart;
         private readonly Dictionary<uint, BorrowedMemory> _physicalViews = [];
         private readonly HashSet<uint> _pendingReadPages = [];
         private Sh2NativeReadMap _adoptedMap;
@@ -68,6 +73,33 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
             finally { if (!adopted) handle.Dispose(); }
         }
 
+        private Sh2CompilationConstants.MemoryFlags MapWordRegions(ReadOnlySpan<Sh2WordReadRegion> regions)
+        {
+            const int pageSize = Sh2CompilationConstants.WordPageBytes;
+            Sh2CompilationConstants.MemoryFlags flags = 0;
+            foreach (Sh2WordReadRegion region in regions)
+            {
+                if ((region.Start & (pageSize - 1)) != 0 || region.Memory.IsEmpty ||
+                    (region.Memory.Length & 1) != 0 ||
+                    (ulong)region.Start + (uint)region.Memory.Length > (ulong)uint.MaxValue + 1)
+                    throw new InvalidOperationException(Sh2CompilationConstants.MemoryError);
+                Memory<byte> ram = region.WritableMemory;
+                if (!ram.IsEmpty) flags |= Sh2CompilationConstants.MemoryFlags.WordWrites;
+                for (int offset = 0; offset < region.Memory.Length;)
+                {
+                    uint address = region.Start + (uint)offset;
+                    if (!_wordPages.Add(address)) throw new InvalidOperationException(Sh2CompilationConstants.MemoryError);
+                    int count = Math.Min(pageSize, region.Memory.Length - offset);
+                    if (ram.IsEmpty)
+                        _memory!.MapRom(Sh2CompilationConstants.Space.Words, address, region.Memory.Slice(offset, count));
+                    else
+                        _memory!.MapRam(Sh2CompilationConstants.Space.Words, address, ram.Slice(offset, count));
+                    offset += count;
+                }
+            }
+            return flags;
+        }
+
         private void PrepareReadViews()
         {
             Sh2NativeReadMap map = _cpu._useNativeMappedReads ? _cpu._nativeReadMap : default;
@@ -79,6 +111,13 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
             Sh2CompilationConstants.MemoryFlags flags = 0;
             try
             {
+                if (!map.WordRegions.IsEmpty) flags |= MapWordRegions(map.WordRegions.Span);
+                if (!map.WordRegions.IsEmpty && map.StableInstructionWindows && _cpu._deferClockUpdates
+                    && _cpu._readWaitBus is null && BitConverter.IsLittleEndian)
+                {
+                    _chains = new ulong[Sh2CompilationConstants.ChainWordCount];
+                    PinReadView<ulong>(Sh2CompilationConstants.Space.Chains, _chains);
+                }
                 if (!map.Pages.IsEmpty)
                 {
                     if (map.Pages.Length < Sh2CompilationConstants.ReadPageCount || map.Control.IsEmpty != map.CachePolicy.IsEmpty ||
@@ -169,10 +208,15 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
         }
         private void ReleaseReadViews(bool unmap)
         {
+            _cpu._chainEnabled = 0;
+            _chainSource = default;
+            _chains = null;
             _cpu._portableMemoryFlags = 0;
             _readViewsInstalled = false;
             if (unmap && _memory is { } context)
             {
+                foreach (uint address in _wordPages)
+                    context.Unmap(Sh2CompilationConstants.Space.Words, address);
                 if (_physicalMapped is { } mapped)
                     for (int page = 0; page < mapped.Length; page++)
                         if (mapped[page] != 0)
@@ -203,6 +247,7 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
             finally
             {
                 _readPins.Clear();
+                _wordPages.Clear();
                 _physicalViews.Clear();
                 _pendingReadPages.Clear();
                 _shadowReadPointers = null;

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Arm26Constants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 using Arm26CompilationConstants = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26CompilationConstants;
 using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 
@@ -19,6 +20,7 @@ public sealed partial class CpuArm26
         private Func<bool>? _canContinue;
         private bool _running;
         private bool _invalidated;
+        private uint? _changedWord;
         private bool _disposed;
         private ulong _generation;
 
@@ -37,7 +39,8 @@ public sealed partial class CpuArm26
                 _services = CreateServices();
                 _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),
                     new(Arm26CompilationConstants.BusAddressBits, Arm26CompilationConstants.InstructionAlignmentShift),
-                    Arm26CompilationConstants.ArenaBytes, false, false);
+                    Arm26CompilationConstants.ArenaBytes, false, false,
+                    boundState: _state, boundServiceOwner: _serviceOwner);
             }
             catch
             {
@@ -90,7 +93,7 @@ public sealed partial class CpuArm26
                     if (_invalidated) ApplyInvalidation();
                     if (!_cpu._pipelineReady || _cpu._deferredOperandMode.HasValue)
                     {
-                        InterpretInstruction();
+                        _cpu.ExecuteOneInterpreted();
                         continue;
                     }
                     Dynarec.NativeExecutionResult result;
@@ -111,13 +114,7 @@ public sealed partial class CpuArm26
                     switch (result.Reason)
                     {
                         case Dynarec.ExitReason.Budget:
-                            break;
-                        case Dynarec.ExitReason.Unsupported:
-                            if (canContinue()) InterpretInstruction();
-                            break;
                         case Dynarec.ExitReason.Interrupt:
-                            _cpu.ServicePortableInterrupt();
-                            _cpu.ExportPortableControl();
                             break;
                         case Dynarec.ExitReason.Service:
                             HandleFault();
@@ -142,17 +139,25 @@ public sealed partial class CpuArm26
             EnsureOwner();
             // The currently executing instruction must finish before its region
             // is retired: a completed bus access must never be replayed.
+            _changedWord = null;
             _invalidated = true;
             if (!_running) ApplyInvalidation();
         }
 
         private void ApplyInvalidation()
         {
-            _runtime!.Invalidate(Arm26CompilationConstants.BusSpace, 0,
-                1UL << Arm26CompilationConstants.BusAddressBits);
-            _generation++;
+            if (_changedWord is uint address)
+            {
+                _runtime!.Invalidate(Arm26CompilationConstants.BusSpace, address, Arm26Constants.WordBytes);
+                _changedWord = null;
+            }
+            else
+            {
+                _runtime!.Invalidate(Arm26CompilationConstants.BusSpace, 0,
+                    1UL << Arm26CompilationConstants.BusAddressBits);
+                _generation++;
+            }
             _invalidated = false;
-            ClearObservations();
         }
 
         public void Dispose()
@@ -175,7 +180,6 @@ public sealed partial class CpuArm26
                 finally
                 {
                     Release(_state); _state = null;
-                    ClearObservations();
                     _disposed = true;
                 }
             }

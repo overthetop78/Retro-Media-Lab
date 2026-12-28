@@ -19,10 +19,9 @@ public partial class Cpu6502
         private Dynarec.GuestMemory? _memory;
         private Dynarec.ServiceSet? _services;
         private Dynarec.NativeRuntime? _runtime;
+        // Translation finishes synchronously. An emitter never outlives this capture.
+        private readonly List<CapturedInstruction> _capture = [];
         private Func<bool>? _canContinue;
-        private readonly Dictionary<ulong, HashSet<Dynarec.TranslationLocation>> _cached = [];
-        private readonly Queue<Dynarec.TranslationLocation> _cacheOrder = [];
-        private int _cachedCount;
         private bool _running;
         private bool _disposed;
 
@@ -52,7 +51,9 @@ public partial class Cpu6502
                 _services = CreateServices();
                 _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),
                     new(Cpu6502CompilationConstants.DirectAddressBits, 0),
-                    Cpu6502CompilationConstants.ArenaBytes, false, false);
+                    Cpu6502CompilationConstants.ArenaBytes, false, false,
+                    boundState: _state, boundServiceOwner: _serviceOwner,
+                    maximumBindings: Cpu6502CompilationConstants.MaximumBindings);
             }
             catch { Dispose(); throw; }
         }
@@ -78,7 +79,8 @@ public partial class Cpu6502
                 | ((ulong)words[(int)Cpu6502CompilationConstants.Word.ModeHigh] << Cpu6502CompilationConstants.StateWordBits);
             ulong variant = words[(int)Cpu6502CompilationConstants.Word.VariantLow]
                 | ((ulong)words[(int)Cpu6502CompilationConstants.Word.VariantHigh] << Cpu6502CompilationConstants.StateWordBits);
-            ulong pc = ((mode >> Cpu6502CompilationConstants.PhaseKeyShift)
+            ulong pc = (variant & Cpu6502CompilationConstants.SinglePhaseVariant) == 0
+                && ((mode >> Cpu6502CompilationConstants.PhaseKeyShift)
                 & Cpu6502CompilationConstants.ByteMask) == (uint)Phase.Opcode
                 ? words[(int)Cpu6502CompilationConstants.Word.Pc]
                 : Cpu6502CompilationConstants.PhaseRecipeKeyPc;
@@ -88,9 +90,7 @@ public partial class Cpu6502
         {
             EnsureOwner();
             if (location != StateLocation()) throw new InvalidOperationException(Cpu6502CompilationConstants.StateError);
-            Dynarec.IrRegion region = CaptureInstructions(location);
-            Track(location);
-            return region;
+            return CaptureInstructions(location);
         }
         public bool IsCurrent(Dynarec.CodeDependency dependency)
             => dependency.Space == Cpu6502CompilationConstants.CodeSpace && dependency.Length == 1
@@ -98,23 +98,6 @@ public partial class Cpu6502
                 && (dependency.Generation == Cpu6502CompilationConstants.PhaseDependencyGeneration
                     || _cpu.bus.TryReadCode((ushort)dependency.Address, out byte opcode)
                         && opcode == dependency.Generation);
-        private void Track(Dynarec.TranslationLocation location)
-        {
-            if (_cached.TryGetValue(location.Pc, out var current) && current.Contains(location)) return;
-            while (_cachedCount >= Cpu6502CompilationConstants.MaximumBindings)
-            {
-                if (!_cacheOrder.TryDequeue(out var oldest))
-                    throw new InvalidOperationException(Cpu6502CompilationConstants.StateError);
-                if (!_cached.TryGetValue(oldest.Pc, out var previous) || !previous.Contains(oldest)) continue;
-                _runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, oldest.Pc, 1);
-                _cachedCount -= previous.Count;
-                _cached.Remove(oldest.Pc);
-            }
-            if (!_cached.TryGetValue(location.Pc, out current)) _cached.Add(location.Pc, current = []);
-            current.Add(location);
-            _cacheOrder.Enqueue(location);
-            _cachedCount++;
-        }
         private void InterpretInstruction()
         {
 #if RML_DYNAREC_DIAGNOSTICS
@@ -215,9 +198,8 @@ public partial class Cpu6502
         {
             AssertCanDispose();
             _preciseReadAddresses.Clear();
-            foreach (ulong address in _cached.Keys.ToArray())
-                _runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, address, 1);
-            _cached.Clear(); _cacheOrder.Clear(); _cachedCount = 0;
+            _runtime!.Invalidate(Cpu6502CompilationConstants.CodeSpace, 0,
+                1UL << Cpu6502CompilationConstants.DirectAddressBits);
         }
         public void Dispose()
         {

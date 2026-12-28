@@ -112,7 +112,6 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     public void SwitchWordRam(byte mode) => word_ram_switch(mode);
 
     private void m68k_run(uint cycles) { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(cycles, static (board, requested) => board._host.RunMain(requested)); else _host.RunMain(cycles); }
-    private bool UseNative68000Blocks { get; set; }
     private void s68k_run(uint cycles) => RunSubCpu(cycles);
     private void s68k_pulse_wait(uint address, uint write) { if (NeedsSubCpuDispatch) ExecuteSubCpuOperation((address, write), static (board, requested) => board._cpu.PulseWait(requested.address, requested.write != 0)); else _cpu.PulseWait(address, write != 0); }
     private void s68k_pulse_reset() => ResetSubCpu();

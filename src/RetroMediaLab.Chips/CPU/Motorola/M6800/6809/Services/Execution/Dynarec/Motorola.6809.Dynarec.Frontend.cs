@@ -20,6 +20,7 @@ public sealed partial class Cpu6809
         private readonly Dictionary<ulong, HashSet<Dynarec.TranslationLocation>> _cached = [];
         private readonly Queue<Dynarec.TranslationLocation> _cacheOrder = [];
         private int _cachedCount;
+        private Func<bool>? _canContinue;
         private bool _running;
         private bool _disposed;
 
@@ -40,7 +41,8 @@ public sealed partial class Cpu6809
                 ]);
                 _services = CreateServices();
                 _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),
-                    new(Cpu6809NativeConstants.AddressBits, 0), Cpu6809NativeConstants.ArenaBytes, false, false);
+                    new(Cpu6809NativeConstants.AddressBits, 0), Cpu6809NativeConstants.ArenaBytes, false, false,
+                    boundState: _state, boundServiceOwner: _serviceOwner);
             }
             catch { Dispose(); throw; }
         }
@@ -69,7 +71,8 @@ public sealed partial class Cpu6809
         }
         public bool IsCurrent(Dynarec.CodeDependency dependency)
             => dependency.Space == Cpu6809NativeConstants.CodeSpace && dependency.Length == 1
-                && dependency.Address == _cpu.PC && dependency.Generation == _cpu.Portable6809Mode;
+                && dependency.Address == (dependency.Generation & Cpu6809NativeConstants.WordMask)
+                && dependency.Generation == _cpu.Portable6809Mode;
         private void Track(Dynarec.TranslationLocation location)
         {
             if (_cached.TryGetValue(location.Pc, out var current) && current.Contains(location)) return;
@@ -87,31 +90,36 @@ public sealed partial class Cpu6809
             _cacheOrder.Enqueue(location);
             _cachedCount++;
         }
-        internal void RunInstruction()
+        internal void RunInstruction(Func<bool>? canContinue = null)
         {
             AssertCanDispose();
             _running = true;
+            _canContinue = canContinue;
             try
             {
-                Dynarec.NativeExecutionResult result = _runtime!.Run(_state!, StateBytes, _serviceOwner,
-                    _cpu.ExportPortable6809(), (ulong)long.MaxValue, (ulong)long.MaxValue, Dynarec.FloatingEnvironment.Default);
+                Dynarec.NativeExecutionResult result;
+                try
+                {
+                    result = _runtime!.Run(_state!, StateBytes, _serviceOwner,
+                        _cpu.ExportPortable6809(), (ulong)long.MaxValue, (ulong)long.MaxValue, Dynarec.FloatingEnvironment.Default);
+                }
+                finally { _cpu.ImportPortable6809(); }
                 var resetFault = _resetFault;
                 _resetFault = null;
                 resetFault?.Throw();
-                _cpu.ImportPortable6809();
-                if (result.Reason != Dynarec.ExitReason.Stop || result.Location != _cpu.ExportPortable6809())
+                if (result.Reason != Dynarec.ExitReason.Stop
+                    || _cpu._portable6809Stage != Cpu6809NativeConstants.Stage.Boundary
+                    || result.Location != new Dynarec.TranslationLocation(
+                        (uint)Cpu6809NativeConstants.Stage.Boundary, _cpu.Portable6809Mode, 0, 0))
                     throw new InvalidOperationException(Cpu6809NativeConstants.StateError);
             }
             finally
             {
-                try { _cpu.ImportPortable6809(); }
-                finally
-                {
-                    _cpu._portable6809ReplayPost = false;
-                    _cpu.AbandonPortable6809Continuation();
-                    _running = false;
-                    GC.KeepAlive(this);
-                }
+                _cpu._portable6809ReplayPost = false;
+                _cpu.AbandonPortable6809Continuation();
+                _canContinue = null;
+                _running = false;
+                GC.KeepAlive(this);
             }
         }
         public void Dispose()

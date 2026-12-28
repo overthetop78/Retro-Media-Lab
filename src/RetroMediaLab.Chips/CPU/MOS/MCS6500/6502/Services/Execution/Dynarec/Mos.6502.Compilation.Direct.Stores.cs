@@ -88,14 +88,7 @@ public partial class Cpu6502
                 Store(Cpu6502CompilationConstants.Word.Advanced, Const(1));
                 Dynarec.Value status = CallService(Cpu6502CompilationConstants.CommitStoreHelper,
                     Dynarec.DataType.I32, [address, value, Const(cycles)]);
-                _completedCycles += cycles;
-                Guard(NonZero(And(status, Cpu6502CompilationConstants.ReadBudgetReached)),
-                    Destination(), Dynarec.ExitReason.Stop, _completedCycles);
-                Guard(NonZero(And(status, Cpu6502CompilationConstants.ReadInterruptPending)),
-                    Destination(), Dynarec.ExitReason.Interrupt, _completedCycles);
-                Guard(NonZero(And(status, Cpu6502CompilationConstants.ReadCapabilityChanged)),
-                    Destination(), Dynarec.ExitReason.None, _completedCycles);
-                EmittedInstructions++;
+                CompleteDirectInstruction(status, cycles, updateVariant: false);
             }
         }
     }

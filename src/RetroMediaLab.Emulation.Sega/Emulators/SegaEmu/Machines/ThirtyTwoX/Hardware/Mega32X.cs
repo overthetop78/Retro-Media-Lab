@@ -57,7 +57,7 @@ internal sealed partial class Mega32X : IDisposable
         RouteCpuSignal(0, new(CpuSignalKind.ClearCodeCache, 0, 0));
         RouteCpuSignal(1, new(CpuSignalKind.ClearCodeCache, 0, 0));
     }
-    public Mega32X(Func<uint, byte> rom, Func<uint, ushort> romWord, Func<uint> mainCycles, BandLimitedBuffer output, Func<int, Memory<byte>, int> firmware, bool cartridgePresent, bool pal, bool dynamicBlocks = false, bool nativeBlocks = false, bool useCpuOwnerWorkers = false)
+    public Mega32X(Func<uint, byte> rom, Func<uint, ushort> romWord, Func<uint> mainCycles, BandLimitedBuffer output, Func<int, Memory<byte>, int> firmware, bool cartridgePresent, bool pal, bool useDynarec = false, bool useCpuOwnerWorkers = false)
     {
         _useCpuOwnerWorkers = useCpuOwnerWorkers;
         _rom = rom; _romWord = romWord; _mainCycles = mainCycles; _cartridgePresent = cartridgePresent; Video.Pal = pal;
@@ -66,9 +66,9 @@ internal sealed partial class Mega32X : IDisposable
         try
         {
             _cpus[0] = new Sh7095(new Sh2Bus(this, 0)); _cpus[1] = new Sh7095(new Sh2Bus(this, 1));
-            Master.UseDynarec = Slave.UseDynarec = dynamicBlocks || nativeBlocks;
+            Master.UseDynarec = Slave.UseDynarec = useDynarec;
             // Doom visits 9778 code addresses; 4096 entries caused 22643 redundant JIT builds.
-            if (nativeBlocks) Master.CompiledBlockCacheCapacity = Slave.CompiledBlockCacheCapacity = 16384;
+            if (useDynarec) Master.CompiledBlockCacheCapacity = Slave.CompiledBlockCacheCapacity = 16384;
             Master.UseCoalescedLatchedTimerEvents = Slave.UseCoalescedLatchedTimerEvents = true;
             Master.SerialTransmitted = SendMasterSerial; Slave.SerialTransmitted = SendSlaveSerial;
             MarsInterface.InterruptChanged = UpdateInterrupts;

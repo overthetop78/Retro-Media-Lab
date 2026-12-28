@@ -10,9 +10,6 @@ internal unsafe interface IZ80InstructionNativeServices
     uint Before(Dynarec.NativeContext* context);
     uint Input(Dynarec.NativeContext* context, uint port);
     void Output(Dynarec.NativeContext* context, uint port, uint value);
-    void Charge(Dynarec.NativeContext* context, uint table, uint opcode, uint enabled);
-    void Finish(Dynarec.NativeContext* context);
-    void Synchronize(Dynarec.NativeContext* context);
     uint ReadData(Dynarec.NativeContext* context, ulong address);
     void WriteData(Dynarec.NativeContext* context, ulong address, uint value);
     uint ReadCode(Dynarec.NativeContext* context, ulong address);
@@ -40,18 +37,6 @@ internal static unsafe class Z80InstructionNativeServices
             new(Z80InstructionCompilationConstants.OutputHelper,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, void>)&OutputService,
                 null, [Dynarec.DataType.I32, Dynarec.DataType.I32],
-                effects, true),
-            new(Z80InstructionCompilationConstants.ChargeHelper,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, uint, void>)&ChargeService,
-                null, [Dynarec.DataType.I32, Dynarec.DataType.I32, Dynarec.DataType.I32],
-                effects, true),
-            new(Z80InstructionCompilationConstants.FinishHelper,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&FinishService,
-                null, [],
-                effects, true),
-            new(Z80InstructionCompilationConstants.SynchronizeHelper,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&SynchronizeService,
-                null, [],
                 effects, true),
             Z80CompilationFlags.Definition(Z80InstructionCompilationConstants.FirstFlagsReadHelper, Z80FlagsTable.Sz),
             Z80CompilationFlags.Definition(Z80InstructionCompilationConstants.FirstFlagsReadHelper, Z80FlagsTable.Bit),
@@ -93,24 +78,6 @@ internal static unsafe class Z80InstructionNativeServices
         catch (Exception error) { Dynarec.ReportFault(context, error); }
     }
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void ChargeService(Dynarec.NativeContext* context, uint table, uint opcode, uint enabled)
-    {
-        try { Owner(context).Charge(context, table, opcode, enabled); }
-        catch (Exception error) { Dynarec.ReportFault(context, error); }
-    }
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void FinishService(Dynarec.NativeContext* context)
-    {
-        try { Owner(context).Finish(context); }
-        catch (Exception error) { Dynarec.ReportFault(context, error); }
-    }
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void SynchronizeService(Dynarec.NativeContext* context)
-    {
-        try { Owner(context).Synchronize(context); }
-        catch (Exception error) { Dynarec.ReportFault(context, error); }
-    }
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static uint ReadDataService(Dynarec.NativeContext* context, ulong address)
     {
         try { return Owner(context).ReadData(context, address); }
@@ -135,11 +102,11 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
     {
         private uint PrepareInstruction()
         {
-            if (_cpu._state.cycles >= _cpu._portableTarget) return Z80InstructionCompilationConstants.BoundaryConsumed;
-            if (_cpu._state.irq_state != 0 && _cpu.IFF1 != 0 && _cpu._state.after_ei == 0)
+            if (_cpu._executionState.Registers.cycles >= _cpu._executionState.Target) return Z80InstructionCompilationConstants.BoundaryConsumed;
+            if (_cpu._executionState.Registers.irq_state != 0 && _cpu.IFF1 != 0 && _cpu._executionState.Registers.after_ei == 0)
             {
                 _cpu.TakeInterrupt();
-                if (_cpu._state.cycles >= _cpu._portableTarget) return Z80InstructionCompilationConstants.BoundaryConsumed;
+                if (_cpu._executionState.Registers.cycles >= _cpu._executionState.Target) return Z80InstructionCompilationConstants.BoundaryConsumed;
             }
             return Z80InstructionCompilationConstants.BoundaryReady;
         }
@@ -148,7 +115,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             try
             {
                 Dynarec.TranslationLocation entry = context->Location;
-                Dynarec.TranslationLocation current = _cpu.ExportPortable();
+                Dynarec.TranslationLocation current = _cpu.UpdateExecutionLocation();
                 // A helper inside a region must not replace its dispatch domain
                 // with the instruction's temporary acquisition/execution phase.
                 context->Location = new(current.Pc, entry.Mode, entry.Variant,
@@ -158,21 +125,11 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
         }
         uint IZ80InstructionNativeServices.Before(Dynarec.NativeContext* context)
         {
-            _cpu.ImportPortable();
-            
-            try
-            {
-                return PrepareInstruction();
-            }
-            finally
-            {
-                try { AfterService(context, true); }
-                finally {  }
-            }
+            try { return PrepareInstruction(); }
+            finally { AfterService(context, true); }
         }
         uint IZ80InstructionNativeServices.Input(Dynarec.NativeContext* context, uint port)
         {
-            _cpu.ImportPortable();
             long started = _cpu.BeginPortableBus();
             try
             {
@@ -186,7 +143,6 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
         }
         void IZ80InstructionNativeServices.Output(Dynarec.NativeContext* context, uint port, uint value)
         {
-            _cpu.ImportPortable();
             long started = _cpu.BeginPortableBus();
             try
             {
@@ -198,99 +154,8 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 finally { _cpu.EndPortableBus(started); }
             }
         }
-        void IZ80InstructionNativeServices.Charge(
-            Dynarec.NativeContext* context,
-            uint table,
-            uint opcode,
-            uint enabled)
-        {
-            uint[] words = _cpu.PortableWords;
-
-            try
-            {
-                if (enabled != 0)
-                {
-                    int[] clocks = checked((int)table) switch
-                    {
-                        0 => _cpu.cc_op,
-                        1 => _cpu.cc_cb,
-                        2 => _cpu.cc_ed,
-                        3 => _cpu.cc_xy,
-                        4 => _cpu.cc_xycb,
-                        Z80InstructionCompilationConstants.ExtraTable
-                            => _cpu.cc_ex,
-                        _ => throw new InvalidOperationException(
-                            Z80InstructionCompilationConstants.StateError)
-                    };
-
-                    uint cost = unchecked((uint)(
-                        (uint)clocks[checked((int)opcode)] *
-                        _cpu._cycleRatio >>
-                        _cpu._cycleShift));
-
-                    int slot =
-                        (int)Z80InstructionCompilationConstants.Word.Cycles;
-
-                    words[slot] = unchecked(words[slot] + cost);
-                }
-            }
-            finally
-            {
-                ulong mode = _cpu.PortableMode;
-
-                int offset =
-                    Z80InstructionCompilationConstants.ModeOffset /
-                    sizeof(uint);
-
-                words[offset] = (uint)mode;
-                words[offset + 1] = (uint)(
-                    mode >> Z80InstructionCompilationConstants.StateBits);
-
-                offset =
-                    Z80InstructionCompilationConstants.VariantOffset /
-                    sizeof(uint);
-
-                words[offset] = 0;
-                words[offset + 1] = 0;
-
-                context->Location = new(
-                    words[(int)Z80InstructionCompilationConstants.Word.Pc],
-                    mode,
-                    0,
-                    0);
-            }
-        }
-        void IZ80InstructionNativeServices.Finish(Dynarec.NativeContext* context)
-        {
-            _cpu.ImportPortable();
-            
-            try
-            {
-                _cpu.AbandonPortable();
-            }
-            finally
-            {
-                try { AfterService(context, false); }
-                finally {  }
-            }
-        }
-        void IZ80InstructionNativeServices.Synchronize(Dynarec.NativeContext* context)
-        {
-            _cpu.ImportPortable();
-            
-            try
-            {
-                
-            }
-            finally
-            {
-                try { AfterService(context, false); }
-                finally {  }
-            }
-        }
         uint IZ80InstructionNativeServices.ReadData(Dynarec.NativeContext* context, ulong address)
         {
-            _cpu.ImportPortable();
             long started = _cpu.BeginPortableBus();
             try
             {
@@ -304,7 +169,6 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
         }
         void IZ80InstructionNativeServices.WriteData(Dynarec.NativeContext* context, ulong address, uint value)
         {
-            _cpu.ImportPortable();
             long started = _cpu.BeginPortableBus();
             try
             {
@@ -318,7 +182,6 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
         }
         uint IZ80InstructionNativeServices.ReadCode(Dynarec.NativeContext* context, ulong address)
         {
-            _cpu.ImportPortable();
             long started = _cpu.BeginPortableBus();
             try
             {

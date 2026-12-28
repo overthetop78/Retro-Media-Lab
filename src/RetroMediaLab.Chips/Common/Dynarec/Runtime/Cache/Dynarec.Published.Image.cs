@@ -8,6 +8,9 @@ internal static partial class Dynarec
     internal sealed class PublishedImage : IDisposable
     {
         private CodeArena.CodeAllocation? _allocation;
+#if RML_DYNAREC_COUNTERS
+        internal int CodeBytes => _allocation!.Bytes;
+#endif
         private readonly nint _address;
         private readonly NativeEntry[] _entries;
         internal ReadOnlySpan<NativeEntry> Entries => _entries;

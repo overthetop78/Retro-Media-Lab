@@ -135,6 +135,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                     {
                         PairWord(Z80InstructionCompilationConstants.Word.Pc, Sub(PairWord(Z80InstructionCompilationConstants.Word.Pc), Const(1)));
                         Store(Z80InstructionCompilationConstants.Word.Halt, Const(1));
+                        RepeatHalt(opcode);
                     }
                     else Register(decoded.Register, Register(decoded.Source));
                     return true;

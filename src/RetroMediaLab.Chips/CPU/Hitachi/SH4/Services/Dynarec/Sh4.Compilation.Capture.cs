@@ -18,20 +18,26 @@ internal sealed unsafe partial class Sh4RecompilerDriver
 
     internal Dynarec.IrRegion? CapturePortableIR(Dynarec.TranslationLocation key)
     {
-        if (_portableCapturedWords is not null || key.Pc != Context.ProgramCounter ||
+        if (_portableCapturedWords is not null || Sh4CompilationConstants.GuestPc(key.Pc) != Context.ProgramCounter ||
             _portableFrontend is null)
             throw new InvalidOperationException(Sh4CompilationConstants.StateError);
         var acquired = new List<CapturedInstruction>();
         _portableCapturedWords = acquired;
         try
         {
+            uint budget = Sh4CompilationConstants.BudgetAt(key.Pc);
             var block = new Sh4RuntimeBlockInfo
             {
-                Address = Mmu.Enabled ? PortablePhysicalPC : unchecked((uint)key.Pc),
-                VirtualAddress = unchecked((uint)key.Pc),
+                Address = Mmu.Enabled ? PortablePhysicalPC : Sh4CompilationConstants.GuestPc(key.Pc),
+                VirtualAddress = Sh4CompilationConstants.GuestPc(key.Pc),
+                IssueState = Sh4CompilationConstants.IssueAt(key.Pc),
+#if RML_DYNAREC_COUNTERS
+                ObserveBoundary = Context.ObserveBoundary is not null,
+#endif
+                EndsAtDeadline = budget != 0,
                 FpuConfiguration = Context.Fpscr
             };
-            if (!_decoder.DecodeBlock(block, Sh4Scheduler.TimeSlice / 2))
+            if (!_decoder.DecodeBlock(block, budget == 0 ? Sh4Scheduler.TimeSlice / 2 : budget))
                 return null;
             _blocks.PrepareCapturedBlock(block);
             Sh4Shil.AnalyseBlock(block, this);
@@ -77,22 +83,5 @@ internal sealed unsafe partial class Sh4RecompilerDriver
         finally { _portableCapturedWords = null; }
     }
 
-    private bool _portableColdFault;
-
-    internal uint ExecutePortableColdStep()
-    {
-        Sh4Cycles previous = _cycles;
-        _portableColdFault = false;
-        try
-        {
-            _cycles = _portableColdCycles;
-            return ExecutePortableColdInstruction();
-        }
-        catch (Sh4InstructionException)
-        {
-            _portableColdFault = true;
-            throw;
-        }
-        finally { _cycles = previous; }
-    }
+    internal uint ExecutePortableColdStep() => ExecutePortableColdInstruction();
 }

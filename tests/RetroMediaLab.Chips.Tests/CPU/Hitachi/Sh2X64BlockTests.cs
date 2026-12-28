@@ -44,7 +44,7 @@ public sealed class Sh2X64BlockTests(ITestOutputHelper output)
             for (int i = 0; i < code.Length; i++) bus.Write16((uint)(0x100 + i * 2), code[i]);
             bus.Write32(0x140, 0x200); bus.Write16(0x200, 0xe92a); bus.Write16(0x202, 0x002b); bus.Write16(0x204, 0x0009);
         }
-        registers.CopyTo(reference.R, 0); registers.CopyTo(native.R, 0);
+        registers.AsSpan().CopyTo(reference.R); registers.AsSpan().CopyTo(native.R);
         reference.RestoreX64State(state); native.RestoreX64State(state);
         native.UseCompiledBlocks = native.UseFullX64Blocks = true;
         native.UseMultiInstructionX64Blocks = multi;
@@ -75,9 +75,9 @@ public sealed class Sh2X64BlockTests(ITestOutputHelper output)
                     int expectedClocks = reference.Execute(budget), actualClocks = native.Execute(budget);
                     uint[] expected = new uint[Sh2X64Context.Words], actual = new uint[expected.Length];
                     reference.CaptureX64State(expected); native.CaptureX64State(actual);
-                    if (expectedClocks != actualClocks || !reference.R.AsSpan().SequenceEqual(native.R)
+                    if (expectedClocks != actualClocks || !reference.R.SequenceEqual(native.R)
                         || !expected.AsSpan().SequenceEqual(actual) || !a.Events.SequenceEqual(b.Events) || a.Clocks != b.Clocks)
-                        Assert.Fail($"Full native pass {pass}, budget {budget}; clocks {actualClocks}/{expectedClocks}; R {string.Join(',', native.R.Select(x => x.ToString("X8")))} expected {string.Join(',', reference.R.Select(x => x.ToString("X8")))}; state {string.Join(',', actual.Select(x => x.ToString("X8")))} expected {string.Join(',', expected.Select(x => x.ToString("X8")))}; events {string.Join(';', b.Events)} expected {string.Join(';', a.Events)}");
+                        Assert.Fail($"Full native pass {pass}, budget {budget}; clocks {actualClocks}/{expectedClocks}; R {string.Join(',', native.R.ToArray().Select(x => x.ToString("X8")))} expected {string.Join(',', reference.R.ToArray().Select(x => x.ToString("X8")))}; state {string.Join(',', actual.Select(x => x.ToString("X8")))} expected {string.Join(',', expected.Select(x => x.ToString("X8")))}; events {string.Join(';', b.Events)} expected {string.Join(';', a.Events)}");
                 }
             }
             Assert.True(native.FullNativeInstructions > 0);
@@ -189,7 +189,7 @@ public sealed class Sh2X64BlockTests(ITestOutputHelper output)
                     for (int sample = 0; sample < 64; sample++)
                     {
                         Initialize(registers, state, opcode, sample); state[Sh2X64Context.Branch] = (uint)(sample % 3);
-                        registers.CopyTo(reference.R, 0); registers.CopyTo(native.R, 0);
+                        registers.AsSpan().CopyTo(reference.R); registers.AsSpan().CopyTo(native.R);
                         reference.RestoreX64State(state); native.RestoreX64State(state);
                         a.Events.Clear(); b.Events.Clear(); a.Clocks = b.Clocks = 0;
                         interpret(reference, opcode); native.ExecuteX64Payload(block);
@@ -339,12 +339,12 @@ public sealed class Sh2X64BlockTests(ITestOutputHelper output)
                     for (int sample = 0; sample < 512; sample++)
                     {
                         Initialize(initial, context, opcode, sample);
-                        initial.CopyTo(cpu.R, 0); initial.CopyTo(actual, 0);
+                        initial.AsSpan().CopyTo(cpu.R); initial.CopyTo(actual, 0);
                         cpu.RestoreX64State(context);
                         Interpret(cpu, opcode); cpu.CaptureX64State(expected);
                         block.Execute(actual, context);
                         if (!actual.AsSpan().SequenceEqual(cpu.R) || !context.AsSpan().SequenceEqual(expected))
-                            Assert.Fail($"SH2 {opcode:X4}, sample {sample}: registers {string.Join(',', actual.Select(x => x.ToString("X8")))} expected {string.Join(',', cpu.R.Select(x => x.ToString("X8")))}; state {string.Join(',', context.Select(x => x.ToString("X8")))} expected {string.Join(',', expected.Select(x => x.ToString("X8")))}");
+                            Assert.Fail($"SH2 {opcode:X4}, sample {sample}: registers {string.Join(',', actual.Select(x => x.ToString("X8")))} expected {string.Join(',', cpu.R.ToArray().Select(x => x.ToString("X8")))}; state {string.Join(',', context.Select(x => x.ToString("X8")))} expected {string.Join(',', expected.Select(x => x.ToString("X8")))}");
                         cases++;
                     }
                 }
@@ -385,14 +385,14 @@ public sealed class Sh2X64BlockTests(ITestOutputHelper output)
                     {
                         Initialize(registers, context, opcode, sample);
                         context[Sh2X64Context.Branch] = (uint)(sample % 3); // PC-relative accesses in delay slots too.
-                        registers.CopyTo(reference.R, 0); registers.CopyTo(native.R, 0);
+                        registers.AsSpan().CopyTo(reference.R); registers.AsSpan().CopyTo(native.R);
                         reference.RestoreX64State(context); native.RestoreX64State(context);
                         a.Events.Clear(); b.Events.Clear(); a.Clocks = b.Clocks = 0;
                         interpret(reference, opcode); native.ExecuteX64Payload(block);
                         reference.CaptureX64State(expected); native.CaptureX64State(actual);
-                        if (!reference.R.AsSpan().SequenceEqual(native.R) || !expected.AsSpan().SequenceEqual(actual)
+                        if (!reference.R.SequenceEqual(native.R) || !expected.AsSpan().SequenceEqual(actual)
                             || !a.Events.SequenceEqual(b.Events) || a.Clocks != b.Clocks)
-                            Assert.Fail($"Memory SH2 {opcode:X4}, sample {sample}: registers {string.Join(',', native.R.Select(x => x.ToString("X8")))} expected {string.Join(',', reference.R.Select(x => x.ToString("X8")))}; state {string.Join(',', actual.Select(x => x.ToString("X8")))} expected {string.Join(',', expected.Select(x => x.ToString("X8")))}; accesses {string.Join(';', b.Events)} expected {string.Join(';', a.Events)}");
+                            Assert.Fail($"Memory SH2 {opcode:X4}, sample {sample}: registers {string.Join(',', native.R.ToArray().Select(x => x.ToString("X8")))} expected {string.Join(',', reference.R.ToArray().Select(x => x.ToString("X8")))}; state {string.Join(',', actual.Select(x => x.ToString("X8")))} expected {string.Join(',', expected.Select(x => x.ToString("X8")))}; accesses {string.Join(';', b.Events)} expected {string.Join(';', a.Events)}");
                         cases++;
                     }
                 }
@@ -439,12 +439,12 @@ public sealed class Sh2X64BlockTests(ITestOutputHelper output)
             for (int sample = 0; sample < 32; sample++)
             {
                 uint[] registers = new uint[16], state = new uint[Sh2X64Context.Words], expected = new uint[state.Length];
-                Initialize(registers, state, 0x312e, sample); registers.CopyTo(cpu.R, 0); cpu.RestoreX64State(state);
+                Initialize(registers, state, 0x312e, sample); registers.AsSpan().CopyTo(cpu.R); cpu.RestoreX64State(state);
                 foreach (ushort opcode in code) Interpret(cpu, opcode);
                 // Use an independent payload owner for the borrowed idle/bus protocol.
                 uint[] initialRegisters = new uint[16], initialState = new uint[state.Length];
                 Initialize(initialRegisters, initialState, 0x312e, sample);
-                initialRegisters.CopyTo(candidate.R, 0); candidate.RestoreX64State(initialState);
+                initialRegisters.AsSpan().CopyTo(candidate.R); candidate.RestoreX64State(initialState);
                 cpu.CaptureX64State(expected); candidate.ExecuteX64Payload(block); candidate.CaptureX64State(state);
                 Assert.Equal(cpu.R, candidate.R); Assert.Equal(expected, state);
             }

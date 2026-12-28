@@ -18,9 +18,9 @@ internal sealed partial class C68k
                 || TryEmitArithmetic() || TryEmitLogical() || TryEmitUnary()
                 || TryEmitMemoryShift() || TryEmitRegisterShift();
             if (_key.MemoryView != 0 || _key.Continuation != 0 ||
-                (C68kCompilationConstants.Point)(uint)(_key.Mode & C68kCompilationConstants.PointMask) != C68kCompilationConstants.Point.Execute)
+                _key.Mode != (ulong)C68kCompilationConstants.Point.Execute)
                 throw new InvalidOperationException(C68kCompilationConstants.StateError);
-            if (!translated) _b.Exit(Dynarec.ExitReason.Unsupported, Destination(false));
+            if (!translated) _b.Exit(Dynarec.ExitReason.Unsupported, _b.AddExit(_key, [], false));
             else if (!_ended) throw new InvalidOperationException(C68kCompilationConstants.StateError);
             _b.AddDependency(new(C68kCompilationConstants.CodeSpace, _key.Pc, sizeof(ushort), _opcode));
             return _b.Finish(_entry);

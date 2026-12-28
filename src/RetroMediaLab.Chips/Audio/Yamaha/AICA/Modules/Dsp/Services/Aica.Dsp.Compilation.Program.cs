@@ -139,7 +139,7 @@ internal sealed unsafe partial class AicaDsp
             return _builder.Emit(Dynarec.IrOp.LoadMemory, Dynarec.DataType.I32, address,
                 immediate: (ulong)Snapshot(false), high: (ulong)Snapshot(true),
                 auxiliary: _builder.AddMemoryAccess(new(
-                    (ulong)PortableSpace.SampleUnpack, sizeof(int), sizeof(int), false, false)));
+                    (ulong)PortableSpace.SampleUnpack, sizeof(int), sizeof(int), false, false, PortableSampleReadService)));
         }
 
         internal Dynarec.IrRegion Compile(ReadOnlySpan<Instruction> program)

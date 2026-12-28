@@ -25,6 +25,9 @@ internal sealed partial class Scd
     private ConcurrentQueue<CpuOwnerRequest>? _hostCpuRequests, _subCpuRequests;
     private AutoResetEvent? _hostCpuActivity, _subCpuActivity;
     private Action? _subCpuOperation;
+    private Action<Scd, uint>? _subCpuCommand;
+    private uint _subCpuArgument;
+    private int _completedSubCycles;
     private bool _subCpuWorkDone, _subCpuWorkActive;
     private int _hostCpuOwner, _subCpuOwner;
 
@@ -38,6 +41,7 @@ internal sealed partial class Scd
     {
         if (!UseSubCpuWorker || _subCpuWorker is not null) return;
         _hostCpuOwner = Environment.CurrentManagedThreadId;
+        _completedSubCycles = _cpu.Cycles;
         ReleaseSubExecutionResources();
         bool ready = false;
         try
@@ -53,11 +57,15 @@ internal sealed partial class Scd
                 {
                     try
                     {
-                        _subCpuOperation!();
+                        if (_subCpuOperation is { } command) command();
+                        else _subCpuCommand!(this, _subCpuArgument);
                         return new(budget, false);
                     }
                     finally
                     {
+                        // Publish the clock before signalling completion. The host can
+                        // read it until the next command without waking this owner.
+                        _completedSubCycles = _cpu.Cycles;
                         Volatile.Write(ref _subCpuWorkDone, true);
                         _hostCpuActivity!.Set();
                     }
@@ -90,12 +98,29 @@ internal sealed partial class Scd
             return;
         }
 
+        DispatchSubCpu(operation, null, 0);
+    }
+
+    private void ExecuteSubCpuOperation(uint argument, Action<Scd, uint> command)
+    {
+        if (!NeedsSubCpuDispatch) command(this, argument);
+        else if (_subCpuWorkActive) ExecuteSubCpuOperation<uint>(argument, command);
+        else DispatchSubCpu(null, command, argument);
+    }
+
+    private void DispatchSubCpu(Action? operation, Action<Scd, uint>? command, uint argument)
+    {
+        if (Environment.CurrentManagedThreadId != _hostCpuOwner || _subCpuWorkActive)
+            throw new InvalidOperationException(nameof(DispatchSubCpu));
+
         _subCpuOperation = operation;
-        Volatile.Write(ref _subCpuWorkDone, false);
-        long sequence = _subCpuWorker.Dispatch(1);
+        _subCpuCommand = command;
+        _subCpuArgument = argument;
         _subCpuWorkActive = true;
         try
         {
+            Volatile.Write(ref _subCpuWorkDone, false);
+            long sequence = _subCpuWorker!.Dispatch(1);
             while (!Volatile.Read(ref _subCpuWorkDone))
             {
                 ProcessCpuRequests(_hostCpuRequests!, _hostCpuActivity!);
@@ -107,6 +132,7 @@ internal sealed partial class Scd
         {
             _subCpuWorkActive = false;
             _subCpuOperation = null;
+            _subCpuCommand = null;
         }
     }
 
@@ -185,6 +211,7 @@ internal sealed partial class Scd
         {
             _subCpuWorker = null;
             _subCpuOperation = null;
+            _subCpuCommand = null;
             try { _hostCpuActivity?.Dispose(); }
             finally
             {

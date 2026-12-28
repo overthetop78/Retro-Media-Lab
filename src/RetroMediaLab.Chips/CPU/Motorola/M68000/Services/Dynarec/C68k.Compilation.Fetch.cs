@@ -23,6 +23,24 @@ internal sealed partial class C68k
             EndIf();
             return Load(C68kConstants.Word.FetchValue);
         }
+        private void DispatchNext()
+        {
+            // Same order as Next. The fetched word remains latched across a dispatch
+            // miss, even when the bus changed the fetch bank during the read.
+            PreIo();
+            Dynarec.Value pc = Pc;
+            Dynarec.Value opcode = FetchWord(pc);
+            Store(C68kConstants.Word.Opcode, opcode);
+            SetPc(Add(pc, U(sizeof(ushort))));
+            Dynarec.Value index = Unary(Dynarec.IrOp.ZeroExtend,
+                Shl(opcode, C68kConstants.InstructionAlignmentShift), Dynarec.DataType.I64);
+            int next = _b.AddExit(_key, [], true, [new(Dynarec.LocationField.Pc, index)]);
+            _b.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None, Dynarec.Value.None,
+                Dynarec.Value.None, immediate: C68kConstants.BodyBudget);
+            _b.Exit(Dynarec.ExitReason.None, next);
+            _ended = true;
+        }
+
         private Dynarec.Value FetchLong(Dynarec.Value pc)
         {
             Dynarec.Value high = FetchWord(pc);

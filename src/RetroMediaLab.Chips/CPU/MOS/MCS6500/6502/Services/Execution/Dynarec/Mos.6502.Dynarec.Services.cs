@@ -418,12 +418,19 @@ private bool AcceptHeldOpcode()
             try
             {
                 PortableFrontend owner = Owner(context);
-                
+                // The native exit already publishes the destination. A read that can
+                // continue has no reason to reconstruct the dispatch key in managed code.
+                bool continuing = false;
                 try
                 {
-                    return owner.CommitReadCycles(cycles, flags);
+                    uint status = owner.CommitReadCycles(cycles, flags);
+                    continuing = status == 0;
+                    return status;
                 }
-                finally { context->Location = owner.StateLocation(); }
+                finally
+                {
+                    if (!continuing) context->Location = owner.StateLocation();
+                }
             }
             catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
         }

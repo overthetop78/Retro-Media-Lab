@@ -10,7 +10,6 @@ internal sealed unsafe partial class Sh4RecompilerDriver : Sh4Interpreter
     private readonly Sh4AddressSpace _addressSpace;
     private readonly Sh4BlockManager _blocks;
     private readonly Sh4Decoder _decoder;
-    private readonly Sh4Cycles _portableColdCycles = new();
     private Sh4PortableFrontend? _portableFrontend;
     private int _portableOwner;
     private int _portableInvalidationPending;
@@ -20,7 +19,6 @@ internal sealed unsafe partial class Sh4RecompilerDriver : Sh4Interpreter
 
     internal Sh4AddressSpace AddressSpace => _addressSpace;
     internal Sh4BlockManager BlockManager => _blocks;
-    internal Sh4Decoder Decoder => _decoder;
     internal const uint MainClock = 200_000_000;
     internal uint PortablePhysicalPC { get; private set; }
 
@@ -46,7 +44,6 @@ internal sealed unsafe partial class Sh4RecompilerDriver : Sh4Interpreter
             try
             {
                 base.Initialize();
-                _portableColdCycles.Initialize(Context);
                 _blocks.Initialize();
                 _ = Dynarec.HostTarget.Current;
                 _portableTerminationPending = false;
@@ -68,6 +65,7 @@ internal sealed unsafe partial class Sh4RecompilerDriver : Sh4Interpreter
             try
             {
                 _portableFrontend ??= new Sh4PortableFrontend(this);
+                Context.RestoreHostRoundingMode();
                 while (Context.CpuRunning && !_portableTerminationPending)
                 {
                     try
@@ -84,11 +82,8 @@ internal sealed unsafe partial class Sh4RecompilerDriver : Sh4Interpreter
                     }
                     catch (Sh4InstructionException exception)
                     {
-                        _portableFrontend.AbandonPrepayment();
+                        _portableFrontend.ChargeException();
                         Context.RaiseException(exception.ProgramCounter, exception.Event);
-                        if (_portableColdFault) _portableColdCycles.AddCycles(Sh4CompilationConstants.ColdExceptionCycles);
-                        else Context.CycleCounter += Sh4CompilationConstants.NativeExceptionRefund;
-                        _portableColdFault = false;
                     }
                 }
             }
@@ -98,6 +93,7 @@ internal sealed unsafe partial class Sh4RecompilerDriver : Sh4Interpreter
                 try
                 {
                     Context.CpuRunning = false;
+                    Sh4Context.SetDefaultRoundingMode();
                 }
                 finally
                 {
@@ -182,7 +178,6 @@ internal sealed unsafe partial class Sh4RecompilerDriver : Sh4Interpreter
             if (_portableRunning) throw new InvalidOperationException(Sh4CompilationConstants.StateError);
             ResetCache();
             base.Reset(hard);
-            _portableColdCycles.Initialize(Context);
         }
     }
 

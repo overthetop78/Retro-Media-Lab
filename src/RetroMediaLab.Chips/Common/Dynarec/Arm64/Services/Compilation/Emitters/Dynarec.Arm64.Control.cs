@@ -249,15 +249,9 @@ internal static partial class Dynarec
 
         private void DispatchConstant(ulong pc)
         {
-            if ((_dispatch.AddressBits < Limits.AddressBits && (pc >> _dispatch.AddressBits) != 0) ||
-                (pc & ((1UL << _dispatch.AlignmentShift) - 1)) != 0) throw Errors.Create(ErrorCode.Code);
-            ulong index = pc >> _dispatch.AlignmentShift;
-            _assembler.Load(ArmEncoding.Scratch, _layout.Context, ContextOffsets.Dispatch, sizeof(ulong), false, true);
-            for (int level = _dispatch.Levels - 1; level >= 0; level--)
-            {
-                int part = (int)((index >> (level * Limits.DispatchIndexBits)) & Limits.DispatchMask);
-                _assembler.Load(ArmEncoding.Scratch, ArmEncoding.Scratch, checked(part * sizeof(ulong)), sizeof(ulong), false, true);
-            }
+            nint slot = _dispatch.ConstantSlot(pc);
+            _assembler.MoveImmediate(ArmEncoding.Scratch, unchecked((ulong)slot), true);
+            _assembler.Load(ArmEncoding.Scratch, ArmEncoding.Scratch, 0, sizeof(ulong), false, true);
             _assembler.JumpRegister(ArmEncoding.Scratch);
         }
 
@@ -283,12 +277,19 @@ internal static partial class Dynarec
                 _assembler.ShiftImmediate(IrOp.ShiftRight, ArmEncoding.SecondScratch,
                     ArmEncoding.SecondScratch, _dispatch.AlignmentShift, true);
             }
+            if (_dispatch.NeedsIndexCheck)
+            {
+                _assembler.MoveImmediate(ArmEncoding.ThirdScratch, (ulong)(_dispatch.DirectEntries - 1), true);
+                _assembler.Compare(ArmEncoding.SecondScratch, ArmEncoding.ThirdScratch, true);
+                _assembler.Jump(invalid, ArmEncoding.AboveCondition);
+            }
             _assembler.Load(ArmEncoding.Scratch, _layout.Context, ContextOffsets.Dispatch, sizeof(ulong), false, true);
             for (int level = _dispatch.Levels - 1; level >= 0; level--)
             {
                 _assembler.ShiftImmediate(IrOp.ShiftRight, ArmEncoding.ThirdScratch,
                     ArmEncoding.SecondScratch, level * Limits.DispatchIndexBits, true);
-                _assembler.Extend(ArmEncoding.ThirdScratch, ArmEncoding.ThirdScratch, sizeof(byte), false, true);
+                if (_dispatch.DirectEntries == 0)
+                    _assembler.Extend(ArmEncoding.ThirdScratch, ArmEncoding.ThirdScratch, sizeof(byte), false, true);
                 _assembler.ShiftImmediate(IrOp.ShiftLeft, ArmEncoding.ThirdScratch,
                     ArmEncoding.ThirdScratch, Limits.Pointer64Shift, true);
                 _assembler.Arithmetic(IrOp.Add, ArmEncoding.Scratch, ArmEncoding.Scratch, ArmEncoding.ThirdScratch, true);

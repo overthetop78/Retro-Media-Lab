@@ -24,7 +24,21 @@ internal sealed unsafe partial class Arm7Di
         }
     }
 
-    internal void Run(uint samples) => RunSelected(samples);
+#if RML_DYNAREC_COUNTERS
+    internal Action<long, uint>? ObserveBatch { get; set; }
+#endif
+
+    internal void Run(uint samples)
+    {
+#if RML_DYNAREC_COUNTERS
+        var observe = ObserveBatch;
+        long start = observe is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+        RunSelected(samples);
+#if RML_DYNAREC_COUNTERS
+        observe?.Invoke(System.Diagnostics.Stopwatch.GetTimestamp() - start, LastAdvancedSamples);
+#endif
+    }
 
     internal void Init()
     {

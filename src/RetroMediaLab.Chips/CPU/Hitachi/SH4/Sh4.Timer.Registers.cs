@@ -12,7 +12,7 @@ internal sealed partial class Sh4TimerRegisters
         _interrupts = interrupts;
     }
 
-    private ulong Now() => unchecked(_scheduler.Now64() + Sh4Scheduler.TimeSlice - (ulong)_context.CycleCounter);
+    private ulong Now() => _context.InstructionClock;
 
     private long Elapsed(int channel) => unchecked((long)((Now() >> (int)_shift[channel]) & _mask[channel]));
 
@@ -53,7 +53,11 @@ internal sealed partial class Sh4TimerRegisters
     private uint ReadCounterRegister(int channel)
     {
         long value = ReadCounter(channel);
-        return value < 0 ? ReloadCounter(channel, value) : (uint)value;
+        uint result = value < 0 ? ReloadCounter(channel, value) : (uint)value;
+#if RML_DYNAREC_COUNTERS
+        _context.ObserveCounterRead?.Invoke(channel, result);
+#endif
+        return result;
     }
 
     private void EnableChannel(int channel, bool enabled)

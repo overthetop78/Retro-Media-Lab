@@ -47,8 +47,9 @@ public sealed partial class Svp
             }
             else if ((mode & 0x47FF) == 0x001C)
             {
-                _cpu.NotifyProgramWrite();
-                WriteWord(_cartridge.AsSpan(0x200000), address & 0x3FF, data);
+                int word = address & (InstructionRamBytes / sizeof(ushort) - 1);
+                _cpu.NotifyProgramWordWrite((ushort)word, unchecked((ushort)data));
+                WriteWord(_cartridge.AsSpan(0x200000), word, data);
                 Pmac[slot] = unchecked(Pmac[slot] + (uint)GetIncrement(mode));
             }
         }

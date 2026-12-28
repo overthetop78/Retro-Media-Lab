@@ -22,6 +22,9 @@ internal sealed partial class HollyRegisters
 
     private void WriteSystemReset(uint address, uint data)
     {
+#if RML_DYNAREC_COUNTERS
+        _holly.ObserveResetWrite?.Invoke(address, data);
+#endif
         if ((ushort)data == HollyBusConstants.SystemResetSignature)
         {
             Trace.TraceInformation(HollyDiagnostics.SBHOLLYSystemResetRequested);

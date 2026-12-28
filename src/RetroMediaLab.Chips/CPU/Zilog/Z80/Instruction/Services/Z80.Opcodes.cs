@@ -18,7 +18,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x06: { B = ARG(); break; }
                 case 0x07: { RLCA(); break; }
                 case 0x08: { EX_AF(); break; }
-                case 0x09: { ADD16(ref _state.hl, _state.bc); break; }
+                case 0x09: { ADD16(ref _executionState.Registers.hl, _executionState.Registers.bc); break; }
                 case 0x0a: { A = RM( BC ); WZ=BC+1; break; }
                 case 0x0b: { BC--; break; }
                 case 0x0c: { C = INC(C); break; }
@@ -34,7 +34,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x16: { D = ARG(); break; }
                 case 0x17: { RLA(); break; }
                 case 0x18: { JR(); break; }
-                case 0x19: { ADD16(ref _state.hl, _state.de); break; }
+                case 0x19: { ADD16(ref _executionState.Registers.hl, _executionState.Registers.de); break; }
                 case 0x1a: { A = RM( DE ); WZ=DE+1; break; }
                 case 0x1b: { DE--; break; }
                 case 0x1c: { E = INC(E); break; }
@@ -43,15 +43,15 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x1f: { RRA(); break; }
                 case 0x20: { JR_COND( ((F & ZF) == 0), 0x20 ); break; }
                 case 0x21: { HL = ARG16(); break; }
-                case 0x22: { EA = ARG16(); WM16( EA, ref _state.hl ); WZ = EA+1; break; }
+                case 0x22: { EA = ARG16(); WM16( EA, ref _executionState.Registers.hl ); WZ = EA+1; break; }
                 case 0x23: { HL++; break; }
                 case 0x24: { H = INC(H); break; }
                 case 0x25: { H = DEC(H); break; }
                 case 0x26: { H = ARG(); break; }
                 case 0x27: { DAA(); break; }
                 case 0x28: { JR_COND( (F & ZF) != 0, 0x28 ); break; }
-                case 0x29: { ADD16(ref _state.hl, _state.hl); break; }
-                case 0x2a: { EA = ARG16(); RM16( EA, ref _state.hl ); WZ = EA+1; break; }
+                case 0x29: { ADD16(ref _executionState.Registers.hl, _executionState.Registers.hl); break; }
+                case 0x2a: { EA = ARG16(); RM16( EA, ref _executionState.Registers.hl ); WZ = EA+1; break; }
                 case 0x2b: { HL--; break; }
                 case 0x2c: { L = INC(L); break; }
                 case 0x2d: { L = DEC(L); break; }
@@ -66,7 +66,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x36: { WM( HL, ARG() ); break; }
                 case 0x37: { F = (F & (SF|ZF|YF|XF|PF)) | CF | (A & (YF|XF)); break; }
                 case 0x38: { JR_COND( (F & CF) != 0, 0x38 ); break; }
-                case 0x39: { ADD16(ref _state.hl, _state.sp); break; }
+                case 0x39: { ADD16(ref _executionState.Registers.hl, _executionState.Registers.sp); break; }
                 case 0x3a: { EA = ARG16(); A = RM( EA ); WZ = EA+1; break; }
                 case 0x3b: { SP--; break; }
                 case 0x3c: { A = INC(A); break; }
@@ -202,15 +202,15 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0xbe: { CP(RM(HL)); break; }
                 case 0xbf: { CP(A); break; }
                 case 0xc0: { RET_COND( ((F & ZF) == 0), 0xc0 ); break; }
-                case 0xc1: { POP(ref _state.bc); break; }
+                case 0xc1: { POP(ref _executionState.Registers.bc); break; }
                 case 0xc2: { JP_COND( ((F & ZF) == 0) ); break; }
                 case 0xc3: { JP(); break; }
                 case 0xc4: { CALL_COND( ((F & ZF) == 0), 0xc4 ); break; }
-                case 0xc5: { PUSH(ref _state.bc); break; }
+                case 0xc5: { PUSH(ref _executionState.Registers.bc); break; }
                 case 0xc6: { ADD(ARG()); break; }
                 case 0xc7: { RST(0x00); break; }
                 case 0xc8: { RET_COND( (F & ZF) != 0, 0xc8 ); break; }
-                case 0xc9: { POP(ref _state.pc); WZ=PCD; break; }
+                case 0xc9: { POP(ref _executionState.Registers.pc); WZ=PCD; break; }
                 case 0xca: { JP_COND( (F & ZF) != 0 ); break; }
                 case 0xcb: { R++; Execute_cb(ROP()); break; }
                 case 0xcc: { CALL_COND( (F & ZF) != 0, 0xcc ); break; }
@@ -218,11 +218,11 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0xce: { ADC(ARG()); break; }
                 case 0xcf: { RST(0x08); break; }
                 case 0xd0: { RET_COND( ((F & CF) == 0), 0xd0 ); break; }
-                case 0xd1: { POP(ref _state.de); break; }
+                case 0xd1: { POP(ref _executionState.Registers.de); break; }
                 case 0xd2: { JP_COND( ((F & CF) == 0) ); break; }
                 case 0xd3: { int n = ARG() | (A << 8); OUT( n, A ); WZ_L = ((n & 0xff) + 1) & 0xff;  WZ_H = A; break; }
                 case 0xd4: { CALL_COND( ((F & CF) == 0), 0xd4 ); break; }
-                case 0xd5: { PUSH(ref _state.de); break; }
+                case 0xd5: { PUSH(ref _executionState.Registers.de); break; }
                 case 0xd6: { SUB(ARG()); break; }
                 case 0xd7: { RST(0x10); break; }
                 case 0xd8: { RET_COND( (F & CF) != 0, 0xd8 ); break; }
@@ -234,11 +234,11 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0xde: { SBC(ARG()); break; }
                 case 0xdf: { RST(0x18); break; }
                 case 0xe0: { RET_COND( ((F & PF) == 0), 0xe0 ); break; }
-                case 0xe1: { POP(ref _state.hl); break; }
+                case 0xe1: { POP(ref _executionState.Registers.hl); break; }
                 case 0xe2: { JP_COND( ((F & PF) == 0) ); break; }
-                case 0xe3: { EXSP(ref _state.hl); break; }
+                case 0xe3: { EXSP(ref _executionState.Registers.hl); break; }
                 case 0xe4: { CALL_COND( ((F & PF) == 0), 0xe4 ); break; }
-                case 0xe5: { PUSH(ref _state.hl); break; }
+                case 0xe5: { PUSH(ref _executionState.Registers.hl); break; }
                 case 0xe6: { AND(ARG()); break; }
                 case 0xe7: { RST(0x20); break; }
                 case 0xe8: { RET_COND( (F & PF) != 0, 0xe8 ); break; }
@@ -250,11 +250,11 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0xee: { XOR(ARG()); break; }
                 case 0xef: { RST(0x28); break; }
                 case 0xf0: { RET_COND( ((F & SF) == 0), 0xf0 ); break; }
-                case 0xf1: { POP(ref _state.af); break; }
+                case 0xf1: { POP(ref _executionState.Registers.af); break; }
                 case 0xf2: { JP_COND( ((F & SF) == 0) ); break; }
                 case 0xf3: { IFF1 = IFF2 = 0; break; }
                 case 0xf4: { CALL_COND( ((F & SF) == 0), 0xf4 ); break; }
-                case 0xf5: { PUSH(ref _state.af); break; }
+                case 0xf5: { PUSH(ref _executionState.Registers.af); break; }
                 case 0xf6: { OR(ARG()); break; }
                 case 0xf7: { RST(0x30); break; }
                 case 0xf8: { RET_COND( (F & SF) != 0, 0xf8 ); break; }
@@ -550,7 +550,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x06: { Dispatch_op(0x06); break; }
                 case 0x07: { Dispatch_op(0x07); break; }
                 case 0x08: { Dispatch_op(0x08); break; }
-                case 0x09: { ADD16(ref _state.ix, _state.bc); break; }
+                case 0x09: { ADD16(ref _executionState.Registers.ix, _executionState.Registers.bc); break; }
                 case 0x0a: { Dispatch_op(0x0a); break; }
                 case 0x0b: { Dispatch_op(0x0b); break; }
                 case 0x0c: { Dispatch_op(0x0c); break; }
@@ -566,7 +566,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x16: { Dispatch_op(0x16); break; }
                 case 0x17: { Dispatch_op(0x17); break; }
                 case 0x18: { Dispatch_op(0x18); break; }
-                case 0x19: { ADD16(ref _state.ix, _state.de); break; }
+                case 0x19: { ADD16(ref _executionState.Registers.ix, _executionState.Registers.de); break; }
                 case 0x1a: { Dispatch_op(0x1a); break; }
                 case 0x1b: { Dispatch_op(0x1b); break; }
                 case 0x1c: { Dispatch_op(0x1c); break; }
@@ -575,15 +575,15 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x1f: { Dispatch_op(0x1f); break; }
                 case 0x20: { Dispatch_op(0x20); break; }
                 case 0x21: { IX = ARG16(); break; }
-                case 0x22: { EA = ARG16(); WM16( EA, ref _state.ix ); WZ = EA+1; break; }
+                case 0x22: { EA = ARG16(); WM16( EA, ref _executionState.Registers.ix ); WZ = EA+1; break; }
                 case 0x23: { IX++; break; }
                 case 0x24: { HX = INC(HX); break; }
                 case 0x25: { HX = DEC(HX); break; }
                 case 0x26: { HX = ARG(); break; }
                 case 0x27: { Dispatch_op(0x27); break; }
                 case 0x28: { Dispatch_op(0x28); break; }
-                case 0x29: { ADD16(ref _state.ix, _state.ix); break; }
-                case 0x2a: { EA = ARG16(); RM16( EA, ref _state.ix ); WZ = EA+1; break; }
+                case 0x29: { ADD16(ref _executionState.Registers.ix, _executionState.Registers.ix); break; }
+                case 0x2a: { EA = ARG16(); RM16( EA, ref _executionState.Registers.ix ); WZ = EA+1; break; }
                 case 0x2b: { IX--; break; }
                 case 0x2c: { LX = INC(LX); break; }
                 case 0x2d: { LX = DEC(LX); break; }
@@ -598,7 +598,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x36: { EAX(); WM( EA, ARG() ); break; }
                 case 0x37: { Dispatch_op(0x37); break; }
                 case 0x38: { Dispatch_op(0x38); break; }
-                case 0x39: { ADD16(ref _state.ix, _state.sp); break; }
+                case 0x39: { ADD16(ref _executionState.Registers.ix, _executionState.Registers.sp); break; }
                 case 0x3a: { Dispatch_op(0x3a); break; }
                 case 0x3b: { Dispatch_op(0x3b); break; }
                 case 0x3c: { Dispatch_op(0x3c); break; }
@@ -766,11 +766,11 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0xde: { Dispatch_op(0xde); break; }
                 case 0xdf: { Dispatch_op(0xdf); break; }
                 case 0xe0: { Dispatch_op(0xe0); break; }
-                case 0xe1: { POP(ref _state.ix); break; }
+                case 0xe1: { POP(ref _executionState.Registers.ix); break; }
                 case 0xe2: { Dispatch_op(0xe2); break; }
-                case 0xe3: { EXSP(ref _state.ix); break; }
+                case 0xe3: { EXSP(ref _executionState.Registers.ix); break; }
                 case 0xe4: { Dispatch_op(0xe4); break; }
-                case 0xe5: { PUSH(ref _state.ix); break; }
+                case 0xe5: { PUSH(ref _executionState.Registers.ix); break; }
                 case 0xe6: { Dispatch_op(0xe6); break; }
                 case 0xe7: { Dispatch_op(0xe7); break; }
                 case 0xe8: { Dispatch_op(0xe8); break; }
@@ -873,64 +873,64 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x3f: {  break; }
                 case 0x40: { B = IN(BC); F = (F & CF) | SZP[B]; break; }
                 case 0x41: { OUT(BC, B); break; }
-                case 0x42: { SBC16(ref _state.bc); break; }
-                case 0x43: { EA = ARG16(); WM16( EA, ref _state.bc ); WZ = EA+1; break; }
+                case 0x42: { SBC16(ref _executionState.Registers.bc); break; }
+                case 0x43: { EA = ARG16(); WM16( EA, ref _executionState.Registers.bc ); WZ = EA+1; break; }
                 case 0x44: { NEG(); break; }
                 case 0x45: { RETN(); break; }
                 case 0x46: { IM = 0; break; }
                 case 0x47: { LD_I_A(); break; }
                 case 0x48: { C = IN(BC); F = (F & CF) | SZP[C]; break; }
                 case 0x49: { OUT(BC, C); break; }
-                case 0x4a: { ADC16(ref _state.bc); break; }
-                case 0x4b: { EA = ARG16(); RM16( EA, ref _state.bc ); WZ = EA+1; break; }
+                case 0x4a: { ADC16(ref _executionState.Registers.bc); break; }
+                case 0x4b: { EA = ARG16(); RM16( EA, ref _executionState.Registers.bc ); WZ = EA+1; break; }
                 case 0x4c: { NEG(); break; }
                 case 0x4d: { RETI(); break; }
                 case 0x4e: { IM = 0; break; }
                 case 0x4f: { LD_R_A(); break; }
                 case 0x50: { D = IN(BC); F = (F & CF) | SZP[D]; break; }
                 case 0x51: { OUT(BC, D); break; }
-                case 0x52: { SBC16(ref _state.de); break; }
-                case 0x53: { EA = ARG16(); WM16( EA, ref _state.de ); WZ = EA+1; break; }
+                case 0x52: { SBC16(ref _executionState.Registers.de); break; }
+                case 0x53: { EA = ARG16(); WM16( EA, ref _executionState.Registers.de ); WZ = EA+1; break; }
                 case 0x54: { NEG(); break; }
                 case 0x55: { RETN(); break; }
                 case 0x56: { IM = 1; break; }
                 case 0x57: { LD_A_I(); break; }
                 case 0x58: { E = IN(BC); F = (F & CF) | SZP[E]; break; }
                 case 0x59: { OUT(BC, E); break; }
-                case 0x5a: { ADC16(ref _state.de); break; }
-                case 0x5b: { EA = ARG16(); RM16( EA, ref _state.de ); WZ = EA+1; break; }
+                case 0x5a: { ADC16(ref _executionState.Registers.de); break; }
+                case 0x5b: { EA = ARG16(); RM16( EA, ref _executionState.Registers.de ); WZ = EA+1; break; }
                 case 0x5c: { NEG(); break; }
                 case 0x5d: { RETI(); break; }
                 case 0x5e: { IM = 2; break; }
                 case 0x5f: { LD_A_R(); break; }
                 case 0x60: { H = IN(BC); F = (F & CF) | SZP[H]; break; }
                 case 0x61: { OUT(BC, H); break; }
-                case 0x62: { SBC16(ref _state.hl); break; }
-                case 0x63: { EA = ARG16(); WM16( EA, ref _state.hl ); WZ = EA+1; break; }
+                case 0x62: { SBC16(ref _executionState.Registers.hl); break; }
+                case 0x63: { EA = ARG16(); WM16( EA, ref _executionState.Registers.hl ); WZ = EA+1; break; }
                 case 0x64: { NEG(); break; }
                 case 0x65: { RETN(); break; }
                 case 0x66: { IM = 0; break; }
                 case 0x67: { RRD(); break; }
                 case 0x68: { L = IN(BC); F = (F & CF) | SZP[L]; break; }
                 case 0x69: { OUT(BC, L); break; }
-                case 0x6a: { ADC16(ref _state.hl); break; }
-                case 0x6b: { EA = ARG16(); RM16( EA, ref _state.hl ); WZ = EA+1; break; }
+                case 0x6a: { ADC16(ref _executionState.Registers.hl); break; }
+                case 0x6b: { EA = ARG16(); RM16( EA, ref _executionState.Registers.hl ); WZ = EA+1; break; }
                 case 0x6c: { NEG(); break; }
                 case 0x6d: { RETI(); break; }
                 case 0x6e: { IM = 0; break; }
                 case 0x6f: { RLD(); break; }
                 case 0x70: { int res = IN(BC); F = (F & CF) | SZP[res]; break; }
                 case 0x71: { OUT(BC, 0); break; }
-                case 0x72: { SBC16(ref _state.sp); break; }
-                case 0x73: { EA = ARG16(); WM16( EA, ref _state.sp ); WZ = EA+1; break; }
+                case 0x72: { SBC16(ref _executionState.Registers.sp); break; }
+                case 0x73: { EA = ARG16(); WM16( EA, ref _executionState.Registers.sp ); WZ = EA+1; break; }
                 case 0x74: { NEG(); break; }
                 case 0x75: { RETN(); break; }
                 case 0x76: { IM = 1; break; }
                 case 0x77: {  break; }
                 case 0x78: { A = IN(BC); F = (F & CF) | SZP[A]; WZ = BC+1; break; }
                 case 0x79: { OUT(BC, A); WZ = BC + 1; break; }
-                case 0x7a: { ADC16(ref _state.sp); break; }
-                case 0x7b: { EA = ARG16(); RM16( EA, ref _state.sp ); WZ = EA+1; break; }
+                case 0x7a: { ADC16(ref _executionState.Registers.sp); break; }
+                case 0x7b: { EA = ARG16(); RM16( EA, ref _executionState.Registers.sp ); WZ = EA+1; break; }
                 case 0x7c: { NEG(); break; }
                 case 0x7d: { RETI(); break; }
                 case 0x7e: { IM = 2; break; }
@@ -1082,7 +1082,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x06: { Dispatch_op(0x06); break; }
                 case 0x07: { Dispatch_op(0x07); break; }
                 case 0x08: { Dispatch_op(0x08); break; }
-                case 0x09: { ADD16(ref _state.iy, _state.bc); break; }
+                case 0x09: { ADD16(ref _executionState.Registers.iy, _executionState.Registers.bc); break; }
                 case 0x0a: { Dispatch_op(0x0a); break; }
                 case 0x0b: { Dispatch_op(0x0b); break; }
                 case 0x0c: { Dispatch_op(0x0c); break; }
@@ -1098,7 +1098,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x16: { Dispatch_op(0x16); break; }
                 case 0x17: { Dispatch_op(0x17); break; }
                 case 0x18: { Dispatch_op(0x18); break; }
-                case 0x19: { ADD16(ref _state.iy, _state.de); break; }
+                case 0x19: { ADD16(ref _executionState.Registers.iy, _executionState.Registers.de); break; }
                 case 0x1a: { Dispatch_op(0x1a); break; }
                 case 0x1b: { Dispatch_op(0x1b); break; }
                 case 0x1c: { Dispatch_op(0x1c); break; }
@@ -1107,15 +1107,15 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x1f: { Dispatch_op(0x1f); break; }
                 case 0x20: { Dispatch_op(0x20); break; }
                 case 0x21: { IY = ARG16(); break; }
-                case 0x22: { EA = ARG16(); WM16( EA, ref _state.iy ); WZ = EA+1; break; }
+                case 0x22: { EA = ARG16(); WM16( EA, ref _executionState.Registers.iy ); WZ = EA+1; break; }
                 case 0x23: { IY++; break; }
                 case 0x24: { HY = INC(HY); break; }
                 case 0x25: { HY = DEC(HY); break; }
                 case 0x26: { HY = ARG(); break; }
                 case 0x27: { Dispatch_op(0x27); break; }
                 case 0x28: { Dispatch_op(0x28); break; }
-                case 0x29: { ADD16(ref _state.iy, _state.iy); break; }
-                case 0x2a: { EA = ARG16(); RM16( EA, ref _state.iy ); WZ = EA+1; break; }
+                case 0x29: { ADD16(ref _executionState.Registers.iy, _executionState.Registers.iy); break; }
+                case 0x2a: { EA = ARG16(); RM16( EA, ref _executionState.Registers.iy ); WZ = EA+1; break; }
                 case 0x2b: { IY--; break; }
                 case 0x2c: { LY = INC(LY); break; }
                 case 0x2d: { LY = DEC(LY); break; }
@@ -1130,7 +1130,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0x36: { EAY(); WM( EA, ARG() ); break; }
                 case 0x37: { Dispatch_op(0x37); break; }
                 case 0x38: { Dispatch_op(0x38); break; }
-                case 0x39: { ADD16(ref _state.iy, _state.sp); break; }
+                case 0x39: { ADD16(ref _executionState.Registers.iy, _executionState.Registers.sp); break; }
                 case 0x3a: { Dispatch_op(0x3a); break; }
                 case 0x3b: { Dispatch_op(0x3b); break; }
                 case 0x3c: { Dispatch_op(0x3c); break; }
@@ -1298,11 +1298,11 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 case 0xde: { Dispatch_op(0xde); break; }
                 case 0xdf: { Dispatch_op(0xdf); break; }
                 case 0xe0: { Dispatch_op(0xe0); break; }
-                case 0xe1: { POP(ref _state.iy); break; }
+                case 0xe1: { POP(ref _executionState.Registers.iy); break; }
                 case 0xe2: { Dispatch_op(0xe2); break; }
-                case 0xe3: { EXSP(ref _state.iy); break; }
+                case 0xe3: { EXSP(ref _executionState.Registers.iy); break; }
                 case 0xe4: { Dispatch_op(0xe4); break; }
-                case 0xe5: { PUSH(ref _state.iy); break; }
+                case 0xe5: { PUSH(ref _executionState.Registers.iy); break; }
                 case 0xe6: { Dispatch_op(0xe6); break; }
                 case 0xe7: { Dispatch_op(0xe7); break; }
                 case 0xe8: { Dispatch_op(0xe8); break; }

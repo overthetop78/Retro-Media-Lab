@@ -11,9 +11,9 @@ internal partial class ArchimedesBoard
     private double _speakerRight;
 
     /// <summary>Sortie casque stéréo entrelacée ; la coupure du haut-parleur interne ne coupe pas le casque.</summary>
-    public short[] DrainAudio()
+    public short[] DrainAudio(bool discard = false)
     {
-        var samples = _audio.ToArray();
+        var samples = discard ? Array.Empty<short>() : _audio.ToArray();
         _audio.Clear();
         return samples;
     }

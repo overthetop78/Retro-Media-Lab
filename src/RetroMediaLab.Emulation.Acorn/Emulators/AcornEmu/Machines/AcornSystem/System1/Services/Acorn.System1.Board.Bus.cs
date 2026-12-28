@@ -5,6 +5,23 @@ using SystemConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machine
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.System1;
 internal sealed partial class AcornSystem1Board
 {
+    public bool TryReadCode(ushort address, out byte value)
+    {
+        if (RamIoAddress(address) || ViaAddress(address)
+            || (_fdcDrive is not null && DiskRegister(address) >= 0))
+        {
+            value = 0;
+            return false;
+        }
+        value = Read(address);
+        return true;
+    }
+
+    public bool SupportsDeferredReadCycles => true;
+
+    public bool TryGetDirectReadPage(ushort address, out ReadOnlyMemory<byte> bytes, out ushort physicalAddress)
+        => SystemCpuMemory.TryGetPage(address, _ram, _rom, _romStart, out bytes, out physicalAddress);
+
     public byte Read(ushort address)
     {
         var disk = DiskRegister(address);

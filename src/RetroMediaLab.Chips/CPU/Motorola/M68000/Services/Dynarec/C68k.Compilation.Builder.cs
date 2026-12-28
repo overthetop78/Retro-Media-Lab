@@ -19,11 +19,13 @@ internal sealed partial class C68k
         private readonly int _entry;
         private readonly Stack<int> _joins = new();
         private bool _ended;
+        private readonly bool _useReadWindow;
 
-        internal PortableInstructionEmitter(NativeScalarLayout layout, Dynarec.TranslationLocation key)
+        internal PortableInstructionEmitter(NativeScalarLayout layout, Dynarec.TranslationLocation key, bool useReadWindow)
         {
             _key = key;
-            _opcode = (ushort)(key.Mode >> C68kConstants.PointBits);
+            _useReadWindow = useReadWindow;
+            _opcode = checked((ushort)(key.Pc >> C68kConstants.InstructionAlignmentShift));
             _tag = C68kOpcodeTags.Value[_opcode];
             var fields = new Dynarec.StateField[(int)C68kConstants.Word.Count];
             for (int index = 0; index < fields.Length; index++)
@@ -37,7 +39,7 @@ internal sealed partial class C68k
             _entry = _b.CreateBlock();
             _b.SelectBlock(_entry);
             _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None,
-                Dynarec.Value.None, immediate: C68kConstants.BodyBudget, auxiliary: Destination(false));
+                Dynarec.Value.None, immediate: C68kConstants.BodyBudget, auxiliary: _b.AddExit(_key, [], false));
         }
         private Dynarec.Value Constant(ulong value) => _b.Constant(Dynarec.DataType.I64, value);
         private Dynarec.Value Unary(Dynarec.IrOp op, Dynarec.Value value, Dynarec.DataType type)
@@ -158,8 +160,8 @@ internal sealed partial class C68k
             Store(C68kConstants.Word.Negative, Shr(result, (uint)(bits - M68000Constants.ByteBits)));
         }
 
-        private int Destination(bool committed = true)
-            => _b.AddExit(new(0, 0, 0, 0), [], committed,
+        private int Destination()
+            => _b.AddExit(new(0, 0, 0, 0), [], true,
             [
                 new(Dynarec.LocationField.Pc, Unary(Dynarec.IrOp.ZeroExtend,
                     Sub(Pc, Load(C68kConstants.Word.FetchBias)), Dynarec.DataType.I64)),
@@ -167,14 +169,12 @@ internal sealed partial class C68k
                 new(Dynarec.LocationField.Variant, LoadWide(C68kConstants.Word.Variant))
             ]);
 
-        private void Complete(OpcodeExit exit) => Complete(U((uint)exit));
-        private void Complete(Dynarec.Value exit)
+        private void Complete(OpcodeExit exit)
         {
-            Store(C68kConstants.Word.Exit, exit);
+            Store(C68kConstants.Word.Exit, U((uint)exit));
             Store(C68kConstants.Word.Point, U((uint)C68kConstants.Point.Complete));
-            ulong mode = (uint)C68kConstants.Point.Complete | ((ulong)_opcode << C68kConstants.PointBits);
-            Store(C68kConstants.Word.Mode, Constant(mode));
-            Store(C68kConstants.Word.Variant, Constant(0UL));
+            Store(C68kConstants.Word.Mode, Constant((ulong)C68kConstants.Point.Complete));
+            Store(C68kConstants.Word.Variant, Constant(_key.Variant));
             _b.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None, immediate: C68kConstants.BodyBudget);
             _b.Exit(Dynarec.ExitReason.Stop, Destination());
             _ended = true;
@@ -184,7 +184,10 @@ internal sealed partial class C68k
             Dynarec.Value remaining = Sub(Cycles, clocks);
             Store(C68kConstants.Word.ExecutionCycles, remaining);
             Dynarec.Value next = B(Dynarec.IrOp.LessSigned, U(0), remaining);
-            Complete(Choose(next, U((uint)OpcodeExit.Next), U((uint)OpcodeExit.End)));
+            BeginIf(next);
+            DispatchNext();
+            EndIf();
+            Complete(OpcodeExit.End);
         }
         private void Ret()
         {

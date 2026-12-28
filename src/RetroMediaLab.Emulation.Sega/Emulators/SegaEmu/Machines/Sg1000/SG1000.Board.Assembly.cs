@@ -4,7 +4,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sg1000;
 internal sealed partial class Sg1000Machine
 {
-    internal Sg1000Machine(MachineResources resources) : this(SystemHardware.Sg1000, resources with { UseDynamicCpuBlocks = false })
+    internal Sg1000Machine(MachineResources resources) : this(SystemHardware.Sg1000, resources)
     {
     }
 

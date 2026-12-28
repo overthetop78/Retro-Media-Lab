@@ -16,8 +16,9 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         private Dynarec.Value IndexedAddress(Dynarec.Value baseAddress)
         {
             Dynarec.Value extension = Immediate16();
-            // Exactly extension >> 12, like m68ki_get_ea_ix; no new scale bits.
-            var register = new RegisterReference(ShiftRight(extension, 12));
+            // Bits 15..12 select D0..A7. The byte offset is four times that index.
+            var register = new RegisterReference(And(ShiftRight(extension, 10),
+                M68000NativeConstants.RegisterBytes - sizeof(uint)));
             Dynarec.Value index = Read(register);
             index = Choose(And(extension, 1u << 11), index,
                 M68000Arithmetic.SignExtend(_b, index, M68000Constants.WordBits));

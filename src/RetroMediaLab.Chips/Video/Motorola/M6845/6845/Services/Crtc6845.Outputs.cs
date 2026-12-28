@@ -45,6 +45,11 @@ public sealed partial class Crtc6845
         _cursorHistory = ((_cursorHistory << 1) | (rawDisplay && _cursorOnRaster && _memoryAddress == _cursorAddress ? 1 : 0)) & OutputHistoryMask;
         _displayEnabled = _displaySkew != SuppressedSkew && ((_displayHistory >> _displaySkew) & 1) != 0;
         _cursor = _displayEnabled && _cursorSkew != SuppressedSkew && ((_cursorHistory >> _cursorSkew) & 1) != 0;
+        AdvanceAddressOutput();
+    }
+
+    private void AdvanceAddressOutput()
+    {
         _address = _displaySkew switch { 1 => _addressDelayOne, 2 => _addressDelayTwo, _ => _memoryAddress };
         _addressDelayTwo = _addressDelayOne;
         _addressDelayOne = _memoryAddress;
@@ -52,6 +57,7 @@ public sealed partial class Crtc6845
 
     private void RefreshParameters()
     {
+        _linearClocks = 0;
         var mode = _registers[Mode];
         _interlaceSync = (mode & InterlaceSyncMask) != 0;
         _interlaceVideo = (mode & InterlaceVideoMask) == InterlaceVideoMask;

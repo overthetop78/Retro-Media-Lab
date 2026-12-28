@@ -38,12 +38,16 @@ public sealed partial class CpuZ80<TBus> : IDisposable where TBus : class, ICpuZ
         }
     }
 
-    public void RunNative(uint target)
+    public unsafe void RunNative(uint target)
     {
         ObjectDisposedException.ThrowIf(_portableDisposed || _portableDisposePending, this);
         _ = Dynarec.HostTarget.Current;
-        if (_state.cycles >= target) return;
-        (_portableFrontend ??= new PortableFrontend(this)).Run(target);
+        if (_executionState.Registers.cycles >= target) return;
+        fixed (CpuZ80ExecutionState* current = &_executionState)
+        {
+            var frontend = _portableFrontend ??= new PortableFrontend(this, (nint)current);
+            frontend.Run(target, (nint)current);
+        }
     }
 
     private void ResetPortable()
@@ -58,11 +62,10 @@ public sealed partial class CpuZ80<TBus> : IDisposable where TBus : class, ICpuZ
         try { _portableFrontend?.Dispose(); }
         finally
         {
-            _state.irq_callback = null;
-            _state.daisy = null;
+            _irqCallback = null;
+            _daisy = null;
             AbandonPortable();
             _portableFrontend = null;
-            _portableWords = null;
             _portableEnabled = false;
             _portableDisposePending = false;
             _portableDisposed = true;

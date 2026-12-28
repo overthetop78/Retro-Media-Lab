@@ -42,13 +42,18 @@ internal sealed unsafe partial class Arm7Di
                 {
                     frontend = _portableFrontend ??= new PortableFrontend(this);
                     frontend.BeginBatch();
-                }
-                if (native)
-                {
-                    RunNativeSamples(frontend!, samples, exitGeneration);
+                    NativeCycleBudget = unchecked(NativeCycleBudget - (uint)Arm7ClockTicks);
+                    Arm7ClockTicks = 0;
+                    try { RunNativeSamples(frontend, samples, exitGeneration); }
+                    finally
+                    {
+                        _nativeSampleActive = false;
+                        RestoreCycleCarry();
+                    }
                 }
                 else
                 {
+                    RestoreCycleCarry();
                     for (uint sample = 0; sample < samples && !_portableTermPending; sample++)
                     {
                         if (Volatile.Read(ref _executionExitGeneration) != exitGeneration) break;
@@ -99,11 +104,10 @@ internal sealed unsafe partial class Arm7Di
                     _nativeSamplesRemaining--;
                     continue;
                 }
-                Reg[(int)Arm7Register.CYCL_CNT].I = unchecked(
-                    Reg[(int)Arm7Register.CYCL_CNT].I + ArmCyclesPerSample);
+                NativeCycleBudget = unchecked(NativeCycleBudget + ArmCyclesPerSample);
                 _nativeSampleActive = true;
             }
-            if (unchecked((int)Reg[(int)Arm7Register.CYCL_CNT].I) <= 0)
+            if (unchecked((int)NativeCycleBudget) <= 0)
             {
                 AdvanceNativeSample();
                 continue;
@@ -128,12 +132,11 @@ internal sealed unsafe partial class Arm7Di
                 return 0;
             if (Enabled)
             {
-                Reg[(int)Arm7Register.CYCL_CNT].I = unchecked(
-                    Reg[(int)Arm7Register.CYCL_CNT].I + ArmCyclesPerSample);
+                NativeCycleBudget = unchecked(NativeCycleBudget + ArmCyclesPerSample);
                 _nativeSampleActive = true;
             }
         }
-        while (!_nativeSampleActive || unchecked((int)Reg[(int)Arm7Register.CYCL_CNT].I) <= 0);
+        while (!_nativeSampleActive || unchecked((int)NativeCycleBudget) <= 0);
         return 1;
     }
 

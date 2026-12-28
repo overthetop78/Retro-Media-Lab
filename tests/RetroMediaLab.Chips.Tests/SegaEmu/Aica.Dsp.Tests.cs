@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Xunit.Abstractions;
+using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 
 namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
@@ -112,7 +113,7 @@ public sealed unsafe class AicaDspTests(ITestOutputHelper output) : IDisposable
             _context.Core.Dsp.State.RBL = 0x3fff;
             program[4 + 2] = 0xa000;
             program[4 + 3] = 0x8000;
-            program[12 + 1] = 0x42; // Different IWA and different compiled ring parameters.
+            program[12 + 1] = 0x42; // Different IWA and ring parameters.
             *(ushort*)(_context.Core.Port.Ram + 0x1000) = 0x2222;
             _context.Core.Dsp.Step();
             Assert.Equal(0x222200, ((AicaDsp.DspState*)_context.Core.Dsp.StateAddress)->MEMS[1]);
@@ -129,7 +130,7 @@ public sealed unsafe class AicaDspTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
-    public void DspInvalidatesOnlyForChangedRingOrProgramWords()
+    public void DspInvalidatesOnlyForChangedProgramWords()
     {
         var context = _context;
         ResetProgram();
@@ -140,7 +141,7 @@ public sealed unsafe class AicaDspTests(ITestOutputHelper output) : IDisposable
         _context.Core.Memory.WriteRegisterInternal(0x2804u, (byte)0);
         Assert.False(_context.Core.Dsp.State.Dirty);
         _context.Core.Memory.WriteRegisterInternal(0x2804u, (ushort)0x101);
-        Assert.True(_context.Core.Dsp.State.Dirty);
+        Assert.False(_context.Core.Dsp.State.Dirty);
         Assert.Equal((8192u << (int)_context.Core.Memory.CommonData->RBL) - 1, _context.Core.Dsp.State.RBL);
         Assert.Equal((_context.Core.Memory.CommonData->RBP * 2048u) & _context.Core.Port.RamMask, _context.Core.Dsp.State.RBP);
         _context.Core.Dsp.State.Dirty = false;
@@ -192,25 +193,69 @@ public sealed unsafe class AicaDspTests(ITestOutputHelper output) : IDisposable
         new Span<byte>(_context.Core.Memory.DspData, sizeof(AicaDspData)).Clear();
     }
 
-    [Theory]
-    [InlineData(Architecture.X86, "X86")]
-    [InlineData(Architecture.X64, "X64")]
-    [InlineData(Architecture.Arm, "Interpreter")]
-    [InlineData(Architecture.Arm64, "Interpreter")]
-    public void BackendSelectionNeverTreatsArmAsX64(Architecture architecture, string expected)
+    private static object? Frontend(AicaDsp dsp)
+        => typeof(AicaDsp).GetField("_portable", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(dsp);
+
+    [Fact]
+    public void BackendMatchesTheProcessArchitecture()
     {
-        var select = typeof(AicaDsp).GetMethod("SelectBackend", BindingFlags.NonPublic | BindingFlags.Static)!;
-        Assert.Equal(expected, select.Invoke(null, [architecture])!.ToString());
+        if (RuntimeInformation.ProcessArchitecture == Architecture.Arm)
+        {
+            var error = Record.Exception(() => { _context.Core.Dsp.UseDynarec = true; });
+            Assert.IsAssignableFrom<RetroMediaLab.Chips.Common.Dynarec.IDynarecDiagnostic>(error);
+            return;
+        }
+        var backend = Dynarec.CreateBackend();
+        Assert.Equal(RuntimeInformation.ProcessArchitecture.ToString(), backend.Target.Architecture.ToString());
     }
 
     [Fact]
-    public void NativeEntryRejectsAnUncompiledProgram()
+    public void EmptyProgramDoesNotEnterNativeCode()
     {
-        var context = _context;
-        if (RuntimeInformation.ProcessArchitecture == Architecture.X86)
-            Assert.Throws<InvalidOperationException>(AicaDsp.RunStepX86);
-        else
-            Assert.Throws<InvalidOperationException>(AicaDsp.RunStepX64);
+        ResetProgram();
+        var dsp = _context.Core.Dsp;
+        dsp.UseDynarec = true;
+        dsp.Step();
+        Assert.True(dsp.State.Stopped);
+        Assert.Null(Frontend(dsp));
+    }
+
+    [Fact]
+    public void NativeRingUpdatesTakeEffectWithoutReplacingTheProgram()
+    {
+        var core = _context.Core;
+        var dsp = core.Dsp;
+        dsp.UseDynarec = true;
+        ResetProgram();
+        core.Memory.WriteRegisterInternal(0x2804u, (ushort)0);
+        var data = core.Memory.DspData;
+        data->MADRS[0] = 8192;
+        data->MPRO[6] = 0x2000; // Read at (MADRS[0] + MDEC_CT) & RBL.
+        data->MPRO[7] = 0x8000; // Linear samples.
+        data->MPRO[13] = 0x40; // Write the sample to MEMS[0].
+        *(ushort*)(core.Port.Ram + 2) = 0x1111;
+        *(ushort*)(core.Port.Ram + 2048 + 8193 * 2) = 0x2222;
+        dsp.Step();
+        Assert.Equal(0x111100, dsp.State.MEMS[0]);
+
+        var frontend = Frontend(dsp)!;
+        var generation = frontend.GetType().GetField("_programGeneration", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        object before = generation.GetValue(frontend)!;
+        foreach (bool expanded in new[] { true, false })
+        {
+            core.Memory.WriteRegisterInternal(0x2804u, expanded ? (ushort)0x2001 : (ushort)0);
+            dsp.State.MDEC_CT = 1;
+            dsp.Step();
+            Assert.Equal(expanded ? 0x222200 : 0x111100, dsp.State.MEMS[0]);
+        }
+        Assert.Same(frontend, Frontend(dsp));
+        Assert.Equal(before, generation.GetValue(frontend));
+
+        core.Memory.WriteRegisterInternal(0x3434u, (ushort)0x42); // Target MEMS[1] instead.
+        dsp.State.MDEC_CT = 1;
+        dsp.Step();
+        Assert.Equal(0x111100, dsp.State.MEMS[1]);
+        Assert.NotEqual(before, generation.GetValue(frontend));
     }
 
 #if SH4_NO_RWX_PAGES

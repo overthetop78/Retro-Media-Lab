@@ -45,6 +45,8 @@ internal sealed partial class Sh4PortableEmitter
         if (_hasCheckpoint && pc == _checkpointPc && cycles == _chargedCycles) return;
         Charge(cycles);
         _chargedCycles = cycles;
+        int offset = unchecked((int)((uint)pc - _block.VirtualAddress));
+        if (offset != 0) PublishIssueState(_block.InstructionTimingBefore[offset].IssueState);
         if (_controlCheckRequired)
         {
             Dynarec.Value mode = LoadState(Sh4CompilationConstants.KeyModeOffset, Dynarec.DataType.I64);
@@ -90,6 +92,8 @@ internal sealed partial class Sh4PortableEmitter
             : [];
         int before = _b.AddExit(_key, beforeBindings, false);
         Dynarec.Value result = _b.Call((int)helper, arguments, type, before, out int site);
+        // CompleteDispatch already published the post-interrupt key. Preserve
+        // those fields if the service has also requested an immediate exit.
         int after = helper is Sh4CompilationConstants.Helper.UpdateInterrupts or Sh4CompilationConstants.Helper.SynchronizeTime
             ? _b.AddExit(new Dynarec.TranslationLocation(_root.Pc, _key.Mode, _key.Variant, 0), [], true,
                 [new(Dynarec.LocationField.Pc, result)])

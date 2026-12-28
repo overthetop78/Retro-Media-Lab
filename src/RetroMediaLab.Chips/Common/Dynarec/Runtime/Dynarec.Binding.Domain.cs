@@ -5,7 +5,7 @@ namespace RetroMediaLab.Chips.Common.Dynarec;
 
 internal static partial class Dynarec
 {
-    internal sealed partial class BindingDomain : ICodeInvalidationTarget, IDisposable
+    internal sealed partial class BindingDomain : IDisposable
     {
         private readonly int _thread = Environment.CurrentManagedThreadId;
         private readonly GuestMemoryLayout _memory;
@@ -13,34 +13,34 @@ internal static partial class Dynarec
         private readonly NativeAddressTable _table;
         private readonly Dictionary<ulong, Binding> _bindings = [];
         private readonly Dictionary<ulong, (Binding Owner, nint Address)> _entries = [];
-        private readonly LinkedList<ulong> _retirementOrder = new();
-        private static long _nextInstallSequence;
-        internal long OldestSequence
-        {
-            get
-            {
-                EnsureOwner();
-                return _retirementOrder.First is { } first
-                    ? _bindings[first.Value].Sequence : long.MaxValue;
-            }
-        }
+        private readonly LinkedList<(BindingDomain Owner, ulong Pc)> _retirementOrder;
         private readonly Dictionary<SourcePage, HashSet<ulong>> _sources = [];
-        private IDisposable? _subscription;
+        internal bool IsEmpty => _bindings.Count == 0;
         private bool _disposed;
         internal TranslationDomainKey Key { get; }
         internal HostLayoutKey Layout { get; }
         internal nint Address { get { EnsureOwner(); return _table.Address; } }
+        internal DispatchGeometry CompilationDispatch => _table.CompilationDispatch;
         internal int SpillBytes { get; private set; }
+#if RML_DYNAREC_COUNTERS
+        internal int EntryCount => _entries.Count;
+        internal int TableCount => _table.AllocatedTables;
+        internal ulong TableBytes => _table.AllocatedBytes;
+        internal void CollectImages(HashSet<PublishedImage> images)
+        {
+            foreach (Binding binding in _bindings.Values) images.Add(binding.Code.Code);
+        }
+#endif
 
         internal BindingDomain(ExecutionStorage execution, GuestMemory memory,
             Func<CodeDependency, bool> validate, DispatchGeometry geometry,
-            TranslationDomainKey key, HostLayoutKey layout, nint missingEntry)
+            TranslationDomainKey key, HostLayoutKey layout, nint missingEntry,
+            LinkedList<(BindingDomain Owner, ulong Pc)> retirementOrder)
         {
             ArgumentNullException.ThrowIfNull(validate);
             _memory = memory.Layout; _validate = validate; Key = key; Layout = layout;
+            _retirementOrder = retirementOrder;
             _table = new NativeAddressTable(execution, geometry, missingEntry);
-            try { _subscription = memory.Subscribe(this); }
-            catch { _table.Dispose(); throw; }
         }
 
         internal bool TryGet(ulong pc, out nint entry)
@@ -69,7 +69,7 @@ internal static partial class Dynarec
                 if (!_validate(dependency)) throw Errors.Create(ErrorCode.Code);
                 MemorySpaceSpec space = _memory.Space(_memory.SpaceIndex(dependency.Space));
                 ulong first = dependency.Address & ~space.PageMask;
-                ulong last = checked(dependency.Address + dependency.Length - 1) & ~space.PageMask;
+                ulong last = checked(dependency.Address + (dependency.Length - 1)) & ~space.PageMask;
                 for (ulong page = first; ; page = checked(page + (ulong)space.PageBytes))
                 {
                     pages.Add(new(dependency.Space, page));
@@ -78,8 +78,7 @@ internal static partial class Dynarec
             }
             var keys = new SourcePage[pages.Count];
             pages.CopyTo(keys);
-            var binding = new Binding(code, dependencies.ToArray(), keys, location.Pc,
-                System.Threading.Interlocked.Increment(ref _nextInstallSequence));
+            var binding = new Binding(code, dependencies.ToArray(), keys, location.Pc, this);
             _ = _table.SlotAddress(location.Pc);
             foreach (NativeEntry entry in code.Code.Entries)
             {
@@ -90,7 +89,7 @@ internal static partial class Dynarec
             _bindings.EnsureCapacity(checked(_bindings.Count + 1));
             _entries.EnsureCapacity(checked(_entries.Count + code.Code.Entries.Length + 1));
             _sources.EnsureCapacity(checked(_sources.Count + keys.Length));
-            if (_entries.TryGetValue(location.Pc, out var previous)) Remove(previous.Owner.Retirement.Value);
+            if (_entries.TryGetValue(location.Pc, out var previous)) Remove(previous.Owner.Retirement.Value.Pc);
             try
             {
                 foreach (SourcePage page in keys)
@@ -134,15 +133,29 @@ internal static partial class Dynarec
             }
         }
 
-        public void Invalidate(ulong space, ulong address, ulong bytes)
+        internal void Invalidate(ulong space, ulong address, ulong bytes)
         {
             EnsureOwner();
             if (bytes == 0) return;
             if (address > ulong.MaxValue - (bytes - 1)) throw Errors.Create(ErrorCode.Code);
             MemorySpaceSpec spec = _memory.Space(_memory.SpaceIndex(space));
+            if (_bindings.Count == 0) return;
+            ulong end = address + (bytes - 1);
             ulong first = address & ~spec.PageMask;
-            ulong last = (address + bytes - 1) & ~spec.PageMask;
+            ulong last = end & ~spec.PageMask;
             Exception? firstError = null;
+            if (((last - first) >> spec.PageShift) >= (ulong)_bindings.Count)
+            {
+                // Dictionary.Remove preserves active enumerators. No page walk for a sparse purge.
+                foreach ((ulong pc, Binding binding) in _bindings)
+                {
+                    if (!Intersects(binding, space, address, end)) continue;
+                    try { Remove(pc); }
+                    catch (Exception error) { firstError ??= error; }
+                }
+                if (firstError is not null) throw Errors.Wrap(firstError);
+                return;
+            }
             for (ulong page = first; ; page = checked(page + (ulong)spec.PageBytes))
             {
                 var key = new SourcePage(space, page);
@@ -157,11 +170,8 @@ internal static partial class Dynarec
                             pc = iterator.Current;
                             if (!_bindings.TryGetValue(pc, out Binding? binding))
                             { found = stale = true; break; }
-                            foreach (CodeDependency dependency in binding.Dependencies)
-                                if (dependency.Space == space && dependency.Address <= address + bytes - 1 &&
-                                    address <= dependency.Address + dependency.Length - 1)
-                                { found = true; break; }
-                            if (found) break;
+                            if (Intersects(binding, space, address, end))
+                            { found = true; break; }
                         }
                     }
                     if (!found) break;
@@ -174,12 +184,19 @@ internal static partial class Dynarec
             if (firstError is not null) throw Errors.Wrap(firstError);
         }
 
-        internal bool TryRetireForCapacity()
+        private static bool Intersects(Binding binding, ulong space, ulong start, ulong end)
+        {
+            foreach (CodeDependency dependency in binding.Dependencies)
+                if (dependency.Space == space && dependency.Address <= end &&
+                    start <= dependency.Address + (dependency.Length - 1))
+                    return true;
+            return false;
+        }
+
+        internal void Retire(ulong pc)
         {
             EnsureOwner();
-            if (_retirementOrder.First is not { } first) return false;
-            Remove(first.Value);
-            return true;
+            Remove(pc);
         }
 
         private void Remove(ulong pc)
@@ -216,8 +233,6 @@ internal static partial class Dynarec
             if (_disposed) return;
             EnsureOwner();
             Exception? first = null;
-            try { _subscription?.Dispose(); } catch (Exception error) { first = error; }
-            _subscription = null;
             while (_bindings.Count != 0)
             {
                 ulong pc;

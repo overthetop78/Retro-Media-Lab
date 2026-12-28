@@ -174,6 +174,11 @@ internal static partial class Dynarec
             for (int b = 0; b < blocks.Length; b++)
             {
                 IrBlock block = source.Blocks[b];
+                if (block.Phis.IsEmpty && block.Instructions.IsEmpty && block.Terminal.Kind != TerminalKind.Branch)
+                {
+                    blocks[b] = block;
+                    continue;
+                }
                 var phis = new Phi[block.Phis.Length];
                 for (int i = 0; i < phis.Length; i++)
                 {
@@ -182,15 +187,17 @@ internal static partial class Dynarec
                     for (int j = 0; j < inputs.Length; j++) inputs[j] = inputs[j] with { Value = Resolve(inputs[j].Value) };
                     phis[i] = new(phi.Result, inputs);
                 }
-                var instructions = new List<IrInstruction>(rewritten[b].Length);
-                for (int i = 0; i < rewritten[b].Length; i++)
+                // Compact the private copy in place. The block constructor snapshots only the live prefix.
+                IrInstruction[] live = rewritten[b];
+                int count = 0;
+                for (int i = 0; i < live.Length; i++)
                 {
                     if (removed[b][i]) continue;
-                    IrInstruction instruction = rewritten[b][i];
-                    instructions.Add(instruction with
-                    { A = Resolve(instruction.A), B = Resolve(instruction.B), C = Resolve(instruction.C) });
+                    IrInstruction instruction = live[i];
+                    live[count++] = instruction with
+                    { A = Resolve(instruction.A), B = Resolve(instruction.B), C = Resolve(instruction.C) };
                 }
-                blocks[b] = new(block.Id, phis, instructions.ToArray(),
+                blocks[b] = new(block.Id, phis, live.AsSpan(0, count),
                     block.Terminal with { Condition = Resolve(block.Terminal.Condition) });
             }
             var exits = new ExitMap[source.Exits.Length];

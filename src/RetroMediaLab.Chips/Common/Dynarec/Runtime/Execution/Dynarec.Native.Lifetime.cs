@@ -15,6 +15,8 @@ internal static partial class Dynarec
             try
             {
                 Release(_groupRegistration); _groupRegistration = null;
+                Release(_memorySubscription); _memorySubscription = null;
+                _lastDomain = null;
                 foreach (BindingDomain domain in _domains.Values) Release(domain);
                 _domains.Clear();
             }

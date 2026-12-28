@@ -217,7 +217,7 @@ internal sealed partial class BbcMicroModelBBoard : ICpuBus, IAcornMachine
         return Video.Render();
     }
     /// <summary>La carte remet ses échantillons au cœur ; le Common possède la sortie audio physique.</summary>
-    public short[] DrainAudio() => _audio.DrainSamples();
+    public short[] DrainAudio(bool discard = false) => _audio.DrainSamples(discard);
     public void Tick()
     {
         CompleteViaBusCycle();

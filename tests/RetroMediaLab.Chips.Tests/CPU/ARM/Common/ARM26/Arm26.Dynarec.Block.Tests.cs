@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Interfaces;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -8,17 +9,58 @@ namespace RetroMediaLab.Chips.Tests.CPU.ARM.Common.ARM26;
 
 public sealed partial class Arm26Tests
 {
+    [Fact]
+    public void NativeEntrySamplesTheInterruptLinesOncePerInstruction()
+    {
+        if (!CanCompileBlocks) return;
+        var bus = new SignalBus();
+        var cpu = new CpuArm26(bus, Arm26Model.Arm2);
+        try
+        {
+            cpu.Reset();
+            cpu.UseDynarec = true;
+            cpu.RunWhile(() => cpu.Instructions < 32);
+            Assert.True(cpu.NativeInstructions > 0);
+            Assert.Equal(32, bus.FiqSamples);
+            Assert.Equal(32, bus.IrqSamples);
+            Assert.Equal(16u, cpu.GetRegister(0));
+        }
+        finally { cpu.Dispose(); }
+    }
+
+    private sealed class SignalBus : IArmBus
+    {
+        public int FiqSamples { get; private set; }
+        public int IrqSamples { get; private set; }
+        public bool Fiq { get { FiqSamples++; return false; } }
+        public bool Irq { get { IrqSamples++; return false; } }
+
+        public bool TryReadWord(uint address, bool sequential, bool userMode, bool instructionFetch, out uint value)
+        {
+            Assert.True(instructionFetch);
+            value = (address & 4) == 0 ? 0xe2800001u : 0xeafffffdu; // ADD, B vers l'ADD
+            return true;
+        }
+
+        public bool TryReadByte(uint address, bool userMode, out byte value) => throw new InvalidOperationException();
+        public bool TryWriteWord(uint address, uint value, bool sequential, bool userMode) => throw new InvalidOperationException();
+        public bool TryWriteByte(uint address, byte value, bool userMode) => throw new InvalidOperationException();
+        public void SetBusLock(bool enabled) => Assert.False(enabled);
+        public void InternalCycle() { }
+    }
+
     private static bool CanCompileBlocks =>
         RuntimeFeature.IsDynamicCodeSupported && RuntimeFeature.IsDynamicCodeCompiled &&
         (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) &&
         RuntimeInformation.ProcessArchitecture is Architecture.X86 or Architecture.X64 or Architecture.Arm64;
 
     [Theory]
-    [InlineData(Arm26Model.Arm2)]
-    [InlineData(Arm26Model.Arm3)]
-    [InlineData(Arm26Model.Arm250)]
-    public void CompiledBlocksPreserveAluFlagsShiftsMemoryAndBranchBoundaries(Arm26Model model)
+    [InlineData((int)Arm26Model.Arm2)]
+    [InlineData((int)Arm26Model.Arm3)]
+    [InlineData((int)Arm26Model.Arm250)]
+    public void CompiledBlocksPreserveAluFlagsShiftsMemoryAndBranchBoundaries(int modelId)
     {
+        var model = (Arm26Model)modelId;
         if (!CanCompileBlocks) return;
         // Test every ALU operation, both S variants and immediate/register operands,
         // with memory, an unaligned fetch and conditional arithmetic in a real loop.
@@ -66,11 +108,12 @@ public sealed partial class Arm26Tests
     }
 
     [Theory]
-    [InlineData(Arm26Model.Arm2)]
-    [InlineData(Arm26Model.Arm3)]
-    [InlineData(Arm26Model.Arm250)]
-    public void CompiledBlocksRevalidateEveryFetchedOpcodeAfterCodeModification(Arm26Model model)
+    [InlineData((int)Arm26Model.Arm2)]
+    [InlineData((int)Arm26Model.Arm3)]
+    [InlineData((int)Arm26Model.Arm250)]
+    public void CompiledBlocksRevalidateEveryFetchedOpcodeAfterCodeModification(int modelId)
     {
+        var model = (Arm26Model)modelId;
         if (!CanCompileBlocks) return;
         var (reference, busI) = Machine(model, 0xe2800001u, 0xe2811001u, 0xeafffffcu);
         var (compiled, busC) = Machine(model, 0xe2800001u, 0xe2811001u, 0xeafffffcu);
@@ -88,6 +131,32 @@ public sealed partial class Arm26Tests
         Assert.Equal(reference.SaveContext(), compiled.SaveContext());
         Assert.Equal(busI.Accesses, busC.Accesses);
         Assert.Equal(busI.SequentialAccesses, busC.SequentialAccesses);
+    }
+
+    [Theory]
+    [InlineData((int)Arm26Model.Arm2)]
+    [InlineData((int)Arm26Model.Arm3)]
+    [InlineData((int)Arm26Model.Arm250)]
+    public void AlreadyFetchedWordsSurviveReplacementUntilTheNextBranch(int modelId)
+    {
+        if (!CanCompileBlocks) return;
+        var model = (Arm26Model)modelId;
+        var (reference, busI) = Machine(model, 0xe2800001u, 0xe2811001u, 0xeafffffcu);
+        using var interpreter = reference;
+        var (compiled, busC) = Machine(model, 0xe2800001u, 0xe2811001u, 0xeafffffcu);
+        using var native = compiled;
+        compiled.UseDynarec = true;
+        for (int pass = 0; pass < 4; pass++)
+        {
+            Run(reference, 3);
+            compiled.RunWhile(() => compiled.Instructions < reference.Instructions);
+            Assert.Equal(reference.SaveContext(), compiled.SaveContext());
+            Assert.Equal(busI.Accesses, busC.Accesses);
+            Assert.Equal(busI.SequentialAccesses, busC.SequentialAccesses);
+            busI.Words[4] = busC.Words[4] = 0xe2811002u + (uint)pass;
+            if (pass == 1) busI.Words[0] = busC.Words[0] = 0xe2800007u;
+        }
+        Assert.Equal(reference.Instructions, compiled.NativeInstructions);
     }
 
     [Fact]
@@ -117,11 +186,12 @@ public sealed partial class Arm26Tests
     }
 
     [Theory]
-    [InlineData(Arm26Model.Arm2)]
-    [InlineData(Arm26Model.Arm3)]
-    [InlineData(Arm26Model.Arm250)]
-    public void CompiledBlocksExitAtTheSameInterruptAbortAndCycleBoundaries(Arm26Model model)
+    [InlineData((int)Arm26Model.Arm2)]
+    [InlineData((int)Arm26Model.Arm3)]
+    [InlineData((int)Arm26Model.Arm250)]
+    public void CompiledBlocksExitAtTheSameInterruptAbortAndCycleBoundaries(int modelId)
     {
+        var model = (Arm26Model)modelId;
         if (!CanCompileBlocks) return;
         var (reference, busI) = Machine(model, 0xe33ff003u, 0xe2800001u, 0xeafffffdu);
         var (compiled, busC) = Machine(model, 0xe33ff003u, 0xe2800001u, 0xeafffffdu);

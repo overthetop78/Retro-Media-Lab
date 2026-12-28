@@ -21,6 +21,7 @@ public partial class Cpu6502
                     || cycles > Cpu6502CompilationConstants.AbsoluteIndexedModifyCycles)
                     throw new InvalidOperationException(Cpu6502CompilationConstants.ClockError);
                 owner._cpu.ImportPortable6502();
+                bool continuing = false;
                 try
                 {
                     owner._cpu._branchIrqSample = owner._cpu._branchNmiSample = null;
@@ -43,18 +44,15 @@ public partial class Cpu6502
                     owner._cpu.FinishPortableClock();
                     owner._cpu._p = checked((byte)finalFlags);
                     owner._cpu.CompleteNmosInstruction();
-#if RML_DYNAREC_DIAGNOSTICS
-                    owner._diagnosticNativeInstructions++;
-#endif
-                    uint status = 0;
-                    if (owner._canContinue?.Invoke() != true) status |= Cpu6502CompilationConstants.ReadBudgetReached;
-                    if (owner._cpu._irqPending || owner._cpu._nmiAccepted)
-                        status |= Cpu6502CompilationConstants.ReadInterruptPending;
-                    else if (!owner._cpu.CanDeferReadCycles)
-                        status |= Cpu6502CompilationConstants.ReadCapabilityChanged;
+                    uint status = owner.DirectInstructionStatus();
+                    continuing = status == 0;
                     return status;
                 }
-                finally { context->Location = owner._cpu.ExportPortable6502(); }
+                finally
+                {
+                    if (continuing) owner.PublishDirectWrite();
+                    else context->Location = owner._cpu.ExportPortable6502();
+                }
             }
             catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
         }

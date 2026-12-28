@@ -11,7 +11,7 @@ internal sealed partial class Sh4Cycles
 
     internal void ExecuteCycles(Sh4OpcodeDescriptor opcode)
     {
-        _context.CycleCounter -= CountCycles(opcode);
+        _context.CycleCounter -= CountCycles(opcode, ref _context.Data.IssueState);
     }
 
     internal void AddCycles(int cycles)
@@ -29,16 +29,9 @@ internal sealed partial class Sh4Cycles
         _context.CycleCounter -= WriteAccessCycles(address, size);
     }
 
-    internal void Reset()
-    {
-        _lastUnit = Sh4ExecutionUnit.CO;
-        _memoryOperations = 0;
-    }
+    internal void Reset() => _context.Data.IssueState = 0;
 
-    internal ulong Now()
-    {
-        return unchecked(_context.Scheduler.Now64() + Sh4Scheduler.TimeSlice - (ulong)_context.CycleCounter);
-    }
+    internal ulong Now() => _context.InstructionClock;
 
     internal int ReadAccessCycles(uint address, uint size)
     {
@@ -53,7 +46,5 @@ internal sealed partial class Sh4Cycles
     internal int CpuCycleRatio => _cpuCycleRatio;
     private int _cpuCycleRatio = DefaultCpuCycleRatio;
 
-    private Sh4ExecutionUnit _lastUnit = Sh4ExecutionUnit.CO;
-    private int _memoryOperations;
     private Sh4Context _context = null!;
 }

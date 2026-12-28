@@ -42,6 +42,7 @@ internal static unsafe partial class Dynarec
                 throw Errors.Create(ErrorCode.Session);
             if (_layout.GuestFloatingEnvironment) floating.Validate(_layout.Target);
             OwnerCommandScope.RejectExecution();
+            CountRun();
             if (!TryEnterGroup(cancellationToken, out ExecutionGroup.Session entered))
                 return new(location, ExitReason.Pending, 0,
                     Math.Min(budget, cyclesUntilEvent), 0, Pending.None, floating);
@@ -50,21 +51,20 @@ internal static unsafe partial class Dynarec
             _running = true;
             try
             {
-                nint stateAddress;
-                nint serviceAddress;
                 if (_hasBoundReferences)
                 {
                     if (!_boundReferences.Matches(state, serviceOwner))
                         throw Errors.Create(ErrorCode.Session);
-                    stateAddress = _boundReferences.StateAddress;
-                    serviceAddress = _boundReferences.ServiceAddress;
+                    if (state.IsInvalid) throw Errors.Create(ErrorCode.State);
+                    if (serviceOwner is { IsInvalid: true }) throw Errors.Create(ErrorCode.Service);
                 }
                 else
-                {
                     references = ExecutionReferences.Acquire(state, serviceOwner);
-                    stateAddress = references.StateAddress;
-                    serviceAddress = references.ServiceAddress;
-                }
+
+                // Un même propriétaire peut épingler une autre adresse entre deux tranches.
+                // Ne conserver aucun pointeur au-delà de cet appel.
+                nint stateAddress = state.DangerousGetHandle();
+                nint serviceAddress = serviceOwner?.DangerousGetHandle() ?? 0;
                 ulong executed = 0;
                 ulong remaining = Math.Min(budget, cyclesUntilEvent);
                 uint exitMap = 0;
@@ -75,15 +75,26 @@ internal static unsafe partial class Dynarec
                         return new(location, pending == Pending.None ? ExitReason.Budget : Reason(pending),
                             executed, remaining, exitMap, pending, floating);
 
-                    BindingDomain domain = Domain(location);
+                    var key = TranslationDomainKey.From(location);
+                    BindingDomain? domain = _lastDomain;
+                    if (domain is null || domain.Key != key)
+                        _lastDomain = domain = Domain(key);
                     if (!domain.TryGet(location.Pc, out nint address))
                     {
-                        Install(domain, location);
+                        try { Install(domain, location); }
+                        catch
+                        {
+                            if (domain.IsEmpty) ReleaseDomain(domain);
+                            throw;
+                        }
+                        CountInstallation();
                         if (!domain.TryGet(location.Pc, out address)) throw Errors.Create(ErrorCode.Code);
                     }
+                    CountLookup();
                     _execution.EnsureSpillCapacity(checked((nuint)domain.SpillBytes));
                     NativeExecutionResult result = Invoke(domain, address, stateAddress,
                         serviceAddress, location, budget, executed, remaining, floating);
+                    CountNativeExit(location, in result, result.Executed - executed);
                     location = result.Location; executed = result.Executed;
                     remaining = result.Remaining;
                     floating = result.Floating; exitMap = result.ExitMap;
@@ -94,8 +105,12 @@ internal static unsafe partial class Dynarec
             }
             finally
             {
-                try { references.Dispose(); }
-                finally { _running = false; }
+                try { if (!_hasBoundReferences) references.Dispose(); }
+                finally
+                {
+                    _running = false;
+                    if (_emptyDomainsPending) CollectEmptyDomains();
+                }
             }
         }
 

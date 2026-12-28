@@ -61,8 +61,8 @@ public sealed partial class Cpu6809
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&IdleService,
                     null, [Dynarec.DataType.I32], effects, true),
                 new(Cpu6809NativeConstants.PadHelper,
-                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&PadService,
-                    null, [Dynarec.DataType.I32], effects, true),
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint>)&PadService,
+                    Dynarec.DataType.I32, [Dynarec.DataType.I32], effects, true),
                 new(Cpu6809NativeConstants.BusStatusHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint, void>)&BusStatusService,
                     null, [Dynarec.DataType.I32, Dynarec.DataType.I32], effects, true),
@@ -123,18 +123,26 @@ public sealed partial class Cpu6809
             catch (Exception error) { Failure(context, error); }
         }
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static void PadService(Dynarec.NativeContext* context, uint cycles)
+        private static uint PadService(Dynarec.NativeContext* context, uint cycles)
         {
             try
             {
                 PortableFrontend owner = Owner(context);
                 owner._cpu.ImportPortable6809();
-                try { owner._cpu.Pad(owner._cpu._portable6809Start,
-                    checked((int)cycles + owner._cpu._indexedCycles + owner._cpu._portable6809Prefixes
-                        - (owner._cpu._portable6809Page == 0 ? 0 : 1))); }
+                try
+                {
+                    Cpu6809 cpu = owner._cpu;
+                    cpu.Pad(cpu._portable6809Start,
+                        checked((int)cycles + cpu._indexedCycles + cpu._portable6809Prefixes
+                        - (cpu._portable6809Page == 0 ? 0 : 1)));
+                    cpu._portable6809ReplayPost = false;
+                    cpu.AbandonPortable6809Continuation();
+                    return owner._canContinue?.Invoke() == true
+                        ? Cpu6809NativeConstants.BoundaryReady : Cpu6809NativeConstants.BoundaryConsumed;
+                }
                 finally { context->Location = owner._cpu.ExportPortable6809(); }
             }
-            catch (Exception error) { Failure(context, error); }
+            catch (Exception error) { Failure(context, error); return 0; }
         }
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
         private static void BusStatusService(Dynarec.NativeContext* context, uint first, uint second)

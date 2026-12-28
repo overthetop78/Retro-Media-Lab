@@ -74,17 +74,14 @@ internal sealed partial class Master512Board : IDisposable
     {
         ApplyPendingSignals();
         _target += Master512BoardConstants.CyclesPerHostCycle;
-        while (_cpu.Cycles < _target)
-        {
-            _cpu.Step();
-        }
+        _cpu.RunUntil(_target);
     }
     internal void RunHostCycles(long hostCycles)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(hostCycles);
         ApplyPendingSignals();
         _target = checked(_target + checked(hostCycles * Master512BoardConstants.CyclesPerHostCycle));
-        while (_cpu.Cycles < _target) _cpu.Step();
+        _cpu.RunUntil(_target);
     }
     internal byte ReadMemory(int address)
     {

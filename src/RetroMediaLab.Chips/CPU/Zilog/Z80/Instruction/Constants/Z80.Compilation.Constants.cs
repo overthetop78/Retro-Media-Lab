@@ -15,9 +15,12 @@ internal static class Z80InstructionCompilationConstants
     internal static int Offset(Word slot) => checked((int)slot * sizeof(uint));
     internal const int ModeOffset = (((int)Word.Count + 1) & ~1) * sizeof(uint);
     internal const int VariantOffset = ModeOffset + sizeof(ulong);
-    internal const int NativeEntriesOffset = VariantOffset + sizeof(ulong);
-    internal const int StateBytes = NativeEntriesOffset + sizeof(ulong);
-    internal const int StateWords = StateBytes / sizeof(uint);
+#if RML_DYNAREC_COUNTERS
+    internal const int NativeInstructionsOffset = VariantOffset + sizeof(ulong);
+    internal const int StateBytes = NativeInstructionsOffset + sizeof(ulong);
+#else
+    internal const int StateBytes = VariantOffset + sizeof(ulong);
+#endif
     internal const int ByteBits = sizeof(byte) * 8;
     internal const int WordBits = sizeof(ushort) * ByteBits;
     internal const int StateBits = sizeof(uint) * ByteBits;
@@ -55,10 +58,7 @@ internal static class Z80InstructionCompilationConstants
     internal const int BeforeHelper = 0;
     internal const int InputHelper = 1;
     internal const int OutputHelper = 2;
-    internal const int ChargeHelper = 3;
-    internal const int FinishHelper = 4;
-    internal const int SynchronizeHelper = 5;
-    internal const int FirstFlagsReadHelper = 6;
+    internal const int FirstFlagsReadHelper = OutputHelper + 1;
     internal const int ReadDataHelper = FirstFlagsReadHelper + FlagsTableCount;
     internal const int WriteDataHelper = ReadDataHelper + 1;
     internal const int ReadCodeHelper = WriteDataHelper + 1;
@@ -72,9 +72,9 @@ internal static class Z80InstructionCompilationConstants
     internal const int CycleRatioShift = 5;
     internal const int CycleShiftMask = 31;
     internal const string FrontendId = "1a7d423e-b1c8-57bb-b03e-e39bb6b78a54";
-    internal const ulong FrontendRevision = 4;
-    internal const ulong StateRevision = 3;
-    internal const ulong HelperRevision = 4;
+    internal const ulong FrontendRevision = 10;
+    internal const ulong StateRevision = 5;
+    internal const ulong HelperRevision = 5;
     internal const string StateError = "Z80 instruction native continuation state is inconsistent.";
     internal const string PlatformError = "Native Z80 compilation is not supported on this host.";
     internal const string ClockError = "Z80 instruction clocks were advanced outside USE_CYCLES.";

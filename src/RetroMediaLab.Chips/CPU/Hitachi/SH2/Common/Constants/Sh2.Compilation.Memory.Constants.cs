@@ -4,14 +4,24 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2.Common;
 
 internal static partial class Sh2CompilationConstants
 {
-    internal const ulong MappedReadProfile = 2, CachedReadProfile = 4;
+    internal const ulong MappedReadProfile = 2, CachedReadProfile = 4, WordReadProfile = 8;
+    internal const int WordPageShift = 16, WordPageBytes = 1 << WordPageShift;
+    internal const ulong ChainedReadProfile = 16;
+    internal const ulong WordWriteProfile = 64;
+    // One entry per instruction in a word page. The full address disambiguates aliases.
+    internal const int ChainEntryShift = 4;
+    internal const int ChainTableBits = WordPageShift - InstructionAlignmentShift + ChainEntryShift;
+    internal const int ChainWordCount = (1 << ChainTableBits) / sizeof(ulong);
+    internal const uint ChainIndexMask = (WordPageBytes - 1u) & ~1u;
     [Flags]
-    internal enum MemoryFlags : uint { Mapped = 1, Cached = 2, MapControl = 4 }
+    internal enum MemoryFlags : uint { Mapped = 1, Cached = 2, MapControl = 4, WordWrites = 8 }
     internal static class Space
     {
         internal const ulong Physical = 2, Cache = 3, Tags = 4, Valid = 5;
         internal const ulong Control = 6, CachePolicy = 7, Lru = 8;
         internal const ulong Pointers = 9, ShadowPointers = 10, MapControl = 11, MapPolicy = 12;
+        internal const ulong Words = 14;
+        internal const ulong Chains = 15;
     }
     internal const int PhysicalBits = 29;
     internal const uint PhysicalMask = (1u << PhysicalBits) - 1;

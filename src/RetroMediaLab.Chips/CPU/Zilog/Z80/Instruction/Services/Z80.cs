@@ -7,15 +7,17 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
     private const int CF = 1, NF = 2, PF = 4, VF = PF, XF = 8, HF = 16, YF = 32, ZF = 64, SF = 128;
     private readonly TBus _bus;
     private readonly Memory<byte>[] _readMap;
-    private CpuZ80State _state;
-    private int EA;
+    private CpuZ80ExecutionState _executionState;
+    private ref int EA => ref _executionState.EffectiveAddress;
+    private Func<int, int>? _irqCallback;
+    private object? _daisy;
     private ulong _cycleRatio = 1;
     private int _cycleShift;
     public int ClockMultiplier { get; }
-    public byte LastFetch { get; private set; }
-    public uint Cycles { get => _state.cycles; set => _state.cycles = value; }
-    internal CpuZ80State Context { get => _state; set => _state = value; }
-    internal ref CpuZ80State State => ref _state;
+    public byte LastFetch => (byte)_executionState.LastFetch;
+    public uint Cycles { get => _executionState.Registers.cycles; set => _executionState.Registers.cycles = value; }
+    internal CpuZ80State Context { get => _executionState.Registers; set => _executionState.Registers = value; }
+    internal ref CpuZ80State State => ref _executionState.Registers;
 
     public CpuZ80(TBus bus, Func<int, int> irqCallback, object? daisy = null, int clockMultiplier = 1)
     {
@@ -28,8 +30,8 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
         cc_xy = cycles.Xy; cc_xycb = cycles.XyCb; cc_ex = cycles.Ex;
         _bus = bus;
         _readMap = bus.ReadMap;
-        _state.irq_callback = irqCallback;
-        _state.daisy = daisy;
+        _irqCallback = irqCallback;
+        _daisy = daisy;
         F = ZF;
     }
 
@@ -45,7 +47,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
     {
         ResetPortable();
         PC = I = R = R2 = IM = IFF1 = IFF2 = HALT = 0;
-        _state.after_ei = 0;
+        _executionState.Registers.after_ei = 0;
         WZ = PCD;
     }
 
@@ -57,33 +59,33 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             RunNative(cycles);
             return;
         }
-        while (_state.cycles < cycles)
+        while (_executionState.Registers.cycles < cycles)
         {
-            if (_state.irq_state != 0 && IFF1 != 0 && _state.after_ei == 0)
+            if (_executionState.Registers.irq_state != 0 && IFF1 != 0 && _executionState.Registers.after_ei == 0)
             {
                 TakeInterrupt();
-                if (_state.cycles >= cycles) return;
+                if (_executionState.Registers.cycles >= cycles) return;
             }
-            _state.after_ei = 0;
+            _executionState.Registers.after_ei = 0;
             R++;
             Execute_op(ROP());
         }
     }
 
-    public void SetIrqLine(uint state) => _state.irq_state = unchecked((byte)state);
+    public void SetIrqLine(uint state) => _executionState.Registers.irq_state = unchecked((byte)state);
 
     public void SetNmiLine(uint state)
     {
-        if (_state.nmi_state == 0 && state != 0)
+        if (_executionState.Registers.nmi_state == 0 && state != 0)
         {
             LEAVE_HALT();
             IFF1 = 0;
-            PUSH(ref _state.pc);
+            PUSH(ref _executionState.Registers.pc);
             PCD = 0x66;
             WZ = PCD;
             USE_CYCLES(11 * ClockMultiplier);
         }
-        _state.nmi_state = unchecked((byte)state);
+        _executionState.Registers.nmi_state = unchecked((byte)state);
     }
 
     private void TakeInterrupt()
@@ -92,18 +94,18 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
         IFF1 = IFF2 = 0;
         if (IM == 1)
         {
-            PUSH(ref _state.pc);
+            PUSH(ref _executionState.Registers.pc);
             PCD = 0x38;
             USE_CYCLES(cc_op[0xff] + cc_ex[0xff]);
         }
         else
         {
-            int vector = _state.irq_callback!(0);
+            int vector = _irqCallback!(0);
             if (IM == 2)
             {
                 vector = (vector & 255) | (I << 8);
-                PUSH(ref _state.pc);
-                RM16(vector, ref _state.pc);
+                PUSH(ref _executionState.Registers.pc);
+                RM16(vector, ref _executionState.Registers.pc);
                 USE_CYCLES(cc_op[0xcd] + cc_ex[0xff]);
             }
             else
@@ -111,7 +113,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 switch (vector & 0xff0000)
                 {
                     case 0xcd0000:
-                        PUSH(ref _state.pc);
+                        PUSH(ref _executionState.Registers.pc);
                         PCD = vector & 0xffff;
                         USE_CYCLES(cc_op[0xcd] + cc_ex[0xff]);
                         break;
@@ -120,7 +122,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                         USE_CYCLES(cc_op[0xc3] + cc_ex[0xff]);
                         break;
                     default:
-                        PUSH(ref _state.pc);
+                        PUSH(ref _executionState.Registers.pc);
                         PCD = vector & 0x38;
                         USE_CYCLES(cc_op[0xff] + cc_ex[0xff]);
                         break;
@@ -131,7 +133,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void USE_CYCLES(int value) => _state.cycles = unchecked(_state.cycles + (uint)((uint)value * _cycleRatio >> _cycleShift));
+    private void USE_CYCLES(int value) => _executionState.Registers.cycles = unchecked(_executionState.Registers.cycles + (uint)((uint)value * _cycleRatio >> _cycleShift));
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int RM(int address) => _bus.ReadMemory(address);
@@ -161,8 +163,9 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
     {
         int pc = PCD;
         PC++;
-        LastFetch = (byte)ReadOpcode(pc);
-        return LastFetch;
+        byte opcode = (byte)ReadOpcode(pc);
+        _executionState.LastFetch = opcode;
+        return opcode;
     }
 
     private int ARG()
@@ -187,17 +190,17 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
     private void JP_COND(bool condition) { if (condition) JP(); else WZ = ARG16(); }
     private void JR() { int displacement = unchecked((sbyte)ARG()); PC += displacement; WZ = PC; }
     private void JR_COND(bool condition, int opcode) { if (condition) { JR(); USE_CYCLES(cc_ex[opcode]); } else PC++; }
-    private void CALL() { EA = ARG16(); WZ = EA; PUSH(ref _state.pc); PCD = EA; }
+    private void CALL() { EA = ARG16(); WZ = EA; PUSH(ref _executionState.Registers.pc); PCD = EA; }
     private void CALL_COND(bool condition, int opcode) { if (condition) { CALL(); USE_CYCLES(cc_ex[opcode]); } else WZ = ARG16(); }
-    private void RET_COND(bool condition, int opcode) { if (condition) { POP(ref _state.pc); WZ = PC; USE_CYCLES(cc_ex[opcode]); } }
-    private void RETN() { POP(ref _state.pc); WZ = PC; IFF1 = IFF2; }
-    private void RETI() { POP(ref _state.pc); WZ = PC; IFF1 = IFF2; }
-    private void RST(int address) { PUSH(ref _state.pc); PCD = address; WZ = PC; }
+    private void RET_COND(bool condition, int opcode) { if (condition) { POP(ref _executionState.Registers.pc); WZ = PC; USE_CYCLES(cc_ex[opcode]); } }
+    private void RETN() { POP(ref _executionState.Registers.pc); WZ = PC; IFF1 = IFF2; }
+    private void RETI() { POP(ref _executionState.Registers.pc); WZ = PC; IFF1 = IFF2; }
+    private void RST(int address) { PUSH(ref _executionState.Registers.pc); PCD = address; WZ = PC; }
     private void LD_R_A() { R = A; R2 = A & 0x80; }
     private void LD_A_R() { A = (R & 0x7f) | R2; F = (F & CF) | SZ[A] | (IFF2 << 2); }
     private void LD_I_A() => I = A;
     private void LD_A_I() { A = I; F = (F & CF) | SZ[A] | (IFF2 << 2); }
-    private void EI() { IFF1 = IFF2 = 1; _state.after_ei = 1; }
+    private void EI() { IFF1 = IFF2 = 1; _executionState.Registers.after_ei = 1; }
     private void ENTER_HALT() { PC--; HALT = 1; }
     private void LEAVE_HALT() { if (HALT != 0) { HALT = 0; PC++; } }
 }

@@ -15,7 +15,7 @@ internal partial class Sh4Interpreter(Sh4AddressSpace addressSpace, Sh4Debugger 
 
     private protected Sh4Context _context = null!;
 
-    private protected Sh4Cycles _cycles = new();
+    private protected readonly Sh4Cycles _cycles = new();
 
     private readonly Sh4AddressSpace _addressSpace = addressSpace;
     private readonly Sh4Debugger _debugger = debugger;

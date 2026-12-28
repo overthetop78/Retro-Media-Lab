@@ -17,7 +17,7 @@ internal sealed unsafe partial class Arm7Di
         internal const uint Negative = 0x80000000, Zero = 0x40000000, Carry = 0x20000000, Overflow = 0x10000000;
         internal const uint FlagsMask = Negative | Zero | Carry | Overflow;
         internal const string FrontendId = "a0f091db-c2cc-43d9-9b54-986d781f3fa5";
-        internal const ulong FrontendRevision = 12, StateRevision = 1, HelperRevision = 8;
+        internal const ulong FrontendRevision = 13, StateRevision = 1, HelperRevision = 8;
         internal const int ArenaBytes = 16 * 1024 * 1024;
         internal const ulong GuestMemorySpace = 1, DataMemorySpace = 2, DataReadSpace = 3;
         internal const uint DataAddressMask = 0x00FFFFFF, RamWindowBytes = 0x00800000;

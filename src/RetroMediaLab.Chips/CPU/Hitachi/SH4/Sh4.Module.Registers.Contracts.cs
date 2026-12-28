@@ -31,6 +31,4 @@ internal sealed partial class Sh4SerialFifoPort : Sh4SerialPort
     internal override void UpdateStatus()
     {
     }
-
-    internal void PostDeserialize() => UpdateBaudRate();
 }

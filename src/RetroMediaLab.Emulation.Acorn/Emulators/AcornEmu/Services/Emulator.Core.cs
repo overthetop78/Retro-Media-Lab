@@ -156,7 +156,7 @@ internal sealed partial class EmulatorCore : IEmulatorCore, IEmulatorTapeTranspo
         if (_tapeSettings.Mode != EmulationTapePlaybackMode.RealTime)
             for (var frame = 0; frame < 31 && TapeActive; frame++)
             {
-                machine.DrainAudio();
+                machine.DrainAudio(discard: true);
                 image = machine.RunFrame();
                 _videoTimeSeconds += machine.VideoFrameDurationSeconds ?? 1d / FramesPerSecond;
             }

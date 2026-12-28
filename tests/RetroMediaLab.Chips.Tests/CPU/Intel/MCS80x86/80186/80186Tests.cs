@@ -1516,6 +1516,66 @@ public sealed class Chip80186Tests
         cpu.WriteIoWord((ushort)(port + 10), control);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RunUntilPreservesFetchesAndClockBoundariesWhenSignalsChange(bool reset)
+    {
+        // INC AX, ADD AX,BX, MOV [4000h],AX, JMP au premier octet.
+        byte[] code = [0x40, 0x03, 0xc3, 0xa3, 0x00, 0x40, 0xeb, 0xf8];
+        var (reference, expected) = Start(code);
+        var (native, actual) = Start(code);
+        try
+        {
+            native.UseDynarec = true;
+            var expectedClocks = Connect(reference, expected);
+            var actualClocks = Connect(native, actual);
+            long start = reference.Cycles;
+            foreach (int duration in new[] { 0, 1, 21, 100, 103, 241, 507 })
+            {
+                long target = start + duration;
+                while (reference.Cycles < target) reference.Step();
+                native.RunUntil(target);
+                Assert.Equal(reference.Cycles, native.Cycles);
+                Assert.Equal(reference.IP, native.IP);
+                Assert.Equal(reference.Flags, native.Flags);
+                for (int i = 0; i < 8; i++) Assert.Equal(reference.Register(i), native.Register(i));
+                for (int i = 0; i < 4; i++) Assert.Equal(reference.Segment(i), native.Segment(i));
+                Assert.Equal(expectedClocks, actualClocks);
+                Assert.Equal(expected.Reads, actual.Reads);
+                Assert.Equal(expected.Writes, actual.Writes);
+                Assert.Equal(expected.Word(0x4000), actual.Word(0x4000));
+                if (reset && duration == 100)
+                {
+                    reference.SetReset(false);
+                    native.SetReset(false);
+                }
+            }
+            Assert.Contains(0x4000, actual.Writes);
+            Assert.True(actualClocks.Count > 5);
+        }
+        finally
+        {
+            try { native.Dispose(); }
+            finally { reference.Dispose(); }
+        }
+
+        List<long> Connect(Cpu80186 cpu, Bus bus)
+        {
+            bus.Vector(2, 0x2000);
+            bus.Memory[0x2000] = 0xcf; // IRET
+            var clocks = new List<long>();
+            cpu.BusClocksAdvanced = delta =>
+            {
+                clocks.Add(delta);
+                if (clocks.Count != 5) return;
+                if (reset) cpu.SetReset(true);
+                else cpu.Nmi = true;
+            };
+            return clocks;
+        }
+    }
+
     private static (Cpu80186 Cpu, Bus Bus) Start(params byte[] program)
     {
         var bus = new Bus();

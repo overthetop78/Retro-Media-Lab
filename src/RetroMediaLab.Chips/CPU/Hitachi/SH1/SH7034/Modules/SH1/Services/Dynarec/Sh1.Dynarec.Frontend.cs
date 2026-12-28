@@ -42,7 +42,8 @@ internal sealed unsafe partial class Sh1PortableFrontend : Dynarec.IRegionFronte
             _services = CreateServices();
             _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),
                 new(Sh1CompilationConstants.DispatchAddressBits, Sh1CompilationConstants.InstructionAlignmentShift),
-                Sh1CompilationConstants.ArenaBytes, false, false);
+                Sh1CompilationConstants.ArenaBytes, false, false,
+                boundState: _stateHandle, boundServiceOwner: _serviceOwner);
         }
         catch
         {
@@ -67,7 +68,7 @@ internal sealed unsafe partial class Sh1PortableFrontend : Dynarec.IRegionFronte
     }
     public bool IsCurrent(Dynarec.CodeDependency dependency)
         => dependency.Space == Sh1CompilationConstants.CodeSpace &&
-            dependency.Address == _state.JitFetchAddress &&
+            dependency.Address == _state.OpcodeAddress &&
             dependency.Length == sizeof(ushort) && dependency.Generation == _state.JitOpcode;
 
     private void Acquire(uint address, bool isSh1)
@@ -77,7 +78,6 @@ internal sealed unsafe partial class Sh1PortableFrontend : Dynarec.IRegionFronte
         _state.JitOpcode = _state.Instruction;
         _state.JitProfile = isSh1 ? Sh1CompilationConstants.Sh1Profile : 0;
         _state.JitPoint = (uint)Sh1CompilationConstants.Point.Execute;
-        _state.GetJitKey();
     }
     private void ExecuteAcquired()
     {

@@ -37,8 +37,39 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
                 sizeof(uint) => Sh2CompilationConstants.Helper.Read32,
                 _ => throw new ArgumentOutOfRangeException(nameof(bytes))
             }, address);
+        // The bus stores host-order words. A miss must undo exactly the same
+        // address or data permutation before an access reaches a device.
+        private Dynarec.Value ReadWordRegion(Dynarec.Value address, int bytes)
+        {
+            var miss = bytes switch
+            {
+                sizeof(byte) => Sh2CompilationConstants.Helper.WordMiss8,
+                sizeof(ushort) => Sh2CompilationConstants.Helper.WordMiss16,
+                sizeof(uint) => Sh2CompilationConstants.Helper.WordMiss32,
+                _ => throw new ArgumentOutOfRangeException(nameof(bytes))
+            };
+            Dynarec.Value beforeDeadline = EmitBinary(Dynarec.IrOp.LessUnsigned,
+                LoadWide(Sh2CompilationConstants.Word.Cycles), LoadWide(Sh2CompilationConstants.Word.BusDeadline), Dynarec.DataType.I32);
+            int mapped = _b.CreateBlock(), bus = _b.CreateBlock(), done = _b.CreateBlock();
+            _b.Branch(beforeDeadline, mapped, bus);
+            _b.SelectBlock(mapped);
+            Dynarec.Value offset = bytes == sizeof(byte) && BitConverter.IsLittleEndian ? Xor(address, U(1)) : address;
+            var access = RequiredViewAccess(Sh2CompilationConstants.Space.Words, bytes, false) with { ReadService = (int)miss };
+            Dynarec.Value word = ReadMemory(UnsignedAddress(offset), Dynarec.DataType.I32, access);
+            if (bytes == sizeof(uint) && BitConverter.IsLittleEndian)
+                word = Or(Shl(word, Sh2CompilationConstants.OpcodeBits), Shr(word, Sh2CompilationConstants.OpcodeBits));
+            Store(Sh2CompilationConstants.Word.ReadValue, word);
+            _b.Jump(done);
+            _b.SelectBlock(bus);
+            Store(Sh2CompilationConstants.Word.ReadValue, ReadUncached(address, bytes));
+            _b.Jump(done);
+            _b.SelectBlock(done);
+            return Load(Sh2CompilationConstants.Word.ReadValue);
+        }
+
         private Dynarec.Value ReadNativeBus(Dynarec.Value address, int bytes)
         {
+            if (HasProfile(Sh2CompilationConstants.WordReadProfile)) return ReadWordRegion(address, bytes);
             if (!HasProfile(Sh2CompilationConstants.MappedReadProfile | Sh2CompilationConstants.CachedReadProfile)) return ReadUncached(address, bytes);
             Store(Sh2CompilationConstants.Word.ReadSucceeded, U(0));
             Dynarec.Value beforeDeadline = EmitBinary(Dynarec.IrOp.LessUnsigned,

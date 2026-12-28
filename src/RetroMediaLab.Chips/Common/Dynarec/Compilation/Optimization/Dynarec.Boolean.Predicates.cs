@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.Common.Dynarec;
 
@@ -7,10 +8,12 @@ internal static partial class Dynarec
 {
     internal static partial class RegionOptimizer
     {
-        private sealed class PredicateBlock(int id, int owner)
+        // Each lowered block keeps one contiguous slice of its owner plus at most one comparison.
+        private sealed class PredicateBlock(int id, int owner, int first = 0)
         {
-            internal readonly int Id = id, Owner = owner;
-            internal readonly List<IrInstruction> Instructions = [];
+            internal readonly int Id = id, Owner = owner, First = first;
+            internal int Length;
+            internal IrInstruction? Comparison;
             internal Terminal? End;
         }
 
@@ -31,8 +34,9 @@ internal static partial class Dynarec
                     needed = true;
             }
             if (!needed) return source;
-            var types = new List<DataType>(source.Types.ToArray());
-            var blocks = new List<PredicateBlock>();
+            var types = new List<DataType>(source.Types.Length);
+            types.AddRange(source.Types);
+            var blocks = new List<PredicateBlock>(source.Blocks.Length);
             foreach (IrBlock block in source.Blocks) blocks.Add(new(block.Id, block.Id));
             foreach (IrBlock original in source.Blocks)
             {
@@ -43,13 +47,13 @@ internal static partial class Dynarec
                     IrInstruction instruction = original.Instructions[i];
                     if (instruction.Op == IrOp.Guard)
                     {
-                        PredicateBlock next = NewBlock(original.Id), leave = NewBlock(original.Id);
+                        PredicateBlock next = NewBlock(original.Id, i + 1), leave = NewBlock(original.Id);
                         Emit(instruction.A, current, next.Id, leave.Id, original.Id, start);
                         leave.End = new(TerminalKind.Exit, Limits.NoIndex, Limits.NoIndex, Value.None,
                             (ExitReason)instruction.Immediate, instruction.Auxiliary);
                         current = next;
                     }
-                    else current.Instructions.Add(instruction);
+                    else current.Length++;
                     if (Barrier(instruction.Op)) start = i + 1;
                 }
                 Terminal terminal = original.Terminal;
@@ -57,28 +61,35 @@ internal static partial class Dynarec
                     Emit(terminal.Condition, current, terminal.Taken, terminal.NotTaken, original.Id, start);
                 else current.End = terminal;
             }
-            var predecessors = new List<int>[blocks.Count];
-            for (int i = 0; i < predecessors.Length; i++) predecessors[i] = [];
+            var predecessors = new List<int>?[source.Blocks.Length];
             foreach (PredicateBlock block in blocks)
             {
                 Terminal end = block.End ?? throw Errors.Create(ErrorCode.Graph);
-                if (end.Kind != TerminalKind.Exit) predecessors[end.Taken].Add(block.Id);
+                if (end.Kind != TerminalKind.Exit) Connect(block.Id, end.Taken);
                 if (end.Kind == TerminalKind.Branch && end.NotTaken != end.Taken)
-                    predecessors[end.NotTaken].Add(block.Id);
+                    Connect(block.Id, end.NotTaken);
             }
             var result = new IrBlock[blocks.Count];
+            IrInstruction[] scratch = [];
             foreach (PredicateBlock block in blocks)
             {
-                Phi[] phis = [];
-                if (block.Id < source.Blocks.Length)
+                IrBlock original = source.Blocks[block.Owner];
+                Terminal end = block.End!.Value;
+                if (block.Owner == block.Id && original.Phis.IsEmpty && block.Comparison is null &&
+                    block.Length == original.Instructions.Length && end == original.Terminal)
                 {
-                    IrBlock original = source.Blocks[block.Id];
+                    result[block.Id] = original;
+                    continue;
+                }
+                Phi[] phis = [];
+                if (block.Id == block.Owner && !original.Phis.IsEmpty)
+                {
                     phis = new Phi[original.Phis.Length];
                     for (int i = 0; i < phis.Length; i++)
                     {
                         Phi phi = original.Phis[i];
                         var inputs = new List<PhiInput>();
-                        foreach (int predecessor in predecessors[block.Id])
+                        foreach (int predecessor in predecessors[block.Id] ?? [])
                         {
                             int owner = blocks[predecessor].Owner;
                             bool found = false;
@@ -87,15 +98,28 @@ internal static partial class Dynarec
                                 { inputs.Add(new(predecessor, input.Value)); found = true; break; }
                             if (!found) throw Errors.Create(ErrorCode.Graph);
                         }
-                        phis[i] = new(phi.Result, inputs.ToArray());
+                        phis[i] = new(phi.Result, CollectionsMarshal.AsSpan(inputs));
                     }
                 }
-                result[block.Id] = new(block.Id, phis, block.Instructions.ToArray(), block.End!.Value);
+                ReadOnlySpan<IrInstruction> slice = original.Instructions.Slice(block.First, block.Length);
+                if (block.Comparison is { } comparison)
+                {
+                    if (scratch.Length <= block.Length) scratch = new IrInstruction[block.Length + 1];
+                    slice.CopyTo(scratch);
+                    scratch[block.Length] = comparison;
+                    slice = scratch.AsSpan(0, block.Length + 1);
+                }
+                result[block.Id] = new(block.Id, phis, slice, end);
             }
             return RemoveDeadValues(RemoveUnreachableBlocks(new(source.Identity, source.Location, source.StateBytes, source.Entry,
-                result, types.ToArray(), source.Fields, source.Accesses, source.Exits,
+                result, CollectionsMarshal.AsSpan(types), source.Fields, source.Accesses, source.Exits,
                 source.Dependencies, source.Calls, source.Entries)));
 
+            void Connect(int from, int to)
+            {
+                if (to < source.Blocks.Length && !source.Blocks[to].Phis.IsEmpty)
+                    (predecessors[to] ??= []).Add(from);
+            }
             static bool Barrier(IrOp op)
                 => op is IrOp.Service or IrOp.LoadMemory or IrOp.StoreMemory or IrOp.BudgetGuard;
             bool Expand(Value value, int owner, int start)
@@ -108,9 +132,9 @@ internal static partial class Dynarec
                 if (instruction.Op == IrOp.Copy) return Compound(instruction.A, owner, start);
                 return analysis.BooleanEquality(instruction, out Value operand, out _) && Compound(operand, owner, start);
             }
-            PredicateBlock NewBlock(int owner)
+            PredicateBlock NewBlock(int owner, int first = 0)
             {
-                var block = new PredicateBlock(blocks.Count, owner); blocks.Add(block); return block;
+                var block = new PredicateBlock(blocks.Count, owner, first); blocks.Add(block); return block;
             }
             void Emit(Value value, PredicateBlock block, int yes, int no, int owner, int start)
             {
@@ -138,7 +162,7 @@ internal static partial class Dynarec
                     if (instruction.Op is IrOp.Equal or IrOp.LessSigned or IrOp.LessUnsigned)
                     {
                         var result = new Value(types.Count, instruction.Result.Type); types.Add(result.Type);
-                        block.Instructions.Add(instruction with { Result = result });
+                        block.Comparison = instruction with { Result = result };
                         block.End = new(TerminalKind.Branch, yes, no, result, ExitReason.None, Limits.NoIndex);
                         return;
                     }

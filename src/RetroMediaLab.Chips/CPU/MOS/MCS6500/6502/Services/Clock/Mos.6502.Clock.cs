@@ -179,7 +179,10 @@ public partial class Cpu6502
             {
                 if (cmos) HoldCmosReset(); else HoldNmosReset();
             }
-            else RunClockCycle();
+            // Present address, direction and data. The transfer and native execution
+            // belong to the sampling edge in CompletePreparedClockCycle.
+            else if (cmos) ClockCmos();
+            else ClockNmos();
         }
         finally { _clockPresentOnly = false; }
         _clockCyclePrepared = true;

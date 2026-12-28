@@ -29,7 +29,7 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
         ClearCodeCache(); _pendingBusClocks = 0; _busDeadline = _bus.NextEventCycle;
         uint[] words = new uint[31];
         for (int i = 0; i < words.Length; i++) words[i] = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(i * 4, 4));
-        Array.Copy(words, 1, R, 0, 16); PC = words[17]; PPC = words[18]; GBR = words[19]; VBR = words[20]; PR = words[21];
+        words.AsSpan(1, Sh2CompilationConstants.RegisterCount).CopyTo(R); PC = words[17]; PPC = words[18]; GBR = words[19]; VBR = words[20]; PR = words[21];
         SR = words[22]; MAC = unchecked((long)((ulong)words[24] << 32 | words[23])); _branch = (int)words[25];
         ID = words[26]; ET = words[27]; _irqLevel = (int)words[28]; _irqVector = (int)words[29];
         Sleeping = words[30] != 0; Cycles = BinaryPrimitives.ReadUInt64LittleEndian(data[128..]);

@@ -39,10 +39,13 @@ internal sealed unsafe partial class Sh4PortableFrontend
 
     private Dynarec.IrRegion TranslateContinuation(Dynarec.TranslationLocation location)
     {
-        if (!_resumeSources.TryGetValue(location.MemoryView, out ResumeSource? source) ||
-            source.Root.Pc != location.Pc || source.Root.Mode != location.Mode ||
-            source.Root.Variant != location.Variant)
+        if (!_resumeSources.TryGetValue(location.MemoryView, out ResumeSource? source))
             throw new InvalidOperationException(Sh4CompilationConstants.StateError);
+        if (source.Root.Pc != location.Pc || source.Root.Mode != location.Mode ||
+            source.Root.Variant != location.Variant)
+            throw new InvalidOperationException(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                Sh4CompilationConstants.KeyStateError, location.Pc, source.Root.Mode, source.Root.Variant,
+                location.Mode, location.Variant));
         return new Sh4PortableEmitter(location, source.Block, location.MemoryView, source.Root)
             .Compile(source.Snapshot, source.Dependencies, source.Block.Address, source.Code);
     }

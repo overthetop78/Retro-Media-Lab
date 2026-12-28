@@ -8,6 +8,8 @@ namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
 internal unsafe interface IM68000NativeServices
 {
     bool DeferAddressFault(System.Exception error);
+    uint AdvanceInstruction(Dynarec.NativeContext* context);
+    uint DecodeInstruction(ulong offset);
     uint Immediate16(Dynarec.NativeContext* context);
     uint Immediate32(Dynarec.NativeContext* context);
     uint Read8(Dynarec.NativeContext* context, uint address);
@@ -189,7 +191,35 @@ internal static unsafe class M68000NativeServices
             new((int)M68000NativeConstants.Helper.MemoryWrite16,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&MemoryWrite16Service,
                 null, [Dynarec.DataType.I64, Dynarec.DataType.I32], hardware, true),
+            new((int)M68000NativeConstants.Helper.AdvanceInstruction,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint>)&AdvanceInstructionService,
+                Dynarec.DataType.I32, [], hardware, true),
+            new((int)M68000NativeConstants.Helper.DecodeInstruction,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&DecodeInstructionService,
+                Dynarec.DataType.I32, [Dynarec.DataType.I64], hardware, true),
         ]);
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static uint DecodeInstructionService(Dynarec.NativeContext* context, ulong offset)
+    {
+        try { return Owner(context).DecodeInstruction(offset); }
+        catch (System.Exception error)
+        {
+            ReportFailure(context, error);
+            return 0;
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static uint AdvanceInstructionService(Dynarec.NativeContext* context)
+    {
+        try { return Owner(context).AdvanceInstruction(context); }
+        catch (System.Exception error)
+        {
+            ReportFailure(context, error);
+            return 0;
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -646,6 +676,29 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
             }
             _cpu.JitScratch(M68000NativeConstants.Temporary.Point) = (uint)M68000NativeConstants.Point.Complete;
             _cpu.GetJitKey();
+        }
+
+        uint IM68000NativeServices.DecodeInstruction(ulong offset)
+            => InstructionMap[checked((int)(offset >> M68000NativeConstants.InstructionAlignmentShift))];
+
+        uint IM68000NativeServices.AdvanceInstruction(Dynarec.NativeContext* context)
+        {
+            if (context->Budget <= M68000NativeConstants.BodyBudget || _deadline == 0
+                || _cpu._portableDisposePending || Volatile.Read(ref _cpu._executionExitRequested) != 0
+                || _cpu.JitScratch(M68000NativeConstants.Temporary.WindowReady) == 0) return 0;
+
+            int next = unchecked(_cpu._state.cycles + _cpu.ScaledCycles(_cpu.InstructionCycles));
+            if (unchecked((uint)next) >= _deadline) return 0;
+
+            // Charge the completed instruction before the bus can observe the
+            // next fetch. A translation miss keeps that latched word in REG_IR.
+            _cpu._state.cycles = next;
+            var configuration = _cpu.Configuration;
+            _cpu.FetchInstruction(configuration.TrackInstructionAddress,
+                configuration.RefreshPeriod, configuration.RefreshStall);
+            ObserveWindows();
+            _cpu.PrepareJitInstruction();
+            return 1;
         }
 
         uint IM68000NativeServices.Immediate16(Dynarec.NativeContext* context)

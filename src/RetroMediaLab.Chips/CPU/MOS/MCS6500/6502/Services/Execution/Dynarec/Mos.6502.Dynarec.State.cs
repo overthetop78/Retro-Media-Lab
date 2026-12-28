@@ -115,7 +115,8 @@ public partial class Cpu6502
         words[(int)Cpu6502CompilationConstants.Word.ModeHigh] = (uint)(modeKey >> Cpu6502CompilationConstants.StateWordBits);
         words[(int)Cpu6502CompilationConstants.Word.VariantLow] = (uint)variant;
         words[(int)Cpu6502CompilationConstants.Word.VariantHigh] = (uint)(variant >> Cpu6502CompilationConstants.StateWordBits);
-        return new(opcode ? unchecked((ushort)words[(int)Cpu6502CompilationConstants.Word.Pc])
+        // A single phase fetches at the live PC and never captures an opcode.
+        return new(opcode && !_portableSinglePhase ? unchecked((ushort)words[(int)Cpu6502CompilationConstants.Word.Pc])
             : Cpu6502CompilationConstants.PhaseRecipeKeyPc, modeKey, variant, 0);
     }
 

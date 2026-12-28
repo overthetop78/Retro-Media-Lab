@@ -257,12 +257,12 @@ internal sealed partial class SaturnMachine : IDisposable
                         _scspHost.ReadLong, _scspHost.WriteLong),
                     Vdp1, Vdp2, Scu, Scsp, _scspHost.SynchronizeSoundCpu);
             _masterMemory = _memory.CreateExternalCpuBus(cartridgeHandlers, peripherals,
-                CaptureMasterCpu, CaptureSlaveCpu, static (_, _) => 0, static _ => { },
+            CaptureMasterCpu, CaptureSlaveCpu, waitStates: null, static _ => { },
                 static () => ulong.MaxValue, static () => int.MaxValue,
                 static _ => -1, static (_, _) => { },
                 HandleMasterCpuBios, AcknowledgeMasterInterrupt, _cpuBusGate);
             _slaveMemory = _memory.CreateExternalCpuBus(cartridgeHandlers, peripherals,
-                CaptureMasterCpu, CaptureSlaveCpu, static (_, _) => 0, static _ => { },
+            CaptureMasterCpu, CaptureSlaveCpu, waitStates: null, static _ => { },
                 static () => ulong.MaxValue, static () => int.MaxValue,
                 static _ => -1, static (_, _) => { },
                 HandleSlaveCpuBios, AcknowledgeSlaveInterrupt, _cpuBusGate);

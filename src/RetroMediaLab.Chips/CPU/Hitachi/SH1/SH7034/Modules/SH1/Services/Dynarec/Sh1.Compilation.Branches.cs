@@ -10,7 +10,7 @@ internal sealed partial class Sh1NativeInstructionEmitter
     {
         Store(Sh1CompilationConstants.Word.DelayAddress, address);
         Store(Sh1CompilationConstants.Word.Point, U((uint)Sh1CompilationConstants.Point.DelaySlot));
-        Store(Sh1CompilationConstants.Word.Mode, Constant((ulong)Sh1CompilationConstants.Point.DelaySlot | ((ulong)_opcode << Sh1CompilationConstants.PointBits)));
+        Store(Sh1CompilationConstants.Word.Mode, Constant((ulong)Sh1CompilationConstants.Point.DelaySlot));
         Store(Sh1CompilationConstants.Word.Variant, Unary(Dynarec.IrOp.ZeroExtend, Load(Sh1CompilationConstants.Word.Profile), Dynarec.DataType.I64));
         FinishBody();
     }

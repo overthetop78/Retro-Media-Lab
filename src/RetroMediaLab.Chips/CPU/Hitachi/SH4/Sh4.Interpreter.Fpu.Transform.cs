@@ -9,6 +9,9 @@ internal partial class Sh4Interpreter
     internal static bool TryCalculateTransform(Sh4Context context, ReadOnlySpan<float> vector,
         ReadOnlySpan<float> matrix, Span<uint> results, out Sh4FpuCause causes)
     {
+#if RML_DYNAREC_COUNTERS
+        context.ObserveTransformInput?.Invoke();
+#endif
         causes = Sh4FpuCause.None;
         if (!Vector128.IsHardwareAccelerated || vector.Length < 4 ||
             matrix.Length < 16 || results.Length < 4)

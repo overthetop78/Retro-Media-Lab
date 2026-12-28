@@ -9,23 +9,28 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
     {
         private readonly Dynarec.RegionBuilder _b;
         private readonly Dynarec.TranslationLocation _key;
-        private readonly ushort _opcode;
-        private readonly InstructionKind _kind;
+        private readonly ulong _words;
+        private readonly int _length;
+        private int _index;
+        private ushort _opcode;
+        private readonly Dynarec.Value _instructionAddress;
+        private InstructionKind _kind;
         private readonly int _entry;
         private readonly Stack<int> _joins = new();
         private bool _ended;
 
-        internal PortableInstructionEmitter(PortableStateLayout layout, Dynarec.TranslationLocation key)
+        internal PortableInstructionEmitter(PortableStateLayout layout, Dynarec.TranslationLocation key, ulong words, int length)
         {
             _key = key;
-            _opcode = (ushort)(key.Mode >> Sh2CompilationConstants.PointBits);
-            _kind = Sh2InstructionSet.Decode(_opcode);
+            _words = words;
+            _length = length;
             var fields = new Dynarec.StateField[(int)Sh2CompilationConstants.Word.Count];
             for (int index = 0; index < fields.Length; index++)
             {
                 var field = (Sh2CompilationConstants.Word)index;
                 bool wide = field is Sh2CompilationConstants.Word.Accumulator
                     or Sh2CompilationConstants.Word.Cycles or Sh2CompilationConstants.Word.BusDeadline
+                    or Sh2CompilationConstants.Word.ExecutionEnd or Sh2CompilationConstants.Word.Words
                     or Sh2CompilationConstants.Word.Mode or Sh2CompilationConstants.Word.Variant;
                 fields[index] = new(index, layout[field], wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32);
             }
@@ -34,8 +39,9 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             _b = new(identity, key, layout.StateBytes, fields);
             _entry = _b.CreateBlock();
             _b.SelectBlock(_entry);
+            _instructionAddress = Wide(Load(Sh2CompilationConstants.Word.FetchAddress), false);
             _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None,
-                Dynarec.Value.None, immediate: Sh2CompilationConstants.BodyBudget, auxiliary: Destination(false));
+                Dynarec.Value.None, immediate: (ulong)_length, auxiliary: Destination(false));
         }
         private int Rn => (_opcode >> 8) & (Sh2CompilationConstants.RegisterCount - 1);
         private int Rm => (_opcode >> 4) & (Sh2CompilationConstants.RegisterCount - 1);
@@ -74,9 +80,6 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             => StoreAccumulator(EmitBinary(Dynarec.IrOp.Or,
                 EmitBinary(Dynarec.IrOp.ShiftLeft, Wide(high, false), U(Sh2CompilationConstants.RegisterBits), Dynarec.DataType.I64),
                 Wide(low, false), Dynarec.DataType.I64));
-        private static Dynarec.MemoryAccess RegisterAccess => new(Sh2CompilationConstants.RegisterSpace,
-            sizeof(uint), sizeof(uint), false, false,
-            (int)Sh2CompilationConstants.Helper.ReadRegister, (int)Sh2CompilationConstants.Helper.WriteRegister);
         private static Dynarec.MemoryAccess RequiredViewAccess(ulong space, int bytes, bool bigEndian)
             => new(space, bytes, 1, bigEndian, false,
                 (int)(bytes <= sizeof(uint) ? Sh2CompilationConstants.Helper.ReadMemoryFault32
@@ -84,22 +87,22 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
                 (int)Sh2CompilationConstants.Helper.WriteMemoryFault32);
         private Dynarec.Value ReadMemory(Dynarec.Value address, Dynarec.DataType type, Dynarec.MemoryAccess access)
         {
-            int before = _b.AddExit(_key, [], false);
-            int after = _b.AddExit(_key, [], true);
+            int before = InstructionExit(false);
+            int after = InstructionExit(true);
             return _b.Emit(Dynarec.IrOp.LoadMemory, type, address,
                 immediate: (ulong)before, high: (ulong)after, auxiliary: _b.AddMemoryAccess(access));
         }
         private void WriteMemory(Dynarec.Value address, Dynarec.Value value, Dynarec.MemoryAccess access)
         {
-            int before = _b.AddExit(_key, [], false);
-            int after = _b.AddExit(_key, [], true);
+            int before = InstructionExit(false);
+            int after = InstructionExit(true);
             _b.Effect(Dynarec.IrOp.StoreMemory, address, value, Dynarec.Value.None,
                 immediate: (ulong)before, high: (ulong)after, auxiliary: _b.AddMemoryAccess(access));
         }
         private Dynarec.Value Register(int index)
-            => ReadMemory(Constant(checked((ulong)index * sizeof(uint))), Dynarec.DataType.I32, RegisterAccess);
+            => Load(Sh2CompilationConstants.Word.Register0 + index);
         private void Register(int index, Dynarec.Value value)
-            => WriteMemory(Constant(checked((ulong)index * sizeof(uint))), value, RegisterAccess);
+            => Store(Sh2CompilationConstants.Word.Register0 + index, value);
         private Dynarec.Value StatusBit(int bit) => And(Shr(Load(Sh2CompilationConstants.Word.Status), (uint)bit), 1);
         private void StatusBit(int bit, Dynarec.Value value)
             => Store(Sh2CompilationConstants.Word.Status, Or(And(Load(Sh2CompilationConstants.Word.Status), ~(1u << bit)), Shl(And(value, 1), (uint)bit)));
@@ -113,16 +116,48 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
         private Dynarec.Value CallService(Sh2CompilationConstants.Helper helper,
             Dynarec.DataType? type, ReadOnlySpan<Dynarec.Value> arguments)
         {
-            int before = _b.AddExit(_key, [], false);
+            int before = InstructionExit(false);
             Dynarec.Value result = _b.Call((int)helper, arguments, type, before, out int site);
-            _b.SetCallSuccessExit(site, _b.AddExit(_key, [], true));
+            _b.SetCallSuccessExit(site, InstructionExit(true));
             return result;
         }
-        private void Charge(uint clocks) => Call(Sh2CompilationConstants.Helper.Charge, U(clocks));
+        private void Charge(uint clocks) => Charge(U(clocks));
+
+        private void Charge(Dynarec.Value clocks)
+        {
+            if (!HasProfile(Sh2CompilationConstants.DeferredClockProfile))
+            {
+                Call(Sh2CompilationConstants.Helper.Charge, clocks);
+                return;
+            }
+
+            // Match step(): an event on the last clock must see the branch
+            // before a delay slot, an interrupt check or another fetch.
+            var until = WideAdd(LoadWide(Sh2CompilationConstants.Word.Cycles), Wide(clocks, false));
+            int local = _b.CreateBlock(), sync = _b.CreateBlock(), done = _b.CreateBlock();
+            _b.Branch(WideLess(until, LoadWide(Sh2CompilationConstants.Word.BusDeadline)), local, sync);
+            _b.SelectBlock(local);
+            DeferClocks(until, clocks);
+            _b.Jump(done);
+            _b.SelectBlock(sync);
+            Call(Sh2CompilationConstants.Helper.Charge, clocks);
+            _b.Jump(done);
+            _b.SelectBlock(done);
+        }
+
+        private void DeferClocks(Dynarec.Value until, Dynarec.Value clocks)
+        {
+            Store(Sh2CompilationConstants.Word.Cycles, until);
+            Store(Sh2CompilationConstants.Word.PendingClocks,
+                Add(Load(Sh2CompilationConstants.Word.PendingClocks), clocks));
+        }
+
+        private int InstructionExit(bool committed)
+            => _b.AddExit(_key, [], committed, [new(Dynarec.LocationField.Pc, _instructionAddress)]);
         private int Destination(bool committed = true)
             => _b.AddExit(new(0, 0, 0, 0), [], committed,
             [
-                new(Dynarec.LocationField.Pc, Wide(Load(Sh2CompilationConstants.Word.FetchAddress), false)),
+                new(Dynarec.LocationField.Pc, _instructionAddress),
                 new(Dynarec.LocationField.Mode, LoadWide(Sh2CompilationConstants.Word.Mode)),
                 new(Dynarec.LocationField.Variant, LoadWide(Sh2CompilationConstants.Word.Variant))
             ]);
@@ -144,19 +179,33 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
         }
         private void Complete()
         {
-            Store(Sh2CompilationConstants.Word.Point, U((uint)Sh2CompilationConstants.Point.Complete));
-            Store(Sh2CompilationConstants.Word.Mode, Constant((ulong)Sh2CompilationConstants.Point.Complete | ((ulong)_opcode << Sh2CompilationConstants.PointBits)));
+            if (_index + 1 < _length)
+            {
+                _ended = true;
+                return;
+            }
             _b.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None, Dynarec.Value.None,
-                Dynarec.Value.None, immediate: Sh2CompilationConstants.BodyBudget);
+                Dynarec.Value.None, immediate: (ulong)_length);
+            if (HasProfile(Sh2CompilationConstants.ChainedReadProfile) && _kind != InstructionKind.Sleep)
+            {
+                BeginIf(Both(Load(Sh2CompilationConstants.Word.ChainEnabled), WideLess(
+                    LoadWide(Sh2CompilationConstants.Word.Cycles), LoadWide(Sh2CompilationConstants.Word.ExecutionEnd))));
+                DispatchAdvance();
+                _ended = true;
+                EndIf();
+            }
+            AdvanceThroughBus();
+        }
+
+        private void AdvanceThroughBus()
+        {
+            Dynarec.Value advance = CallValue(Sh2CompilationConstants.Helper.AdvanceInstruction);
+            BeginIf(NonZero(advance));
+            DispatchFetchedInstruction();
+            _ended = true;
+            EndIf();
             _b.Exit(Dynarec.ExitReason.Stop, Destination());
             _ended = true;
-        }
-        private void RejectDelaySlot()
-        {
-            BeginIf(Equal(Load(Sh2CompilationConstants.Word.Branch), Sh2CompilationConstants.ImmediateBranch));
-            Call(Sh2CompilationConstants.Helper.IllegalSlot);
-            Complete();
-            EndIf();
         }
     }
 }

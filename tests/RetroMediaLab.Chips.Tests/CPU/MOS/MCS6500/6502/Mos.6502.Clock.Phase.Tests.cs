@@ -52,10 +52,14 @@ public sealed class ClockPhaseTests
         Assert.Equal(first.Memory, second.Memory);
     }
 
-    [Fact]
-    public void PreparedWriteAndBothPhasesStayStableUntilTheTrailingEdge()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PreparedWriteAndBothPhasesStayStableUntilTheTrailingEdge(bool native)
     {
         var (cpu, bus) = Start(0xa9, 0x5a, 0x8d, 0, 0x20);
+        using var owner = cpu;
+        cpu.UseDynarec = native;
         var phases = new List<(bool, bool)>();
         cpu.PhaseOutputsChanged = (one, two) =>
         {
@@ -87,10 +91,14 @@ public sealed class ClockPhaseTests
         Assert.Throws<InvalidOperationException>(() => cpu.AdvanceInputClocks(1));
     }
 
-    [Fact]
-    public void ReadyRetainsTheReadButDoesNotBlockEitherRmwWrite()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReadyRetainsTheReadButDoesNotBlockEitherRmwWrite(bool native)
     {
         var (cpu, bus) = Start(0x06, 0x10, 0xea);
+        using var owner = cpu;
+        cpu.UseDynarec = native;
         bus.Memory[0x10] = 0x81;
         cpu.SetPhaseZeroInput(false);
         cpu.SetReady(false);
@@ -106,10 +114,14 @@ public sealed class ClockPhaseTests
         Assert.Equal(new byte[] { 0x81, 2 }, bus.Transfers.Where(t => t.Write).Select(t => t.Data));
     }
 
-    [Fact]
-    public void ResetAssertedDuringHighCancelsTheTransferAndReleaseRunsSevenRealCycles()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ResetAssertedDuringHighCancelsTheTransferAndReleaseRunsSevenRealCycles(bool native)
     {
         var (cpu, bus) = Start(0xea);
+        using var owner = cpu;
+        cpu.UseDynarec = native;
         cpu.SetPhaseZeroInput(false);
         cpu.SetPhaseZeroInput(true);
         cpu.SetReset(true);

@@ -19,6 +19,8 @@ public sealed partial class Cpu80186
         private readonly Queue<Dynarec.TranslationLocation> _cacheOrder = [];
         private int _cachedCount;
         private bool _running, _disposed;
+        private long _stepStart, _targetCycles;
+        private bool _clocksPending;
 
         internal PortableFrontend(Cpu80186 cpu)
         {
@@ -39,7 +41,8 @@ public sealed partial class Cpu80186
                 ]);
                 _services = CreateServices();
                 _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),
-                    new(Cpu80186CompilationConstants.DispatchAddressBits, 0), Cpu80186CompilationConstants.ArenaBytes, false, false);
+                    new(Cpu80186CompilationConstants.DispatchAddressBits, 0), Cpu80186CompilationConstants.ArenaBytes, false, false,
+                    boundState: _state, boundServiceOwner: _serviceOwner);
             }
             catch { Dispose(); throw; }
         }
@@ -59,13 +62,10 @@ public sealed partial class Cpu80186
             EnsureOwner();
             if (_running) throw new InvalidOperationException(Cpu80186CompilationConstants.StateError);
         }
-        private Dynarec.TranslationLocation StateLocation()
-            => new(_cpu.Portable80186Words[(int)Cpu80186CompilationConstants.Word.Ip], _cpu.Portable80186Mode,
-                _cpu.Portable80186Words[(int)Cpu80186CompilationConstants.Word.Cs], 0);
         public Dynarec.IrRegion Translate(Dynarec.TranslationLocation location, Dynarec.GuestMemory memory)
         {
             EnsureOwner();
-            if (location != StateLocation()) throw new InvalidOperationException(Cpu80186CompilationConstants.StateError);
+            if (location != _cpu.PublishPortable80186Location()) throw new InvalidOperationException(Cpu80186CompilationConstants.StateError);
             Dynarec.IrRegion region = CompileContinuation(location);
             Track(location);
             return region;
@@ -89,9 +89,12 @@ public sealed partial class Cpu80186
             _cacheOrder.Enqueue(location);
             _cachedCount++;
         }
-        internal void RunInstruction()
+        internal void RunInstruction(long targetCycles)
         {
             AssertCanDispose();
+            _targetCycles = targetCycles;
+            _stepStart = _cpu.Cycles;
+            _clocksPending = true;
             _running = true;
             try
             {
@@ -106,7 +109,7 @@ public sealed partial class Cpu80186
                     _cpu.ImportPortable80186();
                     GC.KeepAlive(this);
                 }
-                if (result.Reason != Dynarec.ExitReason.Stop || result.Location != StateLocation())
+                if (result.Reason != Dynarec.ExitReason.Stop || result.Location != _cpu.PublishPortable80186Location())
                     throw new InvalidOperationException(Cpu80186CompilationConstants.StateError);
             }
             finally
@@ -115,6 +118,7 @@ public sealed partial class Cpu80186
                 _cpu.AbandonPortable80186();
                 _running = false;
             }
+            if (_clocksPending) _cpu.CompleteStep(_stepStart);
         }
         public void Dispose()
         {

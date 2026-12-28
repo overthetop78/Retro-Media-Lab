@@ -94,18 +94,15 @@ internal partial class Sh2<TBus> : IDisposable where TBus : Contracts.ISh2Bus
             {
                 PortableFrontend frontend = _portableFrontend ??= new PortableFrontend(this);
                 frontend.BeginBatch();
-                try { ExecutePortableLoop(); }
+                try { frontend.ExecuteSequence(); }
                 finally { frontend.EndBatch(); }
             }
             finally { _portableStatePointer = 0; }
         }
     }
-    private void ExecutePortableLoop()
+    private bool PrepareInstruction(ref FetchWindow fetch)
     {
         ulong end = _executionEnd;
-        ReadOnlyMemory<byte> fetchMemory = default;
-        uint fetchStart = 0, fetchVersion = 0;
-        int mappedWait = 0;
         while (Cycles < end && !_portableDisposePending)
         {
             if (_irqLevel != 0 && (_irqLevel == 16 || _irqLevel > SR.I) && _branch == 0 && ID == 0)
@@ -115,34 +112,92 @@ internal partial class Sh2<TBus> : IDisposable where TBus : Contracts.ISh2Bus
             ID = 0;
             if ((PC & 1) != 0) { addressErrorCPU(); step(5); continue; }
             uint instructionAddress = unchecked(PC - 4);
-            ushort opcode;
-            int fetchWait;
-            uint offset = unchecked(instructionAddress - fetchStart);
-            if (fetchMemory.Length >= 2 && offset <= (uint)(fetchMemory.Length - 2) && fetchVersion == _bus.FetchMapVersion)
-            {
-                opcode = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(fetchMemory.Span.Slice((int)offset, 2));
-                fetchWait = mappedWait;
-            }
-            else if (_bus.TryMapFetch(instructionAddress, out fetchMemory, out fetchStart, out mappedWait))
-            {
-                fetchVersion = _bus.FetchMapVersion;
-                opcode = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(fetchMemory.Span.Slice((int)(instructionAddress - fetchStart), 2));
-                fetchWait = mappedWait;
-            }
-            else opcode = _bus.Fetch16(instructionAddress, out fetchWait);
-            step(fetchWait + 1);
+            ushort opcode = ReadInstruction(ref fetch, instructionAddress, out int fetchWait);
+            if (TryRunWaitLoop(in fetch, instructionAddress, opcode)) continue;
+            ulong start = Cycles;
+            step(fetchWait + Sh2InstructionSet.InstructionClocks(Sh2OpcodeTable.Types[opcode]));
             if (_readWaitBus is not null && WaitForRead(opcode))
             {
                 if (ConsumeExecutionStop()) break;
                 continue;
             }
-            _portableFrontend!.ExecuteBody(opcode, instructionAddress);
-            if (_portableDisposePending) break;
-            bool completed = CompleteInstruction();
-            if (ObserveInstructions) _instructionObserver!.AfterInstruction(instructionAddress, unchecked(PC - 4));
-            if (!completed) break;
+            _portableOpcode = opcode;
+            _portableWords = opcode;
+            _portableLength = 1;
+            bool complete = true;
+            if (!fetch.Memory.IsEmpty && fetch.Wait >= 0 && _branch == 0 && _deferClockUpdates && Cycles < end
+                && Cycles < _busDeadline
+                && (Sh2InstructionSet.IsRegisterOperation(opcode) || Sh2InstructionSet.IsDelayedBranch(opcode)))
+                complete = PrepareSequence(in fetch, instructionAddress, opcode);
+            _portableFetchAddress = unchecked(instructionAddress +
+                (uint)(_portableLength - 1) * Sh2CompilationConstants.InstructionBytes);
+            _portablePoint = (uint)Sh2CompilationConstants.Point.Execute;
+            if (_chainEnabled != 0 && complete && Cycles < end && Cycles < _busDeadline
+                && start < Cycles && Cycles - start <= (uint)_pendingBusClocks)
+                _portableFrontend!.Remember(in fetch, instructionAddress, opcode, Cycles - start);
+            return true;
         }
+        return false;
     }
+    // A shortened prefix is executable now, but must never become the preferred
+    // entry for the same address in a later slice with a larger budget.
+    private bool PrepareSequence(in FetchWindow fetch, uint address, ushort first)
+    {
+        if (ObserveInstructions || InterruptReady || Volatile.Read(ref _executionRequests) != 0
+            || fetch.Version != _bus.FetchMapVersion) return false;
+        // The first fetch has already been charged. Leave the event itself to the
+        // ordinary instruction path so that its precise state remains observable.
+        ulong available = Math.Min(_executionEnd - Cycles, _busDeadline - Cycles - 1);
+        ReadOnlySpan<ushort> code = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, ushort>(
+            fetch.Memory.Span[(int)(address - fetch.Start)..]);
+        int limit = Math.Min(Sh2CompilationConstants.WordsPerKey, code.Length);
+        ulong words = first;
+        int length = 1;
+        ulong extra = 0;
+        ushort previous = first;
+        bool complete = true;
+        while (length < limit)
+        {
+            ushort next = code[length];
+            if (!fetch.NativeWords && BitConverter.IsLittleEndian)
+                next = System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(next);
+            if (AccelerateIdleLoops && (next == Sh2ExecutionConstants.BranchToPrevious
+                || (next == Sh2CompilationConstants.DtLoopOpcode
+                    && Sh2InstructionSet.Decode(previous) == Enums.Sh2InstructionKind.Dt))) break;
+
+            bool slot = Sh2InstructionSet.IsDelayedBranch(previous);
+            bool terminal = !Sh2InstructionSet.IsRegisterOperation(next);
+            if (slot)
+            {
+                if (terminal || Sh2InstructionSet.Decode(next) == Enums.Sh2InstructionKind.Dt) break;
+            }
+            else if (terminal && !Sh2InstructionSet.IsSequenceEnd(next, _readWaitBus is not null,
+                fetch.NativeWords && AccelerateIdleLoops)) break;
+
+            // Reserve the taken path for a delayed branch. Only the emitted
+            // branch charges it, and only if the condition is actually true.
+            ulong cost = (uint)fetch.Wait + (ulong)Sh2InstructionSet.InstructionClocks(Sh2OpcodeTable.Types[next]);
+            ulong reserve = slot ? (uint)Sh2ExecutionConstants.DelayedBranchExtraClocks : 0u;
+            if (extra + cost + reserve > available)
+            {
+                complete = false;
+                break;
+            }
+            words |= (ulong)next << (length * Sh2CompilationConstants.OpcodeBits);
+            extra += cost;
+            length++;
+            if (slot || (terminal && !Sh2InstructionSet.IsDelayedBranch(next))) break;
+            previous = next;
+        }
+        if (length == 1) return complete;
+        if (!_portableFrontend!.TryIdentifySequence(words, out uint id)) return false;
+        _portableOpcode = id;
+        _portableWords = words;
+        _portableLength = length;
+        step(checked((int)extra));
+        return complete;
+    }
+
     public void ReleaseExecutionResources()
     {
         lock (_portableGate)

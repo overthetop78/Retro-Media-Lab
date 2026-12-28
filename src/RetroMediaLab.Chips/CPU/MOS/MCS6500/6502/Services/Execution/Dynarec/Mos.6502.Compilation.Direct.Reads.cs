@@ -24,7 +24,34 @@ public partial class Cpu6502
                     Dynarec.DataType.I32, new Dynarec.MemoryAccess(Cpu6502CompilationConstants.DirectReadSpace,
                         1, 1, false, false, Cpu6502CompilationConstants.ReadDirectHelper));
 
-            internal Dynarec.IrRegion CompileDirectReads(ReadOnlySpan<byte> snapshot)
+            private void CompleteDirectInstruction(Dynarec.Value status, uint cycles, bool updateVariant)
+            {
+                _completedCycles += cycles;
+                EmittedInstructions++;
+                int leave = _b.CreateBlock(), next = _b.CreateBlock();
+                _b.Branch(NonZero(status), leave, next);
+                _b.SelectBlock(leave);
+                // Write services have already exported their mode and variant.
+                if (updateVariant)
+                {
+                    var precise = NonZero(And(status, Cpu6502CompilationConstants.ReadInterruptPending
+                        | Cpu6502CompilationConstants.ReadCapabilityChanged));
+                    Store(Cpu6502CompilationConstants.Word.VariantLow, Choose(precise,
+                        Const((uint)(Cpu6502CompilationConstants.AtomicReadVariant | Cpu6502CompilationConstants.PreciseReadVariant)),
+                        Const((uint)Cpu6502CompilationConstants.AtomicReadVariant)));
+                }
+                // A stop at an instruction boundary leaves a concurrent interrupt pending.
+                int target = Destination();
+                Guard(NonZero(And(status, Cpu6502CompilationConstants.ReadBudgetReached)),
+                    target, Dynarec.ExitReason.Stop, _completedCycles);
+                Guard(NonZero(And(status, Cpu6502CompilationConstants.ReadInterruptPending)),
+                    target, Dynarec.ExitReason.Interrupt, _completedCycles);
+                Charge(_completedCycles);
+                _b.Exit(Dynarec.ExitReason.None, target);
+                _b.SelectBlock(next);
+            }
+
+            internal Dynarec.IrRegion CompileDirectReads()
             {
                 _directRegisters = new Dynarec.Value[Cpu6502CompilationConstants.CachedRegisterCount];
                 for (int i = 0; i < _directRegisters.Length; i++)
@@ -34,10 +61,12 @@ public partial class Cpu6502
                     EnterCapturedInstruction(instruction, reusable: EmittedInstructions != 0);
                     Dynarec.Value opcode = DirectByte(Const(instruction.Address));
                     Dynarec.Value mismatch = NotBool(Equal(opcode, Const(instruction.Opcode)));
-                    BeginIf(mismatch);
+                    int invalid = _b.CreateBlock(), valid = _b.CreateBlock();
+                    _b.Branch(mismatch, invalid, valid);
+                    _b.SelectBlock(invalid);
                     CallService(Cpu6502CompilationConstants.InvalidateCodeHelper, null, [], 0);
-                    EndIf();
-                    Guard(mismatch, Destination(), Dynarec.ExitReason.Unsupported, _completedCycles);
+                    _b.Exit(Dynarec.ExitReason.Unsupported, Destination());
+                    _b.SelectBlock(valid);
 
                     _operation = (Op)(instruction.Descriptor & Cpu6502CompilationConstants.ByteMask);
                     _mode = (Mode)((instruction.Descriptor >> Cpu6502CompilationConstants.MetadataModeShift) & Cpu6502CompilationConstants.ByteMask);
@@ -149,15 +178,7 @@ public partial class Cpu6502
                     Dynarec.Value irqFlags = _operation is Op.Cli or Op.Sei ? previousFlags : Load(Cpu6502CompilationConstants.Word.P);
                     Dynarec.Value status = CallService(Cpu6502CompilationConstants.CommitReadCyclesHelper, Dynarec.DataType.I32,
                         [Or(Const(cycles), ShiftLeft(extra, Cpu6502CompilationConstants.ReadExtraCyclesShift)), irqFlags], 0, false);
-                    _completedCycles += cycles;
-                    Dynarec.Value precise = NonZero(And(status, Cpu6502CompilationConstants.ReadInterruptPending | Cpu6502CompilationConstants.ReadCapabilityChanged));
-                    Store(Cpu6502CompilationConstants.Word.VariantLow, Choose(precise,
-                        Const((uint)(Cpu6502CompilationConstants.AtomicReadVariant | Cpu6502CompilationConstants.PreciseReadVariant)), Const((uint)Cpu6502CompilationConstants.AtomicReadVariant)));
-                    // The frame deadline wins over a newly pending interrupt, like Step at a frame boundary.
-                    Guard(NonZero(And(status, Cpu6502CompilationConstants.ReadBudgetReached)), Destination(), Dynarec.ExitReason.Stop, _completedCycles);
-                    Guard(NonZero(And(status, Cpu6502CompilationConstants.ReadInterruptPending)), Destination(), Dynarec.ExitReason.Interrupt, _completedCycles);
-                    Guard(NonZero(And(status, Cpu6502CompilationConstants.ReadCapabilityChanged)), Destination(), Dynarec.ExitReason.None, _completedCycles);
-                    EmittedInstructions++;
+                    CompleteDirectInstruction(status, cycles, updateVariant: true);
                 }
                 return FinishRegion(_completedCycles, _operation == Operation.Rti
                     ? Dynarec.ExitReason.Budget : Dynarec.ExitReason.None);

@@ -56,11 +56,22 @@ Les lignes `Ancien` retiennent le meilleur relevé historique retrouvé par mode
 
 
 
+## Relevés Astra 6.3
+
+[Dynarec commun — gains, pertes et corrections](../chips/Common/Dynarec.Performances.md)
+
+Pour chaque machine, les tableaux gardent les mesures de référence de la version retenue. Les lignes de 30 s suivent la chauffe de 10 s. Les séries à nombre de trames fixe mesurent séparément le premier passage et, lorsqu’il existe, le rejeu du même état avec le cache conservé. Comparer les moteurs sur une même ligne. Le détail des contrôles et les empreintes des bibliothèques figurent dans [Astra 6.3, section 8](../../Asrta6.3-correction.md#references).
+
+Les deux séries Mega‑CD utilisent la vitesse normale (×1). Sur Dreamcast, les compteurs sont actifs et certaines images intermédiaires divergent. Les chiffres de cette machine restent diagnostiques. Un tiret indique une mesure absente.
+
+
 ## Acorn — AcornEmu
 
 
 
 ### BbcMicroModelA
+
+[Historique des FPS et temps par circuit](Acorn/BBC%20Micro%20Model%20A/BBC.Micro.ModelA.Tests.FPS.md)
 
 
 
@@ -75,10 +86,13 @@ Scénario : **Elite (Acornsoft, 1984)**, BBC Micro Model A avec extension RAM 32
 | MAJ 2 | 973acc91b | 54.324 | 21.653 | 313.658 | 138.495 | 324.398 | 132.031 |
 | MultiThread | 8c0115b814 | 55.429 | 54.404 | 321.909 | 257.673 | 319.533 | 265.588 |
 | Blocs 16 | 4d2393fa5 + worktree | 53.268 | 53.964 | 317.660 | 277.672 | 320.705 | 278.451 |
+| Astra 6.3 · TimedDrive · ZDFS 0.90 · 10 s + 30 s | 40bec9730f + worktree | — | — | — | — | 359.023 | 322.387 |
 
 
 
 ### BbcMicroModelB
+
+[Historique des FPS et temps par circuit](Acorn/BBC%20Micro%20Model%20B/BBC.Micro.ModelB.Tests.FPS.md)
 
 
 
@@ -91,10 +105,13 @@ Scénario : **Elite (Acornsoft, 1984)**, BBC Micro Model B 32 Kio, 6502 NMOS 2 M
 | Ancien | ae1840da98 | [59.380](../../chips/CPU/MOS/Mos6502/Mos6502.md) | — | — | — | [462.080](../../chips/CPU/MOS/Mos6502/Mos6502.md) | — |
 | Référence | 36107b1f9 + worktree | 48.480 | 12.353 | 280.355 | 65.527 | 283.463 | 59.157 |
 | MultiThread | 8c0115b814 | 54.109 | 52.343 | 307.110 | 110.073 | 308.538 | 104.140 |
+| Astra 6.3 · ZDFS 0.90 · diagnostic · 300 trames | 40bec9730f + worktree | — | — | — | — | 281.450 | 229.350 |
 
 
 
 ### BbcMicroModelBPlus
+
+[Historique des FPS et temps par circuit](Acorn/BBC%20Micro%20Model%20B%2B/BBC.Micro.ModelBPlus.Tests.FPS.md)
 
 
 
@@ -106,12 +123,15 @@ Scénario : **Elite (Acornsoft, 1984)**, BBC Micro Model B+ 64 Kio, 6502 NMOS 2 
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 49.744 | 11.005 | 317.595 | 58.228 | 343.505 | 56.749 |
+| Astra 6.3 · diagnostic · 300 trames | 40bec9730f + worktree | — | — | — | — | 311.292 | 184.566 |
 
 
 
 
 
 ### BbcMaster128
+
+[Historique des FPS et temps par circuit](Acorn/BBC%20Master%20128/BBC.Master.128.Tests.FPS.md)
 
 
 
@@ -123,10 +143,13 @@ Scénario : **Elite (Acornsoft, 1986), édition locale [h5]**, BBC Master 128, 6
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 45.807 | 9.478 | 315.048 | 43.681 | 318.022 | 42.474 |
+| Astra 6.3 · diagnostic · 300 trames | 40bec9730f + worktree | — | — | — | — | 291.956 | 114.847 |
 
 
 
 ### BbcMaster512
+
+[Historique des FPS et temps par circuit](Acorn/BBC%20Master%20512/BBC.Master.512.Tests.FPS.md)
 
 
 
@@ -138,10 +161,13 @@ Scénario : Master 128 PAL, MOS 3.20/BASIC IV, carte 80186 10 MHz et 512 Kio, cl
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 22.667 | 2.312 | 124.552 | 7.661 | 149.145 | 6.650 |
+| Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### BbcMasterTurbo
+
+[Historique des FPS et temps par circuit](Acorn/BBC%20Master%20Turbo/BBC.Master.Turbo.Tests.FPS.md)
 
 
 
@@ -153,10 +179,13 @@ Scénario : Master 128 MOS 3.20 / BASIC IV, WD1770 et carte Turbo ADC06 (65C102 
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 32.158 | 2.966 | 208.977 | 14.643 | 203.860 | 14.745 |
+| Astra 6.3 · diagnostic · 300 trames | 40bec9730f + worktree | — | — | — | — | 174.446 | 30.080 |
 
 
 
 ### BbcMicroModelBPlus128
+
+[Historique des FPS et temps par circuit](Acorn/BBC%20Micro%20Model%20B%2B%20128/BBC.Micro.ModelBPlus128.Tests.FPS.md)
 
 
 
@@ -170,10 +199,13 @@ Scénario : B+ 128 Kio, MOS 2.00, BASIC II, DFS 2.26, WD1770 ; Elite (1984)(Acor
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 50.830 | 10.028 | 317.215 | 51.143 | 342.228 | 47.211 |
+| Astra 6.3 · diagnostic · 300 trames | 40bec9730f + worktree | — | — | — | — | 291.024 | 180.407 |
 
 
 
 ### BbcMasterET
+
+[Historique des FPS et temps par circuit](Acorn/BBC%20Master%20ET/BBC.Master.ET.Tests.FPS.md)
 
 
 
@@ -185,10 +217,13 @@ Scénario : **Rocket Raid (Acornsoft), conversion locale GameROM 1.10**, BBC Mas
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 47.277 | 10.343 | 279.330 | 72.796 | 278.940 | 70.234 |
+| Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### BbcMasterCompact
+
+[Historique des FPS et temps par circuit](Acorn/BBC%20Master%20Compact/BBC.Master.Compact.Tests.FPS.md)
 
 
 
@@ -200,10 +235,13 @@ Scénario : **Aqua Attack**, BBC Master Compact, 65C12 2 MHz, RAM 128 Kio, PAL, 
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 46.704 | 10.094 | 291.528 | 79.756 | 296.008 | 80.129 |
+| Astra 6.3 · diagnostic · 300 trames | 40bec9730f + worktree | — | — | — | — | 282.850 | 105.151 |
 
 
 
 ### AcornSystem1
+
+[Historique des FPS et temps par circuit](Acorn/Acorn%20System%201/Acorn.System1.Tests.FPS.md)
 
 
 
@@ -215,10 +253,13 @@ Scénario : Acorn System 1, carte Keypad6502, RAM 1 Kio, moniteur 512 octets et 
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | N/A | N/A | N/A | N/A | N/A | N/A |
+| Astra 6.3 · afficheur sans trame vidéo | 40bec9730f + worktree | N/A | N/A | N/A | N/A | N/A | N/A |
 
 
 
 ### AcornSystem2
+
+[Historique des FPS et temps par circuit](Acorn/Acorn%20System%202/Acorn.System2.Tests.FPS.md)
 
 
 
@@ -230,10 +271,13 @@ Scénario : —.
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 | — | — | — | — | — | — |
+| Astra 6.3 · scénario absent | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### AcornSystem3
+
+[Historique des FPS et temps par circuit](Acorn/Acorn%20System%203/Acorn.System3.Tests.FPS.md)
 
 
 
@@ -245,10 +289,13 @@ Scénario : **Space Invaders (SPACEIN)** du disque `System 3 Utilities (198x)(Ac
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 82.738 | 12.873 | 697.430 | 76.290 | 704.117 | 70.538 |
+| Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### AcornSystem4
+
+[Historique des FPS et temps par circuit](Acorn/Acorn%20System%204/Acorn.System4.Tests.FPS.md)
 
 
 
@@ -260,10 +307,13 @@ Scénario : **Space Invaders (SPACEIN)** du disque `System 3 Utilities (198x)(Ac
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 82.816 | 14.227 | 745.195 | 90.015 | 625.501 | 70.591 |
+| Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### AcornSystem5
+
+[Historique des FPS et temps par circuit](Acorn/Acorn%20System%205/Acorn.System5.Tests.FPS.md)
 
 
 
@@ -275,10 +325,13 @@ Scénario : **ZOMBY**, plateau initial avec joueur, zombies et trous, invite de 
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 36.892 | 4.726 | 292.978 | 37.751 | 287.505 | 39.451 |
+| Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### AcornAtom
+
+[Historique des FPS et temps par circuit](Acorn/Acorn%20Atom/Acorn.Atom.Tests.FPS.md)
 
 
 
@@ -290,10 +343,13 @@ Scénario : **Galaxians (Aardvark, 1982), 12 Kio**, partie un joueur avec aliens
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 81.351 | 10.691 | 890.793 | 74.253 | 874.716 | 73.645 |
+| Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### AcornElectron
+
+[Historique des FPS et temps par circuit](Acorn/Acorn%20Electron/Acorn.Electron.Tests.FPS.md)
 
 
 
@@ -305,10 +361,13 @@ Scénario : **Elite (Acornsoft, 1984)**, vol en vue avant avec station et cockpi
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 42.049 | 11.287 | 285.620 | 63.489 | 303.096 | 60.822 |
+| Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### AcornArchimedes
+
+[Historique des FPS et temps par circuit](Acorn/Acorn%20Archimedes/Acorn.Archimedes.Tests.FPS.md)
 
 
 
@@ -320,10 +379,13 @@ Scénario : **Elite (Hybrid Technology, 1991)**, ARM2 8 MHz, RAM 4 Mio, MEMC1, V
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 19.235 | 10.736 | 180.375 | 103.138 | 178.761 | 95.695 |
+| Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### AcornA3000
+
+[Historique des FPS et temps par circuit](Acorn/Acorn%20A3000/Acorn.A3000.Tests.FPS.md)
 
 
 
@@ -335,10 +397,14 @@ Scénario : **Elite (Hybrid Technology, 1991)**, A3000 ARM2 8 MHz, RAM 4 Mio, ME
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | — | — | — | — | — | — | — |
 | Référence | 36107b1f9 + worktree | 18.962 | 10.545 | 185.326 | 97.030 | 178.322 | 97.629 |
+| Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
+| Test courant A3000 | worktree courant | 17.480 | 14.546 | 149.278 | 124.175 | 150.813 | 127.612 |
 
 
 
 ### AcornA3010
+
+[Historique des FPS et temps par circuit](Acorn/Acorn%20A3010/Acorn.A3010.Tests.FPS.md)
 
 
 
@@ -350,10 +416,13 @@ Scénario : **Elite (Hybrid Technology, 1991)**, A3010 ARM250 12 MHz, RAM 4 Mio,
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | dffe577568 | [7.490](../../chips/Controllers/NEC/UPD765/upd765-lot5-58f0f57.md) | — | — | — | [46.800](../../chips/Controllers/NEC/UPD765/upd765-lot5-58f0f57.md) | — |
 | Référence | 36107b1f9 + worktree | 8.899 | 5.858 | 85.921 | 57.835 | 91.788 | 55.156 |
+| Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### AcornA3020
+
+[Historique des FPS et temps par circuit](Acorn/Acorn%20A3020/Acorn.A3020.Tests.FPS.md)
 
 
 
@@ -365,10 +434,13 @@ Scénario : **Elite (Hybrid Technology, 1991)**, A3020 ARM250 12 MHz, RAM 4 Mio,
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | dffe577568 | [7.360](../../chips/Controllers/NEC/UPD765/upd765-lot5-58f0f57.md) | — | — | — | [43.950](../../chips/Controllers/NEC/UPD765/upd765-lot5-58f0f57.md) | — |
 | Référence | 36107b1f9 + worktree | 8.328 | 5.574 | 81.333 | 54.815 | 75.818 | 52.627 |
+| Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### AcornA4000
+
+[Historique des FPS et temps par circuit](Acorn/Acorn%20A4000/Acorn.A4000.Tests.FPS.md)
 
 
 
@@ -380,6 +452,7 @@ Scénario : **Elite (Hybrid Technology, 1991)**, A4000 ARM250 12 MHz, RAM 4 Mio,
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | dffe577568 | [7.330](../../chips/Controllers/NEC/UPD765/upd765-lot5-58f0f57.md) | — | — | — | [44.500](../../chips/Controllers/NEC/UPD765/upd765-lot5-58f0f57.md) | — |
 | Référence | 36107b1f9 + worktree | 8.359 | 5.588 | 85.027 | 55.033 | 88.258 | 55.897 |
+| Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
@@ -388,6 +461,8 @@ Scénario : **Elite (Hybrid Technology, 1991)**, A4000 ARM250 12 MHz, RAM 4 Mio,
 
 
 ### Sg1000
+
+[Historique des FPS et temps par circuit](Sega/SG1000/SG1000.Tests.FPS.md)
 
 
 
@@ -399,10 +474,13 @@ Scénario : **Safari Hunting (Sega, 1983)**, SG-1000 Z80, VDP 8 bits, PAL et joy
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | aace0b6f89 / ae54dc7f9c | [215.283](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [335.748](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [3907.540](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [3207.830](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) |
 | Référence | 36107b1f9 + worktree | 200.876 | 17.837 | 3710.715 | 144.503 | 3458.579 | 141.410 |
+| Astra 6.3 · HaltLong · 24 000 trames (2 passages dynarec cumulés) | 40bec9730f + worktree | — | — | — | — | 5147.428 | 4344.347 |
 
 
 
 ### Sc3000
+
+[Historique des FPS et temps par circuit](Sega/SC3000/SC3000.Tests.FPS.md)
 
 
 
@@ -414,10 +492,13 @@ Scénario : **Safari Hunting (Sega, 1983)**, SC-3000 Z80, VDP 8 bits, PAL et joy
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | aace0b6f89 / ae54dc7f9c | [224.686](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [343.730](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [4760.500](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | [5221.878](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 201.198 | 17.357 | 3713.432 | 145.392 | 3842.501 | 146.217 |
+| Astra 6.3 · HaltLong · 24 000 trames (2 passages dynarec cumulés) | 40bec9730f + worktree | — | — | — | — | 5665.743 | 4460.150 |
 
 
 
 ### MarkIII
+
+[Historique des FPS et temps par circuit](Sega/MarkIII/MarkIII.Tests.FPS.md)
 
 
 
@@ -429,10 +510,14 @@ Scénario : **Space Harrier**, Mark III Z80, VDP 8 bits, NTSC-J et manette au po
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | ae54dc7f9c | [220.645](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [300.110](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [4106.523](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [3937.566](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 218.207 | 36.219 | 3711.657 | 278.188 | 3634.817 | 265.441 |
+| Astra 6.3 · PageRead · 1200 trames | 40bec9730f + worktree | — | — | — | — | 2836.361 | 1411.969 |
+| Astra 6.3 · PageRead · rejeu 1200 trames | 40bec9730f + worktree | — | — | — | — | 3828.725 | 2769.675 |
 
 
 
 ### MasterSystem
+
+[Historique des FPS et temps par circuit](Sega/MasterSystem/MasterSystem.Tests.FPS.md)
 
 
 
@@ -442,7 +527,9 @@ Scénario : **Space Harrier (Europe)**, Master System I Z80, VDP 8 bits, PAL et 
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Ancien | aace0b6f89 / ae54dc7f9c | [216.416](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [294.175](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [4155.920](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | [3691.924](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
+| Ancien · Sonic | aace0b6f89 | — | — | — | — | [4155.920](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | — |
+| Ancien · Sega Graphic Board | ae54dc7f9c | [216.416](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [294.175](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | — | [3691.924](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
+| Ancien · Space Harrier · manette | ae54dc7f9c | [211.122](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [285.663](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [3874.700](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [3146.504](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 184.061 | 31.167 | 3599.404 | 231.565 | 3644.591 | 229.752 |
 | MAJ 2 | 973acc91b | 354.106 | 31.152 | 3865.884 | 213.988 | 4006.319 | 187.378 |
 | MultiThread | 8c0115b814 | 429.441 | 53.689 | 4349.786 | 264.490 | 4163.117 | 264.162 |
@@ -452,10 +539,13 @@ Scénario : **Space Harrier (Europe)**, Master System I Z80, VDP 8 bits, PAL et 
 | Blocs 8 | 4d2393fa5 + worktree | 424.016 | 531.683 | 4203.490 | 1785.283 | 4206.172 | 1915.765 |
 | Blocs 16 | 4d2393fa5 + worktree | 424.016 | 575.961 | 4203.490 | 1905.113 | 4206.172 | 1917.259 |
 | Blocs 32 | 4d2393fa5 + worktree | 424.016 | 548.350 | 4203.490 | 1918.040 | 4206.172 | 1953.800 |
+| Astra 6.3 · Branches · 24000 trames | 40bec9730f + worktree | — | — | — | — | 3672.644 | 2481.257 |
 
 
 
 ### MasterSystemII
+
+[Historique des FPS et temps par circuit](Sega/MasterSystemII/MasterSystemII.Tests.FPS.md)
 
 
 
@@ -465,12 +555,18 @@ Scénario : **Space Harrier (Europe)**, Master System II Z80, VDP 8 bits, PAL et
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Ancien | ae54dc7f9c | [215.119](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [307.491](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [4268.579](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [3659.733](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
+| Ancien · Alex Kidd intégré | ae54dc7f9c | — | [307.491](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | — | — |
+| Ancien · Space Harrier · Control Stick | ae54dc7f9c | — | — | — | — | [4268.579](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — |
+| Ancien · Woody Pop · Paddle | ae54dc7f9c | — | — | — | — | — | [3659.733](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
+| Ancien · Space Harrier · manette | ae54dc7f9c | [215.119](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [286.232](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [2490.145](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [2936.543](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 213.776 | 32.458 | 3658.398 | 242.885 | 3840.102 | 241.621 |
+| Astra 6.3 · Branches · 24000 trames | 40bec9730f + worktree | — | — | — | — | 4073.672 | 2566.260 |
 
 
 
 ### GameGear
+
+[Historique des FPS et temps par circuit](Sega/GameGear/GameGear.Tests.FPS.md)
 
 
 
@@ -480,12 +576,16 @@ Scénario : **Lemmings (World), Just Dig**, Game Gear Z80, VDP portable à 59,92
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Ancien | aace0b6f89 / ae54dc7f9c | [286.614](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [463.915](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [4114.490](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | [3259.203](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
+| Ancien · Sonic | aace0b6f89 | — | — | — | — | [4114.490](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | — |
+| Ancien · Lemmings · état A8A66F767FD6 | ae54dc7f9c | [286.614](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [463.915](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [3039.772](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [3259.203](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 310.643 | 37.518 | 4973.338 | 251.905 | 5004.113 | 251.724 |
+| Astra 6.3 · PageRead · 1200 trames | 40bec9730f + worktree | — | — | — | — | 4844.650 | 2387.998 |
 
 
 
 ### MegaDrive
+
+[Historique des FPS et temps par circuit](Sega/MegaDrive/MegaDrive.Tests.FPS.md)
 
 
 
@@ -495,12 +595,17 @@ Scénario : **Sonic The Hedgehog (USA, Europe)**, Mega Drive I VA4 PAL, M68000 e
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Ancien | ae54dc7f9c | [218.883](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [308.396](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [2710.530](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [2316.622](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
+| Ancien · Woody Pop · Converter I · Paddle | ae54dc7f9c | [218.883](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [308.396](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [2710.530](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [2316.622](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
+| Ancien · Sonic · manette 3 boutons | ae54dc7f9c | [48.510](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [60.216](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [397.239](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [387.003](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 42.624 | 12.048 | 350.051 | 87.132 | 361.396 | 79.956 |
+| Astra 6.3 · Indices · 300 trames | 40bec9730f + worktree | — | — | — | — | 634.339 | 798.248 |
+| Astra 6.3 · Indices · rejeu 300 trames | 40bec9730f + worktree | — | — | — | — | 630.557 | 862.469 |
 
 
 
 ### MegaDriveII
+
+[Historique des FPS et temps par circuit](Sega/MegaDriveII/MegaDriveII.Tests.FPS.md)
 
 
 
@@ -510,12 +615,16 @@ Scénario : **Comix Zone (Europe)**, Mega Drive II PAL, manette six boutons ; co
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Ancien | ae54dc7f9c | [39.814](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [44.836](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [338.983](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [310.449](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
+| Ancien · Comix Zone · manette 6 boutons | ae54dc7f9c | [39.814](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [44.836](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [338.983](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [310.449](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 39.977 | 11.717 | 692.326 | 82.253 | 321.592 | 75.110 |
+| Astra 6.3 · LongIndices · 6000 trames | 40bec9730f + worktree | — | — | — | — | 843.900 | 714.866 |
+| Astra 6.3 · LongIndices · rejeu 6000 trames | 40bec9730f + worktree | — | — | — | — | 882.092 | 759.646 |
 
 
 
 ### MegaCd
+
+[Historique des FPS et temps par circuit](Sega/MegaCd/MegaCd.Tests.FPS.md)
 
 
 
@@ -525,12 +634,17 @@ Scénario : **Final Fight CD (Europe)**, Mega-CD I PAL, carte 837-8015 avec MCE1
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Ancien | aace0b6f89 / ae54dc7f9c | [38.780](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [50.705](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [681.120](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | [678.280](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) |
+| Ancien · Batman Returns | aace0b6f89 | — | — | — | — | [681.120](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | [678.280](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) |
+| Ancien · Final Fight CD | ae54dc7f9c | [38.780](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [50.705](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [305.258](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [270.018](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 35.924 | 7.509 | 580.728 | 48.830 | 306.162 | 45.435 |
+| Astra 6.3 · Indices · 300 trames | 40bec9730f + worktree | — | — | — | — | 396.028 | 414.269 |
+| Astra 6.3 · Indices · rejeu 300 trames | 40bec9730f + worktree | — | — | — | — | 469.945 | 457.101 |
 
 
 
 ### MegaCdII
+
+[Historique des FPS et temps par circuit](Sega/MegaCdII/MegaCdII.Tests.FPS.md)
 
 
 
@@ -540,12 +654,16 @@ Scénario : **Final Fight CD (Europe)**, Mega-CD II PAL, carte BE2200G02A01 avec
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Ancien | ae54dc7f9c | [39.132](../../../artifacts/Tests_Machines/Sega/MegaCd/Results/Input.McdII.FinalFight.Current.Debug.Interpreter.json) | [49.618](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [308.329](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [267.760](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
+| Ancien · Final Fight CD | ae54dc7f9c | [39.132](../../../artifacts/Tests_Machines/Sega/MegaCd/Results/Input.McdII.FinalFight.Current.Debug.Interpreter.json) | [49.618](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [308.329](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [267.760](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 36.123 | 7.494 | 598.812 | 49.223 | 301.769 | 44.692 |
+| Astra 6.3 · LongIndices · 6000 trames | 40bec9730f + worktree | — | — | — | — | 538.024 | 521.709 |
+| Astra 6.3 · LongIndices · rejeu 6000 trames | 40bec9730f + worktree | — | — | — | — | 596.938 | 542.088 |
 
 
 
 ### Pico
+
+[Historique des FPS et temps par circuit](Sega/Pico/Pico.Tests.FPS.md)
 
 
 
@@ -555,12 +673,17 @@ Scénario : **Sonic The Hedgehog's Gameworld (Japan)**, Pico NTSC-J, M68000 ; pa
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Ancien | aace0b6f89 / ae54dc7f9c | [56.204](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [65.586](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [818.830](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | [944.200](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) |
+| Ancien · 101-piki Wan-chan | aace0b6f89 | — | — | — | — | [818.830](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | [944.200](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) |
+| Ancien · Sonic Gameworld · stylet | ae54dc7f9c | [56.204](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [65.586](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [482.376](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [497.643](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 62.895 | 24.224 | 484.673 | 176.156 | 460.716 | 177.679 |
+| Astra 6.3 · LongIndices · 6000 trames | 40bec9730f + worktree | — | — | — | — | 1371.772 | 1564.623 |
+| Astra 6.3 · LongIndices · rejeu 6000 trames | 40bec9730f + worktree | — | — | — | — | 1674.815 | 1654.968 |
 
 
 
 ### ThirtyTwoX
+
+[Historique des FPS et temps par circuit](Sega/32X/ThirtyTwoX.Tests.FPS.md)
 
 
 
@@ -572,10 +695,13 @@ Scénario : **Space Harrier 32X (Europe)**, montage ThirtyTwoX PAL et manette tr
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | aace0b6f89 | [21.880](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | [17.820](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | — | — | [191.250](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | [98.470](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) |
 | Référence | 36107b1f9 + worktree | 9.260 | 1.255 | 97.735 | 7.497 | 88.472 | 7.238 |
+| Astra 6.3 · BIOS 32X manquants | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### MegaCdThirtyTwoX
+
+[Historique des FPS et temps par circuit](Sega/MegaCdThirtyTwoX/MegaCdThirtyTwoX.Tests.FPS.md)
 
 
 
@@ -587,10 +713,13 @@ Scénario : **Corpse Killer (Europe, Mega-CD 32X)**, montage Mega-CD I + 32X PAL
 |---|---|---:|---:|---:|---:|---:|---:|
 | Ancien | aace0b6f89 | [30.770](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | [33.500](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | — | — | [224.240](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) | [127.550](Sega/SegaEmu/SegaEmu-tests-autres-jeux.md) |
 | Référence | 36107b1f9 + worktree | 9.736 | 1.159 | 97.810 | 6.953 | 89.554 | 6.989 |
+| Astra 6.3 · BIOS 32X manquants | 40bec9730f + worktree | — | — | — | — | — | — |
 
 
 
 ### Saturn
+
+[Historique des FPS et temps par circuit](Sega/Saturn/Saturn.Tests.FPS.md)
 
 
 
@@ -603,10 +732,13 @@ Scénario : **NiGHTS Into Dreams PAL v1.001**, Saturn PAL, deux SH-2, RAM systè
 | Ancien | ae54dc7f9c | [33.465](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | — | [150.190](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — |
 | Référence | 36107b1f9 + worktree | 16.513 | 1.512 | 134.087 | 7.131 | 132.018 | 7.459 |
 | Refonte chip | 2b2cb4b93e + worktree | 3.998 | 0.123 | 40.455 | 0.334 | 43.322 | 0.336 |
+| Astra 6.3 · Dispatch · I 30 s · D 2 × 30 s | 40bec9730f + worktree | — | — | — | — | 143.719 | 83.878 |
 
 
 
 ### Sf7000
+
+[Historique des FPS et temps par circuit](Sega/Sf7000/Sf7000.Tests.FPS.md)
 
 
 
@@ -619,10 +751,14 @@ Scénario : **BOMBER**, mission 1 en vol, sol et cibles visibles, SC-3000 avec e
 | Ancien | ae54dc7f9c | [216.574](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [289.151](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | — | — | [3340.036](../../machines/Sega/Common/Input/Sega.Input.Audit.md) | [3704.692](../../machines/Sega/Common/Input/Sega.Input.Audit.md) |
 | Référence | 36107b1f9 + worktree | 216.093 | 36.674 | 4421.199 | 304.139 | 4371.828 | 301.137 |
 | Refonte chip | 2b2cb4b93e + worktree | 391.767 | 388.661 | 4701.190 | 2199.309 | 4693.273 | 2203.469 |
+| Astra 6.3 | 40bec9730f + worktree | 392.719 | 403.283 | 4963.226 | 2383.807 | 4726.012 | 2409.110 |
+| Astra 6.3 · Registers · 30 s | 40bec9730f + worktree | — | — | — | — | 4694.245 | 2533.337 |
 
 
 
 ### Dreamcast
+
+[Historique des FPS et temps par circuit](Sega/Dreamcast/Dreamcast.Tests.FPS.md)
 
 
 
@@ -640,3 +776,5 @@ Scénario : Dreamcast PAL, SH-4 200 MHz, RAM 16 Mio ; Mortal Kombat Gold Europe 
 | Refonte ×8 | 7bded0dc77 + worktree | 10.763 | 104.586 | 96.871 | 348.631 | 96.838 | 353.188 |
 | Refonte chip | 2b2cb4b93e + worktree | 10.164 | 91.862 | 87.524 | 272.720 | 87.605 | 288.721 |
 | Refonte chip ×1 | 2b2cb4b93e + worktree | 1.986 | 24.982 | 20.759 | 80.048 | 20.993 | 81.566 |
+| Astra 6.3 · KeySync ×1 · diagnostic 600 trames | 40bec9730f + worktree | — | — | — | — | 20.676 | 55.012 |
+| Astra 6.3 · KeySync ×8 · diagnostic 600 trames | 40bec9730f + worktree | — | — | — | — | 82.633 | 88.560 |

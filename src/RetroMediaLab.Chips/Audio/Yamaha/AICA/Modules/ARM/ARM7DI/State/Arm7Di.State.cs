@@ -10,4 +10,5 @@ internal sealed unsafe partial class Arm7Di
     internal int ArmMode;
     internal bool Enabled;
     internal int Arm7ClockTicks;
+    private ref uint NativeCycleBudget => ref Reg[(int)Arm7Register.CYCL_CNT].I;
 }

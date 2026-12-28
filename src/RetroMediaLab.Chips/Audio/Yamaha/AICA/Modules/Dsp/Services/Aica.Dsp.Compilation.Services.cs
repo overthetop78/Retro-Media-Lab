@@ -39,7 +39,9 @@ internal sealed unsafe partial class AicaDsp
                 new(ReadService(PortableSpace.Ram), (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&ReadRam,
                     Dynarec.DataType.I32, [Dynarec.DataType.I64], read, true),
                 new(WriteService(PortableSpace.Ram), (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&WriteRam,
-                    null, [Dynarec.DataType.I64, Dynarec.DataType.I32], write, true)
+                    null, [Dynarec.DataType.I64, Dynarec.DataType.I32], write, true),
+                new(PortableSampleReadService, (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&ReadSample,
+                    Dynarec.DataType.I32, [Dynarec.DataType.I64], read, true)
             ]);
         }
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -65,6 +67,12 @@ internal sealed unsafe partial class AicaDsp
         {
             try { Owner(context).Write(PortableSpace.Data, address, value); }
             catch (Exception error) { Dynarec.ReportFault(context, error); }
+        }
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static uint ReadSample(Dynarec.NativeContext* context, ulong address)
+        {
+            try { return Owner(context).Read(PortableSpace.SampleUnpack, address); }
+            catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
         }
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
         private static uint ReadRam(Dynarec.NativeContext* context, ulong address)

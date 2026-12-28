@@ -14,7 +14,8 @@ public sealed partial class Cpu68000<TBus> : IDisposable where TBus : class, ICp
     private bool _portableDisposed;
     private bool _useDynamicBlocks;
     private int _portableRunDepth;
-    private int _executionExitRequested;
+    private ref int _executionExitRequested
+        => ref System.Runtime.CompilerServices.Unsafe.As<uint, int>(ref JitScratch(M68000NativeConstants.Temporary.ExitRequested));
     private int _portableExecutionDepth;
     private long _portableNestedCold;
     private long _portableNestedDelayedCold;
@@ -52,7 +53,7 @@ public sealed partial class Cpu68000<TBus> : IDisposable where TBus : class, ICp
             if (forceNative || _useDynamicBlocks) _ = Dynarec.HostTarget.Current;
             _portableRequested = forceNative || _useDynamicBlocks;
             _portableRunDepth++;
-            try { RunInterpreted(cycles); }
+            try { RunToDeadline(cycles); }
             finally
             {
                 _portableRequested = previous;
@@ -114,7 +115,7 @@ public sealed partial class Cpu68000<TBus> : IDisposable where TBus : class, ICp
         PrepareJitInstruction();
         _portableFrontend ??= new PortableFrontend(this);
         _portableExecutionDepth++;
-        try { _portableFrontend.ExecuteBody(); }
+        try { _portableFrontend.ExecuteSlice(_irqLatency ? 0u : _state.cycle_end); }
         finally
         {
             _portableExecutionDepth--;
@@ -155,6 +156,7 @@ public sealed partial class Cpu68000<TBus> : IDisposable where TBus : class, ICp
             _portableDisposePending = true;
             if (_portableRunDepth != 0 || _portableExecutionDepth != 0)
             {
+                RequestExecutionExit();
                 _portableFrontend?.RequestStop();
                 return;
             }

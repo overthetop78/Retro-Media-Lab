@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.Common.Dynarec;
 
@@ -11,6 +12,8 @@ internal static partial class Dynarec
         {
             int count = region.Blocks.Length;
             var reachable = new bool[count];
+            bool hasPhis = false;
+            int reached = 0;
             var pending = new Stack<int>();
             pending.Push(region.Entry);
             foreach (RegionEntry entry in region.Entries) pending.Push(entry.Block);
@@ -18,11 +21,15 @@ internal static partial class Dynarec
             {
                 if (reachable[id]) continue;
                 reachable[id] = true;
+                reached++;
+                hasPhis |= !region.Blocks[id].Phis.IsEmpty;
                 Terminal end = region.Blocks[id].Terminal;
                 if (end.Kind != TerminalKind.Exit) pending.Push(end.Taken);
                 if (end.Kind == TerminalKind.Branch) pending.Push(end.NotTaken);
             }
 
+            // A folded edge can disappear even if its destination remains reachable.
+            if (reached == count && !hasPhis) return region;
             var ids = new int[count];
             Array.Fill(ids, Limits.NoIndex);
             int remaining = 0;
@@ -30,14 +37,16 @@ internal static partial class Dynarec
                 if (reachable[id]) ids[id] = remaining++;
 
             var blocks = new IrBlock[remaining];
+            var phis = new List<Phi>();
+            var inputs = new List<PhiInput>();
             for (int id = 0; id < count; id++)
             {
                 if (!reachable[id]) continue;
                 IrBlock source = region.Blocks[id];
-                var phis = new List<Phi>();
+                phis.Clear();
                 foreach (Phi phi in source.Phis)
                 {
-                    var inputs = new List<PhiInput>();
+                    inputs.Clear();
                     foreach (PhiInput input in phi.Inputs)
                     {
                         if (!reachable[input.Predecessor]) continue;
@@ -48,7 +57,7 @@ internal static partial class Dynarec
                         if (connects) inputs.Add(new(ids[input.Predecessor], input.Value));
                     }
                     if (inputs.Count == 0) throw Errors.Create(ErrorCode.Graph);
-                    phis.Add(new(phi.Result, inputs.ToArray()));
+                    phis.Add(new(phi.Result, CollectionsMarshal.AsSpan(inputs)));
                 }
                 Terminal end = source.Terminal;
                 if (end.Kind == TerminalKind.Jump)
@@ -56,7 +65,9 @@ internal static partial class Dynarec
                 else if (end.Kind == TerminalKind.Branch)
                     end = end with { Taken = ids[end.Taken], NotTaken = ids[end.NotTaken] };
                 int destination = ids[id];
-                blocks[destination] = new(destination, phis.ToArray(), source.Instructions, end);
+                blocks[destination] = destination == id && source.Phis.IsEmpty && end == source.Terminal
+                    ? source
+                    : new(destination, CollectionsMarshal.AsSpan(phis), source.Instructions, end);
             }
             RegionEntry[] entries = region.Entries.ToArray();
             for (int i = 0; i < entries.Length; i++)

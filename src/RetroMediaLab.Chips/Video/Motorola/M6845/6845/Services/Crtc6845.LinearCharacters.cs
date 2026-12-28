@@ -4,18 +4,12 @@ namespace RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Services;
 
 public sealed partial class Crtc6845
 {
-    /// <summary>Represent a linear MA sequence strictly before the next other
-    /// pin transition or internal boundary. The receiver must consume every
-    /// address effect, in order, without modifying CRTC inputs or observing
-    /// intermediate CRTC state. It returns false without mutation if unable.
-    /// Ordinary MA listeners receive the final level after resolution; callers
-    /// with additional per-edge observers must retain Tick instead.</summary>
-    /// <param name="receiveAddresses">First MA after CLK, and number of clocks.
-    /// No wrapping address is offered. All other output pins remain stable.</param>
-    public int AdvanceLinearCharacters(int maximum, Func<int, int, bool> receiveAddresses)
+    // Durée dérivée des registres et des signaux du balayage en cours.
+    // Les accès MPU et la restauration annulent cette prévision.
+    private int _linearClocks;
+
+    private int LinearCharacterCount(int maximum)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(maximum);
-        ArgumentNullException.ThrowIfNull(receiveAddresses);
         if (maximum < 2 || _resetPin || _resetActive || _testModeActive
             || _lightPenPending || _restoreSyncOutput || _rasterOutputChanged
             || _verticalDisplayEndPending || _checkAdjust || _column <= LastRasterLatchColumn
@@ -45,7 +39,24 @@ public sealed partial class Crtc6845
             count = Math.Min(count, _registers[HorizontalSyncPosition] - _column - 1);
         if (rawDisplay && _cursorOnRaster && _cursorAddress > _memoryAddress)
             count = Math.Min(count, _cursorAddress - _memoryAddress - 1);
+        return count;
+    }
+
+    /// <summary>Represent a linear MA sequence strictly before the next other
+    /// pin transition or internal boundary. The receiver must consume every
+    /// address effect, in order, without modifying CRTC inputs or observing
+    /// intermediate CRTC state. It returns false without mutation if unable.
+    /// Ordinary MA listeners receive the final level after resolution; callers
+    /// with additional per-edge observers must retain Tick instead.</summary>
+    /// <param name="receiveAddresses">First MA after CLK, and number of clocks.
+    /// No wrapping address is offered. All other output pins remain stable.</param>
+    public int AdvanceLinearCharacters(int maximum, Func<int, int, bool> receiveAddresses)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maximum);
+        ArgumentNullException.ThrowIfNull(receiveAddresses);
+        var count = LinearCharacterCount(maximum);
         if (count < 2 || !receiveAddresses(_memoryAddress + 1, count)) return 0;
+        _linearClocks = 0;
 
         _column += count;
         _memoryAddress += count;

@@ -7,9 +7,7 @@ internal static class Arm26CompilationConstants
     internal const int StatusWord = Arm26Constants.RegisterCount;
     internal const int AddressWord = StatusWord + 1;
     internal const int InstructionAddressWord = AddressWord + 1;
-    internal const int VariantLowWord = InstructionAddressWord + 1;
-    internal const int VariantHighWord = VariantLowWord + 1;
-    internal const int ModeLowWord = VariantHighWord + 1;
+    internal const int ModeLowWord = InstructionAddressWord + 1;
     internal const int ModeHighWord = ModeLowWord + 1;
     internal const int FaultWord = ModeHighWord + 1;
     internal const int StateWords = FaultWord + 1;
@@ -17,7 +15,6 @@ internal static class Arm26CompilationConstants
     internal const int StatusOffset = StatusWord * sizeof(uint);
     internal const int AddressOffset = AddressWord * sizeof(uint);
     internal const int InstructionAddressOffset = InstructionAddressWord * sizeof(uint);
-    internal const int VariantOffset = VariantLowWord * sizeof(uint);
     internal const int ModeOffset = ModeLowWord * sizeof(uint);
     internal const int FaultOffset = FaultWord * sizeof(uint);
     internal const uint AddressFault = 1;
@@ -59,13 +56,12 @@ internal static class Arm26CompilationConstants
     internal const int SwapUserArgument = 2;
     internal const int SwapByteArgument = 3;
     internal const uint BeginReady = 0;
-    internal const uint BeginInterpret = 1;
-    internal const uint BeginInterrupt = 2;
-    internal const uint BeginBudget = 3;
+    internal const uint BeginException = 1;
+    internal const uint BeginBudget = 2;
     internal const string StateInvariant = "ARM26 native control state is inconsistent with its architectural pipeline.";
     internal const string UnannouncedCycles = "ARM26 bus cycles were advanced without the native callback accounting.";
     internal const string FrontendId = "df16c93c-74c5-5f1a-9c3e-80f78e9b91bd";
-    internal const ulong FrontendRevision = 2;
-    internal const ulong StateLayoutRevision = 1;
+    internal const ulong FrontendRevision = 4;
+    internal const ulong StateLayoutRevision = 2;
     internal const ulong HelperLayoutRevision = 2;
 }

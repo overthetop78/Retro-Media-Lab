@@ -129,10 +129,31 @@ public sealed partial class Cpu80186(Func<int, byte> read, Action<int, byte> wri
     public void Step()
     {
         ObjectDisposedException.ThrowIf(_portable80186Disposed, this);
-        if (AdvanceReset()) return;
-        var previousCycles = Cycles;
-        if (_portable80186Enabled) RunPortable80186Step();
-        else ExecuteStep();
+        if (!AdvanceReset()) ExecuteUntilBoundary(Cycles);
+    }
+
+    /// <summary>Exécute des pas entiers jusqu'à la première frontière atteignant la cible absolue.</summary>
+    public void RunUntil(long targetCycles)
+    {
+        ObjectDisposedException.ThrowIf(_portable80186Disposed, this);
+        while (Cycles < targetCycles)
+            if (!AdvanceReset()) ExecuteUntilBoundary(targetCycles);
+    }
+
+    private void ExecuteUntilBoundary(long targetCycles)
+    {
+        if (_portable80186Enabled)
+        {
+            RunPortable80186Step(targetCycles);
+            return;
+        }
+        long previousCycles = Cycles;
+        ExecuteStep();
+        CompleteStep(previousCycles);
+    }
+
+    private void CompleteStep(long previousCycles)
+    {
         Cycles += _prefetchStalls;
         var elapsed = Cycles - previousCycles;
         AdvanceTimers(elapsed);

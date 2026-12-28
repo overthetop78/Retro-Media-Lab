@@ -9,6 +9,24 @@ public sealed partial class Sh7095
 {
     internal readonly partial struct CpuBus
     {
+        public bool TryPeekStableByte(uint address, out byte value)
+        {
+            value = 0;
+            if (owner._ubcEnabled || owner._physicalBus is not null
+                || owner._memoryMode != Sh7095MemoryMode.DirectMapped
+                || owner._cpuTransition != CpuTransition.None) return false;
+
+            // Status only. Counter reads, read-to-clear registers and other peripherals
+            // keep their normal timing. FRT flags can change at the next timer or input event.
+            if (address == Sh7095Constants.InternalRegisterStart + Sh7095Constants.FrtStatusRegister)
+            {
+                value = owner._io[Sh7095Constants.FrtStatusRegister];
+                return true;
+            }
+            return DecodeCompatibleRegion(address) < 2
+                && owner._external.TryPeekStableByte(address & Sh7095Constants.PhysicalAddressMask, out value);
+        }
+
         public bool TryGetNativeIdleClocks(uint firstAddress, int words, out int clocks)
         {
             clocks = 0;

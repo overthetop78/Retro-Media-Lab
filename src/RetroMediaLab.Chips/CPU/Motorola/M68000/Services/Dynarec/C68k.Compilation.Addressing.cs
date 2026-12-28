@@ -90,13 +90,49 @@ internal sealed partial class C68k
         }
 
         private Dynarec.Value ReadMemory(Dynarec.Value address, int bits, bool decrementOrder = false)
-            => CallValue(bits switch
+        {
+            if (!_useReadWindow)
+            {
+                return CallValue(bits switch
+                {
+                    M68000Constants.ByteBits => C68kConstants.Helper.ReadByte,
+                    M68000Constants.WordBits => C68kConstants.Helper.ReadWord,
+                    M68000Constants.LongBits => decrementOrder ? C68kConstants.Helper.ReadLongDecrement : C68kConstants.Helper.ReadLong,
+                    _ => throw new ArgumentOutOfRangeException(nameof(bits))
+                }, address);
+            }
+            int bytes = bits / M68000Constants.ByteBits;
+            var offset = Sub(address, Load(C68kConstants.Word.ReadStart));
+            var length = Load(C68kConstants.Word.ReadLength);
+            var validLength = B(Dynarec.IrOp.LessUnsigned, U((uint)(bytes - 1)), length);
+            var inside = Equal(B(Dynarec.IrOp.LessUnsigned, Sub(length, U((uint)bytes)), offset), 0);
+            var direct = B(Dynarec.IrOp.And, validLength, inside);
+            if (bytes > 1) direct = B(Dynarec.IrOp.And, direct, Equal(And(address, 1), 0));
+            BeginIf(direct);
+            Dynarec.Value value = U(0);
+            for (int octet = 0; octet < bytes; octet++)
+            {
+                var physical = Xor(B(Dynarec.IrOp.And, Add(offset, U((uint)octet)),
+                    Load(C68kConstants.Word.ReadMask)), Load(C68kConstants.Word.ReadByteXor));
+                var pointer = Unary(Dynarec.IrOp.ZeroExtend, physical, Dynarec.DataType.I64);
+                var part = ReadMemory(pointer, Dynarec.DataType.I32,
+                    new Dynarec.MemoryAccess(C68kConstants.ReadDataSpace, 1, 1, false, false,
+                        (int)C68kConstants.Helper.ReadWindowByte));
+                value = Or(Shl(value, M68000Constants.ByteBits), part);
+            }
+            Store(C68kConstants.Word.FetchValue, value);
+            EndIf();
+            BeginIf(Equal(direct, 0));
+            Store(C68kConstants.Word.FetchValue, CallValue(bits switch
             {
                 M68000Constants.ByteBits => C68kConstants.Helper.ReadByte,
                 M68000Constants.WordBits => C68kConstants.Helper.ReadWord,
                 M68000Constants.LongBits => decrementOrder ? C68kConstants.Helper.ReadLongDecrement : C68kConstants.Helper.ReadLong,
                 _ => throw new ArgumentOutOfRangeException(nameof(bits))
-            }, address);
+            }, address));
+            EndIf();
+            return Load(C68kConstants.Word.FetchValue);
+        }
 
         private void WriteMemory(Dynarec.Value address, Dynarec.Value value, int bits, bool decrementOrder = false)
             => Call(bits switch

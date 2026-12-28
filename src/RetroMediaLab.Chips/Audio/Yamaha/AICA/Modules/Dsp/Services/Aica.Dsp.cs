@@ -25,14 +25,9 @@ internal sealed unsafe partial class AicaDsp
     internal void RefreshRingBuffer()
     {
         AicaCommonData* common = _aica.Memory.CommonData;
-        uint length = (DspRingMinimumSamples << (int)common->RBL) - 1;
-        uint address = (common->RBP * DspRingBaseAddressUnit) & _aica.Port.RamMask;
-        if (State.RBL != length || State.RBP != address)
-        {
-            State.RBL = length;
-            State.RBP = address;
-            State.Dirty = true;
-        }
+        // Both engines read these at execution time. Only MPRO writes change the program.
+        State.RBL = (DspRingMinimumSamples << (int)common->RBL) - 1;
+        State.RBP = (common->RBP * DspRingBaseAddressUnit) & _aica.Port.RamMask;
     }
     internal void Term()
     {

@@ -19,8 +19,16 @@ internal sealed unsafe partial class AicaSoundGenerator
         }
     }
 
+#if RML_DYNAREC_COUNTERS
+    internal Action<long, long, long, long>? ObserveMixCosts { get; set; }
+#endif
+
     internal void Sample()
     {
+#if RML_DYNAREC_COUNTERS
+        var observe = ObserveMixCosts;
+        long start = observe is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
         int mixLeft = 0;
         int mixRight = 0;
         AicaDsp.DspState* dspState = (AicaDsp.DspState*)_aica.Dsp.StateAddress;
@@ -28,6 +36,9 @@ internal sealed unsafe partial class AicaSoundGenerator
 
         Channel.StepAll(this, ref mixLeft, ref mixRight);
 
+#if RML_DYNAREC_COUNTERS
+        long external = observe is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
         int externalLeft = 0, externalRight = 0;
         _aica.ReadExternalAudio?.Invoke(out externalLeft, out externalRight);
 
@@ -39,6 +50,9 @@ internal sealed unsafe partial class AicaSoundGenerator
         dspData->EXTS[0] = unchecked((uint)externalLeft);
         dspData->EXTS[1] = unchecked((uint)externalRight);
 
+#if RML_DYNAREC_COUNTERS
+        long effects = observe is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
         if (_aica.Configuration.DspEnabled)
         {
             _aica.Dsp.Step();
@@ -48,6 +62,9 @@ internal sealed unsafe partial class AicaSoundGenerator
                     ref mixLeft, ref mixRight);
         }
 
+#if RML_DYNAREC_COUNTERS
+        long output = observe is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
         AicaCommonData* common = _aica.Memory.CommonData;
         if (common->Mono != 0)
             mixLeft = mixRight = FPs(mixLeft + mixRight, MixerMonoAverageShift);
@@ -72,6 +89,10 @@ internal sealed unsafe partial class AicaSoundGenerator
         mixRight = Math.Clamp(mixRight, short.MinValue, short.MaxValue);
 
         SampleOutput?.Invoke((short)mixLeft, (short)mixRight);
+#if RML_DYNAREC_COUNTERS
+        observe?.Invoke(external - start, effects - external, output - effects,
+            System.Diagnostics.Stopwatch.GetTimestamp() - output);
+#endif
     }
 
     private sealed partial class Channel

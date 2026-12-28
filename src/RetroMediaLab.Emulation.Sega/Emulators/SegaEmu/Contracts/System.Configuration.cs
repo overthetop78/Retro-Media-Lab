@@ -20,6 +20,10 @@ internal sealed class SystemConfiguration
     public short cdda_volume = 100, pcm_volume = 100;
     public byte CdCartridgeId = 6;
     public bool PrecacheCd;
+    public bool UseZ80Dynarec;
+    public bool UseMain68000Dynarec;
+    public bool UseSub68000Dynarec;
+    public bool UseSh2Dynarec;
     public bool Use32XCpuThreads;
     public bool UseMegaCdSubCpuThread;
     public Lc8951Profile CdDataControllerProfile;

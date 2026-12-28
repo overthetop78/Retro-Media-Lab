@@ -205,9 +205,9 @@ internal sealed partial class AcornSystem5Board : ICpuBus, IAcornMachine, IDispo
         return _video?.CompletedFrame ?? _display!.Render(_ticks);
     }
 
-    public short[] DrainAudio()
+    public short[] DrainAudio(bool discard = false)
     {
-        var samples = _samples.ToArray();
+        var samples = discard ? Array.Empty<short>() : _samples.ToArray();
         _samples.Clear();
         return samples;
     }

@@ -14,6 +14,19 @@ internal sealed partial class C68k
                 throw new InvalidOperationException(C68kConstants.StateError);
             return frontend;
         }
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static uint ReadWindowByte(Dynarec.NativeContext* context, ulong offset)
+        {
+            try
+            {
+                var window = Owner(context)._readWindow;
+                if (window is not { } current || offset >= (ulong)current.Memory.Length)
+                    throw new InvalidOperationException(C68kConstants.StateError);
+                return current.Memory.Span[(int)offset];
+            }
+            catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
+        }
+
         private static Dynarec.ServiceSet CreateServices()
         {
             var hardware = new Dynarec.ServiceEffects(Dynarec.FieldSet.Every, Dynarec.FieldSet.Every,
@@ -65,6 +78,9 @@ internal sealed partial class C68k
                 new((int)C68kConstants.Helper.WriteAddressRegister,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&WriteAddressRegister,
                     null, [Dynarec.DataType.I64, Dynarec.DataType.I32], hardware, true),
+                new((int)C68kConstants.Helper.ReadWindowByte,
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&ReadWindowByte,
+                    Dynarec.DataType.I32, [Dynarec.DataType.I64], hardware, true),
             ]);
         }
 

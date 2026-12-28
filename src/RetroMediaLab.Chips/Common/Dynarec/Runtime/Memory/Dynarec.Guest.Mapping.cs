@@ -45,8 +45,16 @@ internal static unsafe partial class Dynarec
                 }
                 native = (NativePage*)NativeMemory.AllocZeroed((nuint)sizeof(NativePage));
                 if (native == null) throw new OutOfMemoryException();
-                *native = new() { Backing = (nint)backing.Native, Permissions = access,
-                    MappingVersion = NextVersion() };
+                // A zero length also rejects the unmapped sentinel before any host dereference.
+                bool readable = (access & (PageAccess.Read | PageAccess.Device)) == PageAccess.Read;
+                *native = new()
+                {
+                    Backing = (nint)backing.Native,
+                    Permissions = access,
+                    ReadableBytes = readable ? memory.Length : 0,
+                    ReadHost = readable ? (nint)pin.Pointer : 0,
+                    MappingVersion = NextVersion()
+                };
                 var page = new Page(index, address, backing, native);
                 _pages.TryGetValue((index, address), out Page? old);
                 int references = checked(backing.References + 1);

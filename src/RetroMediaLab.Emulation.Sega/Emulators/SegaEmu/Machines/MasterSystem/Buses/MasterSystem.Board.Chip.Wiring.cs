@@ -43,7 +43,7 @@ internal sealed partial class MasterSystemMachine : ICpuZ80NativeMemoryBus
         var previous = _z80;
         try
         {
-            _z80 = Functions.CpuConfigurationFunctions.CreateZ80(this, callback, _useDynamicCpuBlocks || _useNative68000Blocks);
+            _z80 = Functions.CpuConfigurationFunctions.CreateZ80(this, callback, config.UseZ80Dynarec);
         }
         finally
         {

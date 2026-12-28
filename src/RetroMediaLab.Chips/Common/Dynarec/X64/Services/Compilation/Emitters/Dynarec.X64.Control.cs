@@ -16,13 +16,16 @@ internal static partial class Dynarec
         private readonly Action<StateBinding> _materialize;
         private readonly Action<int, int> _phiEdge;
         private readonly Dictionary<(ExitReason Reason, int Map), int> _exits = [];
-        private readonly Dictionary<int, int> _serviceExits = [];
+        private readonly Dictionary<(int FaultLabel, int SuccessMap), int> _serviceExits = [];
 
         internal X64ControlEmitter(IrRegion region, HostLayout layout,
             X64ValueEmitter values, DispatchGeometry dispatch,
             Action<StateBinding> materialize, Action<int, int> phiEdge)
         {
             dispatch.Validate();
+            if (ContextOffsets.Pending % sizeof(ulong) != 0 ||
+                ContextOffsets.Reason != ContextOffsets.Pending + sizeof(int))
+                throw Errors.Create(ErrorCode.State);
             _region = region; _layout = layout; _values = values;
             _assembler = values.Assembler; _dispatch = dispatch;
             _materialize = materialize; _phiEdge = phiEdge;
@@ -142,21 +145,16 @@ internal static partial class Dynarec
 
         internal void EmitCallbackChecks(int faultMap, int successMap)
         {
-            _assembler.Load(IntelRegisters.Accumulator, _layout.Context,
-                ContextOffsets.Reason, sizeof(uint), false, false);
-            _assembler.CompareImmediate(IntelRegisters.Accumulator, (int)ExitReason.Fault, false);
-            _assembler.JumpCondition(IntelEncoding.EqualCondition, ExitLabel(ExitReason.Fault, faultMap));
-            _assembler.Test(IntelRegisters.Accumulator, IntelRegisters.Accumulator, false);
-            if (!_serviceExits.TryGetValue(successMap, out int label))
+            if ((uint)successMap >= (uint)_region.Exits.Length) throw Errors.Create(ErrorCode.Graph);
+            var key = (ExitLabel(ExitReason.Fault, faultMap), successMap);
+            if (!_serviceExits.TryGetValue(key, out int label))
             {
                 label = _assembler.Code.Label();
-                _serviceExits.Add(successMap, label);
+                _serviceExits.Add(key, label);
             }
+            // One aligned x64 read covers PendingFlags and Reason. Only the owner writes Reason.
+            _assembler.CompareMemoryZero(_layout.Context, ContextOffsets.Pending, true);
             _assembler.JumpCondition(IntelEncoding.NotEqualCondition, label);
-            _assembler.Load(IntelRegisters.Accumulator, _layout.Context,
-                ContextOffsets.Pending, sizeof(uint), false, false);
-            _assembler.Test(IntelRegisters.Accumulator, IntelRegisters.Accumulator, false);
-            _assembler.JumpCondition(IntelEncoding.NotEqualCondition, ExitLabel(ExitReason.Pending, successMap));
         }
 
         internal void EmitColdExits()
@@ -169,7 +167,18 @@ internal static partial class Dynarec
             foreach (var pair in _serviceExits)
             {
                 _assembler.Code.Bind(pair.Value);
-                EmitExit(ExitReason.Service, pair.Key, true);
+                // A fault needs the pre-call snapshot. Otherwise the call completed.
+                _assembler.Load(IntelRegisters.Accumulator, _layout.Context,
+                    ContextOffsets.Reason, sizeof(uint), false, false);
+                _assembler.CompareImmediate(IntelRegisters.Accumulator, (int)ExitReason.Fault, false);
+                _assembler.JumpCondition(IntelEncoding.EqualCondition, pair.Key.FaultLabel);
+                int ready = _assembler.Code.Label();
+                _assembler.Test(IntelRegisters.Accumulator, IntelRegisters.Accumulator, false);
+                _assembler.JumpCondition(IntelEncoding.NotEqualCondition, ready);
+                _assembler.MoveImmediate(IntelRegisters.Accumulator, (uint)ExitReason.Pending, false);
+                _assembler.Store(IntelRegisters.Accumulator, _layout.Context, ContextOffsets.Reason, sizeof(uint));
+                _assembler.Code.Bind(ready);
+                EmitExit(ExitReason.Service, pair.Key.SuccessMap, true);
             }
         }
 
@@ -203,14 +212,15 @@ internal static partial class Dynarec
             Value pc = map.Dynamic(LocationField.Pc);
             ulong targetPc = target.Pc;
             bool constantPc = pc.IsNone || _values.IsConstant(pc, out targetPc, out _);
-            if (constantPc) StoreLocation(LocationOffsets.Pc, targetPc, sizeof(ulong));
-            else StoreDynamicLocation(LocationField.Pc, pc);
             uint dynamicFields = 0;
             bool changed = Field(LocationField.Mode, target.Mode, _region.Location.Mode) |
                 Field(LocationField.Variant, target.Variant, _region.Location.Variant) |
                 Field(LocationField.MemoryView, target.MemoryView, _region.Location.MemoryView) |
                 Field(LocationField.Continuation, target.Continuation, _region.Location.Continuation);
-            if (reason == ExitReason.None && !changed && !preserveReason)
+            bool dispatch = reason == ExitReason.None && !changed && !preserveReason;
+            if (constantPc) StoreLocation(LocationOffsets.Pc, targetPc, sizeof(ulong));
+            else StoreDynamicLocation(LocationField.Pc, pc, dispatch);
+            if (dispatch)
             {
                 int differentDomain = dynamicFields == 0 ? Limits.NoIndex : _assembler.Code.Label();
                 if (differentDomain >= 0)
@@ -264,12 +274,15 @@ internal static partial class Dynarec
 
         }
 
-        private void StoreDynamicLocation(LocationField field, Value value)
+        private void StoreDynamicLocation(LocationField field, Value value, bool keepPc = false)
         {
-            int source = _values.ReadInteger(value, IntelRegisters.Accumulator);
+            int source = _values.ReadInteger(value, keepPc ? IntelRegisters.Count : IntelRegisters.Accumulator);
             _assembler.Store(source, _layout.Context,
                 checked(ContextOffsets.Location + LocationOffset(field)),
                 field == LocationField.Continuation ? sizeof(uint) : sizeof(ulong));
+            // RCX is reserved and survives the domain checks. The host still needs the original PC on a miss.
+            if (keepPc && source != IntelRegisters.Count)
+                _assembler.Move(IntelRegisters.Count, source, true);
         }
 
         private static int LocationOffset(LocationField field) => field switch
@@ -301,36 +314,44 @@ internal static partial class Dynarec
         private void DispatchDynamic(int mapIndex)
         {
             int invalid = _assembler.Code.Label();
-            _assembler.Load(IntelRegisters.Count, _layout.Context,
-                checked(ContextOffsets.Location + LocationOffsets.Pc), sizeof(ulong), false, true);
-            if (_dispatch.AddressBits < Limits.AddressBits)
+            // Rotate the discarded alignment bits into the high end of the index.
+            // Any misaligned PC then fails the same unsigned range check as an out-of-range PC.
+            int shift = _dispatch.AlignmentShift;
+            int bits = _dispatch.AddressBits - shift;
+            if (shift != 0)
+                _assembler.ShiftImmediate(IrOp.RotateRight, IntelRegisters.Count, (byte)shift, true);
+            if (_dispatch.DirectEntries != 0 || bits < sizeof(int) * Limits.ByteBits)
             {
-                _assembler.Move(IntelRegisters.Data, IntelRegisters.Count, true);
-                _assembler.ShiftImmediate(IrOp.ShiftRight, IntelRegisters.Data, (byte)_dispatch.AddressBits, true);
-                _assembler.Test(IntelRegisters.Data, IntelRegisters.Data, true);
-                _assembler.JumpCondition(IntelEncoding.NotEqualCondition, invalid);
+                int last = _dispatch.DirectEntries != 0 ? _dispatch.DirectEntries - 1 : (int)((1UL << bits) - 1);
+                _assembler.CompareImmediate(IntelRegisters.Count, last, true);
+                _assembler.JumpCondition(IntelEncoding.AboveCondition, invalid);
             }
-            if (_dispatch.AlignmentShift != 0)
+            else if (bits < Limits.AddressBits)
             {
                 _assembler.Move(IntelRegisters.Data, IntelRegisters.Count, true);
-                _assembler.ShiftImmediate(IrOp.ShiftLeft, IntelRegisters.Data,
-                    (byte)(Limits.AddressBits - _dispatch.AlignmentShift), true);
+                _assembler.ShiftImmediate(IrOp.ShiftRight, IntelRegisters.Data, (byte)bits, true);
                 _assembler.Test(IntelRegisters.Data, IntelRegisters.Data, true);
                 _assembler.JumpCondition(IntelEncoding.NotEqualCondition, invalid);
-                _assembler.ShiftImmediate(IrOp.ShiftRight, IntelRegisters.Count, (byte)_dispatch.AlignmentShift, true);
             }
             _assembler.Load(IntelRegisters.Accumulator, _layout.Context,
                 ContextOffsets.Dispatch, sizeof(ulong), false, true);
-            for (int level = _dispatch.Levels - 1; level >= 0; level--)
+            if (_dispatch.DirectEntries != 0)
             {
-                _assembler.Move(IntelRegisters.Data, IntelRegisters.Count, true);
-                if (level != 0)
-                    _assembler.ShiftImmediate(IrOp.ShiftRight, IntelRegisters.Data,
-                        checked((byte)(level * Limits.DispatchIndexBits)), true);
-                _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Data, (int)Limits.DispatchMask, true);
-                _assembler.ShiftImmediate(IrOp.ShiftLeft, IntelRegisters.Data, Limits.Pointer64Shift, true);
-                _assembler.Arithmetic(IrOp.Add, IntelRegisters.Accumulator, IntelRegisters.Data, true);
-                _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Accumulator, 0, sizeof(ulong), false, true);
+                _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Accumulator, 0,
+                    sizeof(ulong), false, true, IntelRegisters.Count, Limits.Pointer64Shift);
+            }
+            else
+            {
+                for (int level = _dispatch.Levels - 1; level >= 0; level--)
+                {
+                    _assembler.Move(IntelRegisters.Data, IntelRegisters.Count, true);
+                    if (level != 0)
+                        _assembler.ShiftImmediate(IrOp.ShiftRight, IntelRegisters.Data,
+                            checked((byte)(level * Limits.DispatchIndexBits)), true);
+                    _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Data, (int)Limits.DispatchMask, true);
+                    _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Accumulator, 0,
+                        sizeof(ulong), false, true, IntelRegisters.Data, Limits.Pointer64Shift);
+                }
             }
             _assembler.JumpRegister(IntelRegisters.Accumulator);
             _assembler.Code.Bind(invalid);
@@ -346,18 +367,9 @@ internal static partial class Dynarec
 
         private void DispatchConstant(ulong pc)
         {
-            if ((_dispatch.AddressBits < Limits.AddressBits && (pc >> _dispatch.AddressBits) != 0) ||
-                (pc & ((1UL << _dispatch.AlignmentShift) - 1)) != 0)
-                throw Errors.Create(ErrorCode.Code);
-            ulong index = pc >> _dispatch.AlignmentShift;
-            _assembler.Load(IntelRegisters.Accumulator, _layout.Context,
-                ContextOffsets.Dispatch, sizeof(ulong), false, true);
-            for (int level = _dispatch.Levels - 1; level >= 0; level--)
-            {
-                int part = (int)((index >> (level * Limits.DispatchIndexBits)) & Limits.DispatchMask);
-                _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Accumulator,
-                    checked(part * sizeof(ulong)), sizeof(ulong), false, true);
-            }
+            nint slot = _dispatch.ConstantSlot(pc);
+            _assembler.MoveImmediate(IntelRegisters.Accumulator, unchecked((ulong)slot), true);
+            _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Accumulator, 0, sizeof(ulong), false, true);
             _assembler.JumpRegister(IntelRegisters.Accumulator);
         }
     }

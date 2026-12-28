@@ -330,17 +330,19 @@ public sealed partial class CpuArm26
             {
                 return Arm26CompilationConstants.BeginBudget;
             }
-            if (!_cpu._pipelineReady || _cpu._deferredOperandMode.HasValue)
-                return Arm26CompilationConstants.BeginInterpret;
-            if (_cpu._address != address || _cpu._pipeline[0] != expectedInstruction)
+            if (!_cpu._pipelineReady || _cpu._deferredOperandMode.HasValue || _cpu._address != address)
+                return Arm26CompilationConstants.BeginBudget;
+            if (_cpu._pipeline[0] != expectedInstruction)
             {
-                Invalidate();
-                return Arm26CompilationConstants.BeginInterpret;
+                // Leave before the fetch. The next dispatch resumes on this exact word.
+                _changedWord = address;
+                _invalidated = true;
+                return Arm26CompilationConstants.BeginBudget;
             }
-            if (_cpu.PortableInterruptPending)
-                return Arm26CompilationConstants.BeginInterrupt;
-            bool ready = _cpu.TryBeginInstruction(out uint instruction);
-            if (!ready) return Arm26CompilationConstants.BeginInterpret;
+            // TryBeginInstruction échantillonne FIQ et IRQ et prend lui-même
+            // l'exception ou l'abandon de prélecture avant de rendre la main.
+            if (!_cpu.TryBeginInstruction(out uint instruction))
+                return Arm26CompilationConstants.BeginException;
             if (instruction != expectedInstruction)
                 throw new InvalidOperationException(Arm26CompilationConstants.StateInvariant);
             _cpu.CompiledInstructions++;

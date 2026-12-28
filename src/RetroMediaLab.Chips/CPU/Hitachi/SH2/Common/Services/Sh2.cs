@@ -4,12 +4,19 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2.Common;
 
+[System.Runtime.CompilerServices.InlineArray(Sh2CompilationConstants.RegisterCount)]
+internal struct Sh2GeneralRegisters
+{
+    internal uint First;
+}
+
 /// <summary>SH-2 integer interpreter. Owns CPU state, borrows its bus; no host thread or machine dependencies.</summary>
 internal partial class Sh2<TBus> where TBus : ISh2Bus
 {
     private readonly TBus _bus;
     private readonly ISh2ReadWaitBus? _readWaitBus;
-    public uint[] R { get; } = GC.AllocateArray<uint>(16, pinned: true);
+    private Sh2GeneralRegisters _registers;
+    public Span<uint> R => _registers;
     private uint PC, PPC, GBR, VBR, PR, ID, ET;
     private long MAC;
     private int _branch, _irqLevel, _irqVector;
@@ -51,7 +58,7 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
     /// <summary>Reset architectural state while preserving the SoC's clock domain when requested by its owner.</summary>
     public void Reset(bool warm, ulong clock)
     {
-        ClearCodeCache(); _pendingBusClocks = 0; _busDeadline = _bus.NextEventCycle; Array.Clear(R); SR = 0xf0; VBR = GBR = PR = ID = ET = PPC = 0; MAC = 0;
+        ClearCodeCache(); _pendingBusClocks = 0; _busDeadline = _bus.NextEventCycle; R.Clear(); SR = 0xf0; VBR = GBR = PR = ID = ET = PPC = 0; MAC = 0;
         _branch = _irqLevel = _irqVector = 0; Sleeping = false;
         Interlocked.Exchange(ref _executionRequests, 0); ExecutionStopped = false;
         Cycles = clock; PollingEpoch = 0;
@@ -64,12 +71,51 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
         if (level > SR.I && (_bus is not ISh2PowerControlBus power || power.CanResumeExecution)) Sleeping = false;
     }
     public virtual int Execute(int budget) => ExecuteSelected(budget);
+    private struct FetchWindow
+    {
+        internal ReadOnlyMemory<byte> Memory;
+        internal uint Start, Version;
+        internal int Wait;
+        internal bool NativeWords;
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private ushort ReadInstruction(ref FetchWindow fetch, uint address, out int wait)
+    {
+        uint offset = unchecked(address - fetch.Start);
+        if (fetch.Memory.Length < sizeof(ushort) || offset > (uint)(fetch.Memory.Length - sizeof(ushort))
+            || fetch.Version != _bus.FetchMapVersion)
+            return MapInstruction(ref fetch, address, out wait);
+
+        wait = fetch.Wait;
+        ReadOnlySpan<byte> word = fetch.Memory.Span.Slice((int)offset, sizeof(ushort));
+        return fetch.NativeWords ? BitConverter.ToUInt16(word)
+            : System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(word);
+    }
+
+    private ushort MapInstruction(ref FetchWindow fetch, uint address, out int wait)
+    {
+        fetch = default;
+        if (_bus.TryMapInstructionWords(address, out fetch.Memory, out fetch.Start))
+            fetch.NativeWords = true;
+        else if (!_bus.TryMapFetch(address, out fetch.Memory, out fetch.Start, out fetch.Wait))
+        {
+            fetch = default;
+            return _bus.Fetch16(address, out wait);
+        }
+
+        fetch.Version = _bus.FetchMapVersion;
+        int offset = checked((int)(address - fetch.Start));
+        wait = fetch.Wait;
+        ReadOnlySpan<byte> word = fetch.Memory.Span.Slice(offset, sizeof(ushort));
+        return fetch.NativeWords ? BitConverter.ToUInt16(word)
+            : System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(word);
+    }
+
     private void ExecuteLoop()
     {
         ulong end = _executionEnd;
-        ReadOnlyMemory<byte> fetchMemory = default;
-        uint fetchStart = 0, fetchVersion = 0;
-        int mappedWait = 0;
+        FetchWindow fetch = default;
         while (Cycles < end)
         {
             if (_irqLevel != 0 && (_irqLevel == 16 || _irqLevel > SR.I) && _branch == 0 && ID == 0)
@@ -79,28 +125,16 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
             ID = 0;
             if ((PC & 1) != 0) { addressErrorCPU(); step(5); continue; }
             uint instructionAddress = unchecked(PC - 4);
-            ushort opcode;
-            int fetchWait;
-            uint offset = unchecked(instructionAddress - fetchStart);
-            if (fetchMemory.Length >= 2 && offset <= (uint)(fetchMemory.Length - 2) && fetchVersion == _bus.FetchMapVersion)
-            {
-                opcode = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(fetchMemory.Span.Slice((int)offset, 2));
-                fetchWait = mappedWait;
-            }
-            else if (_bus.TryMapFetch(instructionAddress, out fetchMemory, out fetchStart, out mappedWait))
-            {
-                fetchVersion = _bus.FetchMapVersion;
-                opcode = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(fetchMemory.Span.Slice((int)(instructionAddress - fetchStart), 2));
-                fetchWait = mappedWait;
-            }
-            else opcode = _bus.Fetch16(instructionAddress, out fetchWait);
-            step(fetchWait + 1);
+            ushort opcode = ReadInstruction(ref fetch, instructionAddress, out int fetchWait);
+            if (TryRunWaitLoop(in fetch, instructionAddress, opcode)) continue;
+            byte type = Sh2OpcodeTable.Types[opcode];
+            step(fetchWait + Sh2InstructionSet.InstructionClocks(type));
             if (_readWaitBus is not null && WaitForRead(opcode))
             {
                 if (ConsumeExecutionStop()) break;
                 continue;
             }
-            ExecuteOpcode(opcode);
+            ExecuteOpcode(opcode, type);
             bool completed = CompleteInstruction();
             if (ObserveInstructions) _instructionObserver!.AfterInstruction(instructionAddress, unchecked(PC - 4));
             if (!completed) break;
@@ -135,8 +169,8 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
     private void writeWord(long address, long value) { uint a = unchecked((uint)address); step(_bus.WaitStates(a, true)); bool timed = _bus.IsTimedAccess(a); if (timed) SynchronizeBusClock(); _bus.Write16(a, unchecked((ushort)value)); if (timed) _busDeadline = _bus.NextEventCycle; }
     private void writeLong(long address, long value) { uint a = unchecked((uint)address); step(_bus.WaitStates(a, true)); bool timed = _bus.IsTimedAccess(a); if (timed) SynchronizeBusClock(); _bus.Write32(a, unchecked((uint)value)); if (timed) _busDeadline = _bus.NextEventCycle; }
     private bool inDelaySlot() => _branch == 2;
-    private void branch(long address) { PPC = unchecked((uint)address); _branch = 2; step(1); }
-    private void delaySlot(long address) { PPC = unchecked((uint)address); _branch = 1; step(1); }
+    private void branch(long address, int extraClocks = 1) { PPC = unchecked((uint)address); _branch = 2; step(extraClocks); }
+    private void delaySlot(long address) { PPC = unchecked((uint)address); _branch = 1; step(Sh2ExecutionConstants.DelayedBranchExtraClocks); }
     private void jump(uint address) { PC = address; _branch = 0; }
     private void push(uint data) { SP = unchecked(SP - 4); writeLong(SP, data); }
     private void interrupt(uint level, uint vector)

@@ -7,7 +7,7 @@ internal static class C68kCompilationConstants
     {
         ReadByte, ReadWord, ReadLong, ReadLongDecrement,
         WriteByte, WriteWord, WriteLong, WriteLongDecrement, SetExecutionPc, ResetSignal,
-        FetchWord, ReadDataRegister, WriteDataRegister, ReadAddressRegister, WriteAddressRegister
+        FetchWord, ReadDataRegister, WriteDataRegister, ReadAddressRegister, WriteAddressRegister, ReadWindowByte
     }
     internal enum ImmediateOperation : ushort
     {
@@ -93,7 +93,7 @@ internal static class C68kCompilationConstants
     {
         Carry, Overflow, NotZero, Negative, Extend, InterruptMask, Supervisor,
         UserStack, ProgramCounter, Status, IrqLine, CycleToDo, CycleIo, CycleSup, Dirty,
-        ExecutionPc, ExecutionCycles, Opcode, Exit, Point, FetchBias, FetchReady, FetchValue, Mode, Variant, Count
+        ExecutionPc, ExecutionCycles, Opcode, Exit, Point, FetchBias, FetchReady, FetchValue, Mode, Variant, ReadStart, ReadLength, ReadMask, ReadByteXor, Count
     }
     internal const int RegisterCount = 8;
     internal const int RegisterBytes = RegisterCount * sizeof(uint);
@@ -102,16 +102,15 @@ internal static class C68kCompilationConstants
     internal const ulong AddressRegisterSpace = 2;
     internal const ulong FetchSpace = 3;
     internal const ulong CodeSpace = 4;
+    internal const ulong ReadDataSpace = 5;
     internal const int DispatchAddressBits = 32, InstructionAlignmentShift = 1;
     internal const int ArenaBytes = 16 * 1024 * 1024;
     internal const int FetchAddressBits = 32;
     internal const int FetchPageShift = 16;
     internal const int FetchPageBytes = 1 << FetchPageShift;
-    internal const int PointBits = sizeof(byte) * 8;
-    internal const ulong PointMask = byte.MaxValue;
     internal const string FrontendId = "537c1946-8a24-4b7f-b180-b3c79595feb8";
-    internal const ulong FrontendRevision = 3;
-    internal const ulong StateRevision = 2;
+    internal const ulong FrontendRevision = 7;
+    internal const ulong StateRevision = 3;
     internal const ulong HelperRevision = 2;
     internal const int MaximumBindings = 4096;
     internal const ulong BodyBudget = 1;

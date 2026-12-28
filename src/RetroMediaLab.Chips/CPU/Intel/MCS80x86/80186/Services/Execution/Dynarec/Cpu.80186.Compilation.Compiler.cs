@@ -14,7 +14,7 @@ public sealed partial class Cpu80186
 
         private sealed partial class InstructionEmitter
         {
-            private byte Opcode => (byte)(_key.Mode >> Cpu80186CompilationConstants.OpcodeKeyShift);
+            private byte Opcode => (byte)(_key.Pc >> Cpu80186CompilationConstants.OpcodeKeyShift);
             private byte ModRm => (byte)(_key.Mode >> Cpu80186CompilationConstants.ModRmKeyShift);
             private int AcquiredCount => (byte)(_key.Mode >> Cpu80186CompilationConstants.CountKeyShift);
 
@@ -122,7 +122,7 @@ public sealed partial class Cpu80186
 
             internal Dynarec.IrRegion Compile()
             {
-                switch ((Cpu80186CompilationConstants.Stage)(byte)_key.Mode)
+                switch ((Cpu80186CompilationConstants.Stage)(byte)_key.Pc)
                 {
                     case Cpu80186CompilationConstants.Stage.Boundary:
                     {

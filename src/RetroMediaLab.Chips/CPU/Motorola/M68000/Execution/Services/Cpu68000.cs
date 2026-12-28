@@ -12,7 +12,8 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
     private readonly ushort[] _instructionCycles;
     public Cpu68000Configuration Configuration { get; }
     private readonly bool _addressErrors;
-    private readonly uint[] _registers = GC.AllocateArray<uint>(M68000NativeConstants.StorageWords, pinned: true);
+    private readonly uint[] _registers;
+    private int JitStateBytes => _registers.Length * sizeof(uint);
     private readonly uint[] _stackPointers = new uint[5];
     private readonly uint[] _previousData = new uint[8];
     private readonly uint[] _previousAddress = new uint[8];
@@ -84,6 +85,9 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         if (Configuration.RefreshPeriod == 0 && Configuration.RefreshStall != 0)
             throw new ArgumentException("A refresh stall requires a refresh period.", nameof(configuration));
         _bus = bus;
+        int storage = M68000NativeConstants.StorageWords;
+        if (bus is ICpu68000ProtectedMemoryBus) storage += M68000NativeConstants.BankCount;
+        _registers = GC.AllocateArray<uint>(storage, pinned: true);
         _prefetch = Configuration.Prefetch;
         _addressErrors = Configuration.AddressErrors;
         MUL = Configuration.ClockMultiplier;
@@ -99,6 +103,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         ArgumentOutOfRangeException.ThrowIfGreaterThan(shift, 31);
         _cycleRatio = ratio;
         _cycleShift = shift;
+        JitScratch(M68000NativeConstants.Temporary.ScaledClock) = ratio == 1L << shift ? 0u : 1u;
     }
 
     public uint GetRegister(Cpu68000Register register)
@@ -153,9 +158,22 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         m68ki_check_interrupts();
     }
 
-    private void RunInterpreted(uint cycles)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void FetchInstruction(bool track, int period, int stall)
     {
-        if (Volatile.Read(ref _executionExitRequested) != 0) return;
+        if (track) _state.prev_pc = REG_PC;
+        REG_IR = m68ki_read_imm_16();
+        if (period > 0 && _state.cycles >= _state.refresh_cycles)
+        {
+            _state.refresh_cycles = unchecked(_state.cycles + period);
+            _state.cycles = unchecked(_state.cycles + stall);
+        }
+    }
+
+    private void RunToDeadline(uint cycles)
+    {
+        ref int exitRequested = ref _executionExitRequested;
+        if (Volatile.Read(ref exitRequested) != 0) return;
         if (unchecked((uint)_state.cycles) >= cycles) return;
         m68ki_check_interrupts();
         if (CPU_STOPPED != 0) { _state.cycles = unchecked((int)cycles); return; }
@@ -173,16 +191,11 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
                     if (addressFault) { addressFault = false; m68ki_exception_address_error(); }
                     while (unchecked((uint)_state.cycles) < cycles)
                     {
-                        if (track) _state.prev_pc = REG_PC;
-                        REG_IR = m68ki_read_imm_16();
-                        if (period > 0 && _state.cycles >= _state.refresh_cycles)
-                        {
-                            _state.refresh_cycles = unchecked(_state.cycles + period);
-                            _state.cycles = unchecked(_state.cycles + stall);
-                        }
+                        FetchInstruction(track, period, stall);
                         ExecuteInstruction();
+                        // The caller accounts for the last completed instruction in both modes.
                         USE_CYCLES(instructionCycles[(int)REG_IR]);
-                        if (_portableDisposePending || Volatile.Read(ref _executionExitRequested) != 0) break;
+                        if (_portableDisposePending || Volatile.Read(ref exitRequested) != 0) break;
                     }
                     break;
                 }
@@ -216,14 +229,11 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
     public void ClearHalt() => CPU_STOPPED &= ~STOP_LEVEL_HALT;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void USE_CYCLES(long value)
-    {
-        unchecked
-        {
-            int increment = (int)value;
-            _state.cycles += (int)((long)increment * _cycleRatio >> _cycleShift);
-        }
-    }
+    private int ScaledCycles(long value)
+        => unchecked((int)((long)(int)value * _cycleRatio >> _cycleShift));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void USE_CYCLES(long value) { unchecked { _state.cycles += ScaledCycles(value); } }
     private void SET_CYCLES(uint value) => _state.cycles = unchecked((int)value);
     private void SKIP_BUS_REFRESH()
     {

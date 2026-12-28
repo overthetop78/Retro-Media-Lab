@@ -17,33 +17,26 @@ internal sealed partial class Sh4Cycles
     internal static bool IsMemoryExecutionType(byte executionType) => IsMemoryOperation[executionType];
 #endif
 
-    internal int CountCycles(ushort op) => CountCycles(_context.OpcodeTable[op]);
-
-    internal int CountCycles(Sh4OpcodeDescriptor opcode)
+    internal int CountCycles(Sh4OpcodeDescriptor opcode, ref uint history)
     {
+        // Zero means no pending issue partner, including freshly reset contexts.
+        uint pending = history >> UnitShift;
+        uint memory = history & InitialMemoryAccesses;
         int cycles = 0;
 #if !SH4_STRICT_MODE
-        if (opcode.IsMemoryOperation)
+        if (opcode.IsMemoryOperation && memory < InitialMemoryAccesses)
         {
-            if (++_memoryOperations < 4)
-                cycles = _context.Mmu.Enabled ? 5 : 2;
+            ++memory;
+            cycles = _context.Mmu.Enabled ? MappedMemoryPenalty : DirectMemoryPenalty;
         }
-
 #endif
-        Sh4ExecutionUnit unit = opcode.Unit;
-        if (_lastUnit == Sh4ExecutionUnit.CO
-                || unit == Sh4ExecutionUnit.CO
-                || (_lastUnit == unit && _lastUnit != Sh4ExecutionUnit.MT))
-        {
-
-            _lastUnit = unit;
+        uint unit = opcode.Unit == Sh4ExecutionUnit.CO ? 0u : (uint)opcode.Unit + 1;
+        if (pending == 0 || unit == 0 || (pending == unit && opcode.Unit != Sh4ExecutionUnit.MT))
             cycles += opcode.IssueCycles;
-        }
         else
-        {
+            unit = 0;
 
-            _lastUnit = Sh4ExecutionUnit.CO;
-        }
+        history = (unit << UnitShift) | memory;
         return cycles * _cpuCycleRatio;
     }
 

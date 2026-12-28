@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.Common.Dynarec;
 
@@ -15,15 +16,9 @@ internal static partial class Dynarec
             int count = region.Types.Length;
             var uses = new int[count];
             var definitions = new Definition[count];
-            var keepInstructions = new bool[region.Blocks.Length][];
-            var keepPhis = new bool[region.Blocks.Length][];
             for (int b = 0; b < region.Blocks.Length; b++)
             {
                 IrBlock block = region.Blocks[b];
-                keepInstructions[b] = new bool[block.Instructions.Length];
-                keepPhis[b] = new bool[block.Phis.Length];
-                Array.Fill(keepInstructions[b], true);
-                Array.Fill(keepPhis[b], true);
                 for (int i = 0; i < block.Phis.Length; i++)
                 {
                     Phi phi = block.Phis[i];
@@ -57,35 +52,39 @@ internal static partial class Dynarec
             for (int i = 0; i < count; i++)
                 if (definitions[i].Valid && definitions[i].Removable && uses[i] == 0) work.Enqueue(i);
             if (work.Count == 0) return region;
+            var touched = new bool[region.Blocks.Length];
             while (work.TryDequeue(out int value))
             {
                 Definition definition = definitions[value];
+                touched[definition.Block] = true;
                 if (definition.Phi)
                 {
-                    if (!keepPhis[definition.Block][definition.Position]) continue;
-                    keepPhis[definition.Block][definition.Position] = false;
                     foreach (PhiInput input in region.Blocks[definition.Block].Phis[definition.Position].Inputs)
                         Drop(input.Value);
                 }
                 else
                 {
-                    if (!keepInstructions[definition.Block][definition.Position]) continue;
-                    keepInstructions[definition.Block][definition.Position] = false;
                     IrInstruction instruction = region.Blocks[definition.Block].Instructions[definition.Position];
                     Drop(instruction.A); Drop(instruction.B); Drop(instruction.C);
                 }
             }
-            var blocks = new IrBlock[region.Blocks.Length];
+            var blocks = region.Blocks.ToArray();
+            var phis = new List<Phi>();
+            var instructions = new List<IrInstruction>();
             for (int b = 0; b < blocks.Length; b++)
             {
-                IrBlock block = region.Blocks[b];
-                var phis = new List<Phi>();
-                var instructions = new List<IrInstruction>();
-                for (int i = 0; i < block.Phis.Length; i++)
-                    if (keepPhis[b][i]) phis.Add(block.Phis[i]);
-                for (int i = 0; i < block.Instructions.Length; i++)
-                    if (keepInstructions[b][i]) instructions.Add(block.Instructions[i]);
-                blocks[b] = new(block.Id, phis.ToArray(), instructions.ToArray(), block.Terminal);
+                if (!touched[b]) continue;
+                IrBlock block = blocks[b];
+                phis.Clear();
+                instructions.Clear();
+                foreach (Phi phi in block.Phis)
+                    if (uses[phi.Result.Id] != 0) phis.Add(phi);
+                foreach (IrInstruction instruction in block.Instructions)
+                    if (instruction.Result.IsNone || uses[instruction.Result.Id] != 0 ||
+                        !definitions[instruction.Result.Id].Removable)
+                        instructions.Add(instruction);
+                blocks[b] = new(block.Id, CollectionsMarshal.AsSpan(phis),
+                    CollectionsMarshal.AsSpan(instructions), block.Terminal);
             }
             return Rebuild(region, blocks);
 

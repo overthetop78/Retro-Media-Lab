@@ -150,8 +150,25 @@ internal sealed partial class Sh4Interrupts(Sh4Context context, Sh4Debugger debu
         RecalculatePending();
     }
 
+#if RML_DYNAREC_COUNTERS
+    private uint _acceptedInterrupt;
+    private ulong _acceptanceClock;
+
+    internal void ObserveHandlerEntry()
+    {
+        if (_acceptedInterrupt == 0) return;
+        uint source = _acceptedInterrupt;
+        _acceptedInterrupt = 0;
+        context.ObserveIrq?.Invoke(source, _acceptanceClock);
+    }
+#endif
+
     private void DoInterrupt(Sh4ExceptionEvent interrupt)
     {
+#if RML_DYNAREC_COUNTERS
+        _acceptedInterrupt = (uint)interrupt;
+        _acceptanceClock = context.InstructionClock;
+#endif
         _cacheRegisters.InterruptEvent = (ushort)interrupt;
 
         context.Ssr = context.StatusRegister.GetFull();
@@ -167,6 +184,9 @@ internal sealed partial class Sh4Interrupts(Sh4Context context, Sh4Debugger debu
 
     internal void RaiseException(uint pc, Sh4ExceptionEvent exception)
     {
+#if RML_DYNAREC_COUNTERS
+        context.ObserveException?.Invoke(pc, (uint)exception);
+#endif
         Debug.Assert(exception is >= Sh4ExceptionEvent.TlbMissRead and <= Sh4ExceptionEvent.SlotIllegalInstruction
             or Sh4ExceptionEvent.FpuDisabled or Sh4ExceptionEvent.SlotFpuDisabled or Sh4ExceptionEvent.UserBreak);
         if (context.StatusRegister.Bl)

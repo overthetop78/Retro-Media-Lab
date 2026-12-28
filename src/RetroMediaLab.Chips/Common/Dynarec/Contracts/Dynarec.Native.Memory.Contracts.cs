@@ -15,6 +15,8 @@ internal static partial class Dynarec
     {
         internal nint Backing;
         internal PageAccess Permissions;
+        internal int ReadableBytes;
+        internal nint ReadHost;
         internal ulong MappingVersion;
     }
 

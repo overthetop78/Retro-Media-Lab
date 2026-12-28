@@ -97,7 +97,7 @@ internal sealed partial class SoundUnit
             _ym2413 = new();
             _fmCyclesRatio = 72 * 15;
         }
-        _fmBuffer = new int[1080 * 2 * 24];
+        _fmBuffer = new int[FmBufferLength];
         _fmCreated = true;
         _ym2612?.Reset(); _ym2413?.Reset();
         ConfigureChannels();

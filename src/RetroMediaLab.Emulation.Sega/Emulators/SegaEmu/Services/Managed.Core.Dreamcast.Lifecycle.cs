@@ -123,14 +123,13 @@ internal sealed partial class ManagedCore
         }
     }
 
-    private int ExecuteDreamcastFrame(DreamcastEmulator machine)
+    private bool ExecuteDreamcastFrame(DreamcastEmulator machine)
     {
         PollDreamcastInput();
         machine.Network.Poll();
         _dreamcastAudioSamples = 0;
         var vulkan = Volatile.Read(ref _vulkanFramePresenter);
         _dreamcastVideo?.PrepareVulkanSharedPresentation(vulkan is not null && vulkan.Available?.Invoke() != false);
-        machine.Render();
-        return _dreamcastAudioSamples / 2;
+        return machine.Render();
     }
 }

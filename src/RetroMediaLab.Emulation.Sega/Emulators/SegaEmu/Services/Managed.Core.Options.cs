@@ -53,7 +53,6 @@ internal sealed partial class ManagedCore
     }
     private void FillSettings(SystemConfiguration settings)
     {
-        settings.Cartridge.UseSvpDynarec = GetOption(OptionConstants.SvpCpu) == OptionConstants.Dynarec;
         settings.Use32XCpuThreads = GetOption(OptionConstants.ThirtyTwoXCpuThreads) == "enabled";
         settings.UseMegaCdSubCpuThread = GetOption(OptionConstants.MegaCdSubCpuThread) == "enabled";
         string model = _configuration!.Model;
@@ -74,6 +73,12 @@ internal sealed partial class ManagedCore
         settings.AllowAutomatic32X = !ModelConstants.IsMegaDriveFamily(model);
         settings.Enable32X = ModelConstants.HasThirtyTwoX(model)
             || ModelConstants.IsMegaDriveFamily(model) && _configuration.ThirtyTwoXEnabled;
+        settings.UseZ80Dynarec = OptionMachineConstants.Z80.Contains(model) && GetOption(OptionConstants.Z80Cpu) == OptionConstants.Dynarec;
+        settings.UseMain68000Dynarec = OptionMachineConstants.Main68000.Contains(model) && !settings.UsePowerBaseConverter
+            && GetOption(OptionConstants.Main68000) == OptionConstants.Dynarec;
+        settings.UseSub68000Dynarec = hasMegaCd && GetOption(OptionConstants.Sub68000) == OptionConstants.Dynarec;
+        settings.UseSh2Dynarec = settings.Enable32X && GetOption(OptionConstants.Sh2) == OptionConstants.Dynarec;
+        settings.Cartridge.UseSvpDynarec = OptionMachineConstants.MegaDrive.Contains(model) && GetOption(OptionConstants.SvpCpu) == OptionConstants.Dynarec;
         string hardware = _configuration!.Model switch
         {
             ModelConstants.Sg1000 or ModelConstants.Sc3000 => GetOption("sg1000_model"),

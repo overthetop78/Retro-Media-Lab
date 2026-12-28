@@ -17,9 +17,6 @@ internal sealed partial class C68k
         private Dynarec.GuestMemory? _memory;
         private Dynarec.ServiceSet? _services;
         private Dynarec.NativeRuntime? _runtime;
-        private readonly Dictionary<ulong, HashSet<Dynarec.TranslationLocation>> _cachedLocations = [];
-        private readonly Queue<Dynarec.TranslationLocation> _cacheOrder = [];
-        private int _cachedCount;
         private bool _running;
         private bool _executingNative;
         private bool _disposed;
@@ -40,8 +37,10 @@ internal sealed partial class C68k
                 _memory.MapRam(C68kConstants.AddressRegisterSpace, 0, _addressView.Memory);
                 _services = CreateServices();
                 _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),
-                    new(C68kConstants.DispatchAddressBits, C68kConstants.InstructionAlignmentShift),
-                    C68kConstants.ArenaBytes, false, false);
+                    Dynarec.DispatchGeometry.Indexed(ushort.MaxValue + 1, C68kConstants.InstructionAlignmentShift),
+                    C68kConstants.ArenaBytes, false, false,
+                    boundState: _state, boundServiceOwner: _serviceOwner,
+                    maximumBindings: C68kConstants.MaximumBindings);
             }
             catch
             {
@@ -60,32 +59,12 @@ internal sealed partial class C68k
         public Dynarec.IrRegion Translate(Dynarec.TranslationLocation location, Dynarec.GuestMemory memory)
         {
             if (location != _cpu.GetJitKey()) throw new InvalidOperationException(C68kConstants.StateError);
-            Dynarec.IrRegion region = new PortableInstructionEmitter(_layout, location).Compile();
-            TrackTranslation(location);
-            return region;
+            return new PortableInstructionEmitter(_layout, location, location.Variant != 0).Compile();
         }
         public bool IsCurrent(Dynarec.CodeDependency dependency)
             => dependency.Space == C68kConstants.CodeSpace && dependency.Length == sizeof(ushort) &&
-                dependency.Address == unchecked(_cpu._jitExecutionPc - _cpu._jitFetchBias) &&
+                dependency.Address == _cpu.OpcodeAddress &&
                 dependency.Generation == _cpu._jitOpcode;
-        private void TrackTranslation(Dynarec.TranslationLocation location)
-        {
-            if (_cachedLocations.TryGetValue(location.Pc, out var current) && current.Contains(location)) return;
-            while (_cachedCount >= C68kConstants.MaximumBindings)
-            {
-                if (!_cacheOrder.TryDequeue(out var oldest))
-                    throw new InvalidOperationException(C68kConstants.StateError);
-                if (!_cachedLocations.TryGetValue(oldest.Pc, out var previous) || !previous.Contains(oldest)) continue;
-                _runtime!.Invalidate(C68kConstants.CodeSpace, oldest.Pc, sizeof(ushort));
-                _cachedCount -= previous.Count;
-                _cachedLocations.Remove(oldest.Pc);
-            }
-            if (!_cachedLocations.TryGetValue(location.Pc, out current))
-                _cachedLocations.Add(location.Pc, current = []);
-            current.Add(location);
-            _cacheOrder.Enqueue(location);
-            _cachedCount++;
-        }
         private void InterpretInstruction()
         {
             if ((C68kConstants.Point)_cpu._jitPoint != C68kConstants.Point.Execute)
@@ -102,7 +81,7 @@ internal sealed partial class C68k
                 finally { _cpu.GetJitKey(); }
             }
         }
-        internal void ExecuteBody()
+        internal void ExecuteSlice()
         {
             EnsureIdle();
             if (_cpu._jitStatePointer == 0) throw new InvalidOperationException(C68kConstants.StateError);
@@ -111,12 +90,16 @@ internal sealed partial class C68k
             try
             {
                 RefreshFetchMemory();
+                RefreshReadWindow();
+                // Each completed opcode debits one native unit. Guest cycles, including
+                // bus adjustments, remain in ExecutionCycles and determine the exit.
+                ulong maximum = (ulong)Math.Max(1, _cpu._jitExecutionCycles);
                 Dynarec.NativeExecutionResult result;
                 _executingNative = true;
                 try
                 {
                     result = _runtime!.Run(_state, StateBytes, _serviceOwner, _cpu.GetJitKey(),
-                        C68kConstants.BodyBudget, C68kConstants.BodyBudget, Dynarec.FloatingEnvironment.Default);
+                        maximum, maximum, Dynarec.FloatingEnvironment.Default);
                 }
                 finally
                 {
@@ -124,17 +107,17 @@ internal sealed partial class C68k
                     GC.KeepAlive(this);
                 }
                 if (_cpu._portableDisposePending) return;
+                if (result.Executed + result.Remaining != maximum || result.Location != _cpu.GetJitKey())
+                    throw new InvalidOperationException(C68kConstants.StateError);
                 if (result.Reason == Dynarec.ExitReason.Unsupported)
                 {
                     // This is the existing interpreter for an untranslated opcode,
                     // not a native implementation or a retry of completed bus work.
-                    if (result.Executed != 0 || result.Location != _cpu.GetJitKey())
+                    if ((C68kConstants.Point)_cpu._jitPoint != C68kConstants.Point.Execute)
                         throw new InvalidOperationException(C68kConstants.StateError);
                     InterpretInstruction();
                 }
-                else if (result.Reason != Dynarec.ExitReason.Stop ||
-                         result.Executed != C68kConstants.BodyBudget || result.Remaining != 0 ||
-                         result.Location != _cpu.GetJitKey())
+                else if (result.Reason != Dynarec.ExitReason.Stop || result.Executed == 0)
                     throw new InvalidOperationException(C68kConstants.StateError);
                 if ((C68kConstants.Point)_cpu._jitPoint != C68kConstants.Point.Complete)
                     throw new InvalidOperationException(C68kConstants.StateError);
@@ -170,9 +153,9 @@ internal sealed partial class C68k
                 _fetchInstalled = false;
                 _fetchPages = 0;
                 _cpu._jitFetchReady = 0;
-                _cachedLocations.Clear();
-                _cacheOrder.Clear();
-                _cachedCount = 0;
+                _cpu._jitReadLength = 0;
+                _readWindow = null;
+                _readPages = 0;
                 _disposed = true;
             }
             if (failure is not null) throw failure;

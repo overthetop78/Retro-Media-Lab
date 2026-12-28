@@ -485,4 +485,31 @@ public sealed class Chip6809Tests
         public void Write(ushort address, byte value) { Accesses.Add((Ticks, address, true)); Memory[address] = value; }
         public void Tick() { Ticks++; }
     }
+
+    [Fact]
+    public void LinkedInstructionsKeepBusOrderAcrossAnIndexedStoreAndNmi()
+    {
+        // LDS #$3000, LDX #$2000, LDA #$45, STA ,X+, PSHS A, PULS B, BRA -2
+        byte[] code = [0x10,0xce,0x30,0, 0x8e,0x20,0, 0x86,0x45, 0xa7,0x80, 0x34,2, 0x35,4, 0x20,0xfe];
+        var (reference, first) = Start(code);
+        using var interpreter = reference;
+        var (compiled, second) = Start(code);
+        using var native = compiled;
+        compiled.UseDynarec = true;
+        first.Memory[0xfffc] = second.Memory[0xfffc] = 0x40;
+        first.Memory[0x4000] = second.Memory[0x4000] = 0x3b; // RTI
+        long start = reference.Cycles;
+        foreach (int budget in new[] { 5, 23, 55, 56, 103 })
+        {
+            if (budget == 56) first.Nmi = second.Nmi = true;
+            while (reference.Cycles < start + budget) reference.Step();
+            compiled.RunInstructionsWhile(() => compiled.Cycles < start + budget);
+            Assert.Equal((reference.PC, reference.Cycles, reference.A, reference.B, reference.X, reference.S, reference.CC),
+                (compiled.PC, compiled.Cycles, compiled.A, compiled.B, compiled.X, compiled.S, compiled.CC));
+            Assert.Equal(first.Accesses, second.Accesses);
+            Assert.Equal(first.Memory, second.Memory);
+        }
+        Assert.Equal(0x45, second.Memory[0x2000]);
+        Assert.Contains(second.Accesses, item => item.Address == 0xfffc);
+    }
 }

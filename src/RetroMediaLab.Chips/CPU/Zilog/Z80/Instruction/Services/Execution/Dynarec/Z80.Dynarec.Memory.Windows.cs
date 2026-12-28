@@ -94,18 +94,19 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
         private void RefreshWindows()
         {
             if (_memory is null) return;
+            if (_executingNative && _cpu._executionState.WindowReady == 0) return;
             var provider = _cpu._bus as ICpuZ80NativeMemoryBus;
             long version = 0;
             bool versioned = provider is not null && provider.TryGetNativeMemoryVersion(out version);
             if (_executingNative)
             {
                 if (!versioned || !_windowVersionKnown || version != _windowVersion)
-                    _cpu.PortableWords[(int)Z80InstructionCompilationConstants.Word.WindowReady] = 0;
+                    _cpu._executionState.WindowReady = 0;
                 return;
             }
             if (versioned && _windowVersionKnown && version == _windowVersion)
             {
-                _cpu.PortableWords[(int)Z80InstructionCompilationConstants.Word.WindowReady] = 1;
+                _cpu._executionState.WindowReady = 1;
                 return;
             }
             _windowVersionKnown = false;
@@ -120,7 +121,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             }
             _windowVersion = version;
             _windowVersionKnown = versioned;
-            _cpu.PortableWords[(int)Z80InstructionCompilationConstants.Word.WindowReady] = 1;
+            _cpu._executionState.WindowReady = 1;
         }
 
         private void ReleaseRetiredWindows()

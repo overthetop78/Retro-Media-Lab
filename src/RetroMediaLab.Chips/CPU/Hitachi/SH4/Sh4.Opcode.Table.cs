@@ -1245,7 +1245,6 @@ internal static partial class Sh4OpcodeTable
                 pc--;
             }
             context.RaiseException(pc, exception.Event);
-            context.CycleCounter += 4;
             return 1;
         }
     }

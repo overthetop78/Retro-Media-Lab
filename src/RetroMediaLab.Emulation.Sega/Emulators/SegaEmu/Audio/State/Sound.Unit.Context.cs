@@ -76,11 +76,20 @@ internal sealed partial class SoundUnit
         return offset;
     }
 
-    internal bool CanLoadContext(ReadOnlySpan<byte> state) =>
-        state.Length >= ContextSize &&
-        state[0] == ((_isMd ? _configuration.UseYm3438 : _configuration.UseOpll) ? 1 : 0)
-        && CanLoadPsgContext(state.Slice(1 + FmContextSize, PsgContextSize))
-        && CanLoadOutputContext(state[HardwareContextSize..]);
+    internal bool CanLoadContext(ReadOnlySpan<byte> state) => TryGetContextSize(state, out _);
+
+    internal bool TryGetContextSize(ReadOnlySpan<byte> state, out int size)
+    {
+        size = 0;
+        int headerSize = HardwareContextSize;
+        if (state.Length < headerSize
+            || state[0] != ((_isMd ? _configuration.UseYm3438 : _configuration.UseOpll) ? 1 : 0)
+            || !CanLoadPsgContext(state.Slice(1 + FmContextSize, PsgContextSize))
+            || !TryGetOutputContextSize(state[headerSize..], out int outputSize)) return false;
+        size = headerSize + outputSize;
+        return true;
+    }
+
     public int LoadContext(ReadOnlySpan<byte> state) => LoadContext(state, restoreOutput: true);
 
     internal void RestoreOutputContext(ReadOnlySpan<byte> state)
@@ -91,7 +100,7 @@ internal sealed partial class SoundUnit
 
     internal int LoadContext(ReadOnlySpan<byte> state, bool restoreOutput)
     {
-        if (!CanLoadContext(state)) throw new ArgumentException(null, nameof(state));
+        if (!TryGetContextSize(state, out int size)) throw new ArgumentException(null, nameof(state));
         bool alternate = state[0] != 0;
         int fmSize = _isMd
             ? (alternate ? Ym3438.ContextSize + 48 * sizeof(short) + 3 * sizeof(int) : Ym2612.ContextSize)
@@ -151,8 +160,7 @@ internal sealed partial class SoundUnit
         offset += LoadPsgContext(state[offset..]);
         _fmCyclesCount = _fmCyclesStart = ReadInt(state, ref offset);
         // The owner restores the complete buffers; PSG loading does not inject a delta.
-        offset += restoreOutput ? LoadOutputContext(state[offset..]) : OutputContextSize;
-        return offset;
+        return restoreOutput ? offset + LoadOutputContext(state[offset..]) : size;
     }
 
     private static void WriteInt(Span<byte> state, ref int offset, int value)

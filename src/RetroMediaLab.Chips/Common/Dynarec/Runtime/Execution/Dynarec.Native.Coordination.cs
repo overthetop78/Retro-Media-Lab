@@ -11,10 +11,27 @@ internal static partial class Dynarec
         public void Invalidate(ulong space, ulong address, ulong bytes)
         {
             EnsureOwner();
+            CountInvalidation();
+            InvalidateDomains(space, address, bytes);
+        }
+
+        void ICodeInvalidationTarget.Invalidate(ulong space, ulong address, ulong bytes)
+            => InvalidateDomains(space, address, bytes);
+
+        private void InvalidateDomains(ulong space, ulong address, ulong bytes)
+        {
             Exception? first = null;
             foreach (BindingDomain domain in _domains.Values)
+            {
                 try { domain.Invalidate(space, address, bytes); }
                 catch (Exception error) { first ??= error; }
+                if (!domain.IsEmpty) continue;
+                // The native frame still has the table address until it returns.
+                if (_running || _execution.IsExecuting) _emptyDomainsPending = true;
+                else
+                    try { ReleaseDomain(domain); }
+                    catch (Exception error) { first ??= error; }
+            }
             if (first is not null) throw Errors.Wrap(first);
         }
 

@@ -31,6 +31,7 @@ internal static partial class Dynarec
         writer.Number((byte)layout.TimingModel);
         writer.Integer(layout.OutgoingBytes);
         writer.Integer(dispatch.AddressBits); writer.Integer(dispatch.AlignmentShift);
+        writer.Integer(dispatch.DirectEntries);
         writer.Guid(region.Identity.Frontend);
         writer.Number(region.Identity.Revision);
         writer.Number(region.Identity.StateLayout);

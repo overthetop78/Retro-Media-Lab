@@ -6,34 +6,15 @@ internal sealed partial class BbcMaster512Board
 {
     public bool TryReadCode(ushort address, out byte value)
     {
-        value = 0;
-        return false;
-    }
-    private readonly bool _deferredReadCycles;
-
-    public bool SupportsDeferredReadCycles => _deferredReadCycles;
-
-    public bool TryGetDirectReadPage(ushort address, out ReadOnlyMemory<byte> bytes, out ushort physicalAddress)
-    {
-        bytes = default;
-        physicalAddress = 0;
-        if (!_deferredReadCycles || (address & (Io.DirectReadPageBytes - 1)) != 0)
+        if (address is >= Io.IoWindowStart and < Io.IoWindowEnd && !_masterMemory.TestRom(address))
+        {
+            value = 0;
             return false;
-        if (address < Io.DirectRamEnd)
-        {
-            int offset = address & (_ram.Length - 1);
-            bytes = _ram.AsMemory(offset, Io.DirectReadPageBytes);
-            physicalAddress = checked((ushort)offset);
-            return true;
         }
-        if (address >= Io.MosStart && (address < Io.IoWindowStart || address >= Io.IoWindowEnd))
-        {
-            bytes = _mos.AsMemory(address & Io.MosMask, Io.DirectReadPageBytes);
-            physicalAddress = address;
-            return true;
-        }
-        return false;
+        // The instruction being inspected selects its own shadow mapping.
+        value = address < Io.DirectRamEnd
+            ? _masterMemory.Read(address, address, _ram)
+            : ReadBus(address);
+        return true;
     }
-
-    public void CompleteDirectReadCycle() => CompleteViaBusCycle();
 }

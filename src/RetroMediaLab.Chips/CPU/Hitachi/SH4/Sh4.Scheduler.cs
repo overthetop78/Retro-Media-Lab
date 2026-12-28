@@ -144,6 +144,9 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
         if (context.SchedulerNext >= 0)
             return;
 
+#if RML_DYNAREC_COUNTERS
+        context.ObserveTick?.Invoke();
+#endif
         _tickDepth++;
         try
         {

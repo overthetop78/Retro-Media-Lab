@@ -38,6 +38,9 @@ internal static unsafe partial class Dynarec
         internal void NotifyWrite(ulong space, ulong address, int bytes)
         {
             EnsureOwner();
+#if RML_DYNAREC_COUNTERS
+            WriteNotifications++;
+#endif
             if (bytes < 0 || (bytes != 0 && address > ulong.MaxValue - (ulong)(bytes - 1)))
                 throw Errors.Create(ErrorCode.Code);
             while (bytes != 0)

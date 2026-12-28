@@ -49,19 +49,23 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
                 _serviceOwner = new(this);
                 _execution = new();
                 _memory = new(_execution, Layouts);
-                MapRegisterWindow(_memory);
+                if (!cpu._useNativeGuestRegisters) MapRegisterWindow(_memory);
+                if (cpu._bus is ICpu68000VersionedCodeBus)
+                    _memory.MapRom(M68000NativeConstants.DecodeSpace, 0,
+                        Cpu68000<ICpu68000Bus>.InstructionDispatch.Groups);
                 _services = M68000NativeServices.Create();
                 _runtime = new(_execution, _memory, _services, this,
                     new TimedBackend(this, Dynarec.CreateBackend()),
-                    new(M68000NativeConstants.DispatchAddressBits, M68000NativeConstants.InstructionAlignmentShift),
-                    M68000NativeConstants.ArenaBytes, false, false);
+                    Dynarec.DispatchGeometry.Indexed(M68000InstructionMetadata.GroupCount, M68000NativeConstants.InstructionAlignmentShift),
+                    M68000NativeConstants.ArenaBytes, false, false,
+                    boundState: _stateHandle, boundServiceOwner: _serviceOwner);
             }
             catch { Dispose(); throw; }
         }
         public Dynarec.TranslationIdentity Identity => new(new Guid(M68000NativeConstants.FrontendId),
             M68000NativeConstants.FrontendRevision, M68000NativeConstants.StateRevision,
             M68000NativeConstants.HelperRevision);
-        public int StateBytes => M68000NativeConstants.StateBytes;
+        public int StateBytes => _cpu.JitStateBytes;
         private ulong NativeEntries => *(ulong*)((byte*)_cpu.JitStatePointer + M68000NativeConstants.NativeEntriesOffset);
         internal bool IsRunning => _running;
         private void EnsureOwner()
@@ -95,6 +99,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
             {
                 Dynarec.IrRegion region = new PortableInstructionEmitter(_cpu, location).Compile();
                 ReserveTranslation(location);
+                if (_profiling) _buildAddresses.Add(_cpu.REG_PC);
                 _pendingTranslations.Add(location);
                 return region;
             }
@@ -102,8 +107,8 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         }
         public bool IsCurrent(Dynarec.CodeDependency dependency)
             => dependency.Space == M68000NativeConstants.CodeSpace && dependency.Length == sizeof(ushort)
-                && dependency.Address == _cpu.REG_PC
-                && dependency.Generation == _cpu.JitScratch(M68000NativeConstants.Temporary.LatchedOpcode);
+                && dependency.Address == _cpu.HandlerAddress
+                && dependency.Generation == InstructionMap[(int)_cpu.REG_IR];
         private void RetireAddress(ulong address)
         {
             _runtime!.Invalidate(M68000NativeConstants.CodeSpace, address, sizeof(ushort));
@@ -128,7 +133,6 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
                 _cached.Add(location);
                 _cacheOrder.Enqueue(location);
                 _installations++;
-                if (_profiling) _buildAddresses.Add(location.Pc);
                 if (delayed) DelayedInstallations++;
             }
             _pendingTranslations.Clear();
@@ -140,17 +144,26 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
             _cacheOrder.Clear();
         }
         internal void RequestStop() => _runtime?.Signal(Dynarec.Pending.Stop);
-        internal void ExecuteBody()
+        private uint _deadline;
+
+        internal void ExecuteSlice(uint deadline)
         {
             EnsureIdle();
+            // The delayed IRQ entry fetches exactly one instruction. Normal
+            // execution is bounded independently by actual board clocks.
+            _deadline = deadline;
+            uint now = unchecked((uint)_cpu._state.cycles);
+            ulong budget = deadline > now ? deadline - now : M68000NativeConstants.BodyBudget;
             _running = true;
             bool delayed = _cpu._irqLatency;
             ulong entries = NativeEntries;
+            _cpu.JitScratch(M68000NativeConstants.Temporary.Deadline) = deadline;
+            // Each body consumes exactly one unit. A slice spans at most uint.MaxValue entries.
+            _cpu.JitScratch(M68000NativeConstants.Temporary.FinalEntry) = unchecked((uint)(entries + budget));
             long started = _profiling ? Stopwatch.GetTimestamp() : 0;
             var location = _cpu.GetJitKey();
             try
             {
-                ReleaseRetiredWindows();
                 RefreshWindows();
                 long compilationBefore = _compilationTicks;
                 long runStarted = _profiling ? Stopwatch.GetTimestamp() : 0;
@@ -159,7 +172,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
                 try
                 {
                     result = _runtime!.Run(_stateHandle!, StateBytes, _serviceOwner, location,
-                        M68000NativeConstants.BodyBudget, M68000NativeConstants.BodyBudget,
+                        budget, budget,
                         Dynarec.FloatingEnvironment.Default);
                 }
                 finally
@@ -173,8 +186,8 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
                 ThrowDeferredAddressFault();
                 if (_cpu._portableDisposePending) return;
                 if (result.Reason == Dynarec.ExitReason.Service) HandleFault();
-                else if (result.Reason != Dynarec.ExitReason.Stop || result.Executed != M68000NativeConstants.BodyBudget
-                    || result.Remaining != 0 || result.Location != _cpu.GetJitKey())
+                else if (result.Reason != Dynarec.ExitReason.Stop || result.Executed == 0
+                    || result.Executed + result.Remaining != budget || result.Location != _cpu.GetJitKey())
                     throw new InvalidOperationException(M68000NativeConstants.StateError);
                 if ((M68000NativeConstants.Point)_cpu.JitScratch(M68000NativeConstants.Temporary.Point)
                     != M68000NativeConstants.Point.Complete)
@@ -189,7 +202,6 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
                 {
                     foreach (var pending in _pendingTranslations.ToArray()) RetireAddress(pending.Pc);
                     _pendingTranslations.Clear();
-                    ReleaseRetiredWindows();
                 }
                 finally
                 {
@@ -215,8 +227,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
                 Release(_memory); _memory = null;
                 Release(_services); _services = null;
                 Release(_execution); _execution = null;
-                try { ReleaseWindows(); }
-                catch (Exception error) { failure = error; }
+                Array.Clear(_banks);
                 Release(_registerView); _registerView = null;
                 Release(_serviceOwner); _serviceOwner = null;
                 Release(_stateHandle); _stateHandle = null;

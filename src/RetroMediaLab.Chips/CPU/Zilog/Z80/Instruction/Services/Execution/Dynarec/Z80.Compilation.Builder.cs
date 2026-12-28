@@ -17,16 +17,14 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 Z80InstructionCompilationConstants.FirstFlagsSpace, Z80InstructionCompilationConstants.FirstFlagsReadHelper);
             private readonly Dynarec.RegionBuilder _b;
             private readonly int _entry;
-            private Dynarec.ExitReason _exit = Dynarec.ExitReason.None;
+            private int? _stopBlock, _dispatchBlock;
             private static readonly Dynarec.StateField[] Fields = CreateFields();
             private static Dynarec.StateField[] CreateFields()
             {
                 var fields = new List<Dynarec.StateField>();
                 for (int offset = 0; offset < Z80InstructionCompilationConstants.StateBytes; offset += sizeof(uint))
                 {
-                    bool wide = offset == Z80InstructionCompilationConstants.ModeOffset ||
-                        offset == Z80InstructionCompilationConstants.VariantOffset ||
-                        offset == Z80InstructionCompilationConstants.NativeEntriesOffset;
+                    bool wide = offset >= Z80InstructionCompilationConstants.ModeOffset;
                     fields.Add(new(fields.Count, offset, wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32));
                     if (wide) offset += sizeof(uint);
                 }
@@ -44,10 +42,11 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 : (Z80InstructionCompilationConstants.Page)(byte)(_key.Mode >> Z80InstructionCompilationConstants.PageKeyShift);
 
             internal InstructionEmitter(Dynarec.TranslationLocation key, CpuZ80<TBus> cpu,
-                Dynarec.NativeRuntime nativeRuntime)
+                Dynarec.NativeRuntime nativeRuntime, bool versionedCode)
             {
                 _key = key;
                 _nativeRuntime = nativeRuntime;
+                _versionedCode = versionedCode;
                 _translationCpu = cpu;
                 _effectLocation = key;
                 _b = new(new(new Guid(Z80InstructionCompilationConstants.FrontendId),
@@ -63,13 +62,22 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None,
                     immediate: Z80InstructionCompilationConstants.ContinuationBudget,
                     auxiliary: _b.AddExit(location, [], false));
-                Dynarec.Value entries = _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I64,
-                    auxiliary: Field(Z80InstructionCompilationConstants.NativeEntriesOffset));
-                _b.Effect(Dynarec.IrOp.StoreState,
-                    _b.Emit(Dynarec.IrOp.Add, Dynarec.DataType.I64, entries, _b.Constant(Dynarec.DataType.I64, 1)),
-                    Dynarec.Value.None, Dynarec.Value.None,
-                    auxiliary: Field(Z80InstructionCompilationConstants.NativeEntriesOffset));
             }
+
+#if RML_DYNAREC_COUNTERS
+            private void IncrementCounter(int offset, Dynarec.Value? count = null)
+            {
+                Dynarec.Value entries = _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I64,
+                    auxiliary: Field(offset));
+                Dynarec.Value delta = count is { } amount
+                    ? Unary(Dynarec.IrOp.ZeroExtend, amount, Dynarec.DataType.I64)
+                    : _b.Constant(Dynarec.DataType.I64, 1);
+                _b.Effect(Dynarec.IrOp.StoreState,
+                    _b.Emit(Dynarec.IrOp.Add, Dynarec.DataType.I64, entries, delta),
+                    Dynarec.Value.None, Dynarec.Value.None,
+                    auxiliary: Field(offset));
+            }
+#endif
             private Dynarec.Value Const(uint value) => _b.Constant(Dynarec.DataType.I32, value);
             private Dynarec.Value Load(Z80InstructionCompilationConstants.Word slot)
                 => _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I32, auxiliary: Field(Z80InstructionCompilationConstants.Offset(slot)));
@@ -136,12 +144,17 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 int helper = space == Z80InstructionCompilationConstants.DataReadSpace
                     ? Z80InstructionCompilationConstants.ReadDataHelper : Z80InstructionCompilationConstants.ReadCodeHelper;
                 Dynarec.Value wideAddress = Unary(Dynarec.IrOp.ZeroExtend, address, Dynarec.DataType.I64);
-                Dynarec.Value ready = Load(Z80InstructionCompilationConstants.Word.WindowReady);
-                BeginIf(ready);
-                Store(Z80InstructionCompilationConstants.Word.MemoryValue, _b.Emit(Dynarec.IrOp.LoadMemory,
+                Dynarec.Value ReadMapped() => _b.Emit(Dynarec.IrOp.LoadMemory,
                     Dynarec.DataType.I32, wideAddress, immediate: (ulong)EffectExit(false),
                     high: (ulong)EffectExit(true), auxiliary: _b.AddMemoryAccess(
-                        new(space, sizeof(byte), sizeof(byte), false, false, helper))));
+                        new(space, sizeof(byte), sizeof(byte), false, false, helper)));
+
+                if (_instructionBlock && _versionedCode && space == Z80InstructionCompilationConstants.CodeReadSpace)
+                    return ReadMapped();
+
+                Dynarec.Value ready = Load(Z80InstructionCompilationConstants.Word.WindowReady);
+                BeginIf(ready);
+                Store(Z80InstructionCompilationConstants.Word.MemoryValue, ReadMapped());
                 EndIf();
                 BeginIf(NotBool(ready));
                 Store(Z80InstructionCompilationConstants.Word.MemoryValue,
@@ -166,18 +179,27 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             }
             private Dynarec.Value Input(Dynarec.Value port) => CallValue(Z80InstructionCompilationConstants.InputHelper, [port]);
             private void Output(Dynarec.Value port, Dynarec.Value value) => Call(Z80InstructionCompilationConstants.OutputHelper, [port, Byte(value)]);
-            private Dynarec.Value Argument()
+            private Dynarec.Value AdvanceCode(uint bytes)
             {
-                if (_instructionBlock) _captureAddress = (_captureAddress + 1) & Z80InstructionCompilationConstants.WordMask;
+                if (_instructionBlock)
+                {
+                    uint current = _captureAddress;
+                    _captureAddress = (current + bytes) & Z80InstructionCompilationConstants.WordMask;
+                    Store(Z80InstructionCompilationConstants.Word.Pc, Const(_captureAddress));
+                    return Const(current);
+                }
+
                 Dynarec.Value address = Load(Z80InstructionCompilationConstants.Word.Pc);
-                PairWord(Z80InstructionCompilationConstants.Word.Pc, Add(PairWord(Z80InstructionCompilationConstants.Word.Pc), Const(1)));
-                return ReadSpace(Z80InstructionCompilationConstants.CodeReadSpace, address);
+                PairWord(Z80InstructionCompilationConstants.Word.Pc, Add(address, Const(bytes)));
+                return address;
             }
+
+            private Dynarec.Value Argument()
+                => ReadSpace(Z80InstructionCompilationConstants.CodeReadSpace, AdvanceCode(sizeof(byte)));
+
             private Dynarec.Value ArgumentWord()
             {
-                Dynarec.Value address = Load(Z80InstructionCompilationConstants.Word.Pc);
-                if (_instructionBlock) _captureAddress = (_captureAddress + sizeof(ushort)) & Z80InstructionCompilationConstants.WordMask;
-                PairWord(Z80InstructionCompilationConstants.Word.Pc, Add(PairWord(Z80InstructionCompilationConstants.Word.Pc), Const(sizeof(ushort))));
+                Dynarec.Value address = AdvanceCode(sizeof(ushort));
                 Dynarec.Value low = ReadSpace(Z80InstructionCompilationConstants.CodeReadSpace, address);
                 Dynarec.Value high = ReadSpace(Z80InstructionCompilationConstants.CodeReadSpace, Word(Add(address, Const(1))));
                 return Or(low, Shl(high, Z80InstructionCompilationConstants.ByteBits));
@@ -189,7 +211,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 return opcode;
             }
             private void Refresh() => Store(Z80InstructionCompilationConstants.Word.R, Byte(Add(Load(Z80InstructionCompilationConstants.Word.R), Const(1))));
-            private void Charge(int table, int opcode, Dynarec.Value? enabled = null)
+            private uint InstructionCost(int table, int opcode)
             {
                 int[] clocks = table switch
                 {
@@ -203,7 +225,11 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 };
                 ulong ratio = _key.Variant >> Z80InstructionCompilationConstants.CycleRatioShift;
                 int shift = (int)(_key.Variant & Z80InstructionCompilationConstants.CycleShiftMask);
-                uint cost = unchecked((uint)((uint)clocks[opcode] * ratio >> shift));
+                return unchecked((uint)((uint)clocks[opcode] * ratio >> shift));
+            }
+            private void Charge(int table, int opcode, Dynarec.Value? enabled = null)
+            {
+                uint cost = InstructionCost(table, opcode);
                 if (cost == 0) return;
                 Dynarec.Value increment = enabled is { } condition
                     ? Choose(NonZero(condition), Const(cost), Const(0)) : Const(cost);
@@ -213,6 +239,9 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             private void Extra(int opcode, Dynarec.Value? enabled = null) => Charge(Z80InstructionCompilationConstants.ExtraTable, opcode, enabled);
             private void Finish()
             {
+#if RML_DYNAREC_COUNTERS
+                IncrementCounter(Z80InstructionCompilationConstants.NativeInstructionsOffset);
+#endif
                 Store(
                     Z80InstructionCompilationConstants.Word.Continuation,
                     Const((uint)
@@ -229,7 +258,6 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                     auxiliary: Field(
                         Z80InstructionCompilationConstants.ModeOffset));
 
-                _exit = Dynarec.ExitReason.None;
             }
             private void Acquire(Z80InstructionCompilationConstants.Page page, bool refresh, bool opcodeFetch = true)
             {
@@ -253,7 +281,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                             ((ulong)expected << Z80InstructionCompilationConstants.OpcodeKeyShift),
                             _key.Variant, 0);
                     if (captured)
-                        Guard(NotBool(Equal(opcode, Const(expected))), Destination(), Dynarec.ExitReason.None);
+                        Guard(NotBool(Equal(opcode, Const(expected))), Dynarec.ExitReason.None);
                 }
             }
             private int Destination(bool committed = true)
@@ -274,15 +302,62 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             private void ChargeContinuation() => _b.Effect(Dynarec.IrOp.ChargeCycles,
                 Dynarec.Value.None, Dynarec.Value.None, Dynarec.Value.None,
                 immediate: Z80InstructionCompilationConstants.ContinuationBudget);
-            private void Guard(Dynarec.Value condition, int snapshot, Dynarec.ExitReason reason)
+            private void Guard(Dynarec.Value condition, Dynarec.ExitReason reason)
             {
-                int leave = _b.CreateBlock(), next = _b.CreateBlock();
+                int next = _b.CreateBlock();
+                int leave = reason switch
+                {
+                    Dynarec.ExitReason.Stop => _stopBlock ??= _b.CreateBlock(),
+                    Dynarec.ExitReason.None => _dispatchBlock ??= _b.CreateBlock(),
+                    _ => throw new InvalidOperationException(Z80InstructionCompilationConstants.StateError)
+                };
                 _b.Branch(condition, leave, next);
-                _b.SelectBlock(leave);
-                ChargeContinuation();
-                _b.Exit(reason, snapshot);
                 _b.SelectBlock(next);
             }
+
+            private Dynarec.IrRegion FinishRegion(Dynarec.TranslationLocation? tail = null)
+            {
+                // Toutes les branches ont publié le PC et la phase courante dans
+                // l’état de la puce. Les relire seulement sur la sortie empruntée.
+                if (tail is { } location)
+                {
+                    ChargeContinuation();
+                    _b.Exit(Dynarec.ExitReason.None, _b.AddExit(location, [], true));
+                }
+                else if (_dispatchBlock is int target) _b.Jump(target);
+                else ExitTo(Dynarec.ExitReason.None);
+
+                if (_dispatchBlock is int dispatch)
+                {
+                    _b.SelectBlock(dispatch);
+                    ExitTo(Dynarec.ExitReason.None);
+                }
+                if (_stopBlock is int stop)
+                {
+                    _b.SelectBlock(stop);
+                    ExitTo(Dynarec.ExitReason.Stop);
+                }
+                return _b.Finish(_entry);
+
+                void ExitTo(Dynarec.ExitReason reason)
+                {
+                    ChargeContinuation();
+                    _b.Exit(reason, Destination());
+                }
+            }
+
+            private void LinkJump(uint target, int entry)
+            {
+                // Le PC effectif tient compte de la condition et des opérandes relus.
+                // L'entrée locale revérifie le budget, les interruptions et le code.
+                int linked = _b.CreateBlock(), other = _b.CreateBlock();
+                _b.Branch(Equal(PairWord(Z80InstructionCompilationConstants.Word.Pc), Const(target)), linked, other);
+                _b.SelectBlock(linked);
+                ChargeContinuation();
+                _b.Jump(entry);
+                _b.SelectBlock(other);
+            }
+
             private void Taken(Dynarec.Value condition)
             {
                 if (_instructionBlock)
@@ -293,7 +368,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                     return;
                 }
                 Store(Z80InstructionCompilationConstants.Word.Continuation, Choose(condition, Const((uint)Z80InstructionCompilationConstants.Stage.Conditional), Load(Z80InstructionCompilationConstants.Word.Continuation)));
-                Guard(condition, Destination(), Dynarec.ExitReason.None);
+                Guard(condition, Dynarec.ExitReason.None);
             }
             private void Exchange(Z80InstructionCompilationConstants.Word a, Z80InstructionCompilationConstants.Word b)
             {

@@ -56,30 +56,28 @@ internal sealed partial class Sh4PortableEmitter
             WriteFloatingBits(op.Destination, Choose(NonZero(magnitude), bits, Constant(0UL)), true);
             return true;
         }
-        Dynarec.Value shiftCount = Choose(Binary(Dynarec.IrOp.LessUnsigned,
-            U(Sh4CompilationConstants.FloatFractionBits), top), Sub(top, U(Sh4CompilationConstants.FloatFractionBits)), U(0));
-        Dynarec.Value retained = Binary(Dynarec.IrOp.ShiftRight, magnitude, shiftCount);
-        Dynarec.Value lost = Sub(magnitude, Binary(Dynarec.IrOp.ShiftLeft, retained, shiftCount));
-        Dynarec.Value half = Binary(Dynarec.IrOp.ShiftLeft, U(1), Sub(shiftCount, U(1)));
+        // Put the leading one at bit 31 even for small integers. The next
+        // 23 bits are the fraction. Round the packed value so a carry into
+        // the exponent also handles e.g. Int32.MaxValue.
+        const int leadingBit = (int)Sh4CompilationConstants.RegisterBits - 1;
+        const int discardedBits = leadingBit - Sh4CompilationConstants.FloatFractionBits;
+        Dynarec.Value normalized = Binary(Dynarec.IrOp.ShiftLeft, magnitude, Sub(U(leadingBit), top));
+        Dynarec.Value retained = Binary(Dynarec.IrOp.ShiftRight, normalized, U(discardedBits));
+        Dynarec.Value lost = And(normalized, (1u << discardedBits) - 1);
+        Dynarec.Value half = U(1u << (discardedBits - 1));
         Dynarec.Value roundUp = Binary(Dynarec.IrOp.And,
-            Binary(Dynarec.IrOp.Equal, And(ContextWord(Sh4ContextLayout.Fpscr), 3), U(0)),
-            Binary(Dynarec.IrOp.And, NonZero(shiftCount), Or(
-                Binary(Dynarec.IrOp.LessUnsigned, half, lost), Binary(Dynarec.IrOp.And,
-                    Binary(Dynarec.IrOp.Equal, lost, half), And(retained, 1)))));
-        retained = Add(retained, roundUp);
-        Dynarec.Value carry = NonZero(Binary(Dynarec.IrOp.ShiftRight, retained,
-            U(Sh4CompilationConstants.FloatFractionBits + 1)));
-        retained = Choose(carry, Binary(Dynarec.IrOp.ShiftRight, retained, U(1)), retained);
-        top = Add(top, carry);
+            Zero(And(ContextWord(Sh4ContextLayout.Fpscr), 3)),
+            Or(Binary(Dynarec.IrOp.LessUnsigned, half, lost),
+                Binary(Dynarec.IrOp.And, Binary(Dynarec.IrOp.Equal, lost, half), And(retained, 1))));
         Dynarec.Value result = Or(sign, Or(And(retained, Sh4CompilationConstants.FloatFraction),
             Binary(Dynarec.IrOp.ShiftLeft, Add(top, U(Sh4CompilationConstants.FloatExponentBias)),
                 U(Sh4CompilationConstants.FloatFractionBits))));
-        result = Choose(NonZero(magnitude), result, U(0));
-        Dynarec.Value precise = NonZero(lost);
-        Dynarec.Value protectedPath = Binary(Dynarec.IrOp.And, precise,
+        result = Choose(NonZero(magnitude), Add(result, roundUp), U(0));
+        Dynarec.Value inexact = NonZero(lost);
+        Dynarec.Value protectedPath = Binary(Dynarec.IrOp.And, inexact,
             NonZero(And(ContextWord(Sh4ContextLayout.Fpscr), 1u << 7)));
         RequireOrdinaryFloating(Zero(protectedPath));
-        PublishNativeFloatingCauses(Choose(precise, U((uint)Sh4FpuCause.Inexact), U(0)));
+        PublishNativeFloatingCauses(Choose(inexact, U((uint)Sh4FpuCause.Inexact), U(0)));
         WriteFloatingBits(op.Destination, result, false);
         return true;
     }

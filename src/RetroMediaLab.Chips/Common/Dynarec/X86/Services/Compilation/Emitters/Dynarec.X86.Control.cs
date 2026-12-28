@@ -351,7 +351,13 @@ internal static partial class Dynarec
                 if (shift != 0)
                     _assembler.PackedShift(PackedEncoding.ShiftQuadword, PackedEncoding.RightGroup, IntelEncoding.VectorScratch, (byte)shift);
                 _assembler.VectorBits(false, IntelEncoding.VectorScratch, IntelRegisters.Accumulator, false);
-                _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator, (int)Limits.DispatchMask, false);
+                if (_dispatch.DirectEntries == 0)
+                    _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator, (int)Limits.DispatchMask, false);
+                else if (_dispatch.NeedsIndexCheck)
+                {
+                    _assembler.CompareImmediate(IntelRegisters.Accumulator, _dispatch.DirectEntries - 1, false);
+                    _assembler.JumpCondition(IntelEncoding.AboveCondition, invalid);
+                }
                 _assembler.ShiftImmediate(IrOp.ShiftLeft, IntelRegisters.Accumulator, Limits.Pointer32Shift, false);
                 _assembler.Arithmetic(IrOp.Add, IntelRegisters.Count, IntelRegisters.Accumulator, false);
                 _assembler.Load(IntelRegisters.Count, IntelRegisters.Count, 0, sizeof(uint), false, false);
@@ -374,16 +380,9 @@ internal static partial class Dynarec
         }
         private void DispatchConstant(ulong pc)
         {
-            if ((_dispatch.AddressBits < Limits.AddressBits && (pc >> _dispatch.AddressBits) != 0) ||
-                (pc & ((1UL << _dispatch.AlignmentShift) - 1)) != 0) throw Errors.Create(ErrorCode.Code);
-            ulong index = pc >> _dispatch.AlignmentShift;
-            _assembler.Load(IntelRegisters.Accumulator, _layout.Context, ContextOffsets.Dispatch, sizeof(uint), false, false);
-            for (int level = _dispatch.Levels - 1; level >= 0; level--)
-            {
-                int part = (int)((index >> (level * Limits.DispatchIndexBits)) & Limits.DispatchMask);
-                _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Accumulator,
-                    checked(part * sizeof(uint)), sizeof(uint), false, false);
-            }
+            nint slot = _dispatch.ConstantSlot(pc);
+            _assembler.MoveImmediate(IntelRegisters.Accumulator, unchecked((uint)slot), false);
+            _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Accumulator, 0, sizeof(uint), false, false);
             _assembler.JumpRegister(IntelRegisters.Accumulator);
         }
     }

@@ -145,6 +145,9 @@ internal sealed unsafe partial class Sh4PortableFrontend
 
     private void PrepareService(Sh4CompilationConstants.Helper helper)
     {
+#if RML_DYNAREC_COUNTERS
+        _serviceCalls[(int)helper]++;
+#endif
         // The block-ending interrupt helper already has its branch destination.
         if (helper == Sh4CompilationConstants.Helper.UpdateInterrupts ||
             helper == Sh4CompilationConstants.Helper.SynchronizeTime ||
@@ -154,10 +157,10 @@ internal sealed unsafe partial class Sh4PortableFrontend
         _context.ProgramCounter = unchecked((uint)point + sizeof(ushort));
     }
 
-    private void CompleteService(Dynarec.NativeContext* context)
+    private void CompleteDispatch(Dynarec.NativeContext* context)
     {
         RefreshControlKey();
-        context->Location = new(_context.ProgramCounter,
+        context->Location = new(Sh4CompilationConstants.DispatchAddress(_context.ProgramCounter, _context.Data.IssueState),
             *(ulong*)(_context.NativeAddress + Sh4CompilationConstants.KeyModeOffset),
             *(ulong*)(_context.NativeAddress + Sh4CompilationConstants.KeyVariantOffset),
             context->Location.MemoryView, context->Location.Continuation);
@@ -226,7 +229,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
                     }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -258,7 +261,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
                     }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -290,7 +293,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
                     }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -322,7 +325,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
                     }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -354,7 +357,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         finally
         {
             QueueRamRange(checked((uint)first), 1);
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -386,7 +389,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         finally
         {
             QueueRamRange(checked((uint)first), 2);
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -418,7 +421,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         finally
         {
             QueueRamRange(checked((uint)first), 4);
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -450,7 +453,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         finally
         {
             QueueRamRange(checked((uint)first), 8);
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -480,7 +483,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -512,10 +515,16 @@ internal sealed unsafe partial class Sh4PortableFrontend
             context->GuestMxcsr = updated.Mxcsr;
             context->GuestFpcr = updated.Fpcr;
             context->GuestFpsr = updated.Fpsr;
+            // Managed vector operations run with the controls saved at native entry.
+            if (updated.Mxcsr != current.Mxcsr || updated.Fpcr != current.Fpcr)
+            {
+                _roundingChanged = true;
+                RequestStop();
+            }
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -545,7 +554,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -573,11 +582,11 @@ internal sealed unsafe partial class Sh4PortableFrontend
         {
             _context.RaiseException(unchecked(first - (second == 1 ? 2u : 0u)),
                                 second == 1 ? Sh4ExceptionEvent.SlotIllegalInstruction : Sh4ExceptionEvent.IllegalInstruction);
-                            AbandonPrepayment();
+                            ChargeException();
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -607,7 +616,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -637,7 +646,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -661,15 +670,18 @@ internal sealed unsafe partial class Sh4PortableFrontend
     private uint FloatProtected(Dynarec.NativeContext* context, uint first, uint second)
     {
         PrepareService(Sh4CompilationConstants.Helper.FloatProtected);
+#if RML_DYNAREC_COUNTERS
+        _protectedOpcodes[unchecked((ushort)first)]++;
+#endif
         try
         {
             uint failed = unchecked((uint)Sh4OpcodeTable.ExecuteProtectedFallback(_driver, _context, first, second));
-            if (failed != 0) AbandonPrepayment();
+            if (failed != 0) ChargeException();
             return failed;
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -699,7 +711,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -710,6 +722,9 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
+#if RML_DYNAREC_COUNTERS
+            owner._serviceCalls[(int)Sh4CompilationConstants.Helper.FloatInnerProduct]++;
+#endif
             return owner.InnerProduct(first, second);
         }
         catch (Exception error)
@@ -727,6 +742,9 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
+#if RML_DYNAREC_COUNTERS
+            owner._serviceCalls[(int)Sh4CompilationConstants.Helper.FloatTransform]++;
+#endif
             owner.Transform(first, second, third);
         }
         catch (Exception error)
@@ -742,6 +760,9 @@ internal sealed unsafe partial class Sh4PortableFrontend
     {
         try
         {
+#if RML_DYNAREC_COUNTERS
+            Owner(context)._serviceCalls[(int)Sh4CompilationConstants.Helper.ReadFsca64]++;
+#endif
             if ((address & (sizeof(ulong) - 1)) != 0 ||
                 address > (ulong)(Sh4CompilationConstants.FscaTableBytes - sizeof(ulong)))
             {
@@ -785,7 +806,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -814,11 +835,11 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             _context.RaiseException(first, (Sh4ExceptionEvent)second);
-                            AbandonPrepayment();
+                            ChargeException();
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -845,11 +866,14 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             _context.Interrupts.Update();
-            return _context.ProgramCounter;
+#if RML_DYNAREC_COUNTERS
+            _context.Interrupts.ObserveHandlerEntry();
+#endif
+            return Sh4CompilationConstants.DispatchAddress(_context.ProgramCounter, _context.Data.IssueState);
         }
         finally
         {
-            CompleteService(context);
+            CompleteDispatch(context);
         }
     }
 
@@ -860,6 +884,9 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
+#if RML_DYNAREC_COUNTERS
+            owner._serviceCalls[(int)Sh4CompilationConstants.Helper.SynchronizeTime]++;
+#endif
             try
             {
                 // The native path has already credited the first elapsed quantum.
@@ -869,11 +896,11 @@ internal sealed unsafe partial class Sh4PortableFrontend
                     owner._context.CycleCounter += Sh4Scheduler.TimeSlice;
                     owner._driver.UpdateSystemInterrupts();
                 }
-                return owner._context.ProgramCounter;
+                return Sh4CompilationConstants.DispatchAddress(owner._context.ProgramCounter, owner._context.Data.IssueState);
             }
             finally
             {
-                owner.CompleteService(context);
+                owner.CompleteDispatch(context);
             }
         }
         catch (Exception error)
@@ -904,15 +931,18 @@ internal sealed unsafe partial class Sh4PortableFrontend
     private uint Fallback(Dynarec.NativeContext* context, uint first, uint second)
     {
         PrepareService(Sh4CompilationConstants.Helper.Fallback);
+#if RML_DYNAREC_COUNTERS
+        _fallbackOpcodes[unchecked((ushort)first)]++;
+#endif
         try
         {
             uint failed = unchecked((uint)Sh4OpcodeTable.ExecuteProtectedFallback(_driver, _context, first, second));
-            if (failed != 0) AbandonPrepayment();
+            if (failed != 0) ChargeException();
             return failed;
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -938,13 +968,13 @@ internal sealed unsafe partial class Sh4PortableFrontend
         PrepareService(Sh4CompilationConstants.Helper.InvalidateCode);
         try
         {
-            uint physical = _driver.Mmu.Enabled ? _driver.PortablePhysicalPC : checked((uint)context->Location.Pc);
+            uint physical = _driver.Mmu.Enabled ? _driver.PortablePhysicalPC : Sh4CompilationConstants.GuestPc(context->Location.Pc);
             uint canonical = _driver.CanonicalCodeAddress(physical);
             _runtime!.Invalidate(Sh4CompilationConstants.CodeSpace, canonical, 1);
         }
         finally
         {
-            CompleteService(context);
+            RefreshControlKey();
         }
     }
 
@@ -955,6 +985,9 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
+#if RML_DYNAREC_COUNTERS
+            owner._serviceCalls[(int)Sh4CompilationConstants.Helper.CodeRead8]++;
+#endif
             return (uint)owner.ReadCodeBytes(first, 1);
         }
         catch (Exception error)
@@ -973,6 +1006,9 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
+#if RML_DYNAREC_COUNTERS
+            owner._serviceCalls[(int)Sh4CompilationConstants.Helper.CodeRead16]++;
+#endif
             return (uint)owner.ReadCodeBytes(first, 2);
         }
         catch (Exception error)
@@ -991,6 +1027,9 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
+#if RML_DYNAREC_COUNTERS
+            owner._serviceCalls[(int)Sh4CompilationConstants.Helper.CodeRead32]++;
+#endif
             return (uint)owner.ReadCodeBytes(first, 4);
         }
         catch (Exception error)
@@ -1009,6 +1048,9 @@ internal sealed unsafe partial class Sh4PortableFrontend
         try
         {
             owner = Owner(context);
+#if RML_DYNAREC_COUNTERS
+            owner._serviceCalls[(int)Sh4CompilationConstants.Helper.CodeRead64]++;
+#endif
             return owner.ReadCodeBytes(first, 8);
         }
         catch (Exception error)

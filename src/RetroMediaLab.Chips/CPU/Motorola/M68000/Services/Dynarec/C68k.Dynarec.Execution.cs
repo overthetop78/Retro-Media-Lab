@@ -67,10 +67,9 @@ internal sealed partial class C68k : IDisposable
                     {
                         _jitOpcode = Next(ref _jitExecutionPc, _jitExecutionCycles);
                         _jitPoint = (uint)C68kConstants.Point.Execute;
-                        GetJitKey();
                         try
                         {
-                            (_portableFrontend ??= new PortableFrontend(this)).ExecuteBody();
+                            (_portableFrontend ??= new PortableFrontend(this)).ExecuteSlice();
                         }
                         finally { _jitPoint = (uint)C68kConstants.Point.None; }
                         if (_portableDisposePending) break;

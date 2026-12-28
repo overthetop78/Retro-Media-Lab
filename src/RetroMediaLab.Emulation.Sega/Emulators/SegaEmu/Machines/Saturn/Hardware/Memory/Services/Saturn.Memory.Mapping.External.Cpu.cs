@@ -16,7 +16,7 @@ public sealed partial class SaturnMemory
     internal SaturnCpuExternalBus CreateExternalCpuBus(
         (Sh2MemoryHandlers Cs0, Sh2MemoryHandlers Cs1, Sh2MemoryHandlers Cs2) cartridge,
         Peripherals peripherals, Action<uint, ushort> captureMaster, Action<uint, ushort> captureSlave,
-        Func<uint, bool, int> waitStates, Action<int> advance,
+        Func<uint, bool, int>? waitStates, Action<int> advance,
         Func<ulong> nextEvent, Func<int> cyclesUntilEvent,
         Func<uint, long> codeVersion, Action<uint, int> markCode,
         Func<uint, bool> unhandledInstruction, Action<int, int> acknowledgeInterrupt,
@@ -35,7 +35,6 @@ public sealed partial class SaturnMemory
             var readFetch = fetch;
             var readRefill = refill;
             var transfer = dma;
-            var queryWait = waitStates;
             var queryVersion = codeVersion;
             var observeCode = markCode;
             if (readWait is { } queryReadWait)
@@ -46,13 +45,15 @@ public sealed partial class SaturnMemory
             {
                 lock (cpuBusGate) return transfer(address, data, read, size);
             };
-            waitStates = (address, write) => { lock (cpuBusGate) return queryWait(address, write); };
+            if (waitStates is { } queryWait)
+                waitStates = (address, write) => { lock (cpuBusGate) return queryWait(address, write); };
             codeVersion = address => { lock (cpuBusGate) return queryVersion(address); };
             markCode = (address, length) => { lock (cpuBusGate) observeCode(address, length); };
         }
 
-        var bus = new SaturnCpuExternalBus(fetch, refill, dma, waitStates, advance,
-            nextEvent, cyclesUntilEvent, codeVersion, markCode, unhandledInstruction, acknowledgeInterrupt, readWait);
+        var bus = new SaturnCpuExternalBus(fetch, refill, dma, waitStates ?? (static (_, _) => 0), advance,
+            nextEvent, cyclesUntilEvent, codeVersion, markCode, unhandledInstruction, acknowledgeInterrupt, readWait,
+            cpuBusGate is null && waitStates is null ? this : null);
         MapExternalCpuMemory(bus, cartridge, peripherals, captureMaster, captureSlave, cpuBusGate);
         return bus;
     }
@@ -68,6 +69,29 @@ public sealed partial class SaturnMemory
             master.Fetch32, master.AccessDma, checkWait, readDivisionInterruptPriority,
             0x0ff00000, 0x05800000));
     }
+
+    internal Sh2NativeReadMap WordDataMap()
+    {
+        var regions = new List<Sh2WordReadRegion>
+        {
+            new(0, _biosRom),
+            new((uint)_biosRom.Length, _biosRom),
+            Sh2WordReadRegion.Ram(0x00200000, _lowWram)
+        };
+        for (uint start = 0x06000000; start < 0x08000000; start += (uint)_highWram.Length)
+            regions.Add(Sh2WordReadRegion.Ram(start, _highWram));
+        return new(default) { WordRegions = regions.ToArray(), StableInstructionWindows = true };
+    }
+
+    // Fetch16 sees native 16-bit words. Its high RAM aliases end before the data aliases do.
+    internal ReadOnlyMemory<byte> InstructionWords(uint address)
+        => ((address >> 20) & 0xff) switch
+        {
+            0x00 => _biosRom,
+            0x02 => _lowWram,
+            >= 0x60 and <= 0x6f => _highWram,
+            _ => default
+        };
 
     private ushort ReadExternalInstruction(uint address,
         (Sh2MemoryHandlers Cs0, Sh2MemoryHandlers Cs1, Sh2MemoryHandlers Cs2) cartridge,

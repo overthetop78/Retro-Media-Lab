@@ -7,6 +7,9 @@ namespace RetroMediaLab.Chips.Controllers.NEC.Holly;
 public sealed partial class Holly : IDisposable
 {
     private readonly PvrGraphicsModule _graphicsModule;
+#if RML_DYNAREC_COUNTERS
+    internal Action<uint, uint>? ObserveResetWrite { get; set; }
+#endif
     private bool _initializationStarted;
     private bool _terminated;
     internal HollyInterruptController Interrupts { get; }

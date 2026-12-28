@@ -9,11 +9,20 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
 {
     private sealed partial class PortableInstructionEmitter
     {
+        private void RejectDelaySlot()
+        {
+            if (_length > 1) return; // A sequence can only start outside a delay slot.
+            BeginIf(Equal(Load(Sh2CompilationConstants.Word.Branch), Sh2CompilationConstants.ImmediateBranch));
+            Call(Sh2CompilationConstants.Helper.IllegalSlot);
+            Complete();
+            EndIf();
+        }
+
         private void ScheduleBranch(Dynarec.Value address, bool delayed)
         {
             Store(Sh2CompilationConstants.Word.PendingCounter, address);
             Store(Sh2CompilationConstants.Word.Branch, U((uint)(delayed ? Sh2CompilationConstants.DelayedBranch : Sh2CompilationConstants.ImmediateBranch)));
-            Charge(1);
+            Charge(_kind is InstructionKind.Bt or InstructionKind.Bf ? Sh2ExecutionConstants.TakenBranchExtraClocks : (uint)Sh2ExecutionConstants.DelayedBranchExtraClocks);
         }
         private void Push(Dynarec.Value value)
         {

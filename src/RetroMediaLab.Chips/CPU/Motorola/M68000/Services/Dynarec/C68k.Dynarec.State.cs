@@ -17,13 +17,23 @@ internal sealed partial class C68k
     private ulong _jitMode;
     private ulong _jitVariant;
     private nint _jitStatePointer;
+    private uint _jitReadStart;
+    private uint _jitReadLength;
+    private uint _jitReadMask;
+    private uint _jitReadByteXor;
+
+    // Next already consumed the opcode. Extension words and PC-relative operations
+    // use the current fetch buffer, bank bias and PC, never the dispatch index.
+    private ulong OpcodeAddress => (ulong)_jitOpcode << C68kConstants.InstructionAlignmentShift;
 
     private Dynarec.TranslationLocation GetJitKey()
     {
         _jitFetchBias = _basePc.Bias;
-        _jitMode = _jitPoint | ((ulong)_jitOpcode << C68kConstants.PointBits);
-        _jitVariant = 0;
-        return new(unchecked(_jitExecutionPc - _jitFetchBias), _jitMode, _jitVariant, 0);
+        _jitMode = _jitPoint;
+        _jitVariant = ReadWindowProvider is null ? 0UL : 1UL;
+        ulong address = _jitPoint == (uint)C68kConstants.Point.Execute
+            ? OpcodeAddress : unchecked(_jitExecutionPc - _jitFetchBias);
+        return new(address, _jitMode, _jitVariant, 0);
     }
 
     private sealed class NativeScalarLayout
@@ -77,6 +87,10 @@ internal sealed partial class C68k
             Add(C68kConstants.Word.FetchValue, ref cpu._jitFetchValue);
             AddWide(C68kConstants.Word.Mode, ref cpu._jitMode);
             AddWide(C68kConstants.Word.Variant, ref cpu._jitVariant);
+            Add(C68kConstants.Word.ReadStart, ref cpu._jitReadStart);
+            Add(C68kConstants.Word.ReadLength, ref cpu._jitReadLength);
+            Add(C68kConstants.Word.ReadMask, ref cpu._jitReadMask);
+            Add(C68kConstants.Word.ReadByteXor, ref cpu._jitReadByteXor);
 
             long minimum = relative.Min();
             long maximum = minimum;

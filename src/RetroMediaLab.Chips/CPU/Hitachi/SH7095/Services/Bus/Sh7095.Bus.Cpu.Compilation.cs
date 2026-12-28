@@ -59,6 +59,9 @@ public sealed partial class Sh7095
 
         public uint FetchMapVersion => owner._fetchMapVersion;
 
+        public bool TryMapInstructionWords(uint address, out ReadOnlyMemory<byte> memory, out uint start)
+            => owner.TryMapInstructionWords(address, out memory, out start);
+
         public bool TryMapFetch(uint address, out ReadOnlyMemory<byte> memory, out uint start, out int waitStates)
         {
             bool mapped = owner.TryMapFetch(address, out memory, out start, out waitStates);

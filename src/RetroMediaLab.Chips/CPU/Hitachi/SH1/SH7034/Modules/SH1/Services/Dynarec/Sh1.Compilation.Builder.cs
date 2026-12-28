@@ -22,7 +22,7 @@ internal sealed partial class Sh1NativeInstructionEmitter
     internal Sh1NativeInstructionEmitter(Sh1State.NativeScalarLayout layout, Dynarec.TranslationLocation key)
     {
         _key = key;
-        _opcode = (ushort)(key.Mode >> Sh1CompilationConstants.PointBits);
+        _opcode = checked((ushort)(key.Pc >> Sh1CompilationConstants.InstructionAlignmentShift));
         _kind = Sh1InstructionSet.Decode((key.Variant & Sh1CompilationConstants.Sh1Profile) != 0, _opcode);
         var fields = new Dynarec.StateField[(int)Sh1CompilationConstants.Word.Count];
         for (int index = 0; index < fields.Length; index++)
@@ -125,7 +125,7 @@ internal sealed partial class Sh1NativeInstructionEmitter
     private void Complete()
     {
         Store(Sh1CompilationConstants.Word.Point, U((uint)Sh1CompilationConstants.Point.Complete));
-        Store(Sh1CompilationConstants.Word.Mode, Constant((ulong)Sh1CompilationConstants.Point.Complete | ((ulong)_opcode << Sh1CompilationConstants.PointBits)));
+        Store(Sh1CompilationConstants.Word.Mode, Constant((ulong)Sh1CompilationConstants.Point.Complete));
         Store(Sh1CompilationConstants.Word.Variant, Unary(Dynarec.IrOp.ZeroExtend, Load(Sh1CompilationConstants.Word.Profile), Dynarec.DataType.I64));
         FinishBody();
     }

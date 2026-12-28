@@ -104,10 +104,12 @@ internal sealed partial class Audio
         }
     }
 
-    /// <summary>Transfère une copie possédée des échantillons terminés, en conservant l'intégrale partielle.</summary>
-    internal short[] DrainSamples()
+    /// <summary>Conserve la phase du PSG même quand le défilement accéléré écarte les échantillons terminés.</summary>
+    internal short[] DrainSamples(bool discard)
     {
         FlushPendingClock();
-        var samples = _samples.ToArray(); _samples.Clear(); return samples;
+        var samples = discard ? Array.Empty<short>() : _samples.ToArray();
+        _samples.Clear();
+        return samples;
     }
 }

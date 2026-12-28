@@ -48,6 +48,20 @@ public sealed partial class Crtc6845 : ICrtc6845
     /// <summary>Un descendant CLK. E reste une entrée indépendante du bus MPU.</summary>
     public bool Tick()
     {
+        if (_linearClocks == 0 || _resetPin || _lightPenPending) return TickBoundary();
+        _linearClocks--;
+        _column++;
+        _memoryAddress++;
+        if (_horizontalSyncCounter >= 0)
+            _horizontalSyncCounter = (_horizontalSyncCounter + 1) & Crtc6845Constants.SyncCounterMask;
+        AdvanceAddressOutput();
+        if (_observedPins != 0) PublishPins();
+        return false;
+    }
+
+    private bool TickBoundary()
+    {
+        _linearClocks = 0;
         if (ClockReset()) return false;
         var frameStarted = AdvanceCharacter();
         var syncChanged = UpdateSynchronizations();
@@ -56,6 +70,9 @@ public sealed partial class Crtc6845 : ICrtc6845
         if (_rasterOutputChanged) PublishRasterAddress();
         if (syncChanged) PublishVerticalSync();
         if (_observedPins != 0) PublishPins();
+        // Aucune lecture mémoire anticipée. Le propriétaire observe toujours
+        // une adresse par front, même en présence de retard d'affichage.
+        _linearClocks = Math.Max(0, LinearCharacterCount(Crtc6845Constants.DataMask));
         return frameStarted;
     }
 }

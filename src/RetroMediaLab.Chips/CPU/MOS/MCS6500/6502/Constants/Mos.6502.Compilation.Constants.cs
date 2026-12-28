@@ -88,7 +88,6 @@ internal static class Cpu6502CompilationConstants
     internal const uint AbsoluteModifyCycles = 6;
     internal const uint AbsoluteIndexedModifyCycles = 7;
     internal const int DefaultBlockInstructions = 16;
-    internal const int CapturedInstructionBytes = sizeof(ushort) + sizeof(byte);
     internal const int SingleByteInstructionLength = 1;
     internal const int TwoByteInstructionLength = 2;
     internal const int ThreeByteInstructionLength = 3;
@@ -103,7 +102,7 @@ internal static class Cpu6502CompilationConstants
     internal const ulong PhaseRecipeKeyPc = 0;
     internal const int ArenaBytes = 32 * 1024 * 1024;
     internal const string FrontendId = "7a0328ea-2dbb-5ca6-9856-399324426693";
-    internal const ulong FrontendRevision = 21;
+    internal const ulong FrontendRevision = 23;
     internal const ulong StateRevision = 1;
     internal const ulong HelperRevision = 14;
     internal const string StateError = "6502 native phase state is inconsistent.";

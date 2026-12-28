@@ -14,7 +14,8 @@ internal static partial class Dynarec
             bool guestFloatingEnvironment, bool usesVectorRegisters,
             ExecutionGroup? group = null,
             SafeHandle? boundState = null,
-            SafeHandle? boundServiceOwner = null)
+            SafeHandle? boundServiceOwner = null,
+            int maximumBindings = int.MaxValue)
         {
             ArgumentNullException.ThrowIfNull(execution);
             ArgumentNullException.ThrowIfNull(memory);
@@ -25,7 +26,9 @@ internal static partial class Dynarec
                 throw Errors.Create(ErrorCode.Session);
             if (execution.IsExecuting || backend.Target != HostTarget.Current || frontend.StateBytes <= 0)
                 throw Errors.Create(ErrorCode.Session);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumBindings);
             dispatch.Validate();
+            _maximumBindings = maximumBindings;
             _execution = execution; _memory = memory; _services = services;
             _frontend = frontend; _identity = frontend.Identity; _stateBytes = frontend.StateBytes;
             _backend = backend; _dispatch = dispatch;
@@ -42,6 +45,7 @@ internal static partial class Dynarec
                 _groupRegistration = group?.Register(this);
                 _serviceLease = services.Retain();
                 _memoryLease = memory.RegisterExecution(execution);
+                _memorySubscription = memory.Subscribe(this);
                 CodeArena.ArenaOwner arena = _arena = CodeArena.Acquire(arenaBytes);
                 _entry = _codeCache.Acquire(Fingerprint(CacheImageKind.Entry, _layout),
                     () => backend.Publish(arena, _entryFrame, 0, null));

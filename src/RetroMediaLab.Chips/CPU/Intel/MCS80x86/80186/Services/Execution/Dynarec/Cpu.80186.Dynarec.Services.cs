@@ -61,8 +61,8 @@ public sealed partial class Cpu80186
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&PrefixService,
                     null, [Dynarec.DataType.I32], effects, true),
                 new(Cpu80186CompilationConstants.FinishHelper,
-                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&FinishService,
-                    null, [Dynarec.DataType.I32], effects, true),
+                    (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, uint>)&FinishService,
+                    Dynarec.DataType.I32, [Dynarec.DataType.I32], effects, true),
                 new(Cpu80186CompilationConstants.FinishPrefixesHelper,
                     (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, void>)&FinishPrefixesService,
                     null, [], effects, true),
@@ -294,17 +294,29 @@ public sealed partial class Cpu80186
             finally { context->Location = _cpu.ExportPortable80186(); }
         }
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static void FinishService(Dynarec.NativeContext* context, uint cycles)
+        private static uint FinishService(Dynarec.NativeContext* context, uint cycles)
         {
-            try { Owner(context).Finish(context, cycles); }
-            catch (Exception error) { Dynarec.ReportFault(context, error); }
+            try { return Owner(context).Finish(context, cycles); }
+            catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
         }
-        private void Finish(Dynarec.NativeContext* context, uint cycles)
+        private uint Finish(Dynarec.NativeContext* context, uint cycles)
         {
             _cpu.ImportPortable80186();
             try
             {
                 _cpu.FinishPortable80186(checked((int)cycles));
+                if (_cpu.Cycles + _cpu._prefetchStalls >= _targetCycles)
+                    return Cpu80186CompilationConstants.BoundaryConsumed;
+
+                // Un front de RESET ou HOLD peut venir des horloges de cette instruction.
+                _cpu.CompleteStep(_stepStart);
+                if (_cpu._resetInput || _cpu._resetReleaseHalfClocks != 0 || _cpu.Cycles >= _targetCycles)
+                {
+                    _clocksPending = false;
+                    return Cpu80186CompilationConstants.BoundaryConsumed;
+                }
+                _stepStart = _cpu.Cycles;
+                return _cpu.BeginPortable80186();
             }
             finally { context->Location = _cpu.ExportPortable80186(); }
         }

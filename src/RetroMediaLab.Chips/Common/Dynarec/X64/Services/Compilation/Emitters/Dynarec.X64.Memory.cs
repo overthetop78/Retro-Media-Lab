@@ -40,13 +40,15 @@ internal static partial class Dynarec
             int slow = _assembler.Code.Label();
             int resume = _assembler.Code.Label();
             _paths.Add(new(slow, resume, block, position, instruction));
-            ResolveAddress(instruction.A, access, spaceIndex, space, !load, slow);
+            int displacement = ResolveAddress(instruction.A, access, spaceIndex, space, !load, slow);
             if (vector)
             {
+                if (displacement != 0)
+                    _assembler.ArithmeticImmediate(IrOp.Add, IntelRegisters.Accumulator, displacement, true);
                 if (load) _floating.LoadHost(instruction.Result, IntelRegisters.Accumulator, access);
                 else _floating.StoreHost(instruction.B, IntelRegisters.Accumulator, access);
             }
-            else if (load) Load(instruction.Result, access);
+            else if (load) Load(instruction.Result, access, displacement);
             else Store(instruction.B, access);
             _assembler.Code.Bind(resume);
             return true;
@@ -63,19 +65,21 @@ internal static partial class Dynarec
         }
 
         // The returned host address is in RAX. Only RAX/RCX are temporary here.
-        private void ResolveAddress(Value guest, MemoryAccess access, int spaceIndex,
+        private int ResolveAddress(Value guest, MemoryAccess access, int spaceIndex,
             MemorySpaceSpec space, bool write, int slow)
         {
-            Address(guest);
-            if (space.AddressBits < Limits.AddressBits &&
-                !_addressBits.Zero(guest, ulong.MaxValue << space.AddressBits))
+            bool checkWidth = space.AddressBits < Limits.AddressBits &&
+                !_addressBits.Zero(guest, ulong.MaxValue << space.AddressBits);
+            bool checkAlignment = access.Alignment != 1 && !_addressBits.Zero(guest, (ulong)(access.Alignment - 1));
+            if (checkWidth || checkAlignment) Address(guest);
+            if (checkWidth)
             {
                 _assembler.Move(IntelRegisters.Count, IntelRegisters.Accumulator, true);
                 _assembler.ShiftImmediate(IrOp.ShiftRight, IntelRegisters.Count, (byte)space.AddressBits, true);
                 _assembler.Test(IntelRegisters.Count, IntelRegisters.Count, true);
                 _assembler.JumpCondition(IntelEncoding.NotEqualCondition, slow);
             }
-            if (access.Alignment != 1 && !_addressBits.Zero(guest, (ulong)(access.Alignment - 1)))
+            if (checkAlignment)
             {
                 _assembler.Move(IntelRegisters.Count, IntelRegisters.Accumulator, true);
                 _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Count, access.Alignment - 1, true);
@@ -103,20 +107,35 @@ internal static partial class Dynarec
                 _assembler.Arithmetic(IrOp.Add, IntelRegisters.Count, IntelRegisters.Accumulator, true);
                 _assembler.Load(IntelRegisters.Count, IntelRegisters.Count, 0, sizeof(ulong), false, true);
             }
-            PageAccess required = write ? PageAccess.Write : PageAccess.Read;
-            _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Count,
-                MemoryOffsets.Permissions, sizeof(uint), false, false);
-            _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator,
-                (int)(required | PageAccess.Device), false);
-            _assembler.CompareImmediate(IntelRegisters.Accumulator, (int)required, false);
-            _assembler.JumpCondition(IntelEncoding.NotEqualCondition, slow);
-            _assembler.Load(IntelRegisters.Count, IntelRegisters.Count,
-                MemoryOffsets.Backing, sizeof(ulong), false, true);
+            if (write)
+            {
+                _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Count,
+                    MemoryOffsets.Permissions, sizeof(uint), false, false);
+                _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator,
+                    (int)(PageAccess.Write | PageAccess.Device), false);
+                _assembler.CompareImmediate(IntelRegisters.Accumulator, (int)PageAccess.Write, false);
+                _assembler.JumpCondition(IntelEncoding.NotEqualCondition, slow);
+                _assembler.Load(IntelRegisters.Count, IntelRegisters.Count,
+                    MemoryOffsets.Backing, sizeof(ulong), false, true);
+            }
+            else if (_values.IsConstant(guest, out ulong address, out _))
+            {
+                // Only the offset is constant. Remapping must still change the page seen here.
+                int offset = (int)(address & space.PageMask);
+                _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Count,
+                    MemoryOffsets.ReadableBytes, sizeof(uint), false, false);
+                _assembler.CompareImmediate(IntelRegisters.Accumulator, checked(offset + access.Bytes), false);
+                _assembler.JumpCondition(IntelEncoding.BelowCondition, slow);
+                _assembler.Load(IntelRegisters.Accumulator, IntelRegisters.Count,
+                    MemoryOffsets.ReadHost, sizeof(ulong), false, true);
+                return offset;
+            }
             Address(guest);
             if (space.PageMask == 0) _assembler.MoveImmediate(IntelRegisters.Accumulator, 0, false);
             else _assembler.ArithmeticImmediate(IrOp.And, IntelRegisters.Accumulator, (int)space.PageMask, false);
             _assembler.ArithmeticImmediate(IrOp.Add, IntelRegisters.Accumulator, access.Bytes, false);
-            _assembler.CompareMemory(IntelRegisters.Accumulator, IntelRegisters.Count, MemoryOffsets.Length, false);
+            _assembler.CompareMemory(IntelRegisters.Accumulator, IntelRegisters.Count,
+                write ? MemoryOffsets.Length : MemoryOffsets.ReadableBytes, false);
             _assembler.JumpCondition(IntelEncoding.AboveCondition, slow);
             _assembler.ArithmeticImmediate(IrOp.Subtract, IntelRegisters.Accumulator, access.Bytes, false);
             if (write)
@@ -124,8 +143,10 @@ internal static partial class Dynarec
                 _assembler.TestMemory(IntelRegisters.Count, MemoryOffsets.Flags, (uint)BackingFlags.ObservedCode);
                 _assembler.JumpCondition(IntelEncoding.NotEqualCondition, slow);
             }
-            _assembler.Load(IntelRegisters.Count, IntelRegisters.Count, MemoryOffsets.Host, sizeof(ulong), false, true);
+            _assembler.Load(IntelRegisters.Count, IntelRegisters.Count,
+                write ? MemoryOffsets.Host : MemoryOffsets.ReadHost, sizeof(ulong), false, true);
             _assembler.Arithmetic(IrOp.Add, IntelRegisters.Accumulator, IntelRegisters.Count, true);
+            return 0;
         }
 
         private void Address(Value value)
@@ -135,11 +156,11 @@ internal static partial class Dynarec
                 _assembler.Move(IntelRegisters.Accumulator, source, value.Type == DataType.I64);
         }
 
-        private void Load(Value result, MemoryAccess access)
+        private void Load(Value result, MemoryAccess access, int displacement)
         {
             ValueLocation destination = _values.Allocation[result];
             int register = destination.IsSpilled ? IntelRegisters.Count : destination.Register;
-            _assembler.Load(register, IntelRegisters.Accumulator, 0, access.Bytes, false, result.Type == DataType.I64);
+            _assembler.Load(register, IntelRegisters.Accumulator, displacement, access.Bytes, false, result.Type == DataType.I64);
             if (access.BigEndian) _assembler.SwapBytes(register, access.Bytes);
             if (access.Signed)
                 _assembler.ExtendRegister(register, register, access.Bytes, true, result.Type == DataType.I64);

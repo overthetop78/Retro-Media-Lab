@@ -2,11 +2,10 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardwar
 
 internal sealed partial class Scd
 {
-    internal void ConfigureSubCpuExecution(bool useDynamicBlocks, bool useNativeBlocks, bool useWorker)
+    internal void ConfigureSubCpuExecution(bool useDynarec, bool useWorker)
     {
         CloseSubCpuWorker();
-        _cpu.UseDynamicBlocks = useDynamicBlocks;
-        UseNative68000Blocks = useNativeBlocks;
+        _cpu.UseDynamicBlocks = useDynarec;
         UseSubCpuWorker = useWorker;
     }
 
@@ -14,19 +13,8 @@ internal sealed partial class Scd
     {
         EnsureSubCpuWorker();
         if (NeedsSubCpuDispatch)
-            ExecuteSubCpuOperation(cycles, static (board, deadline) => board.RunSubCpuCore(deadline));
-        else
-            RunSubCpuCore(cycles);
-    }
-
-    private void RunSubCpuCore(uint cycles)
-    {
-        if (UseNative68000Blocks)
-            _cpu.RunNative(cycles);
-        else if (_cpu.UseDynamicBlocks)
-            _cpu.RunDynamic(cycles);
-        else
-            _cpu.Run(cycles);
+            ExecuteSubCpuOperation(cycles, static (board, deadline) => board._cpu.Run(deadline));
+        else _cpu.Run(cycles);
     }
 
     public void ClearSubExecutionState()
@@ -75,13 +63,25 @@ internal sealed partial class Scd
     }
 
     private int MainCycles { get => NeedsHostCpuDispatch ? ReadHostCpu(() => _host.MainCycles) : _host.MainCycles; set { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(value, static (board, requested) => board._host.MainCycles = requested); else _host.MainCycles = value; } }
-    private uint MainRunDeadline { get => NeedsHostCpuDispatch ? ReadHostCpu(() => _host.MainRunDeadline) : _host.MainRunDeadline; set { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(value, static (board, requested) => board._host.MainRunDeadline = requested); else _host.MainRunDeadline = value; } }
-    private uint MainSuspensionMask { get => NeedsHostCpuDispatch ? ReadHostCpu(() => _host.MainSuspensionMask) : _host.MainSuspensionMask; set { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(value, static (board, requested) => board._host.MainSuspensionMask = requested); else _host.MainSuspensionMask = value; } }
     private uint MainPollingProgramCounter { get => NeedsHostCpuDispatch ? ReadHostCpu(() => _host.MainPollingProgramCounter) : _host.MainPollingProgramCounter; set { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(value, static (board, requested) => board._host.MainPollingProgramCounter = requested); else _host.MainPollingProgramCounter = value; } }
     private uint MainPollingDeadline { get => NeedsHostCpuDispatch ? ReadHostCpu(() => _host.MainPollingDeadline) : _host.MainPollingDeadline; set { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(value, static (board, requested) => board._host.MainPollingDeadline = requested); else _host.MainPollingDeadline = value; } }
     private uint MainPollingFlags { get => NeedsHostCpuDispatch ? ReadHostCpu(() => _host.MainPollingFlags) : _host.MainPollingFlags; set { if (NeedsHostCpuDispatch) ExecuteHostCpuOperation(value, static (board, requested) => board._host.MainPollingFlags = requested); else _host.MainPollingFlags = value; } }
 
-    public int SubCycles { get => NeedsSubCpuDispatch ? ReadSubCpu(() => _cpu.Cycles) : _cpu.Cycles; set { if (NeedsSubCpuDispatch) ExecuteSubCpuOperation(value, static (board, requested) => board._cpu.Cycles = requested); else _cpu.Cycles = value; } }
+    public int SubCycles
+    {
+        get
+        {
+            if (!NeedsSubCpuDispatch) return _cpu.Cycles;
+            if (!_subCpuWorkActive && Environment.CurrentManagedThreadId == _hostCpuOwner)
+                return _completedSubCycles;
+            return ReadSubCpu(() => _cpu.Cycles);
+        }
+        set
+        {
+            if (NeedsSubCpuDispatch) ExecuteSubCpuOperation(value, static (board, cycles) => board._cpu.Cycles = cycles);
+            else _cpu.Cycles = value;
+        }
+    }
     public uint SubRunDeadline { get => NeedsSubCpuDispatch ? ReadSubCpu(() => _cpu.RunDeadline) : _cpu.RunDeadline; set { if (NeedsSubCpuDispatch) ExecuteSubCpuOperation(value, static (board, requested) => board._cpu.RunDeadline = requested); else _cpu.RunDeadline = value; } }
     public uint SubProgramCounter => NeedsSubCpuDispatch ? ReadSubCpu(() => _cpu.ProgramCounter) : _cpu.ProgramCounter;
     public uint SubSuspensionMask { get => NeedsSubCpuDispatch ? ReadSubCpu(() => _cpu.SuspensionMask) : _cpu.SuspensionMask; set { if (NeedsSubCpuDispatch) ExecuteSubCpuOperation(value, static (board, requested) => board._cpu.SuspensionMask = requested); else _cpu.SuspensionMask = value; } }

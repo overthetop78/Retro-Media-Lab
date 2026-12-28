@@ -165,15 +165,24 @@ internal sealed partial class AcornSystem2Board : ICpuBus, IAcornMachine, IDispo
         _nextFrame = _ticks + _clock / SystemConstants.PresentationRate;
     }
 
+    private long _runningField;
+    private Func<bool>? _framePending;
+    private bool FramePending() => _video?.IsProgrammed == true ? _video.Frame == _runningField : _ticks < _nextFrame;
+
     public byte[] RunFrame()
     {
         var start = _ticks;
         var field = _video?.Frame;
         // The display oscillator determines field completion. The keypad and an
         // unprogrammed CRTC retain their software presentation interval.
-        while (_video?.IsProgrammed == true ? _video.Frame == field : _ticks < _nextFrame)
+        if (_cpu6502.UseDynarec)
         {
-            _cpu6502.Step();
+            _runningField = field ?? 0;
+            _cpu6502.RunInstructionsWhile(_framePending ??= FramePending);
+        }
+        else
+        {
+            while (_video?.IsProgrammed == true ? _video.Frame == field : _ticks < _nextFrame) _cpu6502.Step();
         }
 
         _lastFrameTicks = _ticks - start;
@@ -181,9 +190,9 @@ internal sealed partial class AcornSystem2Board : ICpuBus, IAcornMachine, IDispo
         return _video?.CompletedFrame ?? _display!.Render(_ticks);
     }
 
-    public short[] DrainAudio()
+    public short[] DrainAudio(bool discard = false)
     {
-        var samples = _samples.ToArray();
+        var samples = discard ? Array.Empty<short>() : _samples.ToArray();
         _samples.Clear();
         return samples;
     }

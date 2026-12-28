@@ -7,7 +7,9 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
 {
     private sealed unsafe partial class PortableFrontend
     {
-        private Dynarec.IrRegion CompileContinuation(Dynarec.TranslationLocation key) => new InstructionEmitter(key, _cpu, _runtime!).Compile();
+        private readonly List<(uint Address, int Entry)> _localEntries = [];
+
+        private Dynarec.IrRegion CompileContinuation(Dynarec.TranslationLocation key) => new InstructionEmitter(key, _cpu, _runtime!, _windowVersionKnown).Compile(_localEntries);
 
         private sealed partial class InstructionEmitter
         {
@@ -38,20 +40,20 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 return complete;
             }
 
-            internal Dynarec.IrRegion Compile()
+            internal Dynarec.IrRegion Compile(List<(uint Address, int Entry)> localEntries)
             {
                 if ((Z80InstructionCompilationConstants.Stage)(byte)_key.Mode ==
                     Z80InstructionCompilationConstants.Stage.Boundary)
                 {
                     _captureAddress = (uint)_key.Pc;
-                    if (TryCaptureOpcode(out _)) return CompileInstructionBlock();
+                    if (TryCaptureOpcode(out _)) return CompileInstructionBlock(localEntries);
                 }
                 switch ((Z80InstructionCompilationConstants.Stage)(byte)_key.Mode)
                 {
                     case Z80InstructionCompilationConstants.Stage.Boundary:
                     {
                         Dynarec.Value status = CallValue(Z80InstructionCompilationConstants.BeforeHelper, []);
-                        Guard(Equal(status, Const(Z80InstructionCompilationConstants.BoundaryConsumed)), Destination(), Dynarec.ExitReason.Stop);
+                        Guard(Equal(status, Const(Z80InstructionCompilationConstants.BoundaryConsumed)), Dynarec.ExitReason.Stop);
                         Store(Z80InstructionCompilationConstants.Word.AfterEi, Const(0));
                         Acquire(Z80InstructionCompilationConstants.Page.Base, true);
                         break;
@@ -61,10 +63,8 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                     case Z80InstructionCompilationConstants.Stage.IndexedBits: Acquire(Z80InstructionCompilationConstants.Page.IndexedCb, false, opcodeFetch: false); break;
                     default: throw new InvalidOperationException(Z80InstructionCompilationConstants.StateError);
                 }
-                ChargeContinuation();
-                _b.Exit(_exit, Destination());
                 _b.AddDependency(new(Z80InstructionCompilationConstants.CodeSpace, _key.Pc, 1, _key.Mode));
-                return _b.Finish(_entry);
+                return FinishRegion();
             }
         }
     }

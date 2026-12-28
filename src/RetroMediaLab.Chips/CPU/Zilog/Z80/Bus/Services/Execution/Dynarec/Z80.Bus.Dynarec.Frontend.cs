@@ -39,7 +39,8 @@ public sealed partial class CpuZ80
                 Z80CompilationFlags.Map(_memory, Z80BusCompilationConstants.FirstFlagsSpace);
                 _services = CreateServices();
                 _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),
-                    new(Z80BusCompilationConstants.AddressBits, 0), Z80BusCompilationConstants.ArenaBytes, false, false);
+                    new(Z80BusCompilationConstants.AddressBits, 0), Z80BusCompilationConstants.ArenaBytes, false, false,
+                    boundState: _state, boundServiceOwner: _serviceOwner);
             }
             catch { Dispose(); throw; }
         }

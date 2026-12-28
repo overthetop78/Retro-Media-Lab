@@ -30,20 +30,33 @@ public sealed class MachineIntegrationTests
             board = BoardFactory.Create(model, Resources());
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var type = global::RetroMediaLab.Tests.Emulation.Sega.SegaEmu.SegaBoardTestAccess.ImplementationType(board);
+            bool console8 = model is ModelConstants.MasterSystem or ModelConstants.GameGear;
+            if (console8)
+            {
+                bool portable = model == ModelConstants.GameGear;
+                Assert.True(board.Load(portable ? "synthetic.gg" : "synthetic.sms", Program(portable ? (byte)0x40 : (byte)0x20)));
+            }
+
+            object owner = console8 ? type.GetField("_smsComponent", flags)!.GetValue(board)! : board;
+            type = owner.GetType();
             var readField = type.GetField("z80_readmem", flags)!;
             var writeField = type.GetField("z80_writemem", flags)!;
-            var ramRead = (Func<uint, byte>)type.GetField("_nativeZ80RamRead", flags)!.GetValue(board)!;
-            var ramWrite = (Action<uint, byte>)type.GetField("_nativeZ80RamWrite", flags)!.GetValue(board)!;
-            var mapped = type.GetProperty("NativeZ80RamMapped", flags)!.GetMethod!
-                .CreateDelegate<Func<bool>>(board);
+            var ramRead = (Func<uint, byte>)type.GetField(console8 ? "_nativeDirectRead" : "_nativeZ80RamRead", flags)!.GetValue(owner)!;
+            var ramWrite = (Action<uint, byte>)type.GetField(console8 ? "_nativeDirectWrite" : "_nativeZ80RamWrite", flags)!.GetValue(owner)!;
             var bus = (ICpuZ80NativeMemoryBus)board;
+            int page = console8 ? 48 : 0;
+            bool IsMapped()
+            {
+                bus.GetNativeMemory(page, out var read, out var write);
+                return !read.IsEmpty && !write.IsEmpty;
+            }
 
-            readField.SetValue(board, ramRead);
-            writeField.SetValue(board, ramWrite);
-            Assert.True(mapped());
-            Assert.True(mapped());
+            readField.SetValue(owner, ramRead);
+            writeField.SetValue(owner, ramWrite);
+            Assert.True(IsMapped());
+            Assert.True(IsMapped());
             Assert.True(bus.TryGetNativeMemoryVersion(out long originalVersion));
-            bus.GetNativeMemory(0, out var originalRead, out var originalWrite);
+            bus.GetNativeMemory(page, out var originalRead, out var originalWrite);
 
             var equalRead = (Func<uint, byte>)Delegate.CreateDelegate(ramRead.GetType(), ramRead.Target, ramRead.Method);
             var equalWrite = (Action<uint, byte>)Delegate.CreateDelegate(ramWrite.GetType(), ramWrite.Target, ramWrite.Method);
@@ -51,24 +64,24 @@ public sealed class MachineIntegrationTests
             Assert.NotSame(ramWrite, equalWrite);
             Assert.Equal(ramRead, equalRead);
             Assert.Equal(ramWrite, equalWrite);
-            readField.SetValue(board, equalRead);
-            writeField.SetValue(board, equalWrite);
-            Assert.True(mapped());
+            readField.SetValue(owner, equalRead);
+            writeField.SetValue(owner, equalWrite);
+            Assert.True(IsMapped());
             Assert.True(bus.TryGetNativeMemoryVersion(out long equalVersion));
             Assert.Equal(originalVersion, equalVersion);
-            bus.GetNativeMemory(0, out var equalMemoryRead, out var equalMemoryWrite);
+            bus.GetNativeMemory(page, out var equalMemoryRead, out var equalMemoryWrite);
             Assert.Equal(originalRead, equalMemoryRead);
             Assert.Equal(originalWrite, equalMemoryWrite);
 
-            readField.SetValue(board, new Func<uint, byte>(_ => 0));
-            Assert.False(mapped());
-            Assert.False(mapped());
-            readField.SetValue(board, equalRead);
-            Assert.True(mapped());
-            writeField.SetValue(board, new Action<uint, byte>((_, _) => { }));
-            Assert.False(mapped());
-            writeField.SetValue(board, equalWrite);
-            Assert.True(mapped());
+            readField.SetValue(owner, new Func<uint, byte>(_ => 0));
+            Assert.False(IsMapped());
+            Assert.False(IsMapped());
+            readField.SetValue(owner, equalRead);
+            Assert.True(IsMapped());
+            writeField.SetValue(owner, new Action<uint, byte>((_, _) => { }));
+            Assert.False(IsMapped());
+            writeField.SetValue(owner, equalWrite);
+            Assert.True(IsMapped());
             Assert.True(bus.TryGetNativeMemoryVersion(out long restoredVersion));
             Assert.Equal(originalVersion, restoredVersion);
         }
@@ -78,6 +91,8 @@ public sealed class MachineIntegrationTests
     public static TheoryData<string, string, byte, string> Machines => new()
     {
         { ModelConstants.Sg1000, "Sg1000Machine", 1, ".sg" },
+        { ModelConstants.Sg1000, "Sg1000IIMachine", SystemHardware.Sg1000II, ".sg" },
+        { ModelConstants.Sg1000, "Sg1000IIRamExpansionMachine", SystemHardware.Sg1000IIExtendedRam, ".sg" },
         { ModelConstants.Sc3000, "Sc3000Machine", 1, ".sg" },
         { ModelConstants.MarkIII, "MarkIIIMachine", 0x10, ".sms" },
         { ModelConstants.MasterSystem, "MasterSystemMachine", 0x20, ".sms" },
@@ -178,15 +193,57 @@ public sealed class MachineIntegrationTests
         }
     }
 
+    [Theory]
+    [InlineData(ModelConstants.Sf7000, "segaemu_z80_cpu", true, false, false, false)]
+    [InlineData(ModelConstants.Sg1000, "segaemu_z80_cpu", true, false, false, false)]
+    [InlineData(ModelConstants.Pico, "segaemu_main_68000", false, true, false, false)]
+    [InlineData(ModelConstants.MegaDrive, "segaemu_z80_cpu", true, false, false, false)]
+    [InlineData(ModelConstants.MegaDriveII, "segaemu_main_68000", false, true, false, false)]
+    [InlineData(ModelConstants.MegaCd, "segaemu_sub_68000", false, false, true, false)]
+    [InlineData(ModelConstants.ThirtyTwoX, "segaemu_32x_sh2", false, false, false, true)]
+    [InlineData(ModelConstants.MegaCdThirtyTwoX, "segaemu_main_68000", false, true, false, false)]
+    public void CpuOptionsAreIndependent(string model, string key, bool z80, bool main, bool sub, bool sh2)
+    {
+        var options = new Dictionary<string, string> { [key] = "dynarec" };
+        var machine = new MachineConfiguration(model, CoreConstants.Id, options);
+        if (ModelConstants.HasMegaCd(model)) options[SettingsConstants.MegaCdRevision] = machine.MegaCdRevisions[0].Id;
+        var field = Assert.Single(SettingsDescriptionFunctions.Create(machine).SelectMany(block => block.Fields),
+            candidate => candidate.Id == key);
+        Assert.True(field.IsVisible);
+        Assert.Equal("dynarec", field.Value);
+        var settings = ConfiguredSettings(machine);
+        Assert.Equal((z80, main, sub, sh2), (settings.UseZ80Dynarec, settings.UseMain68000Dynarec,
+            settings.UseSub68000Dynarec, settings.UseSh2Dynarec));
+        Assert.False(settings.Cartridge.UseSvpDynarec);
+    }
+
+    private static SystemConfiguration ConfiguredSettings(MachineConfiguration machine)
+    {
+        var core = new RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore();
+        try
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            core.GetType().GetField("_configuration", flags)!.SetValue(core, machine);
+            return (SystemConfiguration)core.GetType().GetMethod("CreateSettings", flags)!.Invoke(core, null)!;
+        }
+        finally { core.Dispose(); }
+    }
+
     [Theory, MemberData(nameof(MachineCpuModes))]
     public void MachineRunsAndRestoresItsInMemoryProgram(string model, string type, byte hardware, string extension, bool native)
     {
         ISegaMachine? board = null;
         try
         {
-            var resources = Resources() with { UseDynamicCpuBlocks = native, UseNative68000Blocks = native };
+            var resources = Resources();
+            if (model == ModelConstants.Sg1000) resources.Configuration.system = hardware;
+            resources.Configuration.UseMain68000Dynarec = resources.Configuration.UseSub68000Dynarec = native;
+            resources.Configuration.UseZ80Dynarec = resources.Configuration.UseSh2Dynarec = native;
             if (hardware == SystemHardware.MegaCd)
             {
+                var revision = new MachineConfiguration(model, CoreConstants.Id).MegaCdRevisions[0];
+                resources.Configuration.CdMceRevision = revision.Mce;
+                resources.Configuration.CdDataControllerProfile = revision.Profile;
                 byte[] bios = Program(SystemHardware.MegaDrive);
                 resources = resources with { LoadFirmware = (id, destination) =>
                 {
@@ -338,18 +395,7 @@ public sealed class MachineIntegrationTests
                 { [CartridgeStackFunctions.Option + ".0"] = "none" }))] });
         Assert.Equal(0, ConfiguredCartridge(empty));
 
-        static int ConfiguredCartridge(MachineConfiguration machine)
-        {
-            var core = new RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore();
-            try
-            {
-                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                core.GetType().GetField("_configuration", flags)!.SetValue(core, machine);
-                var configured = (SystemConfiguration)core.GetType().GetMethod("CreateSettings", flags)!.Invoke(core, null)!;
-                return configured.CdCartridgeId;
-            }
-            finally { core.Dispose(); }
-        }
+        static int ConfiguredCartridge(MachineConfiguration machine) => ConfiguredSettings(machine).CdCartridgeId;
     }
 
     [Theory]

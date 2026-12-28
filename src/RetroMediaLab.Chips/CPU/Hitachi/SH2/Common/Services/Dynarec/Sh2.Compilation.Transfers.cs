@@ -10,7 +10,7 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
     private sealed partial class PortableInstructionEmitter
     {
 
-        private Dynarec.Value PcRelativeBasis => Choose(Equal(Load(Sh2CompilationConstants.Word.Branch), Sh2CompilationConstants.ImmediateBranch),
+        private Dynarec.Value PcRelativeBasis => _index != 0 ? Pc : Choose(Equal(Load(Sh2CompilationConstants.Word.Branch), Sh2CompilationConstants.ImmediateBranch),
             Sub(Load(Sh2CompilationConstants.Word.PendingCounter), U(sizeof(ushort))), Pc);
 
         private Dynarec.Value ReadBus(Dynarec.Value address, int bytes, bool signed = false)
@@ -24,6 +24,38 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
         {
             if (bytes == sizeof(byte)) value = And(value, byte.MaxValue);
             else if (bytes == sizeof(ushort)) value = And(value, ushort.MaxValue);
+            if (!HasProfile(Sh2CompilationConstants.WordWriteProfile))
+            {
+                WriteUncached(address, value, bytes);
+                return;
+            }
+
+            var miss = bytes switch
+            {
+                sizeof(byte) => Sh2CompilationConstants.Helper.WordWriteMiss8,
+                sizeof(ushort) => Sh2CompilationConstants.Helper.WordWriteMiss16,
+                sizeof(uint) => Sh2CompilationConstants.Helper.WordWriteMiss32,
+                _ => throw new ArgumentOutOfRangeException(nameof(bytes))
+            };
+            int mapped = _b.CreateBlock(), bus = _b.CreateBlock(), done = _b.CreateBlock();
+            _b.Branch(WideLess(LoadWide(Sh2CompilationConstants.Word.Cycles),
+                LoadWide(Sh2CompilationConstants.Word.BusDeadline)), mapped, bus);
+            _b.SelectBlock(mapped);
+            var offset = bytes == sizeof(byte) && BitConverter.IsLittleEndian ? Xor(address, U(1)) : address;
+            var word = bytes == sizeof(uint) && BitConverter.IsLittleEndian
+                ? Or(Shl(value, Sh2CompilationConstants.OpcodeBits), Shr(value, Sh2CompilationConstants.OpcodeBits))
+                : value;
+            var access = RequiredViewAccess(Sh2CompilationConstants.Space.Words, bytes, false) with { WriteService = (int)miss };
+            WriteMemory(UnsignedAddress(offset), word, access);
+            _b.Jump(done);
+            _b.SelectBlock(bus);
+            WriteUncached(address, value, bytes);
+            _b.Jump(done);
+            _b.SelectBlock(done);
+        }
+
+        private void WriteUncached(Dynarec.Value address, Dynarec.Value value, int bytes)
+        {
             Call(bytes switch
             {
                 sizeof(byte) => Sh2CompilationConstants.Helper.Write8,
@@ -193,7 +225,8 @@ internal partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
                 WriteBus(Register(Rn), ReadControl(field), sizeof(uint));
             }
             else Register(Rn, ReadControl(field));
-            Store(Sh2CompilationConstants.Word.InterruptDelay, U(1));
+            if (_index + 1 == _length)
+                Store(Sh2CompilationConstants.Word.InterruptDelay, U(1));
             Complete();
             return true;
         }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.Common.Dynarec;
 
@@ -32,14 +33,16 @@ internal static partial class Dynarec
                 foreach (LocationBinding binding in map.LocationValues) Sink(binding.Value, block.Id);
             }
             if (movedCount == 0) return source;
-            var blocks = new IrBlock[source.Blocks.Length];
+            var blocks = source.Blocks.ToArray();
+            var instructions = new List<IrInstruction>();
             foreach (IrBlock block in source.Blocks)
             {
-                var instructions = new List<IrInstruction>();
+                instructions.Clear();
                 foreach (IrInstruction instruction in block.Instructions)
                     if (instruction.Result.IsNone || !moved[instruction.Result.Id]) instructions.Add(instruction);
                 if (schedules[block.Id] is { } schedule) instructions.AddRange(schedule);
-                blocks[block.Id] = new(block.Id, block.Phis, instructions.ToArray(), block.Terminal);
+                else if (instructions.Count == block.Instructions.Length) continue;
+                blocks[block.Id] = new(block.Id, block.Phis, CollectionsMarshal.AsSpan(instructions), block.Terminal);
             }
             return RemoveDeadValues(new(source.Identity, source.Location, source.StateBytes, source.Entry,
                 blocks, source.Types, source.Fields, source.Accesses, source.Exits,

@@ -44,7 +44,8 @@ internal sealed unsafe partial class Arm7Di
                 }
                 _services = CreateServices();
                 _runtime = new(_execution, _memory, _services, this, Dynarec.CreateBackend(),
-                    new(CompilationConstants.GuestAddressBits, 0), CompilationConstants.ArenaBytes, false, false);
+                    new(CompilationConstants.GuestAddressBits, 0), CompilationConstants.ArenaBytes, false, false,
+                    boundState: _state, boundServiceOwner: _serviceOwner);
                 initialized = true;
             }
             catch (Exception error)

@@ -9,6 +9,9 @@
   <PropertyGroup Condition="'$(YAB_OPTIMIZED_DMA)' == 'true'">
     <DefineConstants>$(DefineConstants);OPTIMIZED_DMA</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(RmlDynarecCounters)' == 'true'">
+    <DefineConstants>$(DefineConstants);RML_DYNAREC_COUNTERS</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="RetroMediaLab.Chips.Tests" />
     <InternalsVisibleTo Include="RetroMediaLab.LocalEmulationTests" />

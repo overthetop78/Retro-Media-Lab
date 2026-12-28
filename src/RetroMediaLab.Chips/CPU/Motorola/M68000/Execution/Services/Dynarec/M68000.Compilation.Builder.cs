@@ -11,14 +11,23 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
     private sealed partial class PortableInstructionEmitter
     {
         private static readonly Dynarec.StateField[] EmitterFields = CreateFields();
+        private static class ProtectedLayout
+        {
+            // One indexed span after the scalar fields. It is not part of the guest context.
+            internal static readonly Dynarec.StateField[] Fields =
+            [
+                .. EmitterFields,
+                new(EmitterFields.Length, M68000NativeConstants.StateBytes, Dynarec.DataType.I32)
+            ];
+        }
         private readonly Dynarec.RegionBuilder _b;
         private readonly Cpu68000<TBus> _cpu;
         private readonly Dynarec.TranslationLocation _key;
         private readonly M68000Metadata.Descriptor _descriptor;
-        private readonly ushort _opcode;
+        private readonly ushort _group;
         private readonly int _entry;
         private readonly Stack<int> _joins = new();
-        private readonly record struct RegisterReference(Dynarec.Value Index, int Constant = -1);
+        private readonly record struct RegisterReference(Dynarec.Value ByteOffset, int Constant = -1);
 
         private static Dynarec.StateField[] CreateFields()
         {
@@ -44,12 +53,13 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         {
             _cpu = cpu;
             _key = key;
-            _opcode = (ushort)(key.Mode >> M68000NativeConstants.OpcodeShift);
-            _descriptor = M68000Metadata.Get(checked((uint)(key.Mode >> M68000NativeConstants.GroupShift)));
+            _group = checked((ushort)(key.Pc >> M68000NativeConstants.InstructionAlignmentShift));
+            _descriptor = M68000Metadata.Get(_group);
             var identity = new Dynarec.TranslationIdentity(new Guid(M68000NativeConstants.FrontendId),
                 M68000NativeConstants.FrontendRevision, M68000NativeConstants.StateRevision,
                 M68000NativeConstants.HelperRevision);
-            _b = new(identity, key, M68000NativeConstants.StateBytes, EmitterFields);
+            _b = new(identity, key, cpu.JitStateBytes,
+                cpu._bus is ICpu68000ProtectedMemoryBus ? ProtectedLayout.Fields : EmitterFields);
             _entry = _b.CreateBlock();
             _b.SelectBlock(_entry);
             _b.Effect(Dynarec.IrOp.BudgetGuard, Dynarec.Value.None, Dynarec.Value.None,
@@ -99,7 +109,20 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
             }
             Dynarec.Value direct = Scratch(M68000NativeConstants.Temporary.WindowReady);
             BeginIf(direct);
-            WriteNativeMemoryRaw(address, value, access);
+            if (_cpu._bus is ICpu68000ProtectedMemoryBus)
+            {
+                var physical = Unary(Dynarec.IrOp.Truncate, address, Dynarec.DataType.I32);
+                var index = And(ShiftRight(physical, M68000NativeConstants.WriteLimitIndexShift),
+                    M68000NativeConstants.WriteLimitBytes - sizeof(uint));
+                var minimum = _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I32, index,
+                    immediate: M68000NativeConstants.WriteLimitBytes, auxiliary: EmitterFields.Length);
+                var logical = access.Bytes == sizeof(byte) ? Xor(physical, Const(1)) : physical;
+                var offset = And(logical, M68000NativeConstants.BankBytes - 1);
+                BeginIf(Equal(Binary(Dynarec.IrOp.LessUnsigned, offset, minimum), 0));
+                WriteNativeMemoryRaw(address, value, access);
+                EndIf();
+            }
+            else WriteNativeMemoryRaw(address, value, access);
             EndIf();
             BeginIf(Equal(direct, 0));
             CallService((M68000NativeConstants.Helper)access.WriteService, null, [address, value]);
@@ -174,9 +197,11 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         }
         private RegisterReference OpcodeRegister(bool x, bool address = false)
         {
-            Dynarec.Value index = And(ShiftRight(Ir, x ? 9u : 0u), M68000NativeConstants.DataRegisters - 1u);
-            if (address) index = Add(index, Const(M68000NativeConstants.DataRegisters));
-            return new(index);
+            // Fields 11..9 and 2..0 select a register in the D0..D7 or A0..A7 array.
+            var offset = And(x ? ShiftRight(Ir, 7) : ShiftLeft(Ir, 2),
+                (M68000NativeConstants.DataRegisters - 1u) * sizeof(uint));
+            if (address) offset = Or(offset, Const(M68000NativeConstants.DataRegisters * sizeof(uint)));
+            return new(offset);
         }
         private RegisterReference DataX => OpcodeRegister(x: true);
         private RegisterReference DataY => OpcodeRegister(x: false);
@@ -185,16 +210,28 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         private RegisterReference StackPointer => FixedRegister(M68000NativeConstants.RegisterCount - 1);
         private static Dynarec.MemoryAccess RegisterAccess => new(M68000NativeConstants.RegisterSpace, sizeof(uint), sizeof(uint), false, false,
             (int)M68000NativeConstants.Helper.MemoryReadRegister, (int)M68000NativeConstants.Helper.MemoryWriteRegister);
-        private Dynarec.Value RegisterAddress(Dynarec.Value index)
-            => Unary(Dynarec.IrOp.ZeroExtend, ShiftLeft(index, 2), Dynarec.DataType.I64);
+        private Dynarec.Value RegisterAddress(RegisterReference register)
+            => register.Constant >= 0
+                ? _b.Constant(Dynarec.DataType.I64, (ulong)register.Constant * sizeof(uint))
+                : Unary(Dynarec.IrOp.ZeroExtend, register.ByteOffset, Dynarec.DataType.I64);
         private Dynarec.Value Read(RegisterReference register)
-            => register.Constant >= 0 && _cpu._useNativeGuestRegisters
+        {
+            if (!_cpu._useNativeGuestRegisters)
+                return ReadNativeMemory(RegisterAddress(register), Dynarec.DataType.I32, RegisterAccess);
+            return register.Constant >= 0
                 ? Load(register.Constant * sizeof(uint))
-                : ReadNativeMemory(RegisterAddress(register.Index), Dynarec.DataType.I32, RegisterAccess);
+                : _b.Emit(Dynarec.IrOp.LoadState, Dynarec.DataType.I32, register.ByteOffset,
+                    immediate: M68000NativeConstants.RegisterBytes, auxiliary: 0);
+        }
         private void Write(RegisterReference register, Dynarec.Value value)
         {
-            if (register.Constant >= 0 && _cpu._useNativeGuestRegisters) Store(register.Constant * sizeof(uint), value);
-            else WriteNativeMemory(RegisterAddress(register.Index), value, RegisterAccess);
+            if (!_cpu._useNativeGuestRegisters)
+                WriteNativeMemory(RegisterAddress(register), value, RegisterAccess);
+            else if (register.Constant >= 0)
+                Store(register.Constant * sizeof(uint), value);
+            else
+                _b.Effect(Dynarec.IrOp.StoreState, value, register.ByteOffset, Dynarec.Value.None,
+                    immediate: M68000NativeConstants.RegisterBytes, auxiliary: 0);
         }
         private Dynarec.Value Read(RegisterReference register, int bits)
             => M68000Arithmetic.Truncate(_b, Read(register), bits);
@@ -215,8 +252,6 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
             => CallService(helper, Dynarec.DataType.I32, arguments);
         private void Call(M68000NativeConstants.Helper helper, params Dynarec.Value[] arguments)
             => CallService(helper, null, arguments);
-        private Dynarec.Value Immediate16() => CallValue(M68000NativeConstants.Helper.Immediate16);
-        private Dynarec.Value Immediate32() => CallValue(M68000NativeConstants.Helper.Immediate32);
         private Dynarec.Value Immediate(int bits) => bits switch
         {
             M68000Constants.ByteBits => And(Immediate16(), M68000Constants.ByteMask),
@@ -224,7 +259,18 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
             M68000Constants.LongBits => Immediate32(),
             _ => throw new ArgumentOutOfRangeException(nameof(bits))
         };
-        private void ChargeClocks(Dynarec.Value clocks) => Call(M68000NativeConstants.Helper.ChargeClocks, clocks);
+        private void ChargeClocks(Dynarec.Value clocks)
+        {
+            // The ratio may change without discarding already translated instructions.
+            var scaled = Scratch(M68000NativeConstants.Temporary.ScaledClock);
+            BeginIf(Equal(scaled, 0));
+            var delta = _cpu.MUL == 1 ? clocks : Binary(Dynarec.IrOp.Multiply, clocks, Const((uint)_cpu.MUL));
+            Store(M68000NativeConstants.Cycles, Add(Load(M68000NativeConstants.Cycles), delta));
+            EndIf();
+            BeginIf(scaled);
+            Call(M68000NativeConstants.Helper.ChargeClocks, clocks);
+            EndIf();
+        }
         private void SkipRefresh() => Call(M68000NativeConstants.Helper.SkipRefresh);
     }
 }

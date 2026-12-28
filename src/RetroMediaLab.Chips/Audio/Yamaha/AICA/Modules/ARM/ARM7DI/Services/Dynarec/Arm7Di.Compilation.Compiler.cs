@@ -101,9 +101,6 @@ internal sealed unsafe partial class Arm7Di
                 _b.SelectBlock(_instructionExit);
                 _ended = false;
 
-                if (index + 1 < _opcodes.Length && IsStraightArithmetic(_opcode))
-                    continue;
-
                 Dynarec.Value running = Binary(Dynarec.IrOp.And,
                     Binary(Dynarec.IrOp.LessSigned,
                         U(0), Register(Arm7Register.CYCL_CNT)),
@@ -138,6 +135,9 @@ internal sealed unsafe partial class Arm7Di
                 _b.SelectBlock(continueBlock);
                 if (index + 1 < _opcodes.Length)
                 {
+                    // Sequential arithmetic can omit the PC check, never the sample boundary.
+                    if (IsStraightArithmetic(_opcode))
+                        continue;
                     int sequential = _b.CreateBlock(), branch = _b.CreateBlock();
                     _b.Branch(Equal(Register(Arm7Register.R15_ARM_NEXT),
                         unchecked(address + CompilationConstants.InstructionBytes)),

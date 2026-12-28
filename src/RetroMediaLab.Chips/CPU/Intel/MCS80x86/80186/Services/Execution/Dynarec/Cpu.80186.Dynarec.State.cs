@@ -67,15 +67,10 @@ public sealed partial class Cpu80186
 
     private Dynarec.TranslationLocation PublishPortable80186Location()
     {
-        uint[] words = Portable80186Words;
+        // Seuls la phase et les opérandes déjà décodés spécialisent le code.
+        // CS:IP et les octets préchargés demeurent propres à chaque exécution.
         ulong mode = Portable80186Mode;
-        int modeWord = Cpu80186CompilationConstants.ModeOffset / sizeof(uint);
-        words[modeWord] = (uint)mode;
-        words[modeWord + 1] = (uint)(mode >> Cpu80186CompilationConstants.StateBits);
-        int variantWord = Cpu80186CompilationConstants.VariantOffset / sizeof(uint);
-        words[variantWord] = unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Cs]);
-        words[variantWord + 1] = 0;
-        return new(unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Ip]), mode, unchecked((ushort)words[(int)Cpu80186CompilationConstants.Word.Cs]), 0);
+        return new(mode & Cpu80186CompilationConstants.WordMask, mode & ~Cpu80186CompilationConstants.WordMask, 0, 0);
     }
 
     private void ImportPortable80186()

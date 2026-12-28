@@ -6,6 +6,7 @@ using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2.Common;
 internal unsafe interface ISh2NativeServices
 {
+    uint AdvanceInstruction();
     uint Read8(Dynarec.NativeContext* context, uint address);
     uint Read16(Dynarec.NativeContext* context, uint address);
     uint Read32(Dynarec.NativeContext* context, uint address);
@@ -18,8 +19,6 @@ internal unsafe interface ISh2NativeServices
     void Sleep(Dynarec.NativeContext* context);
     ulong DtIdleWindow(Dynarec.NativeContext* context, uint index);
     void RefreshReadPage(Dynarec.NativeContext* context, uint page);
-    uint ReadRegister(Dynarec.NativeContext* context, ulong address);
-    void WriteRegister(Dynarec.NativeContext* context, ulong address, uint value);
 }
 internal static unsafe class Sh2NativeServices
 {
@@ -72,12 +71,6 @@ internal static unsafe class Sh2NativeServices
             new((int)Sh2CompilationConstants.Helper.RefreshReadPage,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint, void>)&RefreshReadPage,
                 null, [Dynarec.DataType.I32], hardware, true),
-            new((int)Sh2CompilationConstants.Helper.ReadRegister,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&ReadRegister,
-                Dynarec.DataType.I32, [Dynarec.DataType.I64], hardware, true),
-            new((int)Sh2CompilationConstants.Helper.WriteRegister,
-                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&WriteRegister,
-                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], hardware, true),
             new((int)Sh2CompilationConstants.Helper.ReadMemoryFault32,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&ReadMemoryFault32,
                 Dynarec.DataType.I32, [Dynarec.DataType.I64], hardware, true),
@@ -87,7 +80,84 @@ internal static unsafe class Sh2NativeServices
             new((int)Sh2CompilationConstants.Helper.WriteMemoryFault32,
                 (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&WriteMemoryFault32,
                 null, [Dynarec.DataType.I64, Dynarec.DataType.I32], hardware, true),
+            new((int)Sh2CompilationConstants.Helper.AdvanceInstruction,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, uint>)&AdvanceInstruction,
+                Dynarec.DataType.I32, [], hardware, true),
+            new((int)Sh2CompilationConstants.Helper.WordMiss8,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&WordMiss8,
+                Dynarec.DataType.I32, [Dynarec.DataType.I64], hardware, true),
+            new((int)Sh2CompilationConstants.Helper.WordMiss16,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&WordMiss16,
+                Dynarec.DataType.I32, [Dynarec.DataType.I64], hardware, true),
+            new((int)Sh2CompilationConstants.Helper.WordMiss32,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint>)&WordMiss32,
+                Dynarec.DataType.I32, [Dynarec.DataType.I64], hardware, true),
+            new((int)Sh2CompilationConstants.Helper.WordWriteMiss8,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&WordWriteMiss8,
+                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], hardware, true),
+            new((int)Sh2CompilationConstants.Helper.WordWriteMiss16,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&WordWriteMiss16,
+                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], hardware, true),
+            new((int)Sh2CompilationConstants.Helper.WordWriteMiss32,
+                (nint)(delegate* unmanaged[Cdecl]<Dynarec.NativeContext*, ulong, uint, void>)&WordWriteMiss32,
+                null, [Dynarec.DataType.I64, Dynarec.DataType.I32], hardware, true),
         ]);
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static uint AdvanceInstruction(Dynarec.NativeContext* context)
+    {
+        try { return Owner(context).AdvanceInstruction(); }
+        catch (Exception error)
+        {
+            Dynarec.ReportFault(context, error);
+            return 0;
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static uint WordMiss8(Dynarec.NativeContext* context, ulong address)
+    {
+        try
+        {
+            uint value = Owner(context).Read8(context, BitConverter.IsLittleEndian ? (uint)address ^ 1u : (uint)address);
+            return value;
+        }
+        catch (Exception error)
+        {
+            Dynarec.ReportFault(context, error);
+            return 0;
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static uint WordMiss16(Dynarec.NativeContext* context, ulong address)
+    {
+        try
+        {
+            uint value = Owner(context).Read16(context, (uint)address);
+            return value;
+        }
+        catch (Exception error)
+        {
+            Dynarec.ReportFault(context, error);
+            return 0;
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static uint WordMiss32(Dynarec.NativeContext* context, ulong address)
+    {
+        try
+        {
+            uint value = Owner(context).Read32(context, (uint)address);
+            return BitConverter.IsLittleEndian ? System.Numerics.BitOperations.RotateLeft(value, Sh2CompilationConstants.OpcodeBits) : value;
+        }
+        catch (Exception error)
+        {
+            Dynarec.ReportFault(context, error);
+            return 0;
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -121,6 +191,29 @@ internal static unsafe class Sh2NativeServices
             Dynarec.ReportFault(context, error);
             return 0;
         }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void WordWriteMiss8(Dynarec.NativeContext* context, ulong address, uint value)
+    {
+        try { Owner(context).Write8(context, BitConverter.IsLittleEndian ? (uint)address ^ 1u : (uint)address, value); }
+        catch (Exception error) { Dynarec.ReportFault(context, error); }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void WordWriteMiss16(Dynarec.NativeContext* context, ulong address, uint value)
+    {
+        try { Owner(context).Write16(context, (uint)address, value); }
+        catch (Exception error) { Dynarec.ReportFault(context, error); }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void WordWriteMiss32(Dynarec.NativeContext* context, ulong address, uint value)
+    {
+        if (BitConverter.IsLittleEndian)
+            value = System.Numerics.BitOperations.RotateLeft(value, Sh2CompilationConstants.OpcodeBits);
+        try { Owner(context).Write32(context, (uint)address, value); }
+        catch (Exception error) { Dynarec.ReportFault(context, error); }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -222,18 +315,6 @@ internal static unsafe class Sh2NativeServices
         }
     }
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static uint ReadRegister(Dynarec.NativeContext* context, ulong address)
-    {
-        try { return Owner(context).ReadRegister(context, address); }
-        catch (Exception error) { Dynarec.ReportFault(context, error); return 0; }
-    }
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void WriteRegister(Dynarec.NativeContext* context, ulong address, uint value)
-    {
-        try { Owner(context).WriteRegister(context, address, value); }
-        catch (Exception error) { Dynarec.ReportFault(context, error); }
-    }
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static uint ReadMemoryFault32(Dynarec.NativeContext* context, ulong address)
     {
         Dynarec.ReportFault(context, new InvalidOperationException(Sh2CompilationConstants.MemoryError));
@@ -254,22 +335,14 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
     private sealed unsafe partial class PortableFrontend
     {
 
-        private static int RegisterIndex(ulong address)
-        {
-            if (address >= Sh2CompilationConstants.RegisterBytes || (address & (sizeof(uint) - 1)) != 0)
-                throw new InvalidOperationException(Sh2CompilationConstants.MemoryError);
-            return checked((int)(address / sizeof(uint)));
-        }
-        uint ISh2NativeServices.ReadRegister(Dynarec.NativeContext* context, ulong address) => _cpu.R[RegisterIndex(address)];
-        void ISh2NativeServices.WriteRegister(Dynarec.NativeContext* context, ulong address, uint value) => _cpu.R[RegisterIndex(address)] = value;
         private ulong ReadDtIdleWindow(uint index)
         {
             if (index >= Sh2CompilationConstants.RegisterCount) throw new InvalidOperationException(Sh2CompilationConstants.StateError);
-            if (!_cpu.AccelerateIdleLoops || _cpu.ObserveInstructions || _cpu.R[index] <= 1) return 0;
+            if (!_cpu.AccelerateIdleLoops || _cpu.ObserveInstructions || _cpu._registers[(int)index] <= 1) return 0;
             if (_cpu._bus.Fetch16(unchecked(_cpu.PC - sizeof(ushort))) != Sh2CompilationConstants.DtLoopOpcode) return 0;
-            int clocks = unchecked(3 + _cpu._bus.WaitStates(unchecked(_cpu.PC - Sh2CompilationConstants.PcAdvance), false)
+            int clocks = unchecked(Sh2ExecutionConstants.DtLoopClocks + _cpu._bus.WaitStates(unchecked(_cpu.PC - Sh2CompilationConstants.PcAdvance), false)
                 + _cpu._bus.WaitStates(unchecked(_cpu.PC - sizeof(ushort)), false));
-            uint loops = _cpu.IdleIterations(unchecked(_cpu.R[index] - 1), clocks);
+            uint loops = _cpu.IdleIterations(unchecked(_cpu._registers[(int)index] - 1), clocks);
             return loops | ((ulong)(uint)clocks << 32);
         }
         private void EnterSleep()

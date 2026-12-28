@@ -91,11 +91,26 @@ internal sealed partial class TurboBoard : ICpuBus, IDisposable
     }
 
     public void Tick() { }
+    public bool TryReadCode(ushort address, out byte value)
+    {
+        if ((address & ~TubeUla.RegisterAddressMask) == TurboBoardConstants.TubeRegisters)
+        {
+            value = 0;
+            return false;
+        }
+        value = ReadMemory(address);
+        return true;
+    }
+
     public byte Read(ushort address)
     {
         if ((address & ~TubeUla.RegisterAddressMask) == TurboBoardConstants.TubeRegisters) { if ((address & TubeUla.RegisterAddressMask) == 0) _romMapped = false; return ReadTube(address); }
-        return _romMapped && address >= TurboBoardConstants.RomStart ? _rom[address & (TurboBoardConstants.RomBytes - 1)] : _ram[address];
+        return ReadMemory(address);
     }
+
+    private byte ReadMemory(ushort address)
+        => _romMapped && address >= TurboBoardConstants.RomStart ? _rom[address & (TurboBoardConstants.RomBytes - 1)] : _ram[address];
+
     public void Write(ushort address, byte value)
     {
         if ((address & ~TubeUla.RegisterAddressMask) == TurboBoardConstants.TubeRegisters) WriteTube(address, value);

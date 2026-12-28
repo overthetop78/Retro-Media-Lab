@@ -99,19 +99,7 @@ public partial class Cpu6502
                     ? previousFlags : Load(Cpu6502CompilationConstants.Word.P);
                 Dynarec.Value status = CallService(Cpu6502CompilationConstants.CommitReadCyclesHelper,
                     Dynarec.DataType.I32, [Const(cycles), irqFlags], 0, false);
-                _completedCycles += cycles;
-                Dynarec.Value precise = NonZero(And(status,
-                    Cpu6502CompilationConstants.ReadInterruptPending | Cpu6502CompilationConstants.ReadCapabilityChanged));
-                Store(Cpu6502CompilationConstants.Word.VariantLow, Choose(precise,
-                    Const((uint)(Cpu6502CompilationConstants.AtomicReadVariant | Cpu6502CompilationConstants.PreciseReadVariant)),
-                    Const((uint)Cpu6502CompilationConstants.AtomicReadVariant)));
-                Guard(NonZero(And(status, Cpu6502CompilationConstants.ReadBudgetReached)),
-                    Destination(), Dynarec.ExitReason.Stop, _completedCycles);
-                Guard(NonZero(And(status, Cpu6502CompilationConstants.ReadInterruptPending)),
-                    Destination(), Dynarec.ExitReason.Interrupt, _completedCycles);
-                Guard(NonZero(And(status, Cpu6502CompilationConstants.ReadCapabilityChanged)),
-                    Destination(), Dynarec.ExitReason.None, _completedCycles);
-                EmittedInstructions++;
+                CompleteDirectInstruction(status, cycles, updateVariant: true);
             }
         }
     }

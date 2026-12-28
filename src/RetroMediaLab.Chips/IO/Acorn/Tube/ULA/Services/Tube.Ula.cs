@@ -31,6 +31,7 @@ public sealed partial class TubeUla : ITubeUla
     public Action<bool>? DmaRequestChanged { get; set; }
     public bool ResetHeld => _resetHeld;
     public bool HostIrq => _hostIrq;
+    public bool HostInterruptEnabled => (_control & TubeConstants.HostInterrupt) != 0;
     public bool ParasiteIrq => _parasiteIrq;
     public bool ParasiteNmi => _parasiteNmi;
     public bool DmaRequest => _parasiteNmi;
@@ -173,7 +174,7 @@ public sealed partial class TubeUla : ITubeUla
 
     private void PublishIrq()
     {
-        var host = (_control & TubeConstants.HostInterrupt) != 0 && _toHost[TubeConstants.ChannelFour].Count != 0;
+        var host = HostInterruptEnabled && _toHost[TubeConstants.ChannelFour].Count != 0;
         var parasite = (_control & TubeConstants.ParasiteInterruptOne) != 0 && _toParasite[0].Count != 0
             || (_control & TubeConstants.ParasiteInterruptFour) != 0 && _toParasite[TubeConstants.ChannelFour].Count != 0;
         if (_hostIrq != host) { _hostIrq = host; HostIrqChanged?.Invoke(host); }

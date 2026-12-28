@@ -20,6 +20,8 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
     private long _portableBusAccesses, _portableBusTicks;
     private NativeDiagnostics _portableFinalDiagnostics;
 
+    internal IReadOnlyDictionary<string, ulong>? SnapshotNativeCounters() => _portableFrontend?.SnapshotCounters();
+
     private NativeDiagnostics PortableDiagnostics
         => _portableFrontend?.Diagnostics ?? _portableFinalDiagnostics;
 

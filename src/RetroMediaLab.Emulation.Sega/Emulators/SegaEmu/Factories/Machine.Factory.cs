@@ -51,6 +51,10 @@ internal sealed partial class MachineFactory : CoreMachineFactory, IEmulatorCapa
         {
             Fields = block.Fields.Select(field => configuration.Model == ModelConstants.Dreamcast && OptionConstants.IsLegacyVideoOption(field.Id)
                 ? field with { IsVisible = false }
+                : field.Id == OptionConstants.Sub68000Key
+                    ? field with { IsVisible = field.IsVisible && (ModelConstants.HasMegaCd(configuration.Model) || configuration.MegaCdEnabled) }
+                : field.Id == OptionConstants.Sh2Key
+                    ? field with { IsVisible = field.IsVisible && (ModelConstants.HasThirtyTwoX(configuration.Model) || configuration.ThirtyTwoXEnabled) }
                 : field.Id == OptionConstants.DreamcastCpuCycleRatioKey
                     || field.Id == OptionConstants.DreamcastDspKey
                     || field.Id == OptionConstants.AudioFilterKey

@@ -18,7 +18,7 @@ public sealed partial class CpuArm26
             var fields = new List<Dynarec.StateField>();
             for (int word = 0; word < Arm26CompilationConstants.StateWords; word++)
             {
-                bool wide = word is Arm26CompilationConstants.ModeLowWord or Arm26CompilationConstants.VariantLowWord;
+                bool wide = word == Arm26CompilationConstants.ModeLowWord;
                 fields.Add(new(fields.Count, word * sizeof(uint),
                     wide ? Dynarec.DataType.I64 : Dynarec.DataType.I32));
                 if (wide) word++;
@@ -53,10 +53,7 @@ public sealed partial class CpuArm26
             return true;
         }
 
-        private bool CanTranslateInstruction(uint instruction)
-            => true; // Toutes les classes incluent leur chemin d'exception architecturale.
-
-        private bool EndsObservedBlock(uint instruction)
+        private bool EndsBlock(uint instruction)
             => !CanTranslateData(instruction)
                 || ((instruction >> Arm26Constants.DestinationRegisterShift) & Arm26Constants.RegisterMask) == Arm26Constants.ProgramCounter;
 
@@ -65,8 +62,7 @@ public sealed partial class CpuArm26
             [
                 new(Dynarec.LocationField.Pc, Arm26Compilation.EmitUnary(builder, Dynarec.IrOp.ZeroExtend,
                     LoadState(builder, Arm26CompilationConstants.AddressOffset, Dynarec.DataType.I32), Dynarec.DataType.I64)),
-                new(Dynarec.LocationField.Mode, LoadState(builder, Arm26CompilationConstants.ModeOffset, Dynarec.DataType.I64)),
-                new(Dynarec.LocationField.Variant, LoadState(builder, Arm26CompilationConstants.VariantOffset, Dynarec.DataType.I64))
+                new(Dynarec.LocationField.Mode, LoadState(builder, Arm26CompilationConstants.ModeOffset, Dynarec.DataType.I64))
             ]);
 
         private Dynarec.Value CallService(Dynarec.RegionBuilder builder, int helper,
@@ -122,9 +118,7 @@ public sealed partial class CpuArm26
             ExitWhen(builder, Arm26Compilation.EmitBinary(builder, Dynarec.IrOp.Equal, begin,
                 Arm26Compilation.Constant(builder, Arm26CompilationConstants.BeginBudget), Dynarec.DataType.I32), afterBegin, Dynarec.ExitReason.Budget);
             ExitWhen(builder, Arm26Compilation.EmitBinary(builder, Dynarec.IrOp.Equal, begin,
-                Arm26Compilation.Constant(builder, Arm26CompilationConstants.BeginInterpret), Dynarec.DataType.I32), afterBegin, Dynarec.ExitReason.Unsupported);
-            ExitWhen(builder, Arm26Compilation.EmitBinary(builder, Dynarec.IrOp.Equal, begin,
-                Arm26Compilation.Constant(builder, Arm26CompilationConstants.BeginInterrupt), Dynarec.DataType.I32), afterBegin, Dynarec.ExitReason.Interrupt);
+                Arm26Compilation.Constant(builder, Arm26CompilationConstants.BeginException), Dynarec.DataType.I32), afterBegin, Dynarec.ExitReason.Interrupt);
 
             builder.Effect(Dynarec.IrOp.ChargeCycles, Dynarec.Value.None, Dynarec.Value.None,
                 Dynarec.Value.None, immediate: 1);

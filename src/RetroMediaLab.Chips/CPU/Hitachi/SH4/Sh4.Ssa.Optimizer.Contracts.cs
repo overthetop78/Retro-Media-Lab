@@ -106,19 +106,6 @@ internal sealed partial class Sh4SsaOptimizer(Sh4RuntimeBlockInfo block, Sh4Reco
         return operand;
     }
 
-    private void SingleBranchTargetPass()
-    {
-        if (!_block.ReadOnly)
-            return;
-
-        uint branch = _block.BranchAddress;
-        bool updateCycles = !SkipSingleBranchTarget(ref branch, updateCycles: true);
-        _block.BranchAddress = branch;
-        uint next = _block.NextAddress;
-        SkipSingleBranchTarget(ref next, updateCycles);
-        _block.NextAddress = next;
-    }
-
     private struct Statistics
     {
         internal uint PropagatedConstants;

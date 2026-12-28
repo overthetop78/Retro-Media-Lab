@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 using Z80InstructionCompilationConstants = RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Z80InstructionCompilationConstants;
@@ -19,20 +18,18 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
         private readonly HashSet<Dynarec.TranslationLocation> _cached = [];
         private readonly Queue<Dynarec.TranslationLocation> _cacheOrder = [];
         private readonly HashSet<ulong> _buildAddresses = [];
-        private readonly ulong _initialEntries;
+        private ulong _entries;
         private bool _running, _disposed, _profiling;
         private long _builds, _retirements, _totalTicks, _compilationTicks, _executionTicks;
         private ulong _compilingAddress;
 
-        internal PortableFrontend(CpuZ80<TBus> cpu)
+        internal PortableFrontend(CpuZ80<TBus> cpu, nint address)
         {
             _cpu = cpu;
-            cpu.ExportPortable();
-            _initialEntries = NativeEntries;
             _profiling = cpu._portableProfiling;
             try
             {
-                _state = new((nint)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(cpu.PortableWords)));
+                _state = new(address);
                 _serviceOwner = new(this);
                 _execution = new();
                 _memory = new(_execution, Layouts);
@@ -40,7 +37,8 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 RefreshWindows();
                 _services = Z80InstructionNativeServices.Create();
                 _runtime = new(_execution, _memory, _services, this, new TimedBackend(this, Dynarec.CreateBackend()),
-                    new(Z80InstructionCompilationConstants.StateBits, 0), Z80InstructionCompilationConstants.ArenaBytes, false, false);
+                    new(Z80InstructionCompilationConstants.StateBits, 0), Z80InstructionCompilationConstants.ArenaBytes, false, false,
+                    boundState: _state, boundServiceOwner: _serviceOwner);
             }
             catch { Dispose(); throw; }
         }
@@ -48,10 +46,20 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             Z80InstructionCompilationConstants.FrontendRevision, Z80InstructionCompilationConstants.StateRevision,
             Z80InstructionCompilationConstants.HelperRevision);
         public int StateBytes => Z80InstructionCompilationConstants.StateBytes;
-        private ulong NativeEntries => *(ulong*)((byte*)Unsafe.AsPointer(
-            ref MemoryMarshal.GetArrayDataReference(_cpu.PortableWords)) + Z80InstructionCompilationConstants.NativeEntriesOffset);
         internal bool IsRunning => _running;
-        internal NativeDiagnostics Diagnostics => new(unchecked((long)(NativeEntries - _initialEntries)),
+
+        internal IReadOnlyDictionary<string, ulong>? SnapshotCounters()
+        {
+#if RML_DYNAREC_COUNTERS
+            if (_runtime?.SnapshotCounters() is { } counters)
+                return new Dictionary<string, ulong>(counters)
+                {
+                    ["CompletedInstructions"] = _cpu._executionState.CompletedInstructions
+                };
+#endif
+            return null;
+        }
+        internal NativeDiagnostics Diagnostics => new(unchecked((long)_entries),
             _builds, _retirements, _cached.Count, _totalTicks, _compilationTicks, _executionTicks, _buildAddresses.Count);
         private void EnsureOwner()
         {
@@ -72,7 +80,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             _buildAddresses.Clear();
         }
         private Dynarec.TranslationLocation StateLocation()
-            => new(_cpu.PortableWords[(int)Z80InstructionCompilationConstants.Word.Pc], _cpu.PortableMode, _cpu.PortableVariant, 0);
+            => new(unchecked((uint)_cpu.PCD), _cpu.PortableMode, _cpu.PortableVariant, 0);
         public Dynarec.IrRegion Translate(Dynarec.TranslationLocation location, Dynarec.GuestMemory memory)
         {
             EnsureOwner();
@@ -118,38 +126,38 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
                 RetireAddress(address);
             _cacheOrder.Clear();
         }
-        internal void Run(uint target)
+        internal void Run(uint target, nint address)
         {
             AssertCanDispose();
             _running = true;
-            _cpu._portableTarget = target;
+            _state!.Bind(address);
+            _cpu._executionState.Target = target;
             long started = _profiling ? Stopwatch.GetTimestamp() : 0;
             try
             {
-                ReleaseRetiredWindows();
-                RefreshWindows();
                 while (_cpu.Cycles < target && !_cpu._portableDisposePending)
                 {
+                    RefreshWindows();
                     long compilationBefore = _compilationTicks;
                     long runStarted = _profiling ? Stopwatch.GetTimestamp() : 0;
                     Dynarec.NativeExecutionResult result;
                     _executingNative = true;
                     try
                     {
-                        result = _runtime!.Run(_state!, StateBytes, _serviceOwner, _cpu.ExportPortable(),
+                        result = _runtime!.Run(_state, StateBytes, _serviceOwner, _cpu.UpdateExecutionLocation(),
                             (ulong)long.MaxValue, (ulong)long.MaxValue, Dynarec.FloatingEnvironment.Default);
                     }
                     finally
                     {
                         _executingNative = false;
-                        _cpu.ImportPortable();
                         if (_profiling) _executionTicks += Math.Max(0,
                             Stopwatch.GetTimestamp() - runStarted - (_compilationTicks - compilationBefore));
                         GC.KeepAlive(this);
                     }
+                    // Une unité par continuation exécutée, y compris les sorties anticipées.
+                    _entries += result.Executed / Z80InstructionCompilationConstants.ContinuationBudget;
                     if (result.Reason != Dynarec.ExitReason.Stop || result.Location != StateLocation())
                         throw new InvalidOperationException(Z80InstructionCompilationConstants.StateError);
-                    RefreshWindows();
                 }
             }
             catch
@@ -159,6 +167,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             }
             finally
             {
+                _state.Bind(0);
                 _cpu.AbandonPortable();
                 try { ReleaseRetiredWindows(); }
                 finally
@@ -174,8 +183,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             EnsureOwner();
             _cpu._portableDisposePending = true;
             // Finish the current instruction and stop at its next boundary.
-            _cpu._portableTarget = _cpu.Cycles;
-            _cpu.PortableWords[(int)Z80InstructionCompilationConstants.Word.Target] = _cpu._portableTarget;
+            _cpu._executionState.Target = _cpu.Cycles;
         }
         public void Dispose()
         {
@@ -208,6 +216,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
         }
         private sealed class BorrowedState(nint address) : SafeHandle(address, true)
         {
+            internal void Bind(nint value) => SetHandle(value);
             public override bool IsInvalid => handle == 0;
             protected override bool ReleaseHandle() { handle = 0; return true; }
         }

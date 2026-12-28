@@ -264,6 +264,16 @@ internal static partial class Dynarec
             MemoryOperand(left, address, displacement);
         }
 
+        internal void CompareMemoryZero(int address, int displacement, bool wide)
+        {
+            Register(address);
+            Width(wide);
+            Prefix(wide, 0, address);
+            Code.Byte(IntelEncoding.ImmediateGroup8);
+            MemoryOperand(IntelEncoding.CompareGroup, address, displacement);
+            Code.Byte(0);
+        }
+
         internal void TestMemory(int address, int displacement, uint mask)
         {
             Register(address);
@@ -294,7 +304,7 @@ internal static partial class Dynarec
             => RegisterInstruction(IntelEncoding.Test, right, left, wide);
 
         internal void Load(int destination, int address, int displacement,
-            int bytes, bool signed, bool wide, int index = Limits.NoIndex)
+            int bytes, bool signed, bool wide, int index = Limits.NoIndex, int scaleShift = 0)
         {
             Register(destination);
             Register(address);
@@ -318,7 +328,7 @@ internal static partial class Dynarec
                 Code.Byte(bytes == sizeof(int) && signed && wide
                     ? IntelEncoding.SignExtendDword : IntelEncoding.Load);
             }
-            MemoryOperand(destination, address, displacement, index);
+            MemoryOperand(destination, address, displacement, index, scaleShift);
         }
 
         internal void Store(int source, int address, int displacement, int bytes, int index = Limits.NoIndex)
@@ -518,8 +528,11 @@ internal static partial class Dynarec
                 (Low(reg) << IntelEncoding.RegFieldShift) | Low(rm)));
         }
 
-        private void MemoryOperand(int reg, int address, int displacement, int index = Limits.NoIndex)
+        private void MemoryOperand(int reg, int address, int displacement,
+            int index = Limits.NoIndex, int scaleShift = 0)
         {
+            if ((uint)scaleShift > Limits.Pointer64Shift || (index < 0 && scaleShift != 0))
+                throw Errors.Create(ErrorCode.Code);
             if (index >= 0)
             {
                 Register(index);
@@ -533,8 +546,8 @@ internal static partial class Dynarec
             Code.Byte((byte)(mode | (Low(reg) << IntelEncoding.RegFieldShift) |
                 (indexed ? IntelEncoding.StackAddress : rm)));
             if (indexed)
-                Code.Byte((byte)(((index >= 0 ? Low(index) : IntelEncoding.StackAddress) <<
-                    IntelEncoding.RegFieldShift) | rm));
+                Code.Byte((byte)((scaleShift << IntelEncoding.SibScaleShift) |
+                    ((index >= 0 ? Low(index) : IntelEncoding.StackAddress) << IntelEncoding.RegFieldShift) | rm));
             if (mode == IntelEncoding.ModDisp8) Code.Byte(unchecked((byte)displacement));
             else if (mode == IntelEncoding.ModDisp32) Code.UInt32(unchecked((uint)displacement));
         }

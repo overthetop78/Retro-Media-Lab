@@ -28,7 +28,7 @@ internal interface IAcornMachine
     EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;
     string? NonvolatileMemoryFile => null;
     /// <summary>Transfère les échantillons entrelacés produits depuis le dernier prélèvement.</summary>
-    short[] DrainAudio();
+    short[] DrainAudio(bool discard = false);
     IEmulatorTapeTransport? TapeTransport { get; }
     void InsertTape(EmulationTapeSignal signal, bool writable = false);
     bool TapeHasChanges { get; }

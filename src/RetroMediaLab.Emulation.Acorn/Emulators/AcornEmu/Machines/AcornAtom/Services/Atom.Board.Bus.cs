@@ -5,6 +5,38 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Se
 
 internal sealed partial class AtomMachine
 {
+    public bool TryReadCode(ushort address, out byte value)
+    {
+        if (address is >= AtomConstants.PpiStart and < AtomConstants.PpiEnd
+            or >= AtomConstants.ViaStart and < AtomConstants.ViaEnd
+            || (_fdc is not null && DiskRegister(address) >= 0))
+        {
+            value = 0;
+            return false;
+        }
+        value = Read(address);
+        return true;
+    }
+
+    public bool SupportsDeferredReadCycles => true;
+
+    public bool TryGetDirectReadPage(ushort address, out ReadOnlyMemory<byte> bytes, out ushort physicalAddress)
+    {
+        const int size = AtomConstants.CpuPageBytes;
+        bytes = default;
+        physicalAddress = address;
+        if ((address & (size - 1)) != 0) return false;
+        if (address < AtomConstants.CpuRamBytes)
+            bytes = _ram.AsMemory(address, size);
+        else if (address >= AtomConstants.OsRomStart)
+            bytes = _basicOs.AsMemory(AtomConstants.BasicRomBytes + address - AtomConstants.OsRomStart, size);
+        else if (address >= AtomConstants.BasicRomStart && address < AtomConstants.BasicRomStart + AtomConstants.BasicRomBytes)
+            bytes = _basicOs.AsMemory(address - AtomConstants.BasicRomStart, size);
+        else
+            return false;
+        return true;
+    }
+
     public byte Read(ushort address)
     {
         if (address >= AtomConstants.PpiStart && address < AtomConstants.PpiEnd) return _ppi.Read(address - AtomConstants.PpiStart);

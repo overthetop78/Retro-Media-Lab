@@ -13,7 +13,12 @@ internal sealed partial class BbcMaster512Board
     private bool TryReadMasterBus(ushort address, out byte value)
     {
         value = byte.MaxValue;
-        if (address is >= Master.TubeStart and < Master.TubeEnd) { value = _tube.HostRead(address); return true; }
+        if (address is >= Master.TubeStart and < Master.TubeEnd)
+        {
+            SynchronizeCoprocessor();
+            value = _tube.HostRead(address);
+            return true;
+        }
         if (address is >= Master.AdcStart and < Master.AdcStart + Master.RegisterBlockBytes * 2) {
             // Preserve the converter's elapsed time before this bus transaction.
             _adc?.AdvanceTo(_ticks);
@@ -31,7 +36,16 @@ internal sealed partial class BbcMaster512Board
     }
     private bool TryWriteMasterBus(ushort address, byte value)
     {
-        if (address is >= Master.TubeStart and < Master.TubeEnd) { _tube.HostWrite(address, value); return true; }
+        if (address is >= Master.TubeStart and < Master.TubeEnd)
+        {
+            SynchronizeCoprocessor();
+            _tube.HostWrite(address, value);
+            // The very next cycle can raise the host interrupt. Return ownership
+            // before running that cycle on the host thread.
+            if (_tube.HostInterruptEnabled && _coprocessorWorker is not null)
+                CloseCoprocessorWorker();
+            return true;
+        }
         if (address is >= Master.AdcStart and < Master.AdcStart + Master.RegisterBlockBytes * 2) {
             _adc?.AdvanceTo(_ticks);
             _adc?.Write(address & (Master.RegisterBlockBytes - 1), value);

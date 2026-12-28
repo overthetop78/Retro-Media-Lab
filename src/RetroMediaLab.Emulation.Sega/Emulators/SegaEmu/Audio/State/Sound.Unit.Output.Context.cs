@@ -27,18 +27,23 @@ internal sealed partial class SoundUnit
         return offset;
     }
 
-    private bool CanLoadOutputContext(ReadOnlySpan<byte> state)
+    private bool TryGetOutputContextSize(ReadOnlySpan<byte> state, out int size)
     {
-        if (state.Length < OutputContextSize
+        size = 0;
+        if (state.Length < OutputContextHeaderSize
             || BinaryPrimitives.ReadUInt32LittleEndian(state) != OutputContextSignature
-            || BinaryPrimitives.ReadInt32LittleEndian(state[4..]) != _mixedOutputCount
-            || BinaryPrimitives.ReadInt32LittleEndian(state[40..]) != _fmBuffer.Length) return false;
+            || BinaryPrimitives.ReadInt32LittleEndian(state[4..]) != _mixedOutputCount) return false;
+        int bufferLength = BinaryPrimitives.ReadInt32LittleEndian(state[(OutputContextHeaderSize - sizeof(int))..]);
+        // Older saves also serialized the full stereo buffer on boards without FM.
+        if (bufferLength != FmBufferLength && (_fmPresent || bufferLength != 0)) return false;
+        int required = OutputContextSize + (bufferLength - _fmBuffer.Length) * sizeof(int);
+        if (state.Length < required) return false;
         int position = BinaryPrimitives.ReadInt32LittleEndian(state[8..]);
-        if (position < 0 || position > _fmBuffer.Length || (position & 1) != 0
+        if (position < 0 || position > bufferLength || (position & 1) != 0
             || BinaryPrimitives.ReadInt32LittleEndian(state[12..]) != _fmCyclesRatio) return false;
         for (int offset = 32; offset <= 36; offset += 4)
             if (BinaryPrimitives.ReadInt32LittleEndian(state[offset..]) is < short.MinValue or > short.MaxValue) return false;
-        int cursor = OutputContextHeaderSize + _fmBuffer.Length * sizeof(int);
+        int cursor = OutputContextHeaderSize + bufferLength * sizeof(int);
         if (!_output.CanLoadContext(state[cursor..])) return false;
         cursor += _output.ContextSize;
         for (int i = 0; i < _mixedOutputCount; i++)
@@ -46,6 +51,7 @@ internal sealed partial class SoundUnit
             if (!_mixedOutputs[i].CanLoadContext(state[cursor..])) return false;
             cursor += _mixedOutputs[i].ContextSize;
         }
+        size = required;
         return true;
     }
 
@@ -60,7 +66,9 @@ internal sealed partial class SoundUnit
         _fmLast[1] = ReadInt(state, ref offset);
         _leftLowPass = (short)ReadInt(state, ref offset);
         _rightLowPass = (short)ReadInt(state, ref offset);
-        offset += sizeof(int); // buffer length validated before any mutation
+        int bufferLength = ReadInt(state, ref offset);
+        // Keep the original layout across a round trip without creating a synthesizer.
+        if (bufferLength != _fmBuffer.Length) _fmBuffer = bufferLength == 0 ? [] : new int[bufferLength];
         for (int i = 0; i < _fmBuffer.Length; i++) _fmBuffer[i] = ReadInt(state, ref offset);
         offset += _output.LoadContext(state[offset..]);
         for (int i = 0; i < _mixedOutputCount; i++) offset += _mixedOutputs[i].LoadContext(state[offset..]);
