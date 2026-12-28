@@ -1,7 +1,7 @@
 namespace RetroMediaLab.Chips.Custom.Acorn.Master512.Refresh.Services;
 
 /// <summary>IC7 (74LS113), schéma Acorn 0143,200/C : demande de rafraîchissement et retour HLDA.</summary>
-public sealed class Master512Refresh
+public sealed partial class Master512Refresh
 :RetroMediaLab.Chips.Custom.Acorn.Master512.Refresh.Interfaces.IMaster512Refresh{
     private bool _requestQ = true;
     private bool _refreshQ = true;

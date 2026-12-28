@@ -4,7 +4,7 @@ namespace RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services;
 
 /// <summary>Ferranti sheet 11: four RAM data pins, independent LD0/LD1 latches and DSEL.</summary>
 /// <remarks>The timing circuit supplies the load strobes; this data path owns no RAM.</remarks>
-internal sealed class ElectronRamData
+internal sealed partial class ElectronRamData
 {
     private static readonly byte[] DecodedData = CreateDecodedData();
     private byte _pinGroups;

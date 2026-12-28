@@ -2,6 +2,7 @@ namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS393.Constants;
 
 internal static class Sn74Ls393Constants
 {
+    internal const int StateVersion = 1;
     internal const int Channels = 2;
     internal const int Stages = 4;
     internal const int RippleOffsetBase = 5;

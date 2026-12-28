@@ -9,6 +9,27 @@ namespace RetroMediaLab.Tests.Emulation;
 public sealed class Wd1770IdleRotationTests
 {
     [Theory]
+    [InlineData(8_000_000)]
+    [InlineData(3_000_001)]
+    [InlineData(16_000_000)]
+    public void StoppedDriveBatchesPreserveAllClockFractions(int ownerClock)
+    {
+        var grouped = new Wd1770Drive(_ => null, ticksPerSecond: ownerClock);
+        var unit = new Wd1770Drive(_ => null, ticksPerSecond: ownerClock);
+        try
+        {
+            foreach (int count in new[] { 0, 1, 17, 10003, 3, 65537 })
+            {
+                grouped.Advance(count);
+                for (int tick = 0; tick < count; tick++) unit.Tick();
+                Assert.Equal(System.Text.Json.JsonSerializer.Serialize(unit.CaptureState()),
+                    System.Text.Json.JsonSerializer.Serialize(grouped.CaptureState()));
+            }
+        }
+        finally { grouped.Reset(); unit.Reset(); }
+    }
+
+    [Theory]
     [InlineData(false, 2_000_000)]
     [InlineData(true, 2_000_000)]
     [InlineData(false, 1_000_000)]

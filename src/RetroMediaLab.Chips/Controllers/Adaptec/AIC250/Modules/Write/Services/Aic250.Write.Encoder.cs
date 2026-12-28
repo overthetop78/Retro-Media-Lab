@@ -4,7 +4,7 @@ namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Modules.Write.Services;
 
 /// <summary>Encode les bits NRZ et WAM en paires CLOCK/DATA MFM, retardées de trois bits.</summary>
 /// <remarks>Sortie numérique nominale ; les délais analogiques de précompensation ne sont pas des cellules supplémentaires.</remarks>
-internal sealed class Aic250WriteEncoder
+internal sealed partial class Aic250WriteEncoder
 {
     private uint delay;
     private bool previousData;

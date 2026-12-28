@@ -50,7 +50,6 @@ public sealed partial class CpuArm26
             {
                 success = _cpu.ReadWord(address, sequential != 0, user != 0, false, out value);
             }
-            _cpu.ExportPortableControl();
             return value | ((success ? 1UL : 0UL) << Arm26Constants.WordBits);
         }
 
@@ -60,14 +59,12 @@ public sealed partial class CpuArm26
             bool success = octet != 0
                 ? _cpu.WriteByte(address, (byte)value, user != 0)
                 : _cpu.WriteWord(address, value, sequential != 0, user != 0);
-            _cpu.ExportPortableControl();
             return success ? 1u : 0u;
         }
 
         private ulong SwapBus(uint address, uint source, uint user, uint octet)
         {
             ulong result = _cpu.PortableSwapBus(address, source, user != 0, octet != 0);
-            _cpu.ExportPortableControl();
             return result;
         }
     }

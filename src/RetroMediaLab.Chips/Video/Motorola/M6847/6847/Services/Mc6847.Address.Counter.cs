@@ -4,7 +4,7 @@ using Mc6847Constants = RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Consta
 namespace RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services;
 
 /// <summary>Compteurs d’adresse de la puce, indépendants de toute RAM ou carte appelante.</summary>
-internal sealed class Mc6847AddressCounter
+internal sealed partial class Mc6847AddressCounter
 {
     private int _vertical;
     private int _horizontal;

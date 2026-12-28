@@ -96,12 +96,23 @@ public partial class Cpu6502
     };
 
     /// <summary>Restaure sans exécuter de cycle ni modifier les raccordements. Le bus doit être restauré au même instant.</summary>
-    public void RestoreState(Cpu6502State state)
+    public bool CanRestoreState(Cpu6502State state)
+    {
+        try { ValidateRestoreState(state); return true; }
+        catch (ArgumentException) { return false; }
+    }
+
+    private void ValidateRestoreState(Cpu6502State state)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (state.FormatVersion != Cpu6502Constants.StateFormatVersion || state.Variant != Variant || state.ClockFrequency != ClockFrequency
             || state.SamplesDataEnable != _samplesDataEnable || state.PublishesSync != _publishesSync)
             throw new ArgumentException(nameof(state));
+    }
+
+    public void RestoreState(Cpu6502State state)
+    {
+        ValidateRestoreState(state);
         InvalidatePortable6502();
         _inputClockPhase = state.InputClockPhase;
         _clockCycleStart = state.ClockCycleStart;

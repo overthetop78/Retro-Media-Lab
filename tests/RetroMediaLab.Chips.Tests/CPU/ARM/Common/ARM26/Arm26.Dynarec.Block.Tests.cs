@@ -10,6 +10,30 @@ namespace RetroMediaLab.Chips.Tests.CPU.ARM.Common.ARM26;
 public sealed partial class Arm26Tests
 {
     [Fact]
+    public void SpeculativeWordsPreserveArchitecturalFetchesAndChangedCode()
+    {
+        if (!CanCompileBlocks) return;
+        uint[] program = Enumerable.Repeat(0xe2900001u, 24).Append(0xeaffffe6u).ToArray();
+        var (reference, busI) = Machine(program);
+        var (compiled, busC) = Machine(program);
+        using var interpreter = reference;
+        using var native = compiled;
+        compiled.UseDynarec = true;
+        foreach (int target in new[] { 117, 223, 409 })
+        {
+            while (reference.Instructions < target) reference.Step();
+            compiled.RunWhile(() => compiled.Instructions < target);
+            Assert.Equal(reference.SaveContext(), compiled.SaveContext());
+            Assert.Equal(reference.Cycles, compiled.Cycles);
+            Assert.Equal(busI.Accesses, busC.Accesses);
+            Assert.Equal(busI.SequentialAccesses, busC.SequentialAccesses);
+            busI.Words[40] = busC.Words[40] = 0xe2500001u;
+        }
+        Assert.True(busC.Peeks > 0);
+        Assert.Equal(0, busI.Peeks);
+    }
+
+    [Fact]
     public void NativeEntrySamplesTheInterruptLinesOncePerInstruction()
     {
         if (!CanCompileBlocks) return;

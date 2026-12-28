@@ -2,6 +2,7 @@ namespace RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants;
 
 internal static class ChipSelect80186Constants
 {
+    internal const int StateVersion = 1;
     public const int UpperRegister = 0xa0;
     public const int LowerRegister = 0xa2;
     public const int PeripheralRegister = 0xa4;

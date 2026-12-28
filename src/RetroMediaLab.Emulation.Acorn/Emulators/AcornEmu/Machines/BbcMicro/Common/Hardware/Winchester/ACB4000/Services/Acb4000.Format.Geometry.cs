@@ -6,10 +6,14 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Capacité choisie par FORMAT ; indépendante des conteneurs et de leur géométrie antérieure.</summary>
 public readonly record struct Acb4000FormatGeometry
 {
-    public int SectorsPerTrack { get; }
-    public byte Interleave { get; }
-    public long BlockCount { get; }
-    public long CapacityBytes { get; }
+    [System.Text.Json.Serialization.JsonInclude]
+    public int SectorsPerTrack { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude]
+    public byte Interleave { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude]
+    public long BlockCount { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude]
+    public long CapacityBytes { get; private init; }
 
     private Acb4000FormatGeometry(Acb4000DriveParameters parameters, int sectorsPerTrack, byte interleave)
     {

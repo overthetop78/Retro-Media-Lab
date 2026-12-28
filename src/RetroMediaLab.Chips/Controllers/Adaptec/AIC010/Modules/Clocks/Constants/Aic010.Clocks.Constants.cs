@@ -3,6 +3,7 @@ namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Clocks.Constant
 /// <summary>Divisions numériques de 7Fh et phase des sorties CLKA/CLKB.</summary>
 internal static class Aic010ClockConstants
 {
+    internal const int StateVersion = 1;
     internal const int BitsPerByte = 8;
     internal const int EdgesPerCycle = 2;
     internal const int SystemQuarterDivider = 4;

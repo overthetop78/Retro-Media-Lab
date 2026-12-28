@@ -2,7 +2,7 @@ using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Modules.Read.Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Modules.Read.Services;
 
-internal sealed class Aic250ReadPipeline
+internal sealed partial class Aic250ReadPipeline
 {
     private uint pipeline;
     public bool ClockCell(bool cell)

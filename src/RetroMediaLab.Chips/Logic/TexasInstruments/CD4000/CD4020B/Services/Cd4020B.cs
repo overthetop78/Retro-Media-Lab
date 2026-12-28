@@ -8,7 +8,7 @@ namespace RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4020B.Services;
 /// <summary>CD4020B ripple stages, asynchronous reset and component-owned propagation.</summary>
 /// <remarks>The explicit initial word is a reproducible phase, not a power-on guarantee.
 /// Analogue/metastable behaviour outside the input timing constraints is not invented.</remarks>
-public sealed class Cd4020B : ICd4020B
+public sealed partial class Cd4020B : ICd4020B
 {
     private readonly long[] _due = new long[Cd4020BConstants.Stages];
     private readonly long _firstStageDelay;

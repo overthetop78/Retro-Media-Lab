@@ -7,7 +7,7 @@ namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS74A.Services;
 /// <remarks>Initial Q values are model seeds, not guaranteed power-on levels.
 /// Null represents an indeterminate output; no analogue resolution is invented after
 /// simultaneous release of the forbidden PR=CLR=low state.</remarks>
-public sealed class Sn74Ls74 : ISn74Ls74
+public sealed partial class Sn74Ls74 : ISn74Ls74
 {
     private sealed class Channel(long frequency, bool? initialQ)
     {

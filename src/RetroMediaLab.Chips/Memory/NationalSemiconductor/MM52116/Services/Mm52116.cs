@@ -8,7 +8,7 @@ namespace RetroMediaLab.Chips.Memory.NationalSemiconductor.MM52116.Services;
 /// Data retains its preceding level until the configured address response arrives;
 /// selection independently enables/disables the drivers. This is not a measurement
 /// of an unspecified physical device, and no oscillator or reset is invented.</remarks>
-public sealed class Mm52116 : IMm52116
+public sealed partial class Mm52116 : IMm52116
 {
     private readonly byte[] _contents;
     private long _timeNanoseconds;

@@ -2,6 +2,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.
 
 internal static class SystemTapeConstants
 {
+    internal const int StateVersion = 1;
     // IC5/IC3 reset IC1 when Q5, Q4 and Q2 are all high: 16 + 8 + 2.
     internal const int Divider = 26;
     internal const int CounterMask = 127;

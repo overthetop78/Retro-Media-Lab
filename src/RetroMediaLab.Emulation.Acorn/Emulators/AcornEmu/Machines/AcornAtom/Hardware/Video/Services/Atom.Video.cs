@@ -5,7 +5,7 @@ using RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services;
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Hardware.Video.Services;
 
 /// <summary>Connexions vidéo Atom et récepteur RGB du MC6847 ; aucun second décodeur de pixels.</summary>
-internal sealed class AtomVideo : Interfaces.IAtomVideo
+internal sealed partial class AtomVideo : Interfaces.IAtomVideo
 {
     private readonly Func<int, byte> _read;
     private readonly Mc6847 _chip;

@@ -6,7 +6,7 @@ namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS374.Services;
 /// <remarks>No reset pin exists. A supplied initial value is a model seed, not a
 /// guaranteed power-up state. Null while driven means unknown; null while not driven
 /// means high impedance. No host resources or other components are queried.</remarks>
-public sealed class Sn74Ls374 : ISn74Ls374
+public sealed partial class Sn74Ls374 : ISn74Ls374
 {
     private long _inputClockCount;
     private bool _clockHigh;

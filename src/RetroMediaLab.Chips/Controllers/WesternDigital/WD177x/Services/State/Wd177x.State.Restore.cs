@@ -6,6 +6,12 @@ namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
 
 public sealed partial class Wd177x
 {
+    public bool CanRestoreState(Wd177xState state)
+    {
+        try { ValidateState(state); return true; }
+        catch (ArgumentException) { return false; }
+    }
+
     private void ValidateState(Wd177xState state)
     {
         ArgumentNullException.ThrowIfNull(state);

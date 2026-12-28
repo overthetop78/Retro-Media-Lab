@@ -2,6 +2,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.
 
 internal static class SystemKeyboardConstants
 {
+    internal const int StateVersion = 1;
     internal const byte DataMask = 0x7f;
     internal const byte StrobeMask = 0x80;
     internal const byte ControlMask = 0x1f;

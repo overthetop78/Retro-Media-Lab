@@ -76,11 +76,22 @@ public sealed partial class Crtc6845
     };
 
     /// <summary>Restaure sans notification de broche ; conserve le raccordement existant.</summary>
-    public void RestoreState(Crtc6845State state)
+    public bool CanRestoreState(Crtc6845State state)
+    {
+        try { ValidateState(state); return true; }
+        catch (ArgumentException) { return false; }
+    }
+
+    private void ValidateState(Crtc6845State state)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (state.FormatVersion != Crtc6845Constants.StateFormatVersion || state.Model != Model || state.Registers?.Length != Crtc6845Constants.RegisterCount)
             throw new ArgumentException(nameof(state));
+    }
+
+    public void RestoreState(Crtc6845State state)
+    {
+        ValidateState(state);
         _linearClocks = 0;
         state.Registers.CopyTo(_registers, 0);
         _busSelected = state.BusSelected;

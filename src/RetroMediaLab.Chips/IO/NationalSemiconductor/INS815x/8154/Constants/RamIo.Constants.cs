@@ -2,6 +2,7 @@ namespace RetroMediaLab.Chips.IO.NationalSemiconductor.INS815x.Chip8154.Constant
 
 internal static class RamIoConstants
 {
+    internal const int StateVersion = 1;
     internal const int RamBytes = 128;
     internal const int RamAddressMask = RamBytes - 1;
     internal const int BitAddressMask = 7;

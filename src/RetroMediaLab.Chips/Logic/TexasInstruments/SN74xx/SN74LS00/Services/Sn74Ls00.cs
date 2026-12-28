@@ -8,7 +8,7 @@ namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN74LS00.Services;
 /// <summary>Four combinatorial NAND gates with local output propagation, no oscillator.</summary>
 /// <remarks>Each pin has one canonical two-bit code: unknown 00, low 10, high 11.
 /// Packed words are a software representation of independent pins, not a new physical bus.</remarks>
-public sealed class Sn74Ls00 : ISn74Ls00
+public sealed partial class Sn74Ls00 : ISn74Ls00
 {
     private readonly long[] _due = new long[Sn74Ls00Constants.Gates];
     private readonly long _rise, _fall, _unknown;

@@ -3,7 +3,7 @@ using ElectronConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machi
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Services;
 
-internal sealed class ElectronKeyboard
+internal sealed partial class ElectronKeyboard
 {
     private readonly HashSet<EmulationKey> _keys = [];
     internal bool Break => _keys.Contains(EmulationKey.Break);

@@ -26,6 +26,7 @@ internal static class Arm26CompilationConstants
     internal const int BusAddressBits = 26;
     internal const int InstructionAlignmentShift = 2;
     internal const int ArenaBytes = 16 * 1024 * 1024;
+    internal const int MaximumRegionInstructions = 32;
     internal const int BeginHelper = 0;
     internal const int MergeCycleHelper = 1;
     internal const int ProgramCounterHelper = 2;
@@ -61,7 +62,7 @@ internal static class Arm26CompilationConstants
     internal const string StateInvariant = "ARM26 native control state is inconsistent with its architectural pipeline.";
     internal const string UnannouncedCycles = "ARM26 bus cycles were advanced without the native callback accounting.";
     internal const string FrontendId = "df16c93c-74c5-5f1a-9c3e-80f78e9b91bd";
-    internal const ulong FrontendRevision = 4;
+    internal const ulong FrontendRevision = 5;
     internal const ulong StateLayoutRevision = 2;
     internal const ulong HelperLayoutRevision = 2;
 }

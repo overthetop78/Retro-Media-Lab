@@ -7,7 +7,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.
 /// <summary>Two positive-edge bistables and gates of Acorn 400,005 §2.4/2.5, figure 21.</summary>
 /// <remarks>The initial Q values select a deterministic running phase, not a guaranteed
 /// power-on state. PRE/CLR remain inactive as wired; CPU reset is not a reset of IC5.</remarks>
-public sealed class SystemCpuClockControl : ISystemCpuClockControl
+public sealed partial class SystemCpuClockControl : ISystemCpuClockControl
 {
     private readonly Sn74Ls74 _ic5;
     private bool _waitHigh;

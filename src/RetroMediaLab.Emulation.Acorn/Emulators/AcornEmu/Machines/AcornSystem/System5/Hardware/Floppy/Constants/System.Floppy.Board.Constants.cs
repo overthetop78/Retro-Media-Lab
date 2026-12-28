@@ -2,6 +2,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.
 
 internal static class SystemFloppyBoardConstants
 {
+    internal const int StateVersion = 1;
     internal const int Clock4MHz = 4_000_000;
     internal const int ControllerClock = 2_000_000;
     // One real CKB period of IC7 (external QA wire, after the two /2 stages).

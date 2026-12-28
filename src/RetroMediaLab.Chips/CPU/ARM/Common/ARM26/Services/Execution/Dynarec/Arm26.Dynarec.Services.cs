@@ -76,7 +76,16 @@ public sealed partial class CpuArm26
             {
                 PortableFrontend frontend = Owner(context);
                 uint result = frontend.BeginInstruction(address, instruction);
-                context->Location = frontend._cpu.ExportPortableControl();
+                if (result == Arm26CompilationConstants.BeginReady)
+                {
+                    // A successful fetch changes the PC and instruction address only.
+                    // Flags remain in the shared register array; mode changes take the full export path.
+                    frontend._cpu._registers[Arm26CompilationConstants.AddressWord] = frontend._cpu._address;
+                    frontend._cpu._registers[Arm26CompilationConstants.InstructionAddressWord] = frontend._cpu.InstructionAddress;
+                    context->Location = new(frontend._cpu._address, frontend._cpu.PortableModeKey, 0, 0);
+                }
+                else
+                    context->Location = frontend._cpu.ExportPortableControl();
                 return result;
             }
             catch (Exception error)

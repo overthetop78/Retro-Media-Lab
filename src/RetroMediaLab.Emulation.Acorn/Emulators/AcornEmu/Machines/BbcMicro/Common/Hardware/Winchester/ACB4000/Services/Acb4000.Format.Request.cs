@@ -6,10 +6,14 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Options de la commande FORMAT UNIT, OEM 6.3.1.4, sans effet sur le support.</summary>
 public readonly record struct Acb4000FormatRequest
 {
-    public int Unit { get; }
-    public byte Fill { get; }
-    public bool HasDefectList { get; }
-    public Acb4000FormatGeometry Geometry { get; }
+    [System.Text.Json.Serialization.JsonInclude]
+    public int Unit { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude]
+    public byte Fill { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude]
+    public bool HasDefectList { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude]
+    public Acb4000FormatGeometry Geometry { get; private init; }
 
     private Acb4000FormatRequest(int unit, byte fill, bool defects, Acb4000FormatGeometry geometry)
     {

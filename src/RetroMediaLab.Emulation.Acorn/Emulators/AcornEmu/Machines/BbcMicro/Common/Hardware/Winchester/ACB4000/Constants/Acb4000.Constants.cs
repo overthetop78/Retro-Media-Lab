@@ -3,6 +3,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Format CDB et réponses du contrôleur ACB-4000 ; manuel OEM, sections 6 et annexe B.</summary>
 public static class Acb4000Constants
 {
+    internal const int StateVersion = 1;
     public const int DriveCount = 2;
     public const int AddressableUnitCount = 8;
     public const int BufferSize = 1024;

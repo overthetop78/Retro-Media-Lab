@@ -4,7 +4,7 @@ using AtomConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services;
 
 /// <summary>Contacts Atom issus des entrées hôtes ; niveaux conservés jusqu'au prochain changement.</summary>
-internal sealed class AtomKeyboard
+internal sealed partial class AtomKeyboard
 {
     private readonly byte[] _pins = new byte[AtomConstants.KeyboardColumnMask + 1];
     private int _column;

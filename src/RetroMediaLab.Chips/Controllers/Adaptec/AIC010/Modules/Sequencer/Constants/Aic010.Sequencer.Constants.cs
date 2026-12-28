@@ -3,6 +3,7 @@ namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Sequencer.Const
 /// <summary>Format du microprogramme AIC-010 et registres de commande, manuel Rev B.</summary>
 internal static class Aic010SequencerConstants
 {
+    internal const int StateVersion = 1;
     internal const int StateCount = 24;
     internal const int ColumnCount = 4;
     internal const int ColumnStride = 0x20;

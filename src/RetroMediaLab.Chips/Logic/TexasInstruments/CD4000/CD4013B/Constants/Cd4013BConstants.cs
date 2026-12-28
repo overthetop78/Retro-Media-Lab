@@ -2,6 +2,7 @@ namespace RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4013B.Constants;
 
 internal static class Cd4013BConstants
 {
+    internal const int StateVersion = 1;
     internal const int Channels = 2;
     internal const byte Q = 1;
     internal const byte NotQ = 2;

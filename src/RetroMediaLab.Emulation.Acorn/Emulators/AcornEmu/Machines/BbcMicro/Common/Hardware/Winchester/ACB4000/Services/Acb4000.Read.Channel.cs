@@ -8,7 +8,7 @@ using Acb4000ReadSequencerConstants = RetroMediaLab.Emulation.Acorn.Emulators.Ac
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
 /// <summary>Détection et assemblage sériel des champs ; le propriétaire fournit chaque cellule de lecture.</summary>
-public sealed class Acb4000ReadChannel
+public sealed partial class Acb4000ReadChannel
 {
     private readonly Aic010 aic;
     private readonly Aic250 aic250;

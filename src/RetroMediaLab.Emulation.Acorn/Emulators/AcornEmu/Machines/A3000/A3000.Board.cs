@@ -30,6 +30,7 @@ internal partial class A3000Board : IArmBus, IAcornMachine, IDisposable
     private readonly int _floppyDriveCount;
     private readonly Hd63463? _hardDisk;
     private readonly int _cpuClockHz;
+    private readonly byte[] _firmwareHash;
     private readonly bool _stretchInternalCycles;
     private int _lastBusMasterTicks;
     private bool _mergeInternalCyclePending;
@@ -63,6 +64,7 @@ internal partial class A3000Board : IArmBus, IAcornMachine, IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(floppyDrives, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(floppyDrives, A3000BoardConstants.FloppyDrives);
         _floppyDriveCount = floppyDrives;
+        _firmwareHash = System.Security.Cryptography.SHA256.HashData(rom.Span);
         _cpuClockHz = cpuClockHz;
         _memoryMasterTicks = A3000BoardConstants.MasterClockHz / memoryClockHz;
         _stretchInternalCycles = memoryRevision == MemcRevision.Memc1;

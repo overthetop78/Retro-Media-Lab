@@ -6,7 +6,7 @@ namespace RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services;
 
 /// <summary>Nominal eight-point DRAM transaction; each Tick is one 16 MHz period.</summary>
 /// <remarks>Not an analogue propagation model. The board owns the memory and the supplied pins.</remarks>
-internal sealed class ElectronRamSequencer(IElectronRamPins pins)
+internal sealed partial class ElectronRamSequencer(IElectronRamPins pins)
 {
     private readonly ElectronRamData _data = new();
     private ushort _address;

@@ -101,6 +101,15 @@ public sealed partial class Vl86C110
         else if (_bootLowSeen && (address & Vl86C110Constants.PhysicalBase) != 0) BootRomMapped = false;
     }
 
+    /// <summary>Lecture sans modification du mapping de démarrage ni avancement du bus.</summary>
+    public bool TryPeekLogicalWord(uint address, bool user, out uint value)
+    {
+        if (BootRomMapped) { value = ReadRomWord(address); return true; }
+        if (!Translate(address, user, false, out var physical)) { value = 0; return false; }
+        value = ReadPhysicalWord(physical);
+        return true;
+    }
+
     public bool TryReadLogicalWord(uint address, bool user, out uint value)
     {
         ObserveCpuAddress(address);

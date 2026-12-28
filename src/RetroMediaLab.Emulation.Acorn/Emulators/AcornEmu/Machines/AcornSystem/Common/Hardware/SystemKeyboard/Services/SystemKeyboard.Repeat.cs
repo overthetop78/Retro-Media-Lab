@@ -7,7 +7,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.
 /// <remarks>The reference timestamps do not represent a separate physical oscillator.
 /// The circuit owns the nominal RC deadlines; the keyboard encoder retains its code
 /// independently of AKD. NSTROBE notifications carry the electrical active-low level.</remarks>
-public sealed class SystemKeyboardRepeat : ISystemKeyboardRepeat
+public sealed partial class SystemKeyboardRepeat : ISystemKeyboardRepeat
 {
     private readonly long _delay;
     private readonly long _halfPeriod;

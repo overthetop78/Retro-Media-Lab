@@ -8,7 +8,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.
 /// A second key releases AKD for two256 kHz periods (7.8125us). Reference-clock
 /// observers receive that response on the first reference edge at/after its date.
 /// No queue, additional oscillator, or change to the existing repeat circuit.</remarks>
-public sealed class SystemKeyboardOutput : ISystemKeyboardOutput
+public sealed partial class SystemKeyboardOutput : ISystemKeyboardOutput
 {
     private readonly SystemKeyboardRepeat _repeatCircuit;
     private readonly long _rolloverClocks;

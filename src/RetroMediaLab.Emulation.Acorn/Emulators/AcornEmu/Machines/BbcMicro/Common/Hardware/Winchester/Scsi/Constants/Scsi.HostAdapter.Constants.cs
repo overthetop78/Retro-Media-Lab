@@ -3,6 +3,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Décodage local de la carte hôte Acorn ; l'adresse du bus BBC appartient à son propriétaire.</summary>
 public static class ScsiHostAdapterConstants
 {
+    internal const int StateVersion = 1;
     public const int RegisterMask = 3;
     public const int DataRegister = 0;
     public const int StatusRegister = 1;

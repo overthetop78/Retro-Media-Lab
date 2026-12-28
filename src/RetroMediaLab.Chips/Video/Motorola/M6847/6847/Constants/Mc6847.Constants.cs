@@ -4,6 +4,7 @@ namespace RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Constants;
 
 internal static class Mc6847Constants
 {
+    internal const int StateVersion = 1;
     internal const int HalfClocksPerClock = 2;
     internal const int ClocksPerLine = 228;
     internal const int HalfClocksPerLine = ClocksPerLine * HalfClocksPerClock;

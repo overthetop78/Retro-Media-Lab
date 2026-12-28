@@ -2,6 +2,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.
 
 internal static class SystemClockConstants
 {
+    internal const int StateVersion = 1;
     internal const long OscillatorFrequency = 24_000_000;
     internal const byte DivideByThreeSeed = 2;
     internal const byte Clock12 = 1;

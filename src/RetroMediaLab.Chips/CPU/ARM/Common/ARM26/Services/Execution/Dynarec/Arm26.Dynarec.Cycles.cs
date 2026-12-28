@@ -30,13 +30,11 @@ public sealed partial class CpuArm26
             int iterations = Math.Min(Arm26Constants.MaximumMultiplyCycles,
                 Math.Max(1, (bits + Arm26Constants.MultiplyBitsPerCycle) / Arm26Constants.MultiplyBitsPerCycle));
             _cpu.AdvancePortableMultiply(iterations);
-            _cpu.ExportPortableControl();
         }
 
         private void AdvanceInternalCycle()
         {
             _cpu.InternalCycle();
-            _cpu.ExportPortableControl();
         }
 
         private void MultiplyCycles(uint iterations)
@@ -44,7 +42,6 @@ public sealed partial class CpuArm26
             if (iterations is 0 or > Arm26Constants.MaximumMultiplyCycles)
                 throw new InvalidOperationException(Arm26CompilationConstants.StateInvariant);
             _cpu.AdvancePortableMultiply((int)iterations);
-            _cpu.ExportPortableControl();
         }
 
         private uint ReadUserRegister(uint register)

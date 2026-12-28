@@ -3,6 +3,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Champs physiques émis par le séquenceur du firmware 400108-00.</summary>
 public static class Acb4000FieldConstants
 {
+    internal const int StateVersion = 1;
     public const byte SyncByte = 0xa1;
     public const byte IdMark = 0xfe;
     public const byte DataMark = 0xf8;

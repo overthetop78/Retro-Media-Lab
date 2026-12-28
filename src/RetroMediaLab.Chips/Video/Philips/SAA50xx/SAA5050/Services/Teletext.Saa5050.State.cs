@@ -71,7 +71,13 @@ public sealed partial class TeletextSaa5050
     };
 
     /// <summary>Restaure sans avancer F1/TR6 et sans redécoder les caractères en cours.</summary>
-    public void RestoreState(TeletextSaa5050State state)
+    public bool CanRestoreState(TeletextSaa5050State state)
+    {
+        try { ValidateState(state); return true; }
+        catch (ArgumentException) { return false; }
+    }
+
+    private void ValidateState(TeletextSaa5050State state)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (state.FormatVersion != Saa5050Constants.StateFormatVersion || state.CharacterRom is null
@@ -80,6 +86,11 @@ public sealed partial class TeletextSaa5050
             || (uint)state.PipelineHead >= Saa5050Constants.PipelineCapacity || (uint)state.WindowHead >= Saa5050Constants.PipelineCapacity
             || (uint)state.PipelineCount > Saa5050Constants.PipelineCapacity || (uint)state.WindowCount > Saa5050Constants.PipelineCapacity)
             throw new ArgumentException(nameof(state));
+    }
+
+    public void RestoreState(TeletextSaa5050State state)
+    {
+        ValidateState(state);
         for (var index = 0; index < Saa5050Constants.PipelineCapacity; index++)
         {
             var character = state.Pipeline[index];

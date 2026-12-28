@@ -2,6 +2,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.
 
 internal static class SystemConstants
 {
+    internal const int StateVersion = 1;
     internal const int AddressBytes = 65536;
     internal const int CpuCardRamBytes = 1024;
     internal const int CpuPageBytes = byte.MaxValue + 1;

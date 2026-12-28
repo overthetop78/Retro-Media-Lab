@@ -7,7 +7,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Équations des buffers et bascules de l'Acorn Host Adapter, à l'issue d'un strobe de bus valide.</summary>
 /// <remarks>Les sorties booléennes représentent une assertion, pas une tension. Le propriétaire résout le bus
 /// partagé et assure les délais de la cible. Aucun fichier, média, cible ou mécanisme n'est possédé ici.</remarks>
-public sealed class ScsiHostAdapter : IAcornScsiHostAdapter
+public sealed partial class ScsiHostAdapter : IAcornScsiHostAdapter
 {
     private const ScsiBusSignals StatusSignals = ScsiBusSignals.Message | ScsiBusSignals.Busy
         | ScsiBusSignals.Request | ScsiBusSignals.InputOutput | ScsiBusSignals.ControlData;

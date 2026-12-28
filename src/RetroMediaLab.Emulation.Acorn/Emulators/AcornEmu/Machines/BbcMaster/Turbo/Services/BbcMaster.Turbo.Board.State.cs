@@ -6,16 +6,16 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tu
 internal sealed partial class BbcMasterTurboBoard
 {
     // Les assemblages optionnels non raccordés ne proposent pas de sauvegarde partielle.
-    public Type? StateType => !_winchester.Enabled ? typeof(BbcMicroState) : null;
+    public Type? StateType => typeof(BbcMicroState);
 
     public object CaptureState()
     {
-        if (StateType is null) throw new NotSupportedException();
         CloseCoprocessorWorker();
         var masterClock = _masterClock.CaptureState();
         return new BbcMicroState
         {
             Version = BbcMicroStateConstants.Version,
+            Winchester = _winchester.SaveContext(),
             Tube = _tube.CaptureState(),
             Turbo = _turbo.CaptureState(),
             MasterMemory = _masterMemory.CaptureState(),
@@ -57,8 +57,8 @@ internal sealed partial class BbcMasterTurboBoard
 
     public void RestoreState(object state)
     {
-        if (StateType is null) throw new NotSupportedException();
-        if (state is not BbcMicroState saved || saved.Version is < 0 or > BbcMicroStateConstants.Version
+        if (state is not BbcMicroState saved ||
+            (saved.Winchester is null ? _winchester.Enabled : !_winchester.CanLoadContext(saved.Winchester)) || saved.Version is < 0 or > BbcMicroStateConstants.Version
             || saved.Version < 1
             || saved.Version != BbcMicroStateConstants.Version
             || saved.Tube is null
@@ -105,6 +105,7 @@ internal sealed partial class BbcMasterTurboBoard
         _interruptSources = saved.InterruptSources;
         _nmiSources = saved.NmiSources;
         _viaTrailingEdgePending = saved.ViaTrailingEdgePending;
+        if (saved.Winchester is not null) _winchester.LoadContext(saved.Winchester);
         Cpu.RestoreState(saved.Cpu);
     }
 }

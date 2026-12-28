@@ -4,7 +4,7 @@ using Acb4000SearchConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
 /// <summary>Budget des identités de piste ; distinct du délai d'attente sans événement du séquenceur.</summary>
-public sealed class Acb4000SearchBudget
+public sealed partial class Acb4000SearchBudget
 {
     public int Remaining { get; private set; }
 

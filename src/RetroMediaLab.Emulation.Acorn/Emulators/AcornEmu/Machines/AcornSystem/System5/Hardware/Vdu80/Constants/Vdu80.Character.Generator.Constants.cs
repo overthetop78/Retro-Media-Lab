@@ -2,6 +2,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.
 
 internal static class Vdu80CharacterConstants
 {
+    internal const int StateVersion = 1;
     internal const long CharacterFrequency = 2_000_000;
     internal const long DotFrequency = 12_000_000;
     internal const long HalfDotFrequency = 24_000_000;

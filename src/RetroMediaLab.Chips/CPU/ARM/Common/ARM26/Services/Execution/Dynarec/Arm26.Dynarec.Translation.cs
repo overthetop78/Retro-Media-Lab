@@ -22,8 +22,8 @@ public sealed partial class CpuArm26
                 (key.Pc & (Arm26Constants.WordBytes - 1)) != 0)
                 throw new InvalidOperationException(Arm26CompilationConstants.StateInvariant);
 
-            // La compilation consomme le pipeline en place. Chaque mot est vérifié avant
-            // son exécution, sans relire un bus ni modifier l'état de la prélecture.
+            // The first words come from the architectural pipeline. Following words
+            // are speculative only; BeginInstruction still validates each real fetch.
             ReadOnlySpan<uint> words = _cpu._pipeline;
             _translationLocation = key;
             var builder = new Dynarec.RegionBuilder(
@@ -32,8 +32,13 @@ public sealed partial class CpuArm26
             builder.SelectBlock(entry);
             uint cycles = 0;
             uint address = checked((uint)key.Pc);
-            foreach (uint instruction in words)
+            for (int index = 0; index < Arm26CompilationConstants.MaximumRegionInstructions; index++)
             {
+                uint instruction;
+                if (index < words.Length)
+                    instruction = words[index];
+                else if (!_cpu.bus.TryPeekInstruction(address, _cpu.Mode == Arm26Mode.User, out instruction))
+                    break;
                 builder.AddDependency(new(Arm26CompilationConstants.BusSpace, address,
                     Arm26Constants.WordBytes, _generation));
                 EmitInstruction(builder, address, instruction,

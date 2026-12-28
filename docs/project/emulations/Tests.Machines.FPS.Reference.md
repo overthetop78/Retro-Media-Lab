@@ -399,6 +399,7 @@ Scénario : **Elite (Hybrid Technology, 1991)**, A3000 ARM2 8 MHz, RAM 4 Mio, ME
 | Référence | 36107b1f9 + worktree | 18.962 | 10.545 | 185.326 | 97.030 | 178.322 | 97.629 |
 | Astra 6.3 · contrôle hors jeu | 40bec9730f + worktree | — | — | — | — | — | — |
 | Test courant A3000 | worktree courant | 17.480 | 14.546 | 149.278 | 124.175 | 150.813 | 127.612 |
+| Corrections ARM26 et lecteur | 40ef7c0cc7 + worktree | 17.128 | 15.581 | 165.352 | 141.725 | 159.691 | 131.619 |
 
 
 

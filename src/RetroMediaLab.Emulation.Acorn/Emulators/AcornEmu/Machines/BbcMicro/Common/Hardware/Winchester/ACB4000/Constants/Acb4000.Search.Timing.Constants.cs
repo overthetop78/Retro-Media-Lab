@@ -3,6 +3,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Boucles 15BF et 15EE du firmware 400108-00 ; mesures en T-states 8085 sans attente externe.</summary>
 public static class Acb4000SearchTimingConstants
 {
+    internal const int StateVersion = 1;
     public const int RevisionBSequencerClock = 2_500_000;
     public const int IndexSetupTStates = 10;
     public const int FirstFieldSetupTStates = 51;

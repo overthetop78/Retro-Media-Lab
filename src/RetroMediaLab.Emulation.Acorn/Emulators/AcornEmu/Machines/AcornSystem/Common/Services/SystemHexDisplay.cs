@@ -4,7 +4,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.
 
 /// <summary>Intègre les durées d'activation des LED entre changements des broches du décodeur et des segments.
 /// La présentation ne cadence pas les circuits et ne transforme pas une impulsion brève en segment permanent.</summary>
-internal sealed class SystemHexDisplay
+internal sealed partial class SystemHexDisplay
 {
     private readonly byte[] _pixels = new byte[SystemConstants.DisplayWidth * SystemConstants.DisplayHeight * SystemConstants.DisplayPixelBytes];
     private readonly long[] _litTicks = new long[SystemConstants.DisplayDigits * SystemConstants.DisplaySegments];

@@ -2,5 +2,5 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 
 internal static class BbcMicroStateConstants
 {
-    internal const int Version = 2;
+    internal const int Version = 3;
 }

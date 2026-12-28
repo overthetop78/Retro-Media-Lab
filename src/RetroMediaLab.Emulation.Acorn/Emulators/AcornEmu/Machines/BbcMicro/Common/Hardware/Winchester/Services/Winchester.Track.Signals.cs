@@ -167,12 +167,12 @@ internal sealed partial class WinchesterTrackSignals
 
     private sealed class TrackCursor
     {
-        private IEmulationDiskImage? image;
-        private int cylinder;
-        private int head;
-        private uint[] pulses = [];
-        private int next;
-        private uint previousPhase;
+        internal IEmulationDiskImage? image;
+        internal int cylinder;
+        internal int head;
+        internal uint[] pulses = [];
+        internal int next;
+        internal uint previousPhase;
 
         internal void Select(IEmulationDiskImage source, int track, int side)
         {

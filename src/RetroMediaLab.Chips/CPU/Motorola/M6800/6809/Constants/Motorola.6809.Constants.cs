@@ -2,6 +2,7 @@ namespace RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants;
 
 internal static class Cpu6809Constants
 {
+    internal const int StateVersion = 1;
     internal const byte Carry = 0x01;
     internal const byte Overflow = 0x02;
     internal const byte Zero = 0x04;

@@ -6,6 +6,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Lecteurs ST-506/412 du Winchester Acorn ; manuel OEM Seagate avril 1982, sections 4.2–4.3.</summary>
 internal static class WinchesterDriveConstants
 {
+    internal const int StateVersion = 1;
     internal const ushort RegisterStart = 0xfc40;
     internal const ushort RegisterEnd = 0xfc44;
     internal const EmulationDiskTrackEncoding TrackEncoding = EmulationDiskTrackEncoding.AdaptecMfm;

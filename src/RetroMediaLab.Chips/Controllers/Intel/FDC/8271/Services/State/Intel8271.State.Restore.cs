@@ -10,7 +10,13 @@ public sealed partial class Intel8271
 {
 
     /// <summary>Réinjecte l'état sans horloge, notification ni accès à un lecteur.</summary>
-    public void RestoreState(Intel8271State state)
+    public bool CanRestoreState(Intel8271State state)
+    {
+        try { ValidateRestoreState(state); return true; }
+        catch (ArgumentException) { return false; }
+    }
+
+    private void ValidateRestoreState(Intel8271State state)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (state.FormatVersion != Intel8271Constants.StateFormatVersion || state.InputClock != _clock || state.ChipClock != _chipClock
@@ -31,6 +37,11 @@ public sealed partial class Intel8271
             || state.SerialHeader?.Length != _serialHeader.Length
             ) throw new ArgumentException(nameof(state));
         ValidateStateValues(state);
+    }
+
+    public void RestoreState(Intel8271State state)
+    {
+        ValidateRestoreState(state);
         unchecked { _sequencerGeneration++; }
         BusData = state.BusData;
         _buffer = (byte[])state.Buffer.Clone();

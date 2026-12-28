@@ -40,7 +40,6 @@ public sealed partial class CpuArm26
                 case Arm3Constants.CacheDisruptiveRegister: _cpu._cacheDisruptive = value; break;
             }
             Invalidate();
-            _cpu.ExportPortableControl();
         }
 
         private void EmitCoprocessor(Dynarec.RegionBuilder builder,

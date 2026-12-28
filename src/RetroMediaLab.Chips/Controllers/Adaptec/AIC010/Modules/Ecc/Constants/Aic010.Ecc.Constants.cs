@@ -5,6 +5,7 @@ namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Modules.Ecc.Constants;
 /// <summary>Contrôle et taps ECC AIC-010, description constructeur Rev B, pages 13–15.</summary>
 internal static class Aic010EccConstants
 {
+    internal const int StateVersion = 1;
     internal const int FirstPolynomialRegister = Aic010RegisterConstants.FirstPolynomial;
     internal const int LastPolynomialRegister = Aic010RegisterConstants.LastPolynomial;
     internal const int BitsPerByte = 8;

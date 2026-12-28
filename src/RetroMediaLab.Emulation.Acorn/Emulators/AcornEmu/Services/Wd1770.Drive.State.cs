@@ -237,7 +237,13 @@ internal sealed partial class Wd1770Drive
         }
     }
 
-    internal void RestoreState(Wd1770DriveState state)
+    internal bool CanRestoreState(Wd1770DriveState state)
+    {
+        try { ValidateContextState(state); return true; }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return false; }
+    }
+
+    private void ValidateContextState(Wd1770DriveState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (state.OwnerClock != _ownerClock || state.Pulses is null || state.WrittenPulses is null
@@ -248,6 +254,14 @@ internal sealed partial class Wd1770Drive
             || state.Writes?.Length != _writes.Length
             ) throw new ArgumentException(nameof(state));
         ValidateRotationState(state);
+        _ = ResolveStateImage(state.CachedImageDrive);
+        _ = ResolveStateImage(state.WritingImageDrive);
+        if (!Chip.CanRestoreState(state.Chip)) throw new ArgumentException(null, nameof(state));
+    }
+
+    internal void RestoreState(Wd1770DriveState state)
+    {
+        ValidateContextState(state);
         var cached = ResolveStateImage(state.CachedImageDrive);
         var writing = ResolveStateImage(state.WritingImageDrive);
         Chip.RestoreState(state.Chip);

@@ -5,6 +5,7 @@ namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Interfaces;
 public interface IIntel8271
 {
     Intel8271State CaptureState();
+    bool CanRestoreState(Intel8271State state);
     void RestoreState(Intel8271State state);
     long SeekSteps(int drive);
     long ReadBytes(int drive);

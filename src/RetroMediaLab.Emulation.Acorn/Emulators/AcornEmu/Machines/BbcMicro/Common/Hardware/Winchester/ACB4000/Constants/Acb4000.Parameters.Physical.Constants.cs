@@ -3,6 +3,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Paramètres répartis dans les neuf premiers drapeaux ID par le firmware 400108-00.</summary>
 public static class Acb4000PhysicalParameterConstants
 {
+    internal const int StateVersion = 1;
     public const int FlagCount = 9;
     public const int IdCheckAttempts = 4;
     public const int BlockSizeOffset = 0;

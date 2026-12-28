@@ -7,7 +7,7 @@ using WinchesterDriveConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEm
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Services;
 
 /// <summary>Câblage de l'hôte Acorn, du port cible ACB-4000 et des deux mécanismes empruntés.</summary>
-internal sealed class WinchesterController
+internal sealed partial class WinchesterController
 {
     private readonly ScsiHostAdapter host = new();
     private readonly Acb4000 target;

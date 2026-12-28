@@ -2,7 +2,7 @@
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
 /// <summary>Raccordement physique unique NRZ/WAM et sortie MFM, emprunte par WRITE et FORMAT.</summary>
-internal sealed class Acb4000WriteWiring
+internal sealed partial class Acb4000WriteWiring
 {
     private readonly Aic010 aic;
     private readonly Aic250 aic250;

@@ -4,6 +4,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.
 
 internal static class AcornSystem4VideoConstants
 {
+    internal const int StateVersion = 1;
     internal const int Width = 480;
     internal const int Height = 250;
     internal const int PixelBytes = 4;

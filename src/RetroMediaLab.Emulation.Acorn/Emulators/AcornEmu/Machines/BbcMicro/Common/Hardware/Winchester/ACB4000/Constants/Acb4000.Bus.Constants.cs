@@ -3,6 +3,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Limites du port SCSI ACB-4000, manuel OEM mars 1984, sections 4.7 et annexe A.</summary>
 public static class Acb4000BusConstants
 {
+    internal const int StateVersion = 1;
     public const byte DefaultTargetId = 0;
     public const byte MaximumTargetId = 7;
     public const int NanosecondsPerSecond = 1_000_000_000;

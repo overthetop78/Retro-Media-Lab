@@ -483,6 +483,12 @@ public sealed partial class Arm26Tests
         internal List<bool> LockStates { get; } = [];
         internal List<(uint Address, bool User)> Writes { get; } = [];
         internal uint? AbortRead { get; set; }
+        internal int Peeks { get; private set; }
+        public bool TryPeekInstruction(uint address, bool userMode, out uint value)
+        {
+            Peeks++;
+            return Words.TryGetValue(address & ~3u, out value) && address != AbortRead;
+        }
         internal Action<uint>? BeforeWrite { get; set; }
         internal bool Locked { get; private set; }
         public bool Irq { get; set; }

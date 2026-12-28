@@ -3,7 +3,7 @@ using Mc6847Constants = RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Consta
 namespace RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services;
 
 /// <summary>Séquence numérique non entrelacée ; origine au FS montant, fronts électriques idéaux.</summary>
-internal sealed class Mc6847Timing
+internal sealed partial class Mc6847Timing
 {
     private bool _clock;
     private bool _graphics;

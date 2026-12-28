@@ -9,7 +9,7 @@ namespace RetroMediaLab.Chips.Logic.TexasInstruments.SN74xx.SN7438.Services;
 /// <remarks>Each pin has one canonical two-bit code: unknown 00, low 10, high 11.
 /// For outputs, 10 sinks the line and 11 releases it; no output actively drives high.
 /// Packed words represent independent pins, not a new physical bus.</remarks>
-public sealed class Sn7438 : ISn7438
+public sealed partial class Sn7438 : ISn7438
 {
     private readonly long[] _due = new long[Sn7438Constants.Gates];
     private readonly long _rise, _fall, _unknown;

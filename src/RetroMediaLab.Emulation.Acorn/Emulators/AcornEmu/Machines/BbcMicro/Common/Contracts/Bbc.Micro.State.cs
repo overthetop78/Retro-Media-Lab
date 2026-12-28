@@ -13,6 +13,10 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 internal sealed record BbcMicroState
 {
     public int Version { get; init; }
+    public byte[]? Winchester { get; init; }
+    public byte[]? CompactEeprom { get; init; }
+    public byte[]? CompactJoystick { get; init; }
+    public byte[]? Master512 { get; init; }
     public TubeUlaState? Tube { get; init; }
     public TurboBoardState? Turbo { get; init; }
     public MasterMemoryState? MasterMemory { get; init; }

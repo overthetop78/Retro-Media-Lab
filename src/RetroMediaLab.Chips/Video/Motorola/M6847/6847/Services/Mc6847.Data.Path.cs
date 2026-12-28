@@ -4,7 +4,7 @@ using Mc6847Constants = RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Consta
 namespace RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services;
 
 /// <summary>Octet et sélections chargés dans le chemin vidéo ; aucun accès mémoire par point.</summary>
-internal sealed class Mc6847DataPath
+internal sealed partial class Mc6847DataPath
 {
     private readonly byte[] _characters;
     internal ulong Pixels { get; private set; }

@@ -59,94 +59,202 @@ Même protocole alterné que pour `Wide`, trois passages de chauffe par série. 
 
 **Lecture RAM C68k, variante en validation.** La fenêtre empruntée est fournie par Saturn via le contrat du bus. Le premier relevé isolé passe de 40,5365 à 15,7440 ns/tour en Release, de 109,0393 à 23,3185 en Debug. Les 24 cas passent dans les deux configurations. Le module Sega compile, et les neuf champs des 120 trames concordent avec les témoins historiques de chaque moteur. Le premier relevé machine `ReadRam`, Chips `9B0BAA9F06C4`, produit 2 673 trames en 30,0050 s. La comparaison appariée et les cas de mapping en cours de tranche restent à terminer.
 
-| Mécanisme et essai | Configuration | Unité | Avant | Après | Variation du coût | Bilan et réponse à la perte |
-|---|---|---|---:|---:|---:|---|
-| Compilation · 1 simple | Release | µs/région | 5,92 | 5,55 | -6,31 % | Réutilisation des blocs immuables et des segments de prédicats. |
-| Compilation · 96 simples | Release | µs/région | 263,11 | 280,05 | **+6,44 %** | Hausse à confirmer. Chronométrer séparément les parcours du graphe simple et la reconstruction des listes. |
-| Compilation · 16 avec sorties | Release | µs/région | 147,86 | 146,71 | -0,77 % | Faible écart. La diminution des allocations est mieux établie. |
-| Compilation · 96 avec sorties | Release | µs/région | 1375,19 | 1102,05 | -19,86 % | Réutilisation des blocs immuables et des segments de prédicats. |
-| Compilation · 1 simple | Debug | µs/région | 28,90 | 27,68 | -4,20 % | Réutilisation des blocs immuables et des segments de prédicats. |
-| Compilation · 96 simples | Debug | µs/région | 1429,85 | 1384,57 | -3,17 % | Réutilisation des blocs immuables et des segments de prédicats. |
-| Compilation · 16 avec sorties | Debug | µs/région | 703,04 | 733,05 | **+4,27 %** | Hausse à confirmer. Isoler la fusion des prédicats et les vérifications de sorties sur ce graphe. |
-| Compilation · 96 avec sorties | Debug | µs/région | 5087,48 | 4456,55 | -12,40 % | Réutilisation des blocs immuables et des segments de prédicats. |
-| Allocations · 1 simple | Debug et Release | ko/région | 17,1 | 14,4 | -15,46 % | Même graphe optimisé. Les blocs inchangés restent partagés. |
-| Allocations · 96 simples | Debug et Release | ko/région | 997,4 | 643,9 | -35,44 % | Même graphe optimisé. Les blocs inchangés restent partagés. |
-| Allocations · 16 avec sorties | Debug et Release | ko/région | 574,0 | 299,6 | -47,80 % | Même graphe optimisé. Les blocs inchangés restent partagés. |
-| Allocations · 96 avec sorties | Debug et Release | ko/région | 3383,9 | 1710,1 | -49,46 % | Même graphe optimisé. Les blocs inchangés restent partagés. |
-| Liaison · 65 536 cases | Release | ns/liaison | 1,840 | 0,866 | −52,93 % | Table indexée plus rapide sur 26/26 paires. Conserver les pages pour les domaines dispersés. |
-| Liaison · 131 073 cases | Release | ns/liaison | 1,868 | 0,867 | −53,59 % | Table indexée plus rapide sur 25/26 paires. Conserver les pages pour les domaines dispersés. |
-| Liaison · 65 536 cases | Debug | ns/liaison | 1,712 | 0,751 | −56,13 % | Table indexée plus rapide sur 26/26 paires. Conserver les pages pour les domaines dispersés. |
-| Liaison · 131 073 cases | Debug | ns/liaison | 1,763 | 0,863 | −51,05 % | Table indexée plus rapide sur 26/26 paires. Conserver les pages pour les domaines dispersés. |
-| Tables · trois domaines | Release | octets | 1 077 248 | 2 621 456 | +143,35 % | Limiter la table dense aux domaines où les indices sont bornés et suffisamment occupés. |
-| Corps natifs · trois domaines | Release | octets | 9 504 844 | 8 850 340 | -6,89 % | La réduction du code compense une partie de la table. |
-| Tables et corps · trois domaines | Release | octets | 10 582 092 | 11 471 796 | +8,41 % | Surcoût net de 889 704 octets sur les trois domaines mesurés. Vérifier l’occupation avant toute extension. |
-| Entrée native | Release | ns/entrée | 184,29 | 161,81 | −12,20 % | 20/26 paires plus rapides. Utiliser uniquement avec des propriétaires stables. |
-| Entrée native | Debug | ns/entrée | 819,72 | 778,82 | −4,99 % | 16/26 paires plus rapides. Utiliser uniquement avec des propriétaires stables. |
-| Lecture · adresse constante | Release | ns/mot | 0,93 | 0,58 | -37,67 % | Déplacement intégré et page relue à chaque accès. |
-| Lecture · adresse calculée | Release | ns/mot | 1,23 | 1,08 | -12,75 % | Contrôle direct de la longueur autorisée. |
-| Lecture · adresse constante | Debug | ns/mot | 0,94 | 0,58 | -38,37 % | Déplacement intégré et page relue à chaque accès. |
-| Lecture · adresse calculée | Debug | ns/mot | 1,25 | 1,13 | -9,57 % | Contrôle direct de la longueur autorisée. |
-| Descripteur de lecture | x64 | octets/page | 24 | 32 | **+33,33 %** | Huit octets de plus par page. Mesurer la mémoire résidente des grandes cartographies avant de généraliser la vue. |
-| Calcul · 1 → 16 pas par bloc | Release | ns/pas | 0,8692 | 0,4343 | -50,03 % | Code de 168 → 378 octets. Réutiliser le code du bloc jusqu’à une échéance observable. |
-| Calcul · appel à chaque pas | Release | ns/pas | 0,4343 | 4,1973 | +866,42 % | Code de 378 → 3312 octets. Le service incrémente un compteur. Sortir les traitements d’exception du chemin fréquent. |
-| Calcul · 16 appels → 1 par bloc | Release | ns/pas | 4,1973 | 0,4374 | -89,58 % | Code de 3312 → 552 octets. Applicable si les résultats intermédiaires ne sont pas observables. |
-| XOR · 16 mots de 32 bits → 8 de 64 | Release | ns/mot de 32 bits | 0,1754 | 0,1121 | -36,11 % | Code de 356 → 316 octets. Préserver les frontières d’accès et vérifier que les deux mots sont indépendants. |
-| Calcul · 1 → 16 pas par bloc | Debug | ns/pas | 0,6926 | 0,4335 | -37,40 % | Code de 168 → 378 octets. Réutiliser le code du bloc jusqu’à une échéance observable. |
-| Calcul · appel à chaque pas | Debug | ns/pas | 0,4335 | 5,0162 | +1057,02 % | Code de 378 → 3312 octets. Le service incrémente un compteur. Sortir les traitements d’exception du chemin fréquent. |
-| Calcul · 16 appels → 1 par bloc | Debug | ns/pas | 5,0162 | 0,5192 | -89,65 % | Code de 3312 → 552 octets. Applicable si les résultats intermédiaires ne sont pas observables. |
-| XOR · 16 mots de 32 bits → 8 de 64 | Debug | ns/mot de 32 bits | 0,1759 | 0,1099 | -37,53 % | Code de 356 → 316 octets. Préserver les frontières d’accès et vérifier que les deux mots sont indépendants. |
-| Wide · 16 appels | Release | ns/pas | 4,3796 | 4,1714 | -4,75 % | 6/8 paires plus rapides. Code de 3312 → 2784 octets. Processus séparés 4,1219 → 4,6699 (+13,29 %). |
-| Wide · 1 appel | Release | ns/pas | 0,5115 | 0,5165 | +0,99 % | 4/8 paires plus rapides. Code de 552 → 519 octets. Processus séparés 0,4480 → 0,6386 (+42,55 %). |
-| Wide · 16 pas sans appel | Release | ns/pas | 0,4347 | 0,4372 | +0,57 % | 3/8 paires plus rapides. Témoin inchangé. Processus séparés 0,4348 → 0,4378 (+0,69 %). |
-| Wide · 1 pas sans appel | Release | ns/pas | 1,1800 | 1,1556 | -2,07 % | 5/8 paires plus rapides. Témoin inchangé. Processus séparés 0,8519 → 0,7012 (-17,69 %). |
-| Wide · XOR sur 32 bits | Release | ns/mot de 32 bits | 0,2897 | 0,2773 | -4,26 % | 6/8 paires plus rapides. Témoin inchangé. Processus séparés 0,1796 → 0,2092 (+16,49 %). Pic de 272 octets. |
-| Wide · XOR sur 64 bits | Release | ns/mot de 32 bits | 0,1216 | 0,1605 | +32,00 % | 3/8 paires plus rapides. Témoin inchangé. Processus séparés 0,1082 → 0,1649 (+52,33 %). Pic de 272 octets. |
-| Wide · 16 appels | Debug | ns/pas | 5,0268 | 4,9673 | -1,18 % | 2/8 paires plus rapides. Code de 3312 → 2784 octets. Processus séparés 4,8921 → 5,7448 (+17,43 %). |
-| Wide · 1 appel | Debug | ns/pas | 0,6327 | 0,4924 | -22,18 % | 4/8 paires plus rapides. Code de 552 → 519 octets. Processus séparés 0,4976 → 0,5502 (+10,58 %). |
-| Wide · 16 pas sans appel | Debug | ns/pas | 0,4346 | 0,4394 | +1,11 % | 3/8 paires plus rapides. Témoin inchangé. Processus séparés 0,4347 → 0,4393 (+1,04 %). |
-| Wide · 1 pas sans appel | Debug | ns/pas | 0,6572 | 0,6593 | +0,32 % | 4/8 paires plus rapides. Témoin inchangé. Processus séparés 0,6928 → 0,7016 (+1,27 %). |
-| Wide · XOR sur 32 bits | Debug | ns/mot de 32 bits | 0,1761 | 0,1764 | +0,19 % | 4/8 paires plus rapides. Témoin inchangé. Processus séparés 0,1760 → 0,2247 (+27,69 %). |
-| Wide · XOR sur 64 bits | Debug | ns/mot de 32 bits | 0,1176 | 0,1087 | -7,62 % | 6/8 paires plus rapides. Témoin inchangé. Processus séparés 0,1275 → 0,1097 (-13,95 %). |
-| Wide · 16 appels | Debug et Release | octets de code | 3312 | 2784 | -15,94 % | Un contrôle de retour commun économise 33 octets par appel sur ces blocs. |
-| Wide · 1 appel | Debug et Release | octets de code | 552 | 519 | -5,98 % | Un contrôle de retour commun économise 33 octets par appel sur ces blocs. |
-| Saut calculé · index de 1 701 cases · pas 2 | Release | ns/saut | 1,07795 | 0,70565 | -34,54 % | 7/8, 241 → 204 octets. 0,866 / 1,114 / 1,513 → 0,647 / 0,760 / 0,981. |
-| Saut calculé · index de 65 536 cases · pas 2 | Release | ns/saut | 1,08220 | 0,68140 | -37,04 % | 7/8, 228 → 204 octets. 0,901 / 1,166 / 1,919 → 0,647 / 0,795 / 1,281. |
-| Saut calculé · index de 131 073 cases · pas 2 | Release | ns/saut | 0,96230 | 0,65015 | -32,44 % | 8/8, 241 → 204 octets. 0,868 / 0,978 / 1,105 → 0,647 / 0,650 / 0,655. |
-| Saut calculé · pages sur 16 bits · pas 1 | Release | ns/saut | 1,31795 | 1,08845 | -17,41 % | 8/8, 244 → 228 octets. 1,102 / 1,349 / 1,648 → 0,870 / 1,066 / 1,211. |
-| Saut calculé · pages sur 32 bits · pas 2 | Release | ns/saut | 2,00245 | 1,95360 | -2,44 % | 6/8, 312 → 268 octets. 1,849 / 2,220 / 3,047 → 1,356 / 1,775 / 2,046. Écart à confirmer. |
-| Saut calculé · pages sur 64 bits · pas 1 | Release | ns/saut | 3,19410 | 2,29045 | -28,29 % | 8/8, 372 → 323 octets. 3,116 / 3,229 / 3,452 → 2,107 / 2,335 / 2,927. |
-| Saut calculé · index de 1 701 cases · pas 2 | Debug | ns/saut | 1,28335 | 1,02355 | -20,24 % | 7/8, 241 → 204 octets. 0,876 / 1,308 / 1,694 → 0,649 / 0,949 / 1,210. |
-| Saut calculé · index de 65 536 cases · pas 2 | Debug | ns/saut | 1,42895 | 0,74930 | -47,56 % | 8/8, 228 → 204 octets. 0,869 / 1,331 / 1,738 → 0,652 / 0,790 / 1,108. |
-| Saut calculé · index de 131 073 cases · pas 2 | Debug | ns/saut | 1,15860 | 0,71330 | -38,43 % | 6/8, 241 → 204 octets. 0,920 / 1,203 / 1,627 → 0,652 / 0,845 / 1,251. |
-| Saut calculé · pages sur 16 bits · pas 1 | Debug | ns/saut | 1,08700 | 0,87620 | -19,39 % | 8/8, 244 → 228 octets. 1,081 / 1,101 / 1,191 → 0,866 / 0,896 / 1,040. |
-| Saut calculé · pages sur 32 bits · pas 2 | Debug | ns/saut | 1,84955 | 1,13355 | -38,71 % | 8/8, 312 → 268 octets. 1,828 / 1,881 / 2,018 → 1,109 / 1,148 / 1,203. |
-| Saut calculé · pages sur 64 bits · pas 1 | Debug | ns/saut | 3,26670 | 2,32855 | -28,72 % | 8/8, 372 → 323 octets. 3,131 / 3,275 / 3,463 → 2,183 / 2,333 / 2,492. |
-| Saut calculé · [NiGHTS, Saturn](../../emulations/Sega/Saturn/Saturn.Tests.FPS.md) | Release | ms/trame | 12,6014 | 11,9221 | −5,39 % | B/A/A/B, deux passages de 30 s par version. 79,356 → 83,878 FPS (+5,70 %). Les 120 trames contrôlées concordent. L’écart de 4,9641 ms/trame face à l’interpréteur demeure. |
-| Cache de disposition C68k · témoin | Release | ns/appel | 13,4804 | — | — | 9 séries de 1 000 000 appels, min 8,3633, max 16,0565. Identité contrôlée, zéro allocation. |
-| Cache de disposition C68k · témoin | Debug | ns/appel | 19,4368 | — | — | 9 séries de 1 000 000 appels, min 16,6268, max 22,9007. Identité contrôlée, zéro allocation. |
-| C68k · MOVE.L registre + BRA | Release | ns/tour | 14,627 | 11,700 | -20,009 % | Avant = interpréteur, après = dynarec. 9 séries de 32 768 tours. |
-| C68k · MOVE.L RAM + BRA | Release | ns/tour | 20,639 | 18,451 | -10,602 % | Avant = interpréteur, après = dynarec. 9 séries de 32 768 tours. |
-| C68k · MOVE.L registre + BRA | Debug | ns/tour | 123,956 | 7,870 | -93,651 % | Avant = interpréteur, après = dynarec. 9 séries de 32 768 tours. |
-| C68k · MOVE.L RAM + BRA | Debug | ns/tour | 119,070 | 88,626 | -25,568 % | Avant = interpréteur, après = dynarec. 9 séries de 32 768 tours. |
-| C68k · tranches de 3 tours | Release | ns/tour | 14,325 | 81,005 | 465,479 % | MOVE.L registre puis BRA. Avant = interpréteur, après = dynarec. Identité des cycles et du PC vérifiée. |
-| C68k · tranches de 32768 tours | Release | ns/tour | 7,579 | 12,104 | 59,719 % | MOVE.L registre puis BRA. Avant = interpréteur, après = dynarec. Identité des cycles et du PC vérifiée. |
-| C68k · tranches de 3 tours | Debug | ns/tour | 116,225 | 397,367 | 241,894 % | MOVE.L registre puis BRA. Avant = interpréteur, après = dynarec. Identité des cycles et du PC vérifiée. |
-| C68k · tranches de 32768 tours | Debug | ns/tour | 96,514 | 7,131 | -92,612 % | MOVE.L registre puis BRA. Avant = interpréteur, après = dynarec. Identité des cycles et du PC vérifiée. |
-| Recherche directe · paire 1 · 3 tours/tranche · retirée | Release | ns/tour | 92,212 | 88,033 | -4,532 % | 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. |
-| Recherche directe · paire 2 · 3 tours/tranche · retirée | Release | ns/tour | 116,283 | 97,294 | -16,330 % | 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. |
-| Recherche directe · paire 1 · 32768 tours/tranche · retirée | Release | ns/tour | 7,050 | 7,109 | 0,837 % | 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. |
-| Recherche directe · paire 2 · 32768 tours/tranche · retirée | Release | ns/tour | 10,773 | 8,022 | -25,533 % | 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. |
-| Recherche directe · paire 1 · 3 tours/tranche · retirée | Debug | ns/tour | 381,342 | 406,450 | 6,584 % | 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. |
-| Recherche directe · paire 2 · 3 tours/tranche · retirée | Debug | ns/tour | 377,805 | 483,279 | 27,918 % | 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. |
-| Recherche directe · paire 1 · 32768 tours/tranche · retirée | Debug | ns/tour | 7,197 | 7,569 | 5,173 % | 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. |
-| Recherche directe · paire 2 · 32768 tours/tranche · retirée | Debug | ns/tour | 8,593 | 7,085 | -17,544 % | 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. |
-| Lecture du champ d’erreur vide · paire 1 · retirée | Release | ns/appel | 2,1929 | 1,5934 | -27,3382 % | A/B/B/A, 9 millions d’appels mesurés par passage. 32 contrôles réussis, reprise de faute incluse. |
-| Lecture du champ d’erreur vide · paire 2 · retirée | Release | ns/appel | 2,5234 | 1,3610 | -46,0648 % | A/B/B/A, 9 millions d’appels mesurés par passage. 32 contrôles réussis, reprise de faute incluse. |
-| Lecture du champ d’erreur vide · paire 1 · retirée | Debug | ns/appel | 6,5238 | 4,7099 | -27,8043 % | A/B/B/A, 9 millions d’appels mesurés par passage. 32 contrôles réussis, reprise de faute incluse. |
-| Lecture du champ d’erreur vide · paire 2 · retirée | Debug | ns/appel | 5,0811 | 5,9812 | 17,7147 % | A/B/B/A, 9 millions d’appels mesurés par passage. 32 contrôles réussis, reprise de faute incluse. |
-| Saturn · profil Release actuel | Release | FPS sous collecte | — | 81,487 | — | 2445 trames en 30,0047 s. Profil tous threads, pas un relevé de référence. |
-| Entrée et sortie d’arène · aucune retraite | Release | ns/paire | 32,4800 | — | — | 9 séries de 1 000 000 paires, min 26.0604, max 37.2481. 32 contrôles réussis. |
-| Entrée et sortie d’arène · aucune retraite | Debug | ns/paire | 50,6943 | — | — | 9 séries de 1 000 000 paires, min 48.9129, max 67.5416. 32 contrôles réussis. |
-| Runtime commun · 1 entrée → 16 384 entrées | Release | ns/opération | 1,2421 | 35,4940 | +2757,6587 % | Même résultat sur 98 304 opérations. Surcoût estimé 205,51 ns par entrée supplémentaire. |
-| Runtime commun · 1 entrée → 16 384 entrées | Debug | ns/opération | 1,3173 | 158,9315 | +11964,5571 % | Même résultat sur 98 304 opérations. Surcoût estimé 945,68 ns par entrée supplémentaire. |
-| RAM native C68k · premier passage Saturn | Release | FPS sous le banc | — | 89,085 | — | 120 trames contrôlées identiques. Mesure provisoire de 30 s, à apparier avant décision. |
+Les prochains essais locaux du dynarec utilisent DebugOptimized. Les configurations des relevés historiques sont conservées et précisées au-dessus de chaque tableau.
+
+## Compilation
+
+Unité : µs/région.
+
+- **Compilation · 1 simple** : Relevé 1 (Release, -6,31 %) : Réutilisation des blocs immuables et des segments de prédicats. Relevé 2 (Debug, -4,20 %) : Réutilisation des blocs immuables et des segments de prédicats.
+- **Compilation · 96 simples** : Relevé 1 (Release, **+6,44 %**) : Hausse à confirmer. Chronométrer séparément les parcours du graphe simple et la reconstruction des listes. Relevé 2 (Debug, -3,17 %) : Réutilisation des blocs immuables et des segments de prédicats.
+- **Compilation · 16 avec sorties** : Relevé 1 (Release, -0,77 %) : Faible écart. La diminution des allocations est mieux établie. Relevé 2 (Debug, **+4,27 %**) : Hausse à confirmer. Isoler la fusion des prédicats et les vérifications de sorties sur ce graphe.
+- **Compilation · 96 avec sorties** : Relevé 1 (Release, -19,86 %) : Réutilisation des blocs immuables et des segments de prédicats. Relevé 2 (Debug, -12,40 %) : Réutilisation des blocs immuables et des segments de prédicats.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 |
+|---|---:|---:|---:|---:|
+| Compilation · 1 simple | 5,92 | 5,55 | 28,90 | 27,68 |
+| Compilation · 96 simples | 263,11 | 280,05 | 1429,85 | 1384,57 |
+| Compilation · 16 avec sorties | 147,86 | 146,71 | 703,04 | 733,05 |
+| Compilation · 96 avec sorties | 1375,19 | 1102,05 | 5087,48 | 4456,55 |
+
+## Liaison
+
+Unité : ns/liaison.
+
+- **Liaison · 65 536 cases** : Relevé 1 (Release, −52,93 %) : Table indexée plus rapide sur 26/26 paires. Conserver les pages pour les domaines dispersés. Relevé 2 (Debug, −56,13 %) : Table indexée plus rapide sur 26/26 paires. Conserver les pages pour les domaines dispersés.
+- **Liaison · 131 073 cases** : Relevé 1 (Release, −53,59 %) : Table indexée plus rapide sur 25/26 paires. Conserver les pages pour les domaines dispersés. Relevé 2 (Debug, −51,05 %) : Table indexée plus rapide sur 26/26 paires. Conserver les pages pour les domaines dispersés.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 |
+|---|---:|---:|---:|---:|
+| Liaison · 65 536 cases | 1,840 | 0,866 | 1,712 | 0,751 |
+| Liaison · 131 073 cases | 1,868 | 0,867 | 1,763 | 0,863 |
+
+## Entrée native
+
+Unité : ns/entrée.
+
+- **Entrée native** : Relevé 1 (Release, −12,20 %) : 20/26 paires plus rapides. Utiliser uniquement avec des propriétaires stables. Relevé 2 (Debug, −4,99 %) : 16/26 paires plus rapides. Utiliser uniquement avec des propriétaires stables.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 |
+|---|---:|---:|---:|---:|
+| Entrée native | 184,29 | 161,81 | 819,72 | 778,82 |
+
+## Lecture
+
+Unité : ns/mot.
+
+- **Lecture · adresse constante** : Relevé 1 (Release, -37,67 %) : Déplacement intégré et page relue à chaque accès. Relevé 2 (Debug, -38,37 %) : Déplacement intégré et page relue à chaque accès.
+- **Lecture · adresse calculée** : Relevé 1 (Release, -12,75 %) : Contrôle direct de la longueur autorisée. Relevé 2 (Debug, -9,57 %) : Contrôle direct de la longueur autorisée.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 |
+|---|---:|---:|---:|---:|
+| Lecture · adresse constante | 0,93 | 0,58 | 0,94 | 0,58 |
+| Lecture · adresse calculée | 1,23 | 1,08 | 1,25 | 1,13 |
+
+## Calcul
+
+Unité : ns/pas.
+
+- **Calcul · 1 à 16 pas par bloc** : Relevé 1 (Release, -50,03 %) : Code de 168 à 378 octets. Réutiliser le code du bloc jusqu’à une échéance observable. Relevé 2 (Debug, -37,40 %) : Code de 168 à 378 octets. Réutiliser le code du bloc jusqu’à une échéance observable.
+- **Calcul · appel à chaque pas** : Relevé 1 (Release, +866,42 %) : Code de 378 à 3312 octets. Le service incrémente un compteur. Sortir les traitements d’exception du chemin fréquent. Relevé 2 (Debug, +1057,02 %) : Code de 378 à 3312 octets. Le service incrémente un compteur. Sortir les traitements d’exception du chemin fréquent.
+- **Calcul · 16 appels à 1 par bloc** : Relevé 1 (Release, -89,58 %) : Code de 3312 à 552 octets. Applicable si les résultats intermédiaires ne sont pas observables. Relevé 2 (Debug, -89,65 %) : Code de 3312 à 552 octets. Applicable si les résultats intermédiaires ne sont pas observables.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 |
+|---|---:|---:|---:|---:|
+| Calcul · 1 à 16 pas par bloc | 0,8692 | 0,4343 | 0,6926 | 0,4335 |
+| Calcul · appel à chaque pas | 0,4343 | 4,1973 | 0,4335 | 5,0162 |
+| Calcul · 16 appels à 1 par bloc | 4,1973 | 0,4374 | 5,0162 | 0,5192 |
+
+## XOR
+
+Unité : ns/mot de 32 bits.
+
+- **XOR · 16 mots de 32 bits à 8 de 64** : Relevé 1 (Release, -36,11 %) : Code de 356 à 316 octets. Préserver les frontières d’accès et vérifier que les deux mots sont indépendants. Relevé 2 (Debug, -37,53 %) : Code de 356 à 316 octets. Préserver les frontières d’accès et vérifier que les deux mots sont indépendants.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 |
+|---|---:|---:|---:|---:|
+| XOR · 16 mots de 32 bits à 8 de 64 | 0,1754 | 0,1121 | 0,1759 | 0,1099 |
+
+## Wide
+
+Unité : ns/pas.
+
+- **Wide · 16 appels** : Relevé 1 (Release, -4,75 %) : 6/8 paires plus rapides. Code de 3312 à 2784 octets. Processus séparés 4,1219 à 4,6699 (+13,29 %). Relevé 2 (Debug, -1,18 %) : 2/8 paires plus rapides. Code de 3312 à 2784 octets. Processus séparés 4,8921 à 5,7448 (+17,43 %).
+- **Wide · 1 appel** : Relevé 1 (Release, +0,99 %) : 4/8 paires plus rapides. Code de 552 à 519 octets. Processus séparés 0,4480 à 0,6386 (+42,55 %). Relevé 2 (Debug, -22,18 %) : 4/8 paires plus rapides. Code de 552 à 519 octets. Processus séparés 0,4976 à 0,5502 (+10,58 %).
+- **Wide · 16 pas sans appel** : Relevé 1 (Release, +0,57 %) : 3/8 paires plus rapides. Témoin inchangé. Processus séparés 0,4348 à 0,4378 (+0,69 %). Relevé 2 (Debug, +1,11 %) : 3/8 paires plus rapides. Témoin inchangé. Processus séparés 0,4347 à 0,4393 (+1,04 %).
+- **Wide · 1 pas sans appel** : Relevé 1 (Release, -2,07 %) : 5/8 paires plus rapides. Témoin inchangé. Processus séparés 0,8519 à 0,7012 (-17,69 %). Relevé 2 (Debug, +0,32 %) : 4/8 paires plus rapides. Témoin inchangé. Processus séparés 0,6928 à 0,7016 (+1,27 %).
+- **Wide · XOR sur 32 bits** : Relevé 1 (Release, -4,26 %) : 6/8 paires plus rapides. Témoin inchangé. Processus séparés 0,1796 à 0,2092 (+16,49 %). Pic de 272 octets. Relevé 2 (Debug, +0,19 %) : 4/8 paires plus rapides. Témoin inchangé. Processus séparés 0,1760 à 0,2247 (+27,69 %).
+- **Wide · XOR sur 64 bits** : Relevé 1 (Release, +32,00 %) : 3/8 paires plus rapides. Témoin inchangé. Processus séparés 0,1082 à 0,1649 (+52,33 %). Pic de 272 octets. Relevé 2 (Debug, -7,62 %) : 6/8 paires plus rapides. Témoin inchangé. Processus séparés 0,1275 à 0,1097 (-13,95 %).
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 |
+|---|---:|---:|---:|---:|
+| Wide · 16 appels | 4,3796 | 4,1714 | 5,0268 | 4,9673 |
+| Wide · 1 appel | 0,5115 | 0,5165 | 0,6327 | 0,4924 |
+| Wide · 16 pas sans appel | 0,4347 | 0,4372 | 0,4346 | 0,4394 |
+| Wide · 1 pas sans appel | 1,1800 | 1,1556 | 0,6572 | 0,6593 |
+| Wide · XOR sur 32 bits | 0,2897 | 0,2773 | 0,1761 | 0,1764 |
+| Wide · XOR sur 64 bits | 0,1216 | 0,1605 | 0,1176 | 0,1087 |
+
+## Saut calculé
+
+Unité : ns/saut.
+
+- **Saut calculé · index de 1 701 cases · pas 2** : Relevé 1 (Release, -34,54 %) : 7/8, 241 à 204 octets. 0,866 / 1,114 / 1,513 à 0,647 / 0,760 / 0,981. Relevé 2 (Debug, -20,24 %) : 7/8, 241 à 204 octets. 0,876 / 1,308 / 1,694 à 0,649 / 0,949 / 1,210.
+- **Saut calculé · index de 65 536 cases · pas 2** : Relevé 1 (Release, -37,04 %) : 7/8, 228 à 204 octets. 0,901 / 1,166 / 1,919 à 0,647 / 0,795 / 1,281. Relevé 2 (Debug, -47,56 %) : 8/8, 228 à 204 octets. 0,869 / 1,331 / 1,738 à 0,652 / 0,790 / 1,108.
+- **Saut calculé · index de 131 073 cases · pas 2** : Relevé 1 (Release, -32,44 %) : 8/8, 241 à 204 octets. 0,868 / 0,978 / 1,105 à 0,647 / 0,650 / 0,655. Relevé 2 (Debug, -38,43 %) : 6/8, 241 à 204 octets. 0,920 / 1,203 / 1,627 à 0,652 / 0,845 / 1,251.
+- **Saut calculé · pages sur 16 bits · pas 1** : Relevé 1 (Release, -17,41 %) : 8/8, 244 à 228 octets. 1,102 / 1,349 / 1,648 à 0,870 / 1,066 / 1,211. Relevé 2 (Debug, -19,39 %) : 8/8, 244 à 228 octets. 1,081 / 1,101 / 1,191 à 0,866 / 0,896 / 1,040.
+- **Saut calculé · pages sur 32 bits · pas 2** : Relevé 1 (Release, -2,44 %) : 6/8, 312 à 268 octets. 1,849 / 2,220 / 3,047 à 1,356 / 1,775 / 2,046. Écart à confirmer. Relevé 2 (Debug, -38,71 %) : 8/8, 312 à 268 octets. 1,828 / 1,881 / 2,018 à 1,109 / 1,148 / 1,203.
+- **Saut calculé · pages sur 64 bits · pas 1** : Relevé 1 (Release, -28,29 %) : 8/8, 372 à 323 octets. 3,116 / 3,229 / 3,452 à 2,107 / 2,335 / 2,927. Relevé 2 (Debug, -28,72 %) : 8/8, 372 à 323 octets. 3,131 / 3,275 / 3,463 à 2,183 / 2,333 / 2,492.
+- **Saut calculé · [NiGHTS, Saturn](../../emulations/Sega/Saturn/Saturn.Tests.FPS.md)** : Relevé 1 (Release, −5,39 %) : B/A/A/B, deux passages de 30 s par version. Les 120 trames contrôlées concordent. L’écart de 4,9641 ms/trame face à l’interpréteur demeure.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 |
+|---|---:|---:|---:|---:|
+| Saut calculé · index de 1 701 cases · pas 2 | 1,07795 | 0,70565 | 1,28335 | 1,02355 |
+| Saut calculé · index de 65 536 cases · pas 2 | 1,08220 | 0,68140 | 1,42895 | 0,74930 |
+| Saut calculé · index de 131 073 cases · pas 2 | 0,96230 | 0,65015 | 1,15860 | 0,71330 |
+| Saut calculé · pages sur 16 bits · pas 1 | 1,31795 | 1,08845 | 1,08700 | 0,87620 |
+| Saut calculé · pages sur 32 bits · pas 2 | 2,00245 | 1,95360 | 1,84955 | 1,13355 |
+| Saut calculé · pages sur 64 bits · pas 1 | 3,19410 | 2,29045 | 3,26670 | 2,32855 |
+| Saut calculé · [NiGHTS, Saturn](../../emulations/Sega/Saturn/Saturn.Tests.FPS.md) | 12,6014 | 11,9221 | — | — |
+
+## Cache de disposition C68k
+
+Unité : ns/appel.
+
+- **Cache de disposition C68k · témoin** : Relevé 1 (Release) : 9 séries de 1 000 000 appels, min 8,3633, max 16,0565. Identité contrôlée, zéro allocation. Relevé 2 (Debug) : 9 séries de 1 000 000 appels, min 16,6268, max 22,9007. Identité contrôlée, zéro allocation.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 |
+|---|---:|---:|---:|---:|
+| Cache de disposition C68k · témoin | 13,4804 | — | 19,4368 | — |
+
+## C68k
+
+Unité : ns/tour.
+
+- **C68k · MOVE.L registre + BRA** : Relevé 1 (Release, -20,009 %) : Avant = interpréteur, après = dynarec. 9 séries de 32 768 tours. Relevé 2 (Debug, -93,651 %) : Avant = interpréteur, après = dynarec. 9 séries de 32 768 tours.
+- **C68k · MOVE.L RAM + BRA** : Relevé 1 (Release, -10,602 %) : Avant = interpréteur, après = dynarec. 9 séries de 32 768 tours. Relevé 2 (Debug, -25,568 %) : Avant = interpréteur, après = dynarec. 9 séries de 32 768 tours.
+- **C68k · tranches de 3 tours** : Relevé 1 (Release, 465,479 %) : MOVE.L registre puis BRA. Avant = interpréteur, après = dynarec. Identité des cycles et du PC vérifiée. Relevé 2 (Debug, 241,894 %) : MOVE.L registre puis BRA. Avant = interpréteur, après = dynarec. Identité des cycles et du PC vérifiée.
+- **C68k · tranches de 32768 tours** : Relevé 1 (Release, 59,719 %) : MOVE.L registre puis BRA. Avant = interpréteur, après = dynarec. Identité des cycles et du PC vérifiée. Relevé 2 (Debug, -92,612 %) : MOVE.L registre puis BRA. Avant = interpréteur, après = dynarec. Identité des cycles et du PC vérifiée.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 |
+|---|---:|---:|---:|---:|
+| C68k · MOVE.L registre + BRA | 14,627 | 11,700 | 123,956 | 7,870 |
+| C68k · MOVE.L RAM + BRA | 20,639 | 18,451 | 119,070 | 88,626 |
+| C68k · tranches de 3 tours | 14,325 | 81,005 | 116,225 | 397,367 |
+| C68k · tranches de 32768 tours | 7,579 | 12,104 | 96,514 | 7,131 |
+
+## Recherche directe
+
+Unité : ns/tour.
+
+- **Recherche directe · 3 tours/tranche · retirée** : Relevé 1 (Release, -4,532 %) : 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. Relevé 2 (Release, -16,330 %) : 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. Relevé 3 (Debug, 6,584 %) : 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. Relevé 4 (Debug, 27,918 %) : 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug.
+- **Recherche directe · 32768 tours/tranche · retirée** : Relevé 1 (Release, 0,837 %) : 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. Relevé 2 (Release, -25,533 %) : 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. Relevé 3 (Debug, 5,173 %) : 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug. Relevé 4 (Debug, -17,544 %) : 33 contrôles réussis. Variante supprimée à cause de la régression des tranches courtes en Debug.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 | Référence 3 | Résultat 3 | Référence 4 | Résultat 4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Recherche directe · 3 tours/tranche · retirée | 92,212 | 88,033 | 116,283 | 97,294 | 381,342 | 406,450 | 377,805 | 483,279 |
+| Recherche directe · 32768 tours/tranche · retirée | 7,050 | 7,109 | 10,773 | 8,022 | 7,197 | 7,569 | 8,593 | 7,085 |
+
+## Lecture du champ d’erreur vide
+
+Unité : ns/appel.
+
+- **Lecture du champ d’erreur vide · retirée** : Relevé 1 (Release, -27,3382 %) : A/B/B/A, 9 millions d’appels mesurés par passage. 32 contrôles réussis, reprise de faute incluse. Relevé 2 (Release, -46,0648 %) : A/B/B/A, 9 millions d’appels mesurés par passage. 32 contrôles réussis, reprise de faute incluse. Relevé 3 (Debug, -27,8043 %) : A/B/B/A, 9 millions d’appels mesurés par passage. 32 contrôles réussis, reprise de faute incluse. Relevé 4 (Debug, 17,7147 %) : A/B/B/A, 9 millions d’appels mesurés par passage. 32 contrôles réussis, reprise de faute incluse.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 | Référence 3 | Résultat 3 | Référence 4 | Résultat 4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Lecture du champ d’erreur vide · retirée | 2,1929 | 1,5934 | 2,5234 | 1,3610 | 6,5238 | 4,7099 | 5,0811 | 5,9812 |
+
+## Entrée et sortie d’arène
+
+Unité : ns/paire.
+
+- **Entrée et sortie d’arène · aucune retraite** : Relevé 1 (Release) : 9 séries de 1 000 000 paires, min 26.0604, max 37.2481. 32 contrôles réussis. Relevé 2 (Debug) : 9 séries de 1 000 000 paires, min 48.9129, max 67.5416. 32 contrôles réussis.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 |
+|---|---:|---:|---:|---:|
+| Entrée et sortie d’arène · aucune retraite | 32,4800 | — | 50,6943 | — |
+
+## Runtime commun
+
+Unité : ns/opération.
+
+- **Runtime commun · 1 entrée à 16 384 entrées** : Relevé 1 (Release, +2757,6587 %) : Même résultat sur 98 304 opérations. Surcoût estimé 205,51 ns par entrée supplémentaire. Relevé 2 (Debug, +11964,5571 %) : Même résultat sur 98 304 opérations. Surcoût estimé 945,68 ns par entrée supplémentaire.
+
+| Élément mesuré | Référence 1 | Résultat 1 | Référence 2 | Résultat 2 |
+|---|---:|---:|---:|---:|
+| Runtime commun · 1 entrée à 16 384 entrées | 1,2421 | 35,4940 | 1,3173 | 158,9315 |
+
+
+## Mémoire et taille du code
+
+- **Allocations · 1 simple (Debug et Release)** : avant 17,1, après 14,4 ko/région (-15,46 %). Même graphe optimisé. Les blocs inchangés restent partagés.
+- **Allocations · 96 simples (Debug et Release)** : avant 997,4, après 643,9 ko/région (-35,44 %). Même graphe optimisé. Les blocs inchangés restent partagés.
+- **Allocations · 16 avec sorties (Debug et Release)** : avant 574,0, après 299,6 ko/région (-47,80 %). Même graphe optimisé. Les blocs inchangés restent partagés.
+- **Allocations · 96 avec sorties (Debug et Release)** : avant 3383,9, après 1710,1 ko/région (-49,46 %). Même graphe optimisé. Les blocs inchangés restent partagés.
+- **Tables · trois domaines (Release)** : avant 1 077 248, après 2 621 456 octets (+143,35 %). Limiter la table dense aux domaines où les indices sont bornés et suffisamment occupés.
+- **Corps natifs · trois domaines (Release)** : avant 9 504 844, après 8 850 340 octets (-6,89 %). La réduction du code compense une partie de la table.
+- **Tables et corps · trois domaines (Release)** : avant 10 582 092, après 11 471 796 octets (+8,41 %). Surcoût net de 889 704 octets sur les trois domaines mesurés. Vérifier l’occupation avant toute extension.
+- **Descripteur de lecture (x64)** : avant 24, après 32 octets/page (**+33,33 %**). Huit octets de plus par page. Mesurer la mémoire résidente des grandes cartographies avant de généraliser la vue.
+- **Wide · 16 appels (Debug et Release)** : avant 3312, après 2784 octets de code (-15,94 %). Un contrôle de retour commun économise 33 octets par appel sur ces blocs.
+- **Wide · 1 appel (Debug et Release)** : avant 552, après 519 octets de code (-5,98 %). Un contrôle de retour commun économise 33 octets par appel sur ces blocs.

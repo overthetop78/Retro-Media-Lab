@@ -7,7 +7,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <remarks>Begin représente l'entrée dans la boucle, après chargement des registres.
 /// Le propriétaire doit traiter les autres instructions et la reconnaissance du statut matériel.
 /// Les fréquences ne sont ni déduites de l'hôte BBC ni choisies implicitement.</remarks>
-public sealed class Acb4000SearchDeadline
+public sealed partial class Acb4000SearchDeadline
 {
     private readonly int ownerClock;
     private readonly int sequencerClock;

@@ -3,6 +3,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Géométries FORMAT du manuel OEM ACB-4000, tableau A-1.</summary>
 public static class Acb4000FormatConstants
 {
+    internal const int StateVersion = 1;
     public const byte DefaultInterleave = 2;
     public const byte SequentialInterleave = 1;
     public const byte RequiredInterleaveHighByte = 0;

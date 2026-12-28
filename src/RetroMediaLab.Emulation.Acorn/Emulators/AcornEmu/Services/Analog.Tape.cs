@@ -6,7 +6,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 /// <summary>Magnétophone analogique, avec broches directes ou modem FSK 1 200/2 400 Hz.</summary>
 /// <remarks>La ROM effectue elle-même la sérialisation. Ce composant présente les
 /// bits électriques et conserve le signal ; il ne charge pas directement un programme.</remarks>
-internal sealed class AnalogTape(int clock, TapeSignalMode signalMode = TapeSignalMode.FrequencyShiftKeying) : IEmulatorTapeTransport, RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Interfaces.IElectronTapePins
+internal sealed partial class AnalogTape(int clock, TapeSignalMode signalMode = TapeSignalMode.FrequencyShiftKeying) : IEmulatorTapeTransport, RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Interfaces.IElectronTapePins
 {
     private EmulationTapeSignal? _signal;
     private EmulationTapeSettings _settings = new();

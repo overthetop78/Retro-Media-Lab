@@ -38,7 +38,13 @@ internal sealed partial class Intel8271Drive
         WritePhase = _writePhase,
     };
 
-    internal void RestoreState(Intel8271DriveState state)
+    internal bool CanRestoreState(Intel8271DriveState state)
+    {
+        try { ValidateRestoreState(state); return true; }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return false; }
+    }
+
+    private void ValidateRestoreState(Intel8271DriveState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (state.OwnerClock != _ownerClock || state.Pulses is null || state.WrittenPulses is null
@@ -46,6 +52,14 @@ internal sealed partial class Intel8271Drive
             || state.Rotation?.Length != _rotation.Length
             || state.IndexLevels?.Length != _indexLevels.Length
             ) throw new ArgumentException(nameof(state));
+        _ = ResolveStateImage(state.CachedImageDrive);
+        _ = ResolveStateImage(state.WritingImageDrive);
+        if (!_chip.CanRestoreState(state.Chip)) throw new ArgumentException(null, nameof(state));
+    }
+
+    internal void RestoreState(Intel8271DriveState state)
+    {
+        ValidateRestoreState(state);
         var cached = ResolveStateImage(state.CachedImageDrive);
         var writing = ResolveStateImage(state.WritingImageDrive);
         _chip.RestoreState(state.Chip);

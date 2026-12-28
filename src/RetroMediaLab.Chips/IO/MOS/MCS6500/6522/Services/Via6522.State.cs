@@ -68,12 +68,23 @@ public sealed partial class Via6522
     };
 
     /// <summary>Restaure sans front ni notification artificiels ; les récepteurs raccordés sont conservés.</summary>
-    public void RestoreState(Via6522State state)
+    public bool CanRestoreState(Via6522State state)
+    {
+        try { ValidateRestoreState(state); return true; }
+        catch (ArgumentException) { return false; }
+    }
+
+    private void ValidateRestoreState(Via6522State state)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (state.FormatVersion != Via6522Constants.StateFormatVersion || state.Registers is not { Length: Via6522Constants.RegisterCount }
             || !Enum.IsDefined(state.ShiftMode) || !Enum.IsDefined(state.ControlModeA) || !Enum.IsDefined(state.ControlModeB))
             throw new ArgumentException(nameof(state));
+    }
+
+    public void RestoreState(Via6522State state)
+    {
+        ValidateRestoreState(state);
         state.Registers.CopyTo(_registers, 0);
         _phi2High = state.Phi2High;
         _timer1 = state.Timer1;

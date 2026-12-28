@@ -6,7 +6,7 @@ using RetroMediaLab.Emulation.Interfaces;
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Services;
 
 /// <summary>Adapte l'image empruntée aux octets du contrôleur sans transférer sa possession à Chips.</summary>
-internal sealed class WinchesterStorage(IEmulationDiskImage image) : IAcb4000Storage
+internal sealed partial class WinchesterStorage(IEmulationDiskImage image) : IAcb4000Storage
 {
     private readonly IEmulationDiskImage _image = image ?? throw new ArgumentNullException(nameof(image));
     internal IEmulationDiskImage Image => _image;

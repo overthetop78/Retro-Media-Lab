@@ -2,6 +2,7 @@ namespace RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Constants;
 
 internal static class ElectronUlaConstants
 {
+    internal const int StateVersion = 1;
     public const int CpuClock = 2000000;
     public const int RamEndAddress = 0x8000;
     public const int PagedRomEndAddress = 0xc000;

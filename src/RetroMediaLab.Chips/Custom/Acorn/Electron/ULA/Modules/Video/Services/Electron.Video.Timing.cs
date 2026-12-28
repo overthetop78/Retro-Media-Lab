@@ -6,7 +6,7 @@ namespace RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services;
 /// Electron field counters and nominal digital sync. A picture contains two unequal fields;
 /// the 20 ms RTC and vertical sync retain their phase across the field boundary.
 /// </summary>
-internal sealed class ElectronVideoTiming
+internal sealed partial class ElectronVideoTiming
 {
     private int _line;
     private int _dot;

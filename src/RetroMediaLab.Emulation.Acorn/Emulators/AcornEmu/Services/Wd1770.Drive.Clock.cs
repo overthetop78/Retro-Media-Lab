@@ -8,10 +8,28 @@ internal sealed partial class Wd1770Drive
     {
         ArgumentOutOfRangeException.ThrowIfNegative(ticks);
 
-        for (var tick = 0; tick < ticks; tick++)
+        if (ticks == 0) return;
+        // Resolve changed inputs and pin edges at the same first owner tick.
+        Tick();
+        ticks--;
+        if (ticks == 0) return;
+        if (!Active && !_previousMotor && !_changed)
         {
-            Tick();
+            // No mechanical edge can occur with the motor stopped. Preserve the
+            // exact rational clock phase while advancing the idle controller once.
+            long fraction = _ownerFraction + (long)ticks * _ownerClockRemainder;
+            long clocks = (long)ticks * _clocksPerOwnerTick + fraction / _ownerClock;
+            _ownerFraction = fraction % _ownerClock;
+            while (clocks > 0)
+            {
+                int batch = (int)Math.Min(clocks, int.MaxValue);
+                Chip.Advance(batch);
+                AdvanceTime(batch);
+                clocks -= batch;
+            }
+            return;
         }
+        for (var tick = 0; tick < ticks; tick++) Tick();
     }
 
     internal void Tick()

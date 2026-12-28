@@ -4,6 +4,26 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3000.Board.
 
 internal partial class A3000Board
 {
+    public bool TryPeekInstruction(uint address, bool userMode, out uint value)
+    {
+        if (address < A3000BoardConstants.LogicalLimit)
+            return _memc.TryPeekLogicalWord(address, userMode, out value);
+        value = 0;
+        if (userMode && address < A3000BoardConstants.LowRomBase) return false;
+        if (address < A3000BoardConstants.PhysicalLimit)
+        {
+            value = _memc.ReadPhysicalWord(address);
+            return true;
+        }
+        if (address >= A3000BoardConstants.HighRomBase)
+        {
+            value = _memc.ReadRomWord(address);
+            return true;
+        }
+        // Never speculate on I/O: register reads can acknowledge interrupts.
+        return false;
+    }
+
     public bool TryReadWord(uint address, bool sequential, bool userMode, bool instructionFetch, out uint value)
     {
         _memc.ObserveCpuAddress(address);

@@ -6,7 +6,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Segment de sortie DATA du séquenceur : préambule, marque, contenu, ECC et postambule.</summary>
 /// <remarks>Le propriétaire décide quand ouvrir ce segment après lecture de l'ID ; aucune recherche
 /// de secteur, impulsion INDEX, image ou commande SCSI n'est synthétisée ici.</remarks>
-public sealed class Acb4000WriteChannel
+public sealed partial class Acb4000WriteChannel
 {
     private Acb4000WriteChannelPhase phase;
     private readonly Aic010 aic;

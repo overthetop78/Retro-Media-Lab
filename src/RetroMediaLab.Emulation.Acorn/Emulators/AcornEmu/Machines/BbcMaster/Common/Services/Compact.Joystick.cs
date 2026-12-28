@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Common.Services;
 
-internal sealed class CompactJoystick
+internal sealed partial class CompactJoystick
 {
     private const byte Fire = 0x01;
     private const byte Left = 0x02;

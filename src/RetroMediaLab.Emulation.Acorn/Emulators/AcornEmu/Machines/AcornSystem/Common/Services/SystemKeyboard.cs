@@ -5,7 +5,7 @@ using SystemKeyboardConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Services;
 
 /// <summary>Clavier ASCII System 2–5 après remise en forme des sorties du codeur, et matrice hexadécimale System 1.</summary>
-internal sealed class SystemKeyboard
+internal sealed partial class SystemKeyboard
 {
     private IReadOnlySet<EmulationKey> _keys = new HashSet<EmulationKey>();
     private EmulationKey _active = EmulationKey.Unknown;

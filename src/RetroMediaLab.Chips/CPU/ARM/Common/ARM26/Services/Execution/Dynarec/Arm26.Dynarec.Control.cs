@@ -12,20 +12,17 @@ public sealed partial class CpuArm26
         private void PublishProgramCounter(uint target, uint flags)
         {
             _cpu.SetProgramCounter(target, flags != 0);
-            _cpu.ExportPortableControl();
         }
 
         private void PublishStatus(uint status, uint deferBankReads)
         {
             _cpu.SetStatus(status, deferBankReads: deferBankReads != 0);
-            _cpu.ExportPortableControl();
         }
 
         private void TakeSoftwareInterrupt()
         {
             _cpu.EnterException(Arm26Constants.SoftwareInterruptVector, Arm26Mode.Supervisor,
                 _cpu.InstructionAddress + Arm26Constants.ExceptionReturnOffset);
-            _cpu.ExportPortableControl();
         }
     }
 }

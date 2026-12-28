@@ -9,7 +9,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Séquenceur de fronts STEP ; le lecteur emprunté fournit READY, SEEK COMPLETE et TRACK ZERO.</summary>
 /// <remarks>StepIssued représente un front, pas la largeur électrique de l'impulsion.
 /// Les échéances de panne sont fournies par le propriétaire, pas inventées ici.</remarks>
-public sealed class Acb4000Positioning
+public sealed partial class Acb4000Positioning
 {
     private readonly int clockRate;
     private long period;

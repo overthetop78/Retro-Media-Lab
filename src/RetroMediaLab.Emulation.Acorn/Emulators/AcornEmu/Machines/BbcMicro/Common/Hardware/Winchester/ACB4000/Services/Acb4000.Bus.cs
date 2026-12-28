@@ -9,7 +9,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// Une phase reste stable jusque-là. Tick représente la cadence fournie par le propriétaire.
 /// La réponse de sélection nominale utilise le délai de stabilisation ; le timeout nominal est le minimum
 /// constructeur. Ce ne sont pas des mesures du firmware interne. Aucun arbitrage ou reconnect n'est ajouté.</remarks>
-public sealed class Acb4000Bus : IAcb4000Bus
+public sealed partial class Acb4000Bus : IAcb4000Bus
 {
     private readonly byte _targetMask;
     private readonly int _settleTicks;

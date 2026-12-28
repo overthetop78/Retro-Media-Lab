@@ -6,7 +6,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Acquisition des paramètres des neuf premiers ID de C0/H0 ; les cellules viennent du lecteur.</summary>
 /// <remarks>Le propriétaire calibre et sélectionne la tête avant Begin. L'échéance de recherche est
 /// fournie séparément ; aucune durée analogique ou géométrie de secours n'est déduite du conteneur.</remarks>
-public sealed class Acb4000ParameterChannel
+public sealed partial class Acb4000ParameterChannel
 {
     private readonly Acb4000ReadChannel reader;
     private readonly byte[] flags = new byte[Acb4000PhysicalParameterConstants.FlagCount];

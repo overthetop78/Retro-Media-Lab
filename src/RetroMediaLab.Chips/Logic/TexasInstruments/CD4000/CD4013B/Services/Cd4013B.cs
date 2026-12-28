@@ -7,7 +7,7 @@ namespace RetroMediaLab.Chips.Logic.TexasInstruments.CD4000.CD4013B.Services;
 /// <summary>CD4013B capture, active-high asynchronous controls and delayed output pins.</summary>
 /// <remarks>Unknown initial Q is not silently initialized to zero. A simultaneous
 /// release of SET=RESET=high does not select an arbitrary analogue resolution.</remarks>
-public sealed class Cd4013B : ICd4013B
+public sealed partial class Cd4013B : ICd4013B
 {
     private sealed class Channel(long frequency, byte initial)
     {

@@ -7,6 +7,9 @@ namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Interfaces;
 /// les registres de commande MEMC/CAM les décodent. LDR effectue ensuite sa rotation dans le CPU.</remarks>
 public interface IArmBus
 {
+    /// <summary>Lecture spéculative du code, sans horloge, signal ni modification du mapping.
+    /// False indique une adresse dont la lecture sans effet de bord n'est pas disponible.</summary>
+    bool TryPeekInstruction(uint address, bool userMode, out uint value) { value = 0; return false; }
     bool TryReadWord(uint address, bool sequential, bool userMode, bool instructionFetch, out uint value);
     bool TryReadByte(uint address, bool userMode, out byte value);
     bool TryWriteWord(uint address, uint value, bool sequential, bool userMode);

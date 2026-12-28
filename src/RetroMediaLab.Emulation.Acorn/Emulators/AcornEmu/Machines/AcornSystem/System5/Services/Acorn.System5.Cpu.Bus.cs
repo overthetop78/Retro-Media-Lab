@@ -3,7 +3,7 @@ using RetroMediaLab.Chips.CPU.Common.Interfaces;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.System5;
 /// <summary>CPU-facing wires of the 400,005 buffers; the board owns the external Acorn bus.</summary>
-internal sealed class SystemFastCpuBus(AcornSystem5Board board) : ICpuBus, ICpuBusCyclePins
+internal sealed partial class SystemFastCpuBus(AcornSystem5Board board) : ICpuBus, ICpuBusCyclePins
 {
     internal bool ReadHigh { get; private set; } = true;
 

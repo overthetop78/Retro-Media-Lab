@@ -5,7 +5,7 @@ using Aic250ReadPipeline = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Module
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Services;
 
 /// <summary>Une seule puce partage ses voies lecture et ecriture entre les commandes de la carte.</summary>
-public sealed class Aic250
+public sealed partial class Aic250
 {
     private Aic250ReadSynchronizer ReadSynchronizer { get; } = new();
     private Aic250ReadPipeline ReadPipeline { get; } = new();

@@ -3,7 +3,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.
 /// <summary>400,019 R12/R13/C6 response, normalized to the established high voltage.</summary>
 /// <remarks>The switching fraction and initial capacitor charge are explicit model
 /// parameters, not measured TTL characteristics. No oscillator or reset exists.</remarks>
-public sealed class Vdu80CursorCircuit
+public sealed partial class Vdu80CursorCircuit
 {
     private readonly double _threshold;
     private double _voltageAtChange;

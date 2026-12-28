@@ -8,14 +8,14 @@ internal sealed partial class BbcMicroModelBPlus128Board
     private long _reservedMasterClockWakeTick = long.MaxValue;
 
     // Les assemblages optionnels non raccordés ne proposent pas de sauvegarde partielle.
-    public Type? StateType => !_winchester.Enabled ? typeof(BbcMicroState) : null;
+    public Type? StateType => typeof(BbcMicroState);
 
     public object CaptureState()
     {
-        if (StateType is null) throw new NotSupportedException();
         return new BbcMicroState
         {
             Version = BbcMicroStateConstants.Version,
+            Winchester = _winchester.SaveContext(),
             Tube = null,
             Turbo = null,
             MasterMemory = null,
@@ -57,8 +57,8 @@ internal sealed partial class BbcMicroModelBPlus128Board
 
     public void RestoreState(object state)
     {
-        if (StateType is null) throw new NotSupportedException();
-        if (state is not BbcMicroState saved || saved.Version is < 0 or > BbcMicroStateConstants.Version
+        if (state is not BbcMicroState saved ||
+            (saved.Winchester is null ? _winchester.Enabled : !_winchester.CanLoadContext(saved.Winchester)) || saved.Version is < 0 or > BbcMicroStateConstants.Version
             || saved.Tube is not null
             || saved.Turbo is not null
             || saved.MasterMemory is not null
@@ -99,6 +99,7 @@ internal sealed partial class BbcMicroModelBPlus128Board
         _interruptSources = saved.InterruptSources;
         _nmiSources = saved.NmiSources;
         _viaTrailingEdgePending = saved.ViaTrailingEdgePending;
+        if (saved.Winchester is not null) _winchester.LoadContext(saved.Winchester);
         Cpu.RestoreState(saved.Cpu);
     }
 }
