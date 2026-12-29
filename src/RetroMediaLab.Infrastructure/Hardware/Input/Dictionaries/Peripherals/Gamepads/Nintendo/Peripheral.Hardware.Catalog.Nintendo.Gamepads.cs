@@ -14,6 +14,7 @@ public static partial class PeripheralHardwareCatalog
         RegisterRacing112Controls(definitions);
         RegisterComputerTvGameControls(definitions);
         RegisterBlockKuzushiControls(definitions);
+        RegisterGameWatchBallControls(definitions);
         definitions.Add(PeripheralHardwareIds.Nintendo64Pad,
             new PeripheralHardwareDefinition(PeripheralHardwareIds.Nintendo64Pad,
                 PeripheralGamepadIdentificationConstants.Nintendo64Name,

@@ -1,0 +1,72 @@
+namespace RetroMediaLab.Emulation.Nintendo.Common.Machines.Common.Dictionaries;
+
+public static class ModelCatalog
+{
+    public static IReadOnlyList<Model> All { get; } =
+    [
+        new(ModelConstants.ColorTvGame6, MachineConfigurationConstants.ResourcePrefix + ModelConstants.ColorTvGame6, ModelConstants.BackendColorTvGame6, 0, false, 0, 0, false, false, false, false,
+            MouseButtonCount: 0, VideoChip: ModelResourceConstants.MitsubishiM5881x, AudioChip: ModelResourceConstants.MitsubishiM5881x),
+        new(ModelConstants.ColorTvGame15, MachineConfigurationConstants.ResourcePrefix + ModelConstants.ColorTvGame15, ModelConstants.BackendColorTvGame15, 0, false, 0, 0, false, false, false, false,
+            MouseButtonCount: 0, VideoChip: ModelResourceConstants.MitsubishiM5881x, AudioChip: ModelResourceConstants.MitsubishiM5881x),
+        new(ModelConstants.ColorTvGameRacing112, MachineConfigurationConstants.ResourcePrefix + ModelConstants.ColorTvGameRacing112, ModelConstants.BackendColorTvGameRacing112, 0, false, 0, 0, false, false, false, false,
+            MouseButtonCount: 0, VideoChip: ModelResourceConstants.MitsubishiM58820P, AudioChip: ModelResourceConstants.MitsubishiM58820P),
+        new(ModelConstants.ColorTvGameBlockKuzushi, MachineConfigurationConstants.ResourcePrefix + ModelConstants.ColorTvGameBlockKuzushi, ModelConstants.BackendColorTvGameBlockKuzushi, 0, false, 0, 0, false, false, false, false,
+            ControllerPortCount: 1, MouseButtonCount: 0, VideoChip: ModelResourceConstants.MitsubishiM58821P, AudioChip: ModelResourceConstants.MitsubishiM58821P),
+        new(ModelConstants.ComputerTvGame, MachineConfigurationConstants.ResourcePrefix + ModelConstants.ComputerTvGame, ModelConstants.BackendComputerTvGame, 0, false, 0, 0, false, false, false, false,
+            MouseButtonCount: 0, CpuModels: [ModelResourceConstants.MitsubishiM58710S], VideoChip: ModelResourceConstants.MitsubishiM58741P, AudioChip: ModelResourceConstants.ComputerTvGameBeeper, RomKib: 3),
+        new(ModelConstants.GameWatchBall, MachineConfigurationConstants.ResourcePrefix + ModelConstants.GameWatchBall, ModelConstants.BackendGameWatchBall, 0, false, 0, 0, false, false, false, false,
+            ControllerPortCount: 1, MouseButtonCount: 0, CpuModels: ["Emulation.Nintendo.Hardware.SharpSm5A"], VideoChip: "Emulation.Nintendo.Hardware.SharpSm5A", AudioChip: "Emulation.Nintendo.Hardware.SharpSm5A", RomKib: 2),
+        new(ModelConstants.GameWatch, MachineConfigurationConstants.ResourcePrefix + ModelConstants.GameWatch, ModelConstants.BackendGameWatch, 1, false, 0, 0, false, false, false, false, 0, 0,
+            CpuModels: [ModelResourceConstants.CpuSharpSm5], VideoChip: ModelResourceConstants.VideoSharpSm5, AudioChip: ModelResourceConstants.AudioSharpSm5),
+        new(ModelConstants.Nes, MachineConfigurationConstants.ResourcePrefix + ModelConstants.Nes, ModelConstants.BackendNes, 2, false, 0, 0, false, false, true, true,
+            CpuModels: [ModelResourceConstants.CpuRicoh2A03], VideoChip: ModelResourceConstants.VideoRicoh2C02, AudioChip: ModelResourceConstants.AudioRicoh2A03),
+        new(ModelConstants.FamicomDisk, MachineConfigurationConstants.ResourcePrefix + ModelConstants.FamicomDisk, ModelConstants.BackendFamicomDisk, 32, false, 1, 1, false, false, false, false,
+            CpuModels: [ModelResourceConstants.CpuRicoh2A03], VideoChip: ModelResourceConstants.VideoRicoh2C02, AudioChip: ModelResourceConstants.AudioNintendo2C33),
+        new(ModelConstants.Snes, MachineConfigurationConstants.ResourcePrefix + ModelConstants.Snes, ModelConstants.BackendSnes, 128, false, 0, 0, false, false, true, true,
+            CpuModels: [ModelResourceConstants.CpuRicoh5A22], VideoChip: ModelResourceConstants.VideoNintendoSppu, AudioChip: ModelResourceConstants.AudioSonySpc700),
+        new(ModelConstants.VirtualBoy, MachineConfigurationConstants.ResourcePrefix + ModelConstants.VirtualBoy, ModelConstants.BackendVirtualBoy, 1024, false, 0, 0, false, false, true, true,
+            CpuModels: [ModelResourceConstants.CpuNecV810], VideoChip: ModelResourceConstants.VideoNecV810, AudioChip: ModelResourceConstants.AudioNecV810),
+        new(ModelConstants.Nintendo64, MachineConfigurationConstants.ResourcePrefix + ModelConstants.Nintendo64, ModelConstants.BackendNintendo64, 4096, false, 0, 0, false, false, true, true,
+            ControllerPortCount: ModelConstants.Nintendo64ControllerPortCount,
+            CpuModels: [ModelResourceConstants.CpuNecVr4300], VideoChip: ModelResourceConstants.VideoRealityCoprocessor, AudioChip: ModelResourceConstants.AudioDsp),
+        new(ModelConstants.GameBoy, MachineConfigurationConstants.ResourcePrefix + ModelConstants.GameBoy, ModelConstants.BackendGameBoy, 8, false, 0, 0, false, false, true, true,
+            ControllerPortCount: ModelConstants.IntegratedControllerPortCount,
+            MouseButtonCount: ModelConstants.NoMouseButtonCount,
+            CpuModels: [ModelResourceConstants.CpuSharpLr35902], VideoChip: ModelResourceConstants.VideoSharpLr35902, AudioChip: ModelResourceConstants.AudioSharpLr35902),
+        new(ModelConstants.GameBoyColor, MachineConfigurationConstants.ResourcePrefix + ModelConstants.GameBoyColor, ModelConstants.BackendGameBoyColor, 32, false, 0, 0, false, false, true, true,
+            ControllerPortCount: ModelConstants.IntegratedControllerPortCount,
+            MouseButtonCount: ModelConstants.NoMouseButtonCount,
+            CpuModels: [ModelResourceConstants.CpuSharpLr35902], VideoChip: ModelResourceConstants.VideoSharpLr35902, AudioChip: ModelResourceConstants.AudioSharpLr35902),
+        new(ModelConstants.GameBoyAdvance, MachineConfigurationConstants.ResourcePrefix + ModelConstants.GameBoyAdvance, ModelConstants.BackendGameBoyAdvance, 256, false, 0, 0, false, false, true, true,
+            ControllerPortCount: ModelConstants.IntegratedControllerPortCount,
+            MouseButtonCount: ModelConstants.NoMouseButtonCount,
+            CpuModels: [ModelResourceConstants.CpuArm7Tdmi], VideoChip: ModelResourceConstants.VideoArm7Tdmi, AudioChip: ModelResourceConstants.AudioArm7Tdmi),
+        new(ModelConstants.NintendoDs, ModelResourceConstants.NintendoDsDisplayName, ModelConstants.BackendNintendoDs, 4096, false, 0, 0, false, false, true, true,
+            CpuModels: [ModelResourceConstants.CpuArm946Es], VideoChip: ModelResourceConstants.VideoArm946Es, AudioChip: ModelResourceConstants.AudioArm946Es),
+        new(ModelConstants.NintendoDsi, ModelResourceConstants.NintendoDsiDisplayName, ModelConstants.BackendNintendoDsi,
+            ModelConstants.NintendoDsiRamKib, false, 0, 0, false, false, true, true,
+            CpuModels: [ModelResourceConstants.CpuArm946Es], VideoChip: ModelResourceConstants.VideoArm946Es, AudioChip: ModelResourceConstants.AudioArm946Es),
+        new(ModelConstants.PokemonMini, ModelResourceConstants.PokemonMiniDisplayName, ModelConstants.BackendPokemonMini,
+            ModelConstants.PokemonMiniRamKib, false, 0, 0, false, false, true, true,
+            ControllerPortCount: ModelConstants.IntegratedControllerPortCount, MouseButtonCount: ModelConstants.NoMouseButtonCount,
+            CpuModels: [ModelResourceConstants.CpuPokemonMini], VideoChip: ModelResourceConstants.VideoPokemonMini, AudioChip: ModelResourceConstants.AudioPokemonMini),
+        new(ModelConstants.Nintendo3Ds, MachineConfigurationConstants.ResourcePrefix + ModelConstants.Nintendo3Ds, ModelConstants.BackendNintendo3Ds, 128 * 1024, false, 0, 0, false, false, true, true,
+            CpuModels: [ModelResourceConstants.CpuArm11], VideoChip: ModelResourceConstants.VideoArm11, AudioChip: ModelResourceConstants.AudioArm11),
+        new(ModelConstants.GameCube, MachineConfigurationConstants.ResourcePrefix + ModelConstants.GameCube, ModelConstants.BackendGameCube, 24 * 1024, false, 0, 0, false, false, false, false,
+            ControllerPortCount: ModelConstants.GameCubeControllerPortCount,
+            HasBuiltInCompactDiscDrive: true, SupportsCompactDiscDrive: true,
+            CpuModels: [ModelResourceConstants.CpuIbmGekko], VideoChip: ModelResourceConstants.VideoFlipper, AudioChip: ModelResourceConstants.AudioDsp),
+        new(ModelConstants.Wii, MachineConfigurationConstants.ResourcePrefix + ModelConstants.Wii, ModelConstants.BackendWii, 88 * 1024, false, 0, 0, false, false, false, false,
+            HasBuiltInCompactDiscDrive: true, SupportsCompactDiscDrive: true,
+            CpuModels: [ModelResourceConstants.CpuIbmBroadway], VideoChip: ModelResourceConstants.VideoHollywood, AudioChip: ModelResourceConstants.AudioHollywood),
+        new(ModelConstants.WiiU, MachineConfigurationConstants.ResourcePrefix + ModelConstants.WiiU, ModelConstants.BackendWiiU, 2048 * 1024, false, 0, 0, false, false, false, false,
+            HasBuiltInCompactDiscDrive: true, SupportsCompactDiscDrive: true,
+            CpuModels: [ModelResourceConstants.CpuIbmEspresso], VideoChip: ModelResourceConstants.VideoLatte, AudioChip: ModelResourceConstants.AudioLatte),
+        new(ModelConstants.Switch, MachineConfigurationConstants.ResourcePrefix + ModelConstants.Switch, ModelConstants.BackendSwitch, 4096 * 1024, false, 0, 0, false, false, true, true,
+            CpuModels: [ModelResourceConstants.CpuArmCortexA57], VideoChip: ModelResourceConstants.VideoNvidiaMaxwell, AudioChip: ModelResourceConstants.AudioNvidia)
+    ];
+
+    public static Model Get(string id) => All.FirstOrDefault(model => model.Id.Equals(id, StringComparison.Ordinal)) ?? throw new ArgumentOutOfRangeException(nameof(id), id, null);
+
+    public static string BackendModelFor(string id) => Get(id).BackendModel;
+}

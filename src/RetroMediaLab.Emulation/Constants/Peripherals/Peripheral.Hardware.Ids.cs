@@ -10,6 +10,8 @@ public static class PeripheralHardwareIds
     public const string NintendoColorTvGame6Options = "nintendo-color-tv-game-6-options";
     public const string NintendoColorTvGame15Controls = "nintendo-color-tv-game-15-controls";
     public const string NintendoColorTvGame15RightControls = "nintendo-color-tv-game-15-right-controls";
+    public const string NintendoGameWatchBallControls = "nintendo-game-watch-ball-controls";
+    public const string NintendoGameWatchBallOptions = "nintendo-game-watch-ball-options";
     public const string NintendoBlockKuzushiControls = "nintendo-block-kuzushi-controls";
     public const string NintendoBlockKuzushiOptions = "nintendo-block-kuzushi-options";
     public const string NintendoRacing112Wheel = "nintendo-racing-112-wheel";

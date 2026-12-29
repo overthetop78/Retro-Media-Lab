@@ -120,4 +120,5 @@
   <data name="Controllers.Serve"><value>Server</value></data>
   <data name="Controllers.Place" xml:space="preserve"><value>Sted</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>Pass</value></data>
+  <data name="Controllers.Time"><value>Ur</value></data>
 </root>

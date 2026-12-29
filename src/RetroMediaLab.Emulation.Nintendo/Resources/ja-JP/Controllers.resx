@@ -36,4 +36,5 @@
   <data name="Emulation.Nintendo.Racing112.Speed"><value>スピード</value></data>
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>密接なトラフィック</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>ジグザグのトラフィック</value></data>
+  <data name="Controllers.Time"><value>クロック</value></data>
 </root>

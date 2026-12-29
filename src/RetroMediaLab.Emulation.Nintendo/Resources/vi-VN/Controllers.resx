@@ -36,4 +36,5 @@
   <data name="Emulation.Nintendo.Racing112.Speed"><value>Tốc độ</value></data>
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Giao thông căng thẳng</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Name</value></data>
+  <data name="Controllers.Time"><value>Đồng hồ</value></data>
 </root>

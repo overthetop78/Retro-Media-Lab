@@ -21,6 +21,7 @@ internal sealed partial class DreamcastEmulator
         {
             if (_state is State.Loaded or State.Error)
             {
+                Release(ref failure, HostStorage.SaveRtc);
                 Release(ref failure, () => Reset(true));
                 Release(ref failure, DetachSerialPeripherals);
                 Release(ref failure, () => Maple.DestroyDevices(true));

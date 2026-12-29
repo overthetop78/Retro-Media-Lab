@@ -307,4 +307,7 @@
   <data name="Emulation.Nintendo.Racing112.Traffic" xml:space="preserve"><value>Dense traffic</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>Zigzag traffic</value></data>
   <data name="Options.Title" xml:space="preserve"><value>Options</value></data>
+  <data name="Controllers.GameA"><value>Game A</value></data>
+  <data name="Controllers.GameB"><value>Game B</value></data>
+  <data name="Controllers.Time"><value>Time</value></data>
 </root>

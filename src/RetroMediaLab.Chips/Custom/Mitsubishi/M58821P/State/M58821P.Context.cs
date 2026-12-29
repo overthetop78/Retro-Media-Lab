@@ -1,0 +1,115 @@
+using System.IO;
+using RetroMediaLab.Chips.Custom.Mitsubishi.M58821P.Contracts;
+using RetroMediaLab.Chips.Custom.Mitsubishi.M58821P.Enums;
+namespace RetroMediaLab.Chips.Custom.Mitsubishi.M58821P.Services;
+public sealed partial class M58821P
+{
+    /// <summary>Capture l'état fonctionnel complet sans référence à une machine.</summary>
+    public byte[] CaptureState()
+    {
+        using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream);
+        writer.Write(1);
+        writer.Write(_score);
+        writer.Write(_previousScore);
+        writer.Write(_balls);
+        writer.Write(_remaining);
+        writer.Write(_targets);
+        writer.Write(_banks);
+        writer.Write(_paddle);
+        writer.Write(_paddleWidth);
+        writer.Write(_ballX);
+        writer.Write(_ballY);
+        writer.Write(_velocityX);
+        writer.Write(_velocityY);
+        writer.Write(_frames);
+        writer.Write(_timerPhase);
+        writer.Write(_completion);
+        writer.Write(_toneSamples);
+        writer.Write(_toneFrequency);
+        writer.Write(_tonePhase);
+        writer.Write(_serving);
+        writer.Write(_finished);
+        writer.Write(_passingBank);
+        writer.Write(_previousServe);
+        writer.Write(_previousReset);
+        writer.Write(_rebuild);
+        writer.Write(_feint);
+        writer.Write(_timerStarted);
+        foreach (var value in _audio) writer.Write(value);
+        foreach (var value in _bricks) writer.Write(value);
+        foreach (var value in _floor) writer.Write(value);
+        writer.Write((int)_input.Game); writer.Write(_input.Balls); writer.Write(_input.Paddle); writer.Write(_input.Serve); writer.Write(_input.Reset);
+        return stream.ToArray();
+    }
+    public void RestoreState(ReadOnlySpan<byte> context)
+    {
+        using var stream = new MemoryStream(context.ToArray(), false); using var reader = new BinaryReader(stream);
+        if (reader.ReadInt32() != 1) throw new InvalidDataException();
+        var savedscore = reader.ReadInt32();
+        var savedpreviousScore = reader.ReadInt32();
+        var savedballs = reader.ReadInt32();
+        var savedremaining = reader.ReadInt32();
+        var savedtargets = reader.ReadInt32();
+        var savedbanks = reader.ReadInt32();
+        var savedpaddle = reader.ReadInt32();
+        var savedpaddleWidth = reader.ReadInt32();
+        var savedballX = reader.ReadInt32();
+        var savedballY = reader.ReadInt32();
+        var savedvelocityX = reader.ReadInt32();
+        var savedvelocityY = reader.ReadInt32();
+        var savedframes = reader.ReadInt32();
+        var savedtimerPhase = reader.ReadInt32();
+        var savedcompletion = reader.ReadInt32();
+        var savedtoneSamples = reader.ReadInt32();
+        var savedtoneFrequency = reader.ReadInt32();
+        var savedtonePhase = reader.ReadInt32();
+        var savedserving = reader.ReadBoolean();
+        var savedfinished = reader.ReadBoolean();
+        var savedpassingBank = reader.ReadBoolean();
+        var savedpreviousServe = reader.ReadBoolean();
+        var savedpreviousReset = reader.ReadBoolean();
+        var savedrebuild = reader.ReadBoolean();
+        var savedfeint = reader.ReadBoolean();
+        var savedtimerStarted = reader.ReadBoolean();
+        var savedaudio = new short[_audio.Length];
+        for (var index = 0; index < savedaudio.Length; index++) savedaudio[index] = reader.ReadInt16();
+        var savedbricks = new byte[_bricks.Length];
+        for (var index = 0; index < savedbricks.Length; index++) savedbricks[index] = reader.ReadByte();
+        var savedfloor = new bool[_floor.Length];
+        for (var index = 0; index < savedfloor.Length; index++) savedfloor[index] = reader.ReadBoolean();
+        var savedInput = new M58821PInput((M58821PGame)reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt16(), reader.ReadBoolean(), reader.ReadBoolean());
+        if (!Enum.IsDefined(savedInput.Game) || savedInput.Balls is < 0 or > 7) throw new InvalidDataException();
+        if (stream.Position != stream.Length) throw new InvalidDataException();
+        _score = savedscore;
+        _previousScore = savedpreviousScore;
+        _balls = savedballs;
+        _remaining = savedremaining;
+        _targets = savedtargets;
+        _banks = savedbanks;
+        _paddle = savedpaddle;
+        _paddleWidth = savedpaddleWidth;
+        _ballX = savedballX;
+        _ballY = savedballY;
+        _velocityX = savedvelocityX;
+        _velocityY = savedvelocityY;
+        _frames = savedframes;
+        _timerPhase = savedtimerPhase;
+        _completion = savedcompletion;
+        _toneSamples = savedtoneSamples;
+        _toneFrequency = savedtoneFrequency;
+        _tonePhase = savedtonePhase;
+        _serving = savedserving;
+        _finished = savedfinished;
+        _passingBank = savedpassingBank;
+        _previousServe = savedpreviousServe;
+        _previousReset = savedpreviousReset;
+        _rebuild = savedrebuild;
+        _feint = savedfeint;
+        _timerStarted = savedtimerStarted;
+        savedaudio.CopyTo(_audio, 0);
+        savedbricks.CopyTo(_bricks, 0);
+        savedfloor.CopyTo(_floor, 0);
+        _input = savedInput;
+        DrawFrame();
+    }
+}

@@ -264,6 +264,10 @@ internal static partial class InputSettingsFunctions
 
         switch (model.Id)
         {
+            case ModelConstants.GameWatchBall:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchBallControls, [new(PeripheralControlIds.Left, "Left"), new(PeripheralControlIds.Right, "Right")]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchBallOptions, [new(PeripheralControlIds.Select, "Time"), new(PeripheralControlIds.A, "GameA"), new(PeripheralControlIds.B, "GameB"), new(PeripheralControlIds.Mode, "Reset")]);
+                break;
             case ModelConstants.ComputerTvGame:
                 IReadOnlyList<PeripheralControlBinding> computerControls =
                 [

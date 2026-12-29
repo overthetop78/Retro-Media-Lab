@@ -82,7 +82,9 @@ internal sealed partial class DreamcastEmulator
         }
         Sh4.ResetScheduler(hard);
         Holly.GraphicsReset(hard);
+        var rtc = HostStorage.ReadRtc();
         AicaChip.Reset(hard);
+        if (hard) HostStorage.WriteRtc(rtc);
         if (hard)
         {
             Maple.Audio.ResetTone();
@@ -119,6 +121,7 @@ internal sealed partial class DreamcastEmulator
             Holly.GraphicsInit();
             _aicaInitializationStarted = true;
             AicaChip.Init();
+            HostStorage.LoadRtc();
             Maple.Audio.ResetTone();
             GdRom.Media.ResetAudioSamples();
             AicaChip.ReadExternalAudio = GdRom.Media.ReadAudioSample;

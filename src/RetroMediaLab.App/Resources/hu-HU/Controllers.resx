@@ -120,4 +120,5 @@
   <data name="Controllers.Serve"><value>Szolgáltatás</value></data>
   <data name="Controllers.Place" xml:space="preserve"><value>Hely</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>Passz.</value></data>
+  <data name="Controllers.Time"><value>Óra</value></data>
 </root>

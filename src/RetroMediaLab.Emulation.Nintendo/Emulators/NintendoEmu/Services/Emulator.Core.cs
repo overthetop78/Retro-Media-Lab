@@ -55,7 +55,15 @@ internal sealed class EmulatorCore : IEmulatorCore
         if (_machine is not null) throw new InvalidOperationException();
         if (configuration.EmulatorId != NintendoEmuConstants.Id || configuration.Model != _definition.Model)
             throw new ArgumentOutOfRangeException(nameof(configuration));
-        _machine = _definition.Create(configuration);
+        var machine = _definition.Create(configuration);
+        var initialized = false;
+        try
+        {
+            machine.ConfigurePersistentStorage(saveDirectory);
+            _machine = machine;
+            initialized = true;
+        }
+        finally { if (!initialized) machine.Dispose(); }
         _sequence = _audioFrames = _audioSequence = 0;
         _videoTime = 0;
         LatestVideoFrame = null;

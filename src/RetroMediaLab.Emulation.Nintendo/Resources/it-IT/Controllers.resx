@@ -36,4 +36,5 @@
   <data name="Emulation.Nintendo.Racing112.Speed"><value>Velocità</value></data>
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Traffico denso</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Traffico di Zigzag</value></data>
+  <data name="Controllers.Time"><value>Orologio orologio orologio</value></data>
 </root>

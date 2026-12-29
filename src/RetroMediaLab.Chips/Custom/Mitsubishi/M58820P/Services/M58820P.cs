@@ -10,7 +10,7 @@ public sealed partial class M58820P
 {
     public M58820P(int randomSeed = 17)
     {
-        _random = new Random(randomSeed);
+        _random = new M58820PRandom(randomSeed);
         Reset();
     }
 

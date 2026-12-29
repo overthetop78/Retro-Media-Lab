@@ -120,4 +120,5 @@
   <data name="Controllers.Serve"><value>Palvele</value></data>
   <data name="Controllers.Place" xml:space="preserve"><value>Paikka</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>Ohita</value></data>
+  <data name="Controllers.Time"><value>Kello</value></data>
 </root>

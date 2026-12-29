@@ -120,4 +120,5 @@
   <data name="Controllers.Serve"><value>Σερβίρουμε</value></data>
   <data name="Controllers.Place" xml:space="preserve"><value>Τόπος</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>Πάσο</value></data>
+  <data name="Controllers.Time"><value>Ρολόι</value></data>
 </root>

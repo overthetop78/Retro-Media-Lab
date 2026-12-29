@@ -12,7 +12,8 @@ internal static class DreamcastStateSerializer
             throw new NotSupportedException(ErrorMessages.ContentRefused());
         machine.SynchronizeAudio();
         BinaryWriter writer = serializer.Writer;
-        machine.AicaChip.SerializeStatePrefix(writer, serializer.Rollback);
+        // Une sauvegarde de partie ne remplace pas la pile de l’horloge.
+        machine.AicaChip.SerializeStatePrefix(writer, serializer.Rollback, includeRtc: serializer.Rollback);
         machine.GdRom.Media.SerializeAudioSamples(writer);
         machine.AicaChip.SerializeStateSuffix(writer);
         machine.Holly.Serialize(writer);
@@ -43,7 +44,8 @@ internal static class DreamcastStateSerializer
             throw new NotSupportedException(ErrorMessages.ContentRefused());
         BinaryReader reader = deserializer.Reader;
 
-        machine.AicaChip.DeserializeStatePrefix(reader, deserializer.Rollback);
+        // Consomme aussi les anciens contextes, mais conserve l’heure courante hors rollback.
+        machine.AicaChip.DeserializeStatePrefix(reader, deserializer.Rollback, restoreRtc: deserializer.Rollback);
         machine.GdRom.Media.DeserializeAudioSamples(reader);
         machine.AicaChip.DeserializeStateSuffix(reader);
         machine.Holly.Deserialize(reader);

@@ -36,4 +36,5 @@
   <data name="Emulation.Nintendo.Racing112.Speed"><value>Hastighet</value></data>
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Sensetrafikk</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Zigzag trafikk</value></data>
+  <data name="Controllers.Time"><value>Klokke</value></data>
 </root>

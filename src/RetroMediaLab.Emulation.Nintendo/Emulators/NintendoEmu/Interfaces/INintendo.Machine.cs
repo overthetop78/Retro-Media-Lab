@@ -28,6 +28,7 @@ internal interface INintendoMachine : IDisposable
     IReadOnlyList<string> Diagnostics => [];
     IReadOnlyDictionary<int, bool> LedStates => FrozenDictionary<int, bool>.Empty;
     IReadOnlySet<string> SupportedContentExtensions => FrozenSet<string>.Empty;
+    void ConfigurePersistentStorage(string? directory) { }
     void RunFrame();
     void SetInput(EmulationInputSnapshot snapshot);
     void SetOption(string key, string value);

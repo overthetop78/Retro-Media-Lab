@@ -26,4 +26,5 @@
   <data name="Emulation.Nintendo.Model.VirtualBoy" xml:space="preserve"><value>Virtual Boy</value></data>
   <data name="Emulation.Nintendo.Model.Wii" xml:space="preserve"><value>Nintendo Wii</value></data>
   <data name="Emulation.Nintendo.Model.WiiU" xml:space="preserve"><value>Nintendo Wii U</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchBall"><value>Game &amp; Watch — Ball</value></data>
 </root>

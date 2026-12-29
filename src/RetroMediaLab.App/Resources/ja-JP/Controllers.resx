@@ -120,4 +120,5 @@
   <data name="Controllers.Serve"><value>サーブ</value></data>
   <data name="Controllers.Place" xml:space="preserve"><value>開催場所</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>パス</value></data>
+  <data name="Controllers.Time"><value>クロック</value></data>
 </root>

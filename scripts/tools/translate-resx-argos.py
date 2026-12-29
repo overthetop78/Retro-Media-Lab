@@ -49,6 +49,10 @@ CONTEXTUAL_LABEL_OVERRIDES = {
         "Emulation.Firmware.NotSelected": "尚未選擇檔案。",
     },
     "fr-FR": {
+        "Controllers.Place": "Placer",
+        "Controllers.Pass": "Passer",
+        "Controllers.Hardware.LeftTriggerClick": "Clic gâchette gauche",
+        "Controllers.Hardware.RightTriggerClick": "Clic gâchette droite",
         "Emulation.Firmware.Select": "Choisir une ROM",
         "Emulation.Firmware.Empty": "Aucune ROM trouvée dans ce dossier.",
         "Emulation.Firmware.NotSelected": "Aucune ROM sélectionnée",

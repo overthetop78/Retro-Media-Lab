@@ -7,7 +7,7 @@ namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 internal sealed unsafe partial class AicaInterface
 {
-    internal void Serialize(BinaryWriter writer, bool rollback)
+    internal void Serialize(BinaryWriter writer, bool rollback, bool includeRtc = true)
     {
         writer.Write(_aica.ArmMemory.SourceInterruptPending);
         writer.Write(_aica.ArmMemory.SourceInterruptLevel);
@@ -32,12 +32,12 @@ internal sealed unsafe partial class AicaInterface
             RamRegion.Serialize(writer);
         writer.Write(_vreg);
         writer.Write(_armReset);
-        _aica.Rtc.Serialize(writer);
+        _aica.Rtc.Serialize(writer, includeRtc);
         writer.Write(_aica.Memory.RegisterBytes);
         _aica.SoundGenerator.SerializeChannels(writer);
     }
 
-    internal void Deserialize(BinaryReader reader, bool rollback)
+    internal void Deserialize(BinaryReader reader, bool rollback, bool restoreRtc = true)
     {
         _aica.ArmMemory.SourceInterruptPending = reader.ReadBoolean();
         _aica.ArmMemory.SourceInterruptLevel = reader.ReadUInt32();
@@ -66,7 +66,7 @@ internal sealed unsafe partial class AicaInterface
             throw new InvalidDataException();
         _vreg = vreg;
         _armReset = armReset;
-        _aica.Rtc.Deserialize(reader);
+        _aica.Rtc.Deserialize(reader, restoreRtc);
         reader.BaseStream.ReadExactly(_aica.Memory.RegisterBytes);
         for (int index = 0; index < timerPhases.Length; index++)
             _aica.Timers[index].RestorePhase(timerPhases[index].SamplesUntilTick, timerPhases[index].SamplesPerTick);

@@ -5,7 +5,7 @@ namespace RetroMediaLab.Chips.Custom.Mitsubishi.M5881x.Common.Services;
 
 internal abstract partial class M5881xModel
 {
-    private readonly Random _random;
+    private M5881xRandom _random;
     private readonly byte[] _video = new byte[M5881xConstants.Width * M5881xConstants.Height * M5881xConstants.PixelBytes];
     private readonly short[] _audio = new short[M5881xConstants.SamplesPerFrame];
     private M5881xSwitches _switches;

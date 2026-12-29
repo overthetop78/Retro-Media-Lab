@@ -120,4 +120,5 @@
   <data name="Controllers.Serve"><value>الخدمة</value></data>
   <data name="Controllers.Place" xml:space="preserve"><value>المكان</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>مرّة</value></data>
+  <data name="Controllers.Time"><value>Clock</value></data>
 </root>

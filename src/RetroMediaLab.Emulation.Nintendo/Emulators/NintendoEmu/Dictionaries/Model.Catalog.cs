@@ -1,4 +1,6 @@
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.ComputerTvGame;
+using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Ball.Functions;
+using BallSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Ball.Constants.BallConstants;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.ComputerTvGame.Functions;
 using ComputerSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.ComputerTvGame.Constants.ComputerTvGameConfigurationConstants;
 using ComputerBoardConstants = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.ComputerTvGame.Constants.ComputerTvGameBoardConstants;
@@ -27,6 +29,10 @@ internal static class ModelCatalog
     internal static IReadOnlyDictionary<string, NintendoEmuModelDefinition> All { get; } =
         new Dictionary<string, NintendoEmuModelDefinition>(StringComparer.Ordinal)
         {
+            [BallSettings.Model] = new(BallSettings.Model, BallSettings.FrameRate, BallSettings.SampleRate,
+                false, BallSettings.InputGroups, BallConfiguration.Defaults, BallConfiguration.DescribeSettings,
+                BallConfiguration.Summarize, BallConfiguration.Validate, BallInputFunctions.Prepare, BallInputFunctions.Map,
+                BallConfiguration.Create, BallConfiguration.FirmwareSlots, BallConfiguration.ScanFileAsync),
             [ComputerSettings.Model] = new(ComputerSettings.Model, ComputerBoardConstants.FrameRate,
                 ComputerBoardConstants.SampleRate, false, ComputerSettings.InputGroupCount,
                 ComputerTvGameConfiguration.Defaults, ComputerTvGameConfiguration.DescribeSettings, ComputerTvGameConfiguration.Summarize,

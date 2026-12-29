@@ -36,4 +36,5 @@
   <data name="Emulation.Nintendo.Racing112.Traffic" xml:space="preserve"><value>Hustota provozu</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>Zigzag provoz</value></data>
   <data name="Options.Title"><value>Možnosti</value></data>
+  <data name="Controllers.Time"><value>Hodiny</value></data>
 </root>

@@ -115,9 +115,10 @@
   <data name="Controllers.Hardware.MicrophoneMute"><value>Coupure du microphone</value></data>
   <data name="Controllers.Hardware.AnalogStickX"><value>Stick analogique X</value></data>
   <data name="Controllers.Hardware.AnalogStickY"><value>Stick analogique Y</value></data>
-  <data name="Controllers.Hardware.LeftTriggerClick"><value>Contact de fin de course L</value></data>
-  <data name="Controllers.Hardware.RightTriggerClick"><value>Contact de fin de course R</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>Clic gâchette gauche</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>Clic gâchette droite</value></data>
   <data name="Controllers.Serve"><value>Service</value></data>
-  <data name="Controllers.Place" xml:space="preserve"><value>Lieu</value></data>
-  <data name="Controllers.Pass" xml:space="preserve"><value>Passez</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Placer</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Passer</value></data>
+  <data name="Controllers.Time"><value>Heure</value></data>
 </root>

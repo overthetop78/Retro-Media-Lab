@@ -10,13 +10,15 @@ namespace RetroMediaLab.Chips.Custom.Mitsubishi.M5881x.Common.Services;
 /// <summary>Seul point d'entrée de la famille Mitsubishi pour les consommateurs extérieurs.</summary>
 /// <remarks>Le modèle est possédé par cette instance. Il ne voit ni carte, ni cœur d'émulation.
 /// Les sélecteurs exposent les jeux du circuit ; la carte choisit les positions accessibles à sa machine.</remarks>
-public sealed class M5881x : IM5881x
+public sealed partial class M5881x : IM5881x
 {
     private readonly M5881xModel _model;
+    private readonly M5881xVariant _variant;
     private M5881xInput _input;
 
     public M5881x(M5881xVariant variant, int randomSeed)
     {
+        _variant = variant;
         _model = variant switch
         {
             M5881xVariant.M58815P => new M58815PModel(randomSeed),

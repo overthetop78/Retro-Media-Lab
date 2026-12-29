@@ -7,7 +7,7 @@ namespace RetroMediaLab.Chips.Custom.Mitsubishi.M5881x.Common.Services;
 /// <summary>Logique fonctionnelle réutilisée par les modèles ; tous les champs appartiennent à l'instance.</summary>
 internal abstract partial class M5881xModel
 {
-    protected M5881xModel(int randomSeed) => _random = new Random(randomSeed);
+    protected M5881xModel(int randomSeed) => _random = new M5881xRandom(randomSeed);
 
     protected abstract void UpdatePaddles(in M5881xInput input);
 

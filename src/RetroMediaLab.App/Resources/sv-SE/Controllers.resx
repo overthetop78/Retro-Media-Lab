@@ -120,4 +120,5 @@
   <data name="Controllers.Serve"><value>Tjäna</value></data>
   <data name="Controllers.Place" xml:space="preserve"><value>Plats</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>Passar Pass</value></data>
+  <data name="Controllers.Time"><value>Klockan</value></data>
 </root>

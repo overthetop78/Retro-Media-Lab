@@ -120,4 +120,5 @@
   <data name="Controllers.Serve"><value>Serviţi</value></data>
   <data name="Controllers.Place" xml:space="preserve"><value>Locul</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>Pasează</value></data>
+  <data name="Controllers.Time"><value>Ceas</value></data>
 </root>

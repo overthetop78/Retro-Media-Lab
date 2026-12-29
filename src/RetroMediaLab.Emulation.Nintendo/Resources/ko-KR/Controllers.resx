@@ -36,4 +36,5 @@
   <data name="Emulation.Nintendo.Racing112.Speed"><value>속도:</value></data>
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Dense 교통</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Zigzag 트래픽</value></data>
+  <data name="Controllers.Time"><value>의 시계</value></data>
 </root>

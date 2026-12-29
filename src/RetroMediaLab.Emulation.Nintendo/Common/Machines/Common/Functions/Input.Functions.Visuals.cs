@@ -15,6 +15,7 @@ internal static partial class InputSettingsFunctions
 {
     private static IReadOnlyList<string>? CompatibleVisualIds(PeripheralCategory type, Model model) => type != PeripheralCategory.Joystick ? null : model.Id switch
         {
+            ModelConstants.GameWatchBall => [PeripheralHardwareIds.NintendoGameWatchBallControls],
             ModelConstants.ComputerTvGame => [PeripheralHardwareIds.NintendoComputerTvGameLeft, PeripheralHardwareIds.NintendoComputerTvGameRight],
             ModelConstants.ColorTvGameBlockKuzushi => [PeripheralHardwareIds.NintendoBlockKuzushiControls],
             ModelConstants.ColorTvGameRacing112 => [PeripheralHardwareIds.NintendoRacing112Wheel, PeripheralHardwareIds.NintendoRacing112Paddle],
@@ -47,7 +48,12 @@ internal static partial class InputSettingsFunctions
 
     private static IReadOnlyDictionary<EmulationControllerVisualControl, string>?
         VisualCommandIds(PeripheralCategory type, Model model) => type != PeripheralCategory.Joystick
-            ? null : model.Id == ModelConstants.ComputerTvGame ? ComputerTvGameVisualCommands() : model.Id == ModelConstants.ColorTvGameBlockKuzushi ? BlockKuzushiVisualCommands() : model.Id == ModelConstants.ColorTvGameRacing112 ? Racing112VisualCommands() : model.Id == ModelConstants.ColorTvGame15
+            ? null : model.Id == ModelConstants.GameWatchBall ? new Dictionary<EmulationControllerVisualControl, string>
+            {
+                [EmulationControllerVisualControl.DirectionLeft] = "Left", [EmulationControllerVisualControl.DirectionRight] = "Right",
+                [EmulationControllerVisualControl.Option] = "Time", [EmulationControllerVisualControl.Start] = "GameA",
+                [EmulationControllerVisualControl.Turbo] = "GameB", [EmulationControllerVisualControl.Reset] = "Reset"
+            } : model.Id == ModelConstants.ComputerTvGame ? ComputerTvGameVisualCommands() : model.Id == ModelConstants.ColorTvGameBlockKuzushi ? BlockKuzushiVisualCommands() : model.Id == ModelConstants.ColorTvGameRacing112 ? Racing112VisualCommands() : model.Id == ModelConstants.ColorTvGame15
             ? ColorTvGame15VisualCommands() : model.Id == ModelConstants.ColorTvGame6
             ? ColorTvGame6VisualCommands() : model.Id == ModelConstants.Nintendo64
             ? Nintendo64VisualCommandIds() : model.Id == ModelConstants.GameCube

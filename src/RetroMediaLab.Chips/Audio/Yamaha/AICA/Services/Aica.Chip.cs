@@ -101,14 +101,16 @@ public sealed class AicaChip
         SerializeStatePrefix(writer, rollback);
         SerializeStateSuffix(writer);
     }
-    public void SerializeStatePrefix(BinaryWriter writer, bool rollback) => _core.Port.Serialize(writer, rollback);
+    public void SerializeStatePrefix(BinaryWriter writer, bool rollback) => SerializeStatePrefix(writer, rollback, includeRtc: true);
+    public void SerializeStatePrefix(BinaryWriter writer, bool rollback, bool includeRtc) => _core.Port.Serialize(writer, rollback, includeRtc);
     public void SerializeStateSuffix(BinaryWriter writer) => _core.SerializeMidiState(writer);
     public void Deserialize(BinaryReader reader, bool rollback)
     {
         DeserializeStatePrefix(reader, rollback);
         DeserializeStateSuffix(reader);
     }
-    public void DeserializeStatePrefix(BinaryReader reader, bool rollback) => _core.Port.Deserialize(reader, rollback);
+    public void DeserializeStatePrefix(BinaryReader reader, bool rollback) => DeserializeStatePrefix(reader, rollback, restoreRtc: true);
+    public void DeserializeStatePrefix(BinaryReader reader, bool rollback, bool restoreRtc) => _core.Port.Deserialize(reader, rollback, restoreRtc);
     public void DeserializeStateSuffix(BinaryReader reader) => _core.DeserializeMidiState(reader);
 
     public void WriteInterruptConfiguration(ushort enable, byte level0, byte level1, byte level2)

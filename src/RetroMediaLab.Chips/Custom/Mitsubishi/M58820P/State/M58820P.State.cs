@@ -11,7 +11,7 @@ public sealed partial class M58820P
     private readonly int[] _crashFrames = new int[2];
     private readonly int[] _playerX = new int[2];
     private readonly TrafficCar[] _traffic = new TrafficCar[4];
-    private readonly Random _random;
+    private M58820PRandom _random;
     private M58820PInput _input;
     private int _remainingFrames;
     private int _frame;

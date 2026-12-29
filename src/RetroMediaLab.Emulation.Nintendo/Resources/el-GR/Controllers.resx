@@ -36,4 +36,5 @@
   <data name="Emulation.Nintendo.Racing112.Traffic" xml:space="preserve"><value>Πυκνή κυκλοφορία</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>Κυκλοφορία Zigzag</value></data>
   <data name="Options.Title"><value>Επιλογές</value></data>
+  <data name="Controllers.Time"><value>Ρολόι</value></data>
 </root>

@@ -4,6 +4,12 @@ Etat courant : six passages Dreamcast termines et captures de jeu verifiees dans
 
 Code conserve : contrats/types IR, gardes FD/MD, ClearFloatingStatus, puis corrections demontrees par premiere divergence : cycles partiels, permutation FR/XF, destination RTE et cle FPSCR. Les anciens essais non valides restent decrits comme historiques ; les sections de reprise en fin de document donnent le code effectivement applique et sa validation.
 
+## Horloge entre les sessions et chargement des savestates — implémenté
+
+Conserver l'heure réglée dans la Dreamcast et une référence temporelle hôte UTC propre à sa configuration. À la reprise, ajouter le temps réellement écoulé pendant l'absence. Ne pas imposer l'heure du PC au démarrage : un réglage manuel dans la console doit garder son décalage. La fermeture de RML ne représente pas un retrait de la pile. Cette persistance ne doit pas préremplir les réglages de la Flash.
+
+Le savestate ne doit pas mémoriser l'heure pour la restaurer : son chargement conserve l'heure courante de la console, soit l'heure précédemment réglée augmentée du temps écoulé. Charger une ancienne partie ne remet donc jamais l'horloge à l'heure de cette sauvegarde. Le sérialiseur Dreamcast écrit maintenant zéro dans le champ historique du RTC et ignore ce champ au chargement ordinaire. La longueur du contexte reste inchangée ; les rollbacks conservent leur capture/restauration déterministe du RTC. Le fichier `rtc.bin`, propre à la configuration, conserve séparément la valeur RTC et l’instant UTC : le temps écoulé est ajouté à la reprise. Le reset à froid préserve cette heure. Les vérifications ciblées du RTC, des anciens/nouveaux contextes et d’une reprise après deux heures simulées sont réussies ; elles ne démarrent pas le BIOS ou un jeu Dreamcast.
+
 ## Contrat IR ARM7DI
 
 Le frontend ARM7DI declare `UsesGuestFloatingEnvironment => false`, mais son constructeur IR conservait la valeur par defaut true. Le contrat du moteur rejetterait les blocs entiers, comme pour les frontends M68000 et SH2 deja verifies. Aucune instruction ARM ni temporisation n est modifiee.

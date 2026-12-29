@@ -36,4 +36,5 @@
   <data name="Emulation.Nintendo.Racing112.Speed"><value>Sebesség</value></data>
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Szenzációs forgalom</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Zigzag forgalom</value></data>
+  <data name="Controllers.Time"><value>Óra</value></data>
 </root>

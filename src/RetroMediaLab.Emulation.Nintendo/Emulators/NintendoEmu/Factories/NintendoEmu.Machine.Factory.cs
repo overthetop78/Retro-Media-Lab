@@ -19,7 +19,7 @@ internal sealed partial class NintendoEmuMachineFactory : IEmulatorAdapter
     public ValueTask<EmulationEmulatorInstallation> GetInstallationAsync(EmulatorManagementContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return ValueTask.FromResult(new EmulationEmulatorInstallation(Definition, NintendoEmuConstants.Version));
+        return ValueTask.FromResult(new EmulationEmulatorInstallation(Definition, NintendoEmuConstants.Version) { CanSearchReleases = false });
     }
     public ValueTask<IReadOnlyList<EmulationEmulatorRelease>> FindReleasesAsync(EmulatorManagementContext context, CancellationToken cancellationToken)
     {

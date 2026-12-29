@@ -55,4 +55,5 @@
   <data name="Emulation.Nintendo.Hardware.VideoRicoh2C02" xml:space="preserve"><value>Ricoh 2C02 / 2C07 PPU</value></data>
   <data name="Emulation.Nintendo.Hardware.VideoSharpLr35902" xml:space="preserve"><value>Sharp LCD controller</value></data>
   <data name="Emulation.Nintendo.Hardware.VideoSharpSm5" xml:space="preserve"><value>Sharp SM5xx LCD controller</value></data>
+  <data name="Emulation.Nintendo.Hardware.SharpSm5A"><value>Sharp SM5A</value></data>
 </root>

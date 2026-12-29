@@ -7,7 +7,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal sealed class DreamcastHostStorage
+internal sealed partial class DreamcastHostStorage
 {
     private readonly DreamcastEmulator _owner;
     internal DreamcastHostStorage(DreamcastEmulator owner) => _owner = owner;

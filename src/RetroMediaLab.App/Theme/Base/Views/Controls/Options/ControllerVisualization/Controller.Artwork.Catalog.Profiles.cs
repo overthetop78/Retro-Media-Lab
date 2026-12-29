@@ -18,6 +18,8 @@ internal static partial class ControllerArtworkCatalog
         profiles[PeripheralHardwareIds.NintendoComputerTvGameLeft] = CreateNintendoComputerTvGame(false);
         profiles[PeripheralHardwareIds.NintendoComputerTvGameRight] = CreateNintendoComputerTvGame(true);
         profiles[PeripheralHardwareIds.NintendoComputerTvGameOptions] = CreateNintendoComputerTvGameOptions();
+        profiles[PeripheralHardwareIds.NintendoGameWatchBallControls] = CreateNintendoGameWatchBallControls();
+        profiles[PeripheralHardwareIds.NintendoGameWatchBallOptions] = CreateNintendoGameWatchBallOptions();
         profiles[PeripheralHardwareIds.NintendoBlockKuzushiControls] = CreateNintendoBlockKuzushiControls();
         profiles[PeripheralHardwareIds.NintendoBlockKuzushiOptions] = CreateNintendoBlockKuzushiOptions();
         profiles[PeripheralHardwareIds.NintendoRacing112Wheel] = CreateNintendoRacing112Wheel();

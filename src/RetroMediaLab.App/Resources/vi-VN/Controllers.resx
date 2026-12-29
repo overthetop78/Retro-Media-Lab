@@ -120,4 +120,5 @@
   <data name="Controllers.Serve"><value>Phụng sự</value></data>
   <data name="Controllers.Place" xml:space="preserve"><value>Nơi</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>Qua</value></data>
+  <data name="Controllers.Time"><value>Đồng hồ</value></data>
 </root>

@@ -120,4 +120,5 @@
   <data name="Controllers.Serve"><value>Почати</value></data>
   <data name="Controllers.Place" xml:space="preserve"><value>Місце</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>Про нас</value></data>
+  <data name="Controllers.Time"><value>Зручності</value></data>
 </root>

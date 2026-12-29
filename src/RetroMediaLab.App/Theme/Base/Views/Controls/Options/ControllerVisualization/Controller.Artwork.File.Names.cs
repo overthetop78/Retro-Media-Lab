@@ -4,6 +4,7 @@ internal static class ControllerArtworkFileNames
 {
     internal const string NintendoColorTvGame6 = "nintendo-color-tv-game-6.png";
     internal const string NintendoComputerTvGame = "nintendo-computer-tv-game.png";
+    internal const string NintendoGameWatchBall = "nintendo-game-watch-ball.png";
     internal const string NintendoBlockKuzushi = "nintendo-block-kuzushi.png";
     internal const string NintendoRacing112 = "nintendo-racing-112.png";
     internal const string NintendoRacing112Paddle = "nintendo-racing-112-paddle.png";

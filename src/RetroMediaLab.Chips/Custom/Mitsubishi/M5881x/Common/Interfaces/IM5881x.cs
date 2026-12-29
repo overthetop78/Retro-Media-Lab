@@ -16,4 +16,6 @@ public interface IM5881x
     void SetInput(in M5881xInput input);
     void Reset();
     void RunFrame();
+    byte[] CaptureState();
+    void RestoreState(ReadOnlySpan<byte> context);
 }

@@ -5,8 +5,8 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Common.Reset"><value>Réinitialiser</value></data>
-  <data name="Controllers.Pass"><value>Passez</value></data>
-  <data name="Controllers.Place"><value>Lieu</value></data>
+  <data name="Controllers.Pass"><value>Passer</value></data>
+  <data name="Controllers.Place"><value>Placer</value></data>
   <data name="Controllers.Serve"><value>Service</value></data>
   <data name="Emulation.Controller.Action.Down"><value>Bas</value></data>
   <data name="Emulation.Controller.Action.Right"><value>Droite</value></data>
@@ -36,4 +36,5 @@
   <data name="Emulation.Nintendo.Racing112.Traffic" xml:space="preserve"><value>Trafic dense</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>Trafic de Zigzag</value></data>
   <data name="Options.Title"><value>Options</value></data>
+  <data name="Controllers.Time"><value>Heure</value></data>
 </root>
