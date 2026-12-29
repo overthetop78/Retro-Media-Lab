@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Ruch gęsty</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Zigzag ruchu</value></data>
   <data name="Controllers.Time"><value>Zegar</value></data>
+  <data name="Controllers.Hit"><value>Uderz</value></data>
+  <data name="Controllers.Dodge"><value>Unik</value></data>
 </root>

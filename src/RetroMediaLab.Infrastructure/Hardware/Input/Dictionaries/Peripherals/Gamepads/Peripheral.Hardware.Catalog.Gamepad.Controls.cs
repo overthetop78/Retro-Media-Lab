@@ -1,3 +1,4 @@
+using static RetroMediaLab.Emulation.Functions.PeripheralControlDefinitionFunctions;
 using RetroMediaLab.Infrastructure.Hardware.Input.Constants;
 using RetroMediaLab.Emulation.Constants;
 using RetroMediaLab.Emulation.Contracts;
@@ -15,76 +16,76 @@ public static partial class PeripheralHardwareCatalog
         var controls =
             new List<PeripheralControlDefinition>
         {
-            CreateButton(PeripheralControlIds.A, PeripheralGamepadControlConstants.A),
-            CreateButton(PeripheralControlIds.B, PeripheralGamepadControlConstants.B),
-            CreateButton(PeripheralControlIds.X, PeripheralGamepadControlConstants.X),
-            CreateButton(PeripheralControlIds.Y, PeripheralGamepadControlConstants.Y),
+            CreateButton(PeripheralControlIds.A, PeripheralControlNames.A),
+            CreateButton(PeripheralControlIds.B, PeripheralControlNames.B),
+            CreateButton(PeripheralControlIds.X, PeripheralControlNames.X),
+            CreateButton(PeripheralControlIds.Y, PeripheralControlNames.Y),
 
             CreateButton(
                 PeripheralControlIds.Menu,
-                PeripheralGamepadControlConstants.Menu),
+                PeripheralControlNames.Menu),
 
             CreateButton(
                 PeripheralControlIds.Select,
-                PeripheralGamepadControlConstants.View),
+                PeripheralControlNames.View),
 
             CreateButton(
                 PeripheralControlIds.Home,
-                PeripheralGamepadControlConstants.Guide),
+                PeripheralControlNames.Guide),
 
             CreateButton(
                 PeripheralControlIds.LeftShoulder,
-                PeripheralGamepadControlConstants.LB),
+                PeripheralControlNames.LB),
 
             CreateButton(
                 PeripheralControlIds.RightShoulder,
-                PeripheralGamepadControlConstants.RB),
+                PeripheralControlNames.RB),
 
             CreateButton(
                 PeripheralControlIds.LeftStickClick,
-                PeripheralGamepadControlConstants.LS),
+                PeripheralControlNames.LS),
 
             CreateButton(
                 PeripheralControlIds.RightStickClick,
-                PeripheralGamepadControlConstants.RS),
+                PeripheralControlNames.RS),
 
             CreateDirectionalPad(),
 
             CreateStickAxis(
                 PeripheralControlIds.LeftStickX,
                 PeripheralControlIds.LeftStick,
-                PeripheralGamepadControlConstants.LeftStickX,
+                PeripheralControlNames.LeftStickX,
                 PeripheralControlIds.Left,
                 PeripheralControlIds.Right),
 
             CreateStickAxis(
                 PeripheralControlIds.LeftStickY,
                 PeripheralControlIds.LeftStick,
-                PeripheralGamepadControlConstants.LeftStickY,
+                PeripheralControlNames.LeftStickY,
                 PeripheralControlIds.Down,
                 PeripheralControlIds.Up),
 
             CreateStickAxis(
                 PeripheralControlIds.RightStickX,
                 PeripheralControlIds.RightStick,
-                PeripheralGamepadControlConstants.RightStickX,
+                PeripheralControlNames.RightStickX,
                 PeripheralControlIds.Left,
                 PeripheralControlIds.Right),
 
             CreateStickAxis(
                 PeripheralControlIds.RightStickY,
                 PeripheralControlIds.RightStick,
-                PeripheralGamepadControlConstants.RightStickY,
+                PeripheralControlNames.RightStickY,
                 PeripheralControlIds.Down,
                 PeripheralControlIds.Up),
 
             CreateAnalogTrigger(
                 PeripheralControlIds.LeftTrigger,
-                PeripheralGamepadControlConstants.LT),
+                PeripheralControlNames.LT),
 
             CreateAnalogTrigger(
                 PeripheralControlIds.RightTrigger,
-                PeripheralGamepadControlConstants.RT)
+                PeripheralControlNames.RT)
         };
 
         if (supportsShare)
@@ -92,7 +93,7 @@ public static partial class PeripheralHardwareCatalog
             controls.Add(
                 CreateButton(
                     PeripheralControlIds.Share,
-                    PeripheralGamepadControlConstants.Share));
+                    PeripheralControlNames.Share));
         }
 
         return controls.AsReadOnly();
@@ -106,125 +107,33 @@ public static partial class PeripheralHardwareCatalog
         {
             string name = control.Id switch
             {
-                PeripheralControlIds.A => PeripheralGamepadControlConstants.Cross,
-                PeripheralControlIds.B => PeripheralGamepadControlConstants.Circle,
-                PeripheralControlIds.X => PeripheralGamepadControlConstants.Square,
-                PeripheralControlIds.Y => PeripheralGamepadControlConstants.Triangle,
-                PeripheralControlIds.Menu => PeripheralGamepadControlConstants.Options,
-                PeripheralControlIds.Select => dualSense ? PeripheralGamepadControlConstants.Create : PeripheralGamepadControlConstants.Share,
-                PeripheralControlIds.Home => PeripheralGamepadControlConstants.PS,
-                PeripheralControlIds.LeftShoulder => PeripheralGamepadControlConstants.L1,
-                PeripheralControlIds.RightShoulder => PeripheralGamepadControlConstants.R1,
-                PeripheralControlIds.LeftTrigger => PeripheralGamepadControlConstants.L2,
-                PeripheralControlIds.RightTrigger => PeripheralGamepadControlConstants.R2,
-                PeripheralControlIds.LeftStickClick => PeripheralGamepadControlConstants.L3,
-                PeripheralControlIds.RightStickClick => PeripheralGamepadControlConstants.R3,
+                PeripheralControlIds.A => PeripheralControlNames.Cross,
+                PeripheralControlIds.B => PeripheralControlNames.Circle,
+                PeripheralControlIds.X => PeripheralControlNames.Square,
+                PeripheralControlIds.Y => PeripheralControlNames.Triangle,
+                PeripheralControlIds.Menu => PeripheralControlNames.Options,
+                PeripheralControlIds.Select => dualSense ? PeripheralControlNames.Create : PeripheralControlNames.Share,
+                PeripheralControlIds.Home => PeripheralControlNames.PS,
+                PeripheralControlIds.LeftShoulder => PeripheralControlNames.L1,
+                PeripheralControlIds.RightShoulder => PeripheralControlNames.R1,
+                PeripheralControlIds.LeftTrigger => PeripheralControlNames.L2,
+                PeripheralControlIds.RightTrigger => PeripheralControlNames.R2,
+                PeripheralControlIds.LeftStickClick => PeripheralControlNames.L3,
+                PeripheralControlIds.RightStickClick => PeripheralControlNames.R3,
                 _ => control.Name.Value
             };
             controls.Add(control with { Name = CreateControlName(name) });
         }
         controls.Add(new PeripheralControlDefinition(
-            PeripheralControlIds.TouchPad, CreateControlName(PeripheralGamepadControlConstants.TouchPad), PeripheralControlKind.TouchSurface)
+            PeripheralControlIds.TouchPad, CreateControlName(PeripheralControlNames.TouchPad), PeripheralControlKind.TouchSurface)
         {
             SupportsMultipleContacts = true,
-            MaximumContacts = PeripheralGamepadControlConstants.TouchPadMaximumContacts
+            MaximumContacts = PeripheralControlNames.TouchPadMaximumContacts
         });
-        controls.Add(CreateButton(PeripheralControlIds.TouchPadClick, PeripheralGamepadControlConstants.TouchPadClick));
+        controls.Add(CreateButton(PeripheralControlIds.TouchPadClick, PeripheralControlNames.TouchPadClick));
         if (dualSense)
-            controls.Add(CreateButton(PeripheralControlIds.MicrophoneMute, PeripheralGamepadControlConstants.MicrophoneMute));
+            controls.Add(CreateButton(PeripheralControlIds.MicrophoneMute, PeripheralControlNames.MicrophoneMute));
         return controls.AsReadOnly();
     }
 
-    private static PeripheralControlDefinition
-        CreateButton(
-            string id,
-            string name)
-    {
-        return new PeripheralControlDefinition(
-            id,
-            CreateControlName(name),
-            PeripheralControlKind.Button);
-    }
-
-    private static PeripheralControlDefinition
-        CreateDirectionalPad()
-    {
-        return new PeripheralControlDefinition(
-            PeripheralControlIds.DirectionalPad,
-            CreateControlName(PeripheralGamepadControlConstants.DirectionalPad),
-            PeripheralControlKind.Switch)
-        {
-            Positions =
-            [
-                new(
-                    PeripheralControlIds.Up,
-                    CreateControlName(PeripheralGamepadControlConstants.Up)),
-
-                new(
-                    PeripheralControlIds.Down,
-                    CreateControlName(PeripheralGamepadControlConstants.Down)),
-
-                new(
-                    PeripheralControlIds.Left,
-                    CreateControlName(PeripheralGamepadControlConstants.Left)),
-
-                new(
-                    PeripheralControlIds.Right,
-                    CreateControlName(PeripheralGamepadControlConstants.Right))
-            ]
-        };
-    }
-
-    private static PeripheralControlDefinition
-        CreateStickAxis(
-            string id,
-            string groupId,
-            string name,
-            string negativeDirection,
-            string positiveDirection)
-    {
-        return new PeripheralControlDefinition(
-            id,
-            CreateControlName(name),
-            PeripheralControlKind.Axis)
-        {
-            AxisRange = PeripheralAxisRange.Bipolar,
-
-            Minimum = -1d,
-
-            Maximum = 1d,
-
-            Neutral = 0d,
-
-            GroupId = groupId,
-
-            NegativeDirectionId = negativeDirection,
-
-            PositiveDirectionId = positiveDirection
-        };
-    }
-
-    private static PeripheralControlDefinition
-        CreateAnalogTrigger(
-            string id,
-            string name)
-    {
-        return new PeripheralControlDefinition(
-            id,
-            CreateControlName(name),
-            PeripheralControlKind.Axis)
-        {
-            AxisRange = PeripheralAxisRange.Unipolar,
-
-            Minimum = 0d,
-
-            Maximum = 1d,
-
-            Neutral = 0d
-        };
-    }
-    private static PeripheralName CreateControlName(string value)
-        => new(value, !(value.StartsWith(PeripheralGamepadControlConstants.ResourcePrefix, StringComparison.Ordinal)
-            || value.StartsWith(PeripheralGamepadControlConstants.ControllerResourcePrefix, StringComparison.Ordinal)
-            || value.StartsWith(PeripheralGamepadControlConstants.EmulationResourcePrefix, StringComparison.Ordinal)));
 }

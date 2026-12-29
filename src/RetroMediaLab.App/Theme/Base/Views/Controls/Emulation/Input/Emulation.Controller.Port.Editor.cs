@@ -124,9 +124,10 @@ internal sealed class EmulationControllerPortEditor : IDisposable
 
     internal void SetPeripheral(
         string? peripheralId,
-        IReadOnlyList<PeripheralControlBinding> controlBindings)
+        IReadOnlyList<PeripheralControlBinding> controlBindings,
+        PeripheralHardwareDefinition? emulatedDefinition = null)
     {
-        Visualizer.PeripheralId = peripheralId;
+        Visualizer.SetPeripheral(peripheralId, emulatedDefinition);
 
         Visualizer.ControlBindings = controlBindings;
 

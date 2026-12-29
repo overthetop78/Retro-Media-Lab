@@ -121,4 +121,6 @@
   <data name="Controllers.Place" xml:space="preserve"><value>Τόπος</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>Πάσο</value></data>
   <data name="Controllers.Time"><value>Ρολόι</value></data>
+  <data name="Controllers.Hit"><value>Χτύπημα</value></data>
+  <data name="Controllers.Dodge"><value>Αποφυγή</value></data>
 </root>

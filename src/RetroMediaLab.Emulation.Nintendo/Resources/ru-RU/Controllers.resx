@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Плотный трафик</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Трафик в Зигзаге</value></data>
   <data name="Controllers.Time"><value>Часы</value></data>
+  <data name="Controllers.Hit"><value>Удар</value></data>
+  <data name="Controllers.Dodge"><value>Уклонение</value></data>
 </root>

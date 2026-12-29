@@ -3,6 +3,8 @@ namespace RetroMediaLab.Emulation.Nintendo.Common.Machines.Common.Constants;
 /// <summary>Clés des libellés de modèles et de composants ; les valeurs viennent des ressources du module.</summary>
 internal static class ModelResourceConstants
 {
+    internal const string SharpSm5A = "Emulation.Nintendo.Hardware.SharpSm5A";
+    internal const string GameWatchSeriesSilver = "Emulation.Nintendo.GameAndWatch.Series.Silver";
     internal const string ModuleResourcePrefix = "Emulation.Nintendo.";
     internal const string MitsubishiM58710S = "Emulation.Nintendo.Hardware.MitsubishiM58710S";
     internal const string MitsubishiM58741P = "Emulation.Nintendo.Hardware.MitsubishiM58741P";

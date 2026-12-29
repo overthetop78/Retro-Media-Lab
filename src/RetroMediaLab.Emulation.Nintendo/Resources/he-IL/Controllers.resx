@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>תנועת Dense</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Zigzag Traffic</value></data>
   <data name="Controllers.Time"><value>שעון השעון</value></data>
+  <data name="Controllers.Hit"><value>הכה</value></data>
+  <data name="Controllers.Dodge"><value>התחמק</value></data>
 </root>

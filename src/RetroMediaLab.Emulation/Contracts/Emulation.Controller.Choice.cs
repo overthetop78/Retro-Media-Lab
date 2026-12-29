@@ -17,6 +17,10 @@ public sealed record EmulationControllerChoice(
     IReadOnlyDictionary<string, IReadOnlyList<InputBindingDefinition>>?
         VisualBindingDefinitions = null)
 {
+    /// <summary>Descriptions des commandes émulées fournies par le module propriétaire.</summary>
+    public IReadOnlyDictionary<string, PeripheralHardwareDefinition> EmulatedPeripherals { get; init; }
+        = System.Collections.Frozen.FrozenDictionary<string, PeripheralHardwareDefinition>.Empty;
+
     public PeripheralHardwareCategory Category
     { get; init; }
 

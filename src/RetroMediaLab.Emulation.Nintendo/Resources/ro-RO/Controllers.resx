@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Trafic dens</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Traficul Zigzag</value></data>
   <data name="Controllers.Time"><value>Ceas</value></data>
+  <data name="Controllers.Hit"><value>Lovește</value></data>
+  <data name="Controllers.Dodge"><value>Eschivează</value></data>
 </root>

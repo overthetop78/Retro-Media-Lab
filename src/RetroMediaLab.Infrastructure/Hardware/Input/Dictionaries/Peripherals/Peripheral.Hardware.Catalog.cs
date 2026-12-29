@@ -81,7 +81,5 @@ public static partial class PeripheralHardwareCatalog
         Dictionary<string, PeripheralHardwareDefinition> definitions)
     {
         RegisterGamepads(definitions);
-        RegisterSegaGamepads(definitions);
-        RegisterNintendoGamepads(definitions);
     }
 }

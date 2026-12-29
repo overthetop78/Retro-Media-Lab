@@ -367,6 +367,7 @@ internal static partial class InputSettingsFunctions
         CompatibleVisualIds: CompatibleVisualIds(type), DefaultVisualId: DefaultVisualId(type),
         VisualCommandIds: VisualCommandIds(type))
     {
+        EmulatedPeripherals = EmulatedPeripheralCatalog.All,
         PeripheralControlBindings = BuildPeripheralControlBindings(type),
         Category = type switch
         {

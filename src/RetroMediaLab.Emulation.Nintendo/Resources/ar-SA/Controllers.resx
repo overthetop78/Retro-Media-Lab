@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>زغ زد زداغ</value></data>
   <data name="Options.Title"><value>خيارات</value></data>
   <data name="Controllers.Time"><value>Clock</value></data>
+  <data name="Controllers.Hit"><value>ضرب</value></data>
+  <data name="Controllers.Dodge"><value>تفادٍ</value></data>
 </root>

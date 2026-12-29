@@ -121,4 +121,6 @@
   <data name="Controllers.Place" xml:space="preserve"><value>Место</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>Пассажир</value></data>
   <data name="Controllers.Time"><value>Часы</value></data>
+  <data name="Controllers.Hit"><value>Удар</value></data>
+  <data name="Controllers.Dodge"><value>Уклонение</value></data>
 </root>

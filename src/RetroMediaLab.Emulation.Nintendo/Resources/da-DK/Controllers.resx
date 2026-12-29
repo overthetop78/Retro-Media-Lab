@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>Zigzag trafik</value></data>
   <data name="Options.Title"><value>Valgmuligheder</value></data>
   <data name="Controllers.Time"><value>Ur</value></data>
+  <data name="Controllers.Hit"><value>Slå</value></data>
+  <data name="Controllers.Dodge"><value>Undvig</value></data>
 </root>

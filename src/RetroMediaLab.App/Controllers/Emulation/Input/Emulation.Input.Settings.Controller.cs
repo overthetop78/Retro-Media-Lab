@@ -333,9 +333,8 @@ internal sealed class EmulationInputSettingsController
             string peripheralId,
             EmulationControllerChoice controller)
         {
-            if (PeripheralHardwareCatalog.TryGet(
-                    peripheralId,
-                    out var definition))
+            if (controller.EmulatedPeripherals.TryGetValue(peripheralId, out var definition)
+                || PeripheralHardwareCatalog.TryGet(peripheralId, out definition))
             {
                 var name = definition.EffectiveDisplayName;
 
@@ -492,8 +491,8 @@ internal sealed class EmulationInputSettingsController
 
         editor.SetPeripheral(
             peripheralId,
-            selectedChoice?.GetControlBindings(peripheralId)
-                ?? []);
+            selectedChoice?.GetControlBindings(peripheralId) ?? [],
+            peripheralId is not null ? selectedChoice?.EmulatedPeripherals.GetValueOrDefault(peripheralId) : null);
 
     }
 

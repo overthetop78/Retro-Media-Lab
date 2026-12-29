@@ -6,10 +6,15 @@ namespace RetroMediaLab.Emulation.Nintendo.Common.Machines.Common.Dictionaries;
 public static class MachineCatalog
 {
     public static IReadOnlyList<EmulationMachineDefinition> All { get; } = ModelCatalog.All
-        .Select(model => new EmulationMachineDefinition(model.Id, MachineConfigurationConstants.ResourcePrefix + model.Id, $"{EmulationModuleConstants.AssetPathPrefix}/Machines/{model.Id}.png")
+        .Select(model =>
         {
-            CatalogGroupId = model.Id == ModelConstants.GameWatchBall ? ModelConstants.GameWatch : null,
-            CatalogSeriesResourceKey = model.Id == ModelConstants.GameWatchBall ? "Emulation.Nintendo.GameAndWatch.Series.Silver" : null
+            var grouped = GameAndWatchCatalog.Machines.TryGetValue(model.Id, out var catalog);
+            return new EmulationMachineDefinition(model.Id, MachineConfigurationConstants.ResourcePrefix + model.Id,
+                $"{EmulationModuleConstants.AssetPathPrefix}/Machines/{model.Id}.png")
+            {
+                CatalogGroupId = grouped ? catalog.GroupId : null,
+                CatalogSeriesResourceKey = grouped ? catalog.SeriesResourceKey : null
+            };
         })
         .ToArray();
 }

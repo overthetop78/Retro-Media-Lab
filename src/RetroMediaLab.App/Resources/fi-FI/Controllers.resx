@@ -121,4 +121,6 @@
   <data name="Controllers.Place" xml:space="preserve"><value>Paikka</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>Ohita</value></data>
   <data name="Controllers.Time"><value>Kello</value></data>
+  <data name="Controllers.Hit"><value>Lyö</value></data>
+  <data name="Controllers.Dodge"><value>Väistä</value></data>
 </root>

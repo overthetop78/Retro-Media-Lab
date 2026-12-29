@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Dicht verkeer</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Zigzag-verkeer</value></data>
   <data name="Controllers.Time"><value>Klok</value></data>
+  <data name="Controllers.Hit"><value>Slaan</value></data>
+  <data name="Controllers.Dodge"><value>Ontwijken</value></data>
 </root>

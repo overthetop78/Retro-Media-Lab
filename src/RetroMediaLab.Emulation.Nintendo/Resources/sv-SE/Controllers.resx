@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Tät trafik</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Zigzag trafik</value></data>
   <data name="Controllers.Time"><value>Klockan</value></data>
+  <data name="Controllers.Hit"><value>Slå</value></data>
+  <data name="Controllers.Dodge"><value>Undvik</value></data>
 </root>

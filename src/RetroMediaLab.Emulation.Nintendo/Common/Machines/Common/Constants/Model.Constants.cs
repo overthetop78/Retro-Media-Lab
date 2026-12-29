@@ -9,7 +9,15 @@ internal static class ModelConstants
     internal const string ColorTvGameRacing112 = "ColorTvGameRacing112";
     internal const string ComputerTvGame = "ComputerTvGame";
     internal const string BackendComputerTvGame = "ctghc10";
-    internal const string GameWatchBall = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Ball.Constants.BallConstants.Model;
+    internal const string GameWatchVermin = "GameAndWatchVermin";
+    internal const string BackendGameWatchVermin = "gnw_vermin";
+    internal const string GameWatchFire = "GameAndWatchFire";
+    internal const string BackendGameWatchFire = "gnw_fire";
+    internal const string GameWatchJudge = "GameAndWatchJudge";
+    internal const string BackendGameWatchJudge = "gnw_judge";
+    internal const string GameWatchBall = "GameAndWatchBall";
+    internal const string GameWatchFlagman = "GameAndWatchFlagman";
+    internal const string BackendGameWatchFlagman = "gnw_flagman";
     internal const string BackendGameWatchBall = "gnw_ball";
     internal const string GameWatch = "GameWatch";
     internal const string Nes = "Nes";

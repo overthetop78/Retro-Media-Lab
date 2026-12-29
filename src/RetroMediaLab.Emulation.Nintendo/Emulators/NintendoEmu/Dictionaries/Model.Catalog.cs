@@ -1,3 +1,11 @@
+using VerminSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Vermin.Constants.VerminConstants;
+using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Vermin.Functions;
+using FireSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Fire.Constants.FireConstants;
+using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Fire.Functions;
+using JudgeSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Judge.Constants.JudgeConstants;
+using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Judge.Functions;
+using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Flagman.Functions;
+using FlagmanSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Flagman.Constants.FlagmanConstants;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.ComputerTvGame;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Ball.Functions;
 using BallSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Ball.Constants.BallConstants;
@@ -33,6 +41,22 @@ internal static class ModelCatalog
                 false, BallSettings.InputGroups, BallConfiguration.Defaults, BallConfiguration.DescribeSettings,
                 BallConfiguration.Summarize, BallConfiguration.Validate, BallInputFunctions.Prepare, BallInputFunctions.Map,
                 BallConfiguration.Create, BallConfiguration.FirmwareSlots, BallConfiguration.ScanFileAsync),
+            [VerminSettings.Model] = new(VerminSettings.Model, VerminSettings.FrameRate, VerminSettings.SampleRate,
+                false, VerminSettings.InputGroups, VerminConfiguration.Defaults, VerminConfiguration.DescribeSettings,
+                VerminConfiguration.Summarize, VerminConfiguration.Validate, VerminInputFunctions.Prepare, VerminInputFunctions.Map,
+                VerminConfiguration.Create, VerminConfiguration.FirmwareSlots, VerminConfiguration.ScanFileAsync),
+            [FireSettings.Model] = new(FireSettings.Model, FireSettings.FrameRate, FireSettings.SampleRate,
+                false, FireSettings.InputGroups, FireConfiguration.Defaults, FireConfiguration.DescribeSettings,
+                FireConfiguration.Summarize, FireConfiguration.Validate, FireInputFunctions.Prepare, FireInputFunctions.Map,
+                FireConfiguration.Create, FireConfiguration.FirmwareSlots, FireConfiguration.ScanFileAsync),
+            [JudgeSettings.Model] = new(JudgeSettings.Model, JudgeSettings.FrameRate, JudgeSettings.SampleRate,
+                false, JudgeSettings.InputGroups, JudgeConfiguration.Defaults, JudgeConfiguration.DescribeSettings,
+                JudgeConfiguration.Summarize, JudgeConfiguration.Validate, JudgeInputFunctions.Prepare, JudgeInputFunctions.Map,
+                JudgeConfiguration.Create, JudgeConfiguration.FirmwareSlots, JudgeConfiguration.ScanFileAsync),
+            [FlagmanSettings.Model] = new(FlagmanSettings.Model, FlagmanSettings.FrameRate, FlagmanSettings.SampleRate,
+                false, FlagmanSettings.InputGroups, FlagmanConfiguration.Defaults, FlagmanConfiguration.DescribeSettings,
+                FlagmanConfiguration.Summarize, FlagmanConfiguration.Validate, FlagmanInputFunctions.Prepare, FlagmanInputFunctions.Map,
+                FlagmanConfiguration.Create, FlagmanConfiguration.FirmwareSlots, FlagmanConfiguration.ScanFileAsync),
             [ComputerSettings.Model] = new(ComputerSettings.Model, ComputerBoardConstants.FrameRate,
                 ComputerBoardConstants.SampleRate, false, ComputerSettings.InputGroupCount,
                 ComputerTvGameConfiguration.Defaults, ComputerTvGameConfiguration.DescribeSettings, ComputerTvGameConfiguration.Summarize,

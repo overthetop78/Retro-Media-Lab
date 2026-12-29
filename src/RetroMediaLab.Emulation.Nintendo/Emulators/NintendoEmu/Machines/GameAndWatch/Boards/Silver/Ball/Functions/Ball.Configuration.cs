@@ -15,7 +15,7 @@ internal static class BallConfiguration
     internal static IReadOnlyList<EmulationSettingsBlock> DescribeSettings(MachineConfiguration configuration) =>
     [new(BallConstants.Prefix + "cpu", EmulationMachineTab.Cpu, SettingsDescriptionFunctionsConstants.ResourceCpuModel,
         [new(BallConstants.Prefix + "cpu", EmulationMachineTab.Cpu, BallConstants.Prefix + "cpu", SettingsDescriptionFunctionsConstants.ResourceCpuModel,
-            EmulationSettingsEditor.Information, "Emulation.Nintendo.Hardware.SharpSm5A", [new("Emulation.Nintendo.Hardware.SharpSm5A", "Emulation.Nintendo.Hardware.SharpSm5A")])])];
+            EmulationSettingsEditor.Information, ModelResourceConstants.SharpSm5A, [new(ModelResourceConstants.SharpSm5A, ModelResourceConstants.SharpSm5A)])])];
     internal static ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFileAsync(string path, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();

@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>Zigzag provoz</value></data>
   <data name="Options.Title"><value>Možnosti</value></data>
   <data name="Controllers.Time"><value>Hodiny</value></data>
+  <data name="Controllers.Hit"><value>Úder</value></data>
+  <data name="Controllers.Dodge"><value>Úhyb</value></data>
 </root>

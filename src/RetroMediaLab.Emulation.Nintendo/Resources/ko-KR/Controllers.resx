@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Dense 교통</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Zigzag 트래픽</value></data>
   <data name="Controllers.Time"><value>의 시계</value></data>
+  <data name="Controllers.Hit"><value>공격</value></data>
+  <data name="Controllers.Dodge"><value>회피</value></data>
 </root>

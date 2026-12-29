@@ -121,4 +121,6 @@
   <data name="Controllers.Place" xml:space="preserve"><value>Hely</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>Passz.</value></data>
   <data name="Controllers.Time"><value>Óra</value></data>
+  <data name="Controllers.Hit"><value>Ütés</value></data>
+  <data name="Controllers.Dodge"><value>Kitérés</value></data>
 </root>

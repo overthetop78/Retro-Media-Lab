@@ -79,45 +79,22 @@ public sealed partial class ControllerVisualizer
     internal string? PeripheralId
     {
         get => _peripheralId;
+        set => SetPeripheral(value);
+    }
 
-        set
-        {
-            if (string.Equals(
-                    _peripheralId,
-                    value,
-                    StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            ReleaseArtwork();
-
-            _peripheralId = value;
-
-            _peripheralDefinition =
-                value is not null
-                && PeripheralHardwareCatalog.TryGet(
-                    value,
-                    out var definition)
-                        ? definition
-                        : null;
-
-            _layout =
-                PeripheralSvgLayoutResolver.Resolve(value);
-
-            _state = PeripheralSvgState.Empty;
-
-            _hoveredTarget = null;
-
-            Cursor = null;
-
-            RebuildCommands();
-
-            if (IsLoaded)
-                LoadArtwork();
-
-            NotifyPresentationChanged();
-        }
+    internal void SetPeripheral(string? value, PeripheralHardwareDefinition? emulatedDefinition = null)
+    {
+        var definition = emulatedDefinition;
+        if (definition is null && value is not null) PeripheralHardwareCatalog.TryGet(value, out definition);
+        if (string.Equals(_peripheralId, value, StringComparison.Ordinal)
+            && ReferenceEquals(_peripheralDefinition, definition)) return;
+        ReleaseArtwork();
+        _peripheralId = value; _peripheralDefinition = definition;
+        _layout = PeripheralSvgLayoutResolver.Resolve(value);
+        _state = PeripheralSvgState.Empty; _hoveredTarget = null; Cursor = null;
+        RebuildCommands();
+        if (IsLoaded) LoadArtwork();
+        NotifyPresentationChanged();
     }
 
     internal PeripheralHardwareDefinition?

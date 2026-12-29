@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>Κυκλοφορία Zigzag</value></data>
   <data name="Options.Title"><value>Επιλογές</value></data>
   <data name="Controllers.Time"><value>Ρολόι</value></data>
+  <data name="Controllers.Hit"><value>Χτύπημα</value></data>
+  <data name="Controllers.Dodge"><value>Αποφυγή</value></data>
 </root>

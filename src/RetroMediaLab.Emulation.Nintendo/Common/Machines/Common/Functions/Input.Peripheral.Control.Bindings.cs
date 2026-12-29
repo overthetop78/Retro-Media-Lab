@@ -264,9 +264,26 @@ internal static partial class InputSettingsFunctions
 
         switch (model.Id)
         {
+            case ModelConstants.GameWatchFlagman:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchFlagmanControls, [new(PeripheralControlIds.A, "Number1"), new(PeripheralControlIds.B, "Number2"), new(PeripheralControlIds.X, "Number3"), new(PeripheralControlIds.Y, "Number4")]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchFlagmanOptions, [new(PeripheralControlIds.Select, "Time"), new(PeripheralControlIds.A, "GameA"), new(PeripheralControlIds.B, "GameB"), new(PeripheralControlIds.Mode, "Reset")]);
+                break;
             case ModelConstants.GameWatchBall:
                 bindings.Add(PeripheralHardwareIds.NintendoGameWatchBallControls, [new(PeripheralControlIds.Left, "Left"), new(PeripheralControlIds.Right, "Right")]);
                 bindings.Add(PeripheralHardwareIds.NintendoGameWatchBallOptions, [new(PeripheralControlIds.Select, "Time"), new(PeripheralControlIds.A, "GameA"), new(PeripheralControlIds.B, "GameB"), new(PeripheralControlIds.Mode, "Reset")]);
+                break;
+            case ModelConstants.GameWatchVermin:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchVerminControls, [new(PeripheralControlIds.Left, "Left"), new(PeripheralControlIds.Right, "Right")]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchVerminOptions, [new(PeripheralControlIds.Select, "Time"), new(PeripheralControlIds.A, "GameA"), new(PeripheralControlIds.B, "GameB"), new(PeripheralControlIds.Mode, "Reset")]);
+                break;
+            case ModelConstants.GameWatchFire:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchFireControls, [new(PeripheralControlIds.Left, "Left"), new(PeripheralControlIds.Right, "Right")]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchFireOptions, [new(PeripheralControlIds.Select, "Time"), new(PeripheralControlIds.A, "GameA"), new(PeripheralControlIds.B, "GameB"), new(PeripheralControlIds.Mode, "Reset")]);
+                break;
+            case ModelConstants.GameWatchJudge:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchJudgeControls, [new(PeripheralControlIds.A, "Hit"), new(PeripheralControlIds.B, "Dodge")]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchJudgeOptions, [new(PeripheralControlIds.Select, "Time"), new(PeripheralControlIds.A, "GameA"), new(PeripheralControlIds.B, "GameB"), new(PeripheralControlIds.Mode, "Reset")]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchJudgeSecondControls, [new(PeripheralControlIds.A, "Hit"), new(PeripheralControlIds.B, "Dodge")]);
                 break;
             case ModelConstants.ComputerTvGame:
                 IReadOnlyList<PeripheralControlBinding> computerControls =

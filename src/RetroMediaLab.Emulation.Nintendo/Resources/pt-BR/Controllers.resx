@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Tráfego densa</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Tráfego de Zigzag</value></data>
   <data name="Controllers.Time"><value>Relógio</value></data>
+  <data name="Controllers.Hit"><value>Golpear</value></data>
+  <data name="Controllers.Dodge"><value>Esquivar</value></data>
 </root>

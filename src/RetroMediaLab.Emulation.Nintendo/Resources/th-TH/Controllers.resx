@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>รถ ติด มาก</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>การจราจรซิกแซก</value></data>
   <data name="Controllers.Time"><value>นาฬิกา</value></data>
+  <data name="Controllers.Hit"><value>ตี</value></data>
+  <data name="Controllers.Dodge"><value>หลบ</value></data>
 </root>

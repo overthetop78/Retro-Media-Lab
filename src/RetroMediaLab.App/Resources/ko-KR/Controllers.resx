@@ -121,4 +121,6 @@
   <data name="Controllers.Place" xml:space="preserve"><value>의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>의 특징</value></data>
   <data name="Controllers.Time"><value>의 시계</value></data>
+  <data name="Controllers.Hit"><value>공격</value></data>
+  <data name="Controllers.Dodge"><value>회피</value></data>
 </root>

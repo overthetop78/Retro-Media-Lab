@@ -121,4 +121,6 @@
   <data name="Controllers.Place" xml:space="preserve"><value>地点</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>传出</value></data>
   <data name="Controllers.Time"><value>时钟</value></data>
+  <data name="Controllers.Hit"><value>擊打</value></data>
+  <data name="Controllers.Dodge"><value>閃避</value></data>
 </root>

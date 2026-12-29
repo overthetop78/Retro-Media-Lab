@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Detense lalu lintas</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Lalu lintas zigzag</value></data>
   <data name="Controllers.Time"><value>Jam</value></data>
+  <data name="Controllers.Hit"><value>Pukul</value></data>
+  <data name="Controllers.Dodge"><value>Menghindar</value></data>
 </root>

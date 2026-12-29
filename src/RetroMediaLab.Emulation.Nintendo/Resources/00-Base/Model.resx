@@ -26,5 +26,9 @@
   <data name="Emulation.Nintendo.Model.VirtualBoy" xml:space="preserve"><value>Virtual Boy</value></data>
   <data name="Emulation.Nintendo.Model.Wii" xml:space="preserve"><value>Nintendo Wii</value></data>
   <data name="Emulation.Nintendo.Model.WiiU" xml:space="preserve"><value>Nintendo Wii U</value></data>
-  <data name="Emulation.Nintendo.Model.GameAndWatchBall"><value>Game &amp; Watch — Ball</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchBall" xml:space="preserve"><value>Game &amp; Watch — Ball</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchFlagman" xml:space="preserve"><value>Game &amp; Watch — Flagman</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchVermin" xml:space="preserve"><value>Game &amp; Watch — Vermin</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchFire" xml:space="preserve"><value>Game &amp; Watch — Fire</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchJudge" xml:space="preserve"><value>Game &amp; Watch — Judge</value></data>
 </root>

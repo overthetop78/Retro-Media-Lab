@@ -18,6 +18,15 @@ internal static partial class ControllerArtworkCatalog
         profiles[PeripheralHardwareIds.NintendoComputerTvGameLeft] = CreateNintendoComputerTvGame(false);
         profiles[PeripheralHardwareIds.NintendoComputerTvGameRight] = CreateNintendoComputerTvGame(true);
         profiles[PeripheralHardwareIds.NintendoComputerTvGameOptions] = CreateNintendoComputerTvGameOptions();
+        profiles[PeripheralHardwareIds.NintendoGameWatchFlagmanControls] = CreateNintendoGameWatchFlagmanControls();
+        profiles[PeripheralHardwareIds.NintendoGameWatchFlagmanOptions] = CreateNintendoGameWatchFlagmanOptions();
+        profiles[PeripheralHardwareIds.NintendoGameWatchVerminControls] = CreateNintendoGameWatchVerminControls();
+        profiles[PeripheralHardwareIds.NintendoGameWatchVerminOptions] = CreateNintendoGameWatchVerminOptions();
+        profiles[PeripheralHardwareIds.NintendoGameWatchFireControls] = CreateNintendoGameWatchFireControls();
+        profiles[PeripheralHardwareIds.NintendoGameWatchFireOptions] = CreateNintendoGameWatchFireOptions();
+        profiles[PeripheralHardwareIds.NintendoGameWatchJudgeControls] = CreateNintendoGameWatchJudgeControls();
+        profiles[PeripheralHardwareIds.NintendoGameWatchJudgeOptions] = CreateNintendoGameWatchJudgeOptions();
+        profiles[PeripheralHardwareIds.NintendoGameWatchJudgeSecondControls] = CreateNintendoGameWatchJudgeSecondControls();
         profiles[PeripheralHardwareIds.NintendoGameWatchBallControls] = CreateNintendoGameWatchBallControls();
         profiles[PeripheralHardwareIds.NintendoGameWatchBallOptions] = CreateNintendoGameWatchBallOptions();
         profiles[PeripheralHardwareIds.NintendoBlockKuzushiControls] = CreateNintendoBlockKuzushiControls();

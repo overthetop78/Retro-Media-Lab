@@ -318,3 +318,9 @@ Limites : il s'agit d'une implémentation fonctionnelle par événements, pas d'
 ## Mesures FPS de Ball
 
 [Tests FPS de Ball — Silver](Silver/Ball/Ball.Tests.FPS.md) : protocole, résultats Debug/DebugOptimized/Release et empreintes des scènes.
+
+## Flagman disponible
+
+[Flagman — Silver](Silver/Flagman/Flagman.Tests.FPS.md) possède sa propre board et son moteur fonctionnel C#, avec les quatre commandes, les modes A/B, l’horloge et les savestates. Ball et Flagman sont regroupés sous Game & Watch/Silver par le catalogue de classement.
+
+Les trois autres Silver sont raccordés à NintendoEmu : [Vermin](Silver/Vermin/Vermin.Tests.FPS.md), [Fire](Silver/Fire/Fire.Tests.FPS.md) et [Judge](Silver/Judge/Judge.Tests.FPS.md), chacun avec sa board, ses commandes et son état.

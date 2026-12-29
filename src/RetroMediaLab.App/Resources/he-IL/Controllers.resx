@@ -121,4 +121,6 @@
   <data name="Controllers.Place" xml:space="preserve"><value>מקום</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>מעבר</value></data>
   <data name="Controllers.Time"><value>שעון השעון</value></data>
+  <data name="Controllers.Hit"><value>הכה</value></data>
+  <data name="Controllers.Dodge"><value>התחמק</value></data>
 </root>

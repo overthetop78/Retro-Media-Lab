@@ -2,7 +2,7 @@ namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAn
 
 internal static class BallConstants
 {
-    internal const string Model = "GameAndWatchBall", Prefix = "nintendoemu.game-watch.ball.";
+    internal const string Model = ModelConstants.GameWatchBall, Prefix = "nintendoemu.game-watch.ball.";
     internal const string ResourcePrefix = "Emulation.Nintendo.GameAndWatch.Ball.";
     internal const int Width = 1671, Height = 1080, FrameRate = 60, SampleRate = 44100;
     internal const int SamplesPerFrame = SampleRate / FrameRate, BytesPerPixel = 4;

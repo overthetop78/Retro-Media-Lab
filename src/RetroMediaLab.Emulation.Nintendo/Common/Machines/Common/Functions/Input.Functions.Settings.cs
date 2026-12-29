@@ -9,7 +9,7 @@ internal static partial class InputSettingsFunctions
 {
     internal static EmulationInputSettings Describe(MachineConfiguration configuration)
     {
-        if (configuration.Model is ModelConstants.GameWatchBall or ModelConstants.ComputerTvGame or ModelConstants.ColorTvGame6 or ModelConstants.ColorTvGame15 or ModelConstants.ColorTvGameRacing112 or ModelConstants.ColorTvGameBlockKuzushi) configuration = PrepareNativePanelInput(configuration);
+        if (NativePanelCatalog.All.ContainsKey(configuration.Model)) configuration = PrepareNativePanelInput(configuration);
         var model = ModelCatalog.Get(configuration.Model);
         var input = configuration.Input ?? new InputConfiguration();
         var keyboard = model.HasKeyboard ? new EmulationInputBindingSet((new Engine().SelectedAdapter(configuration)?.GetKeyboardDefinitions(configuration) ?? KeyboardDefinitions(model)), input.KeyboardBindings ?? EmulationSdk.InputProcessing.ToStrings(input.KeyboardMappings), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller) : null;
@@ -214,6 +214,7 @@ internal static partial class InputSettingsFunctions
 
                 : IsNativePanelMachine(model) ? PeripheralHardwareCategory.Unspecified : PeripheralHardwareCategory.Gamepad,
 
+            EmulatedPeripherals = EmulatedPeripheralCatalog.All,
             PeripheralControlBindings =
                 BuildPeripheralControlBindings(
                     type,

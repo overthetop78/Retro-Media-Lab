@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>密集交通</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>兹格扎克交通</value></data>
   <data name="Controllers.Time"><value>时钟</value></data>
+  <data name="Controllers.Hit"><value>擊打</value></data>
+  <data name="Controllers.Dodge"><value>閃避</value></data>
 </root>

@@ -37,4 +37,6 @@
   <data name="Emulation.Nintendo.Racing112.Traffic"><value>Денс трафіку</value></data>
   <data name="Emulation.Nintendo.Racing112.Zigzag"><value>Зігзаг трафік</value></data>
   <data name="Controllers.Time"><value>Зручності</value></data>
+  <data name="Controllers.Hit"><value>Удар</value></data>
+  <data name="Controllers.Dodge"><value>Ухилення</value></data>
 </root>

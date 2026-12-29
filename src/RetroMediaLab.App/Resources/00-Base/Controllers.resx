@@ -142,4 +142,10 @@
   <data name="Controllers.Time"><value>Time</value></data>
   <data name="Controllers.GameA"><value>Game A</value></data>
   <data name="Controllers.GameB"><value>Game B</value></data>
+  <data name="Controllers.Number1"><value>1</value></data>
+  <data name="Controllers.Number2"><value>2</value></data>
+  <data name="Controllers.Number3"><value>3</value></data>
+  <data name="Controllers.Number4"><value>4</value></data>
+  <data name="Controllers.Hit"><value>Hit</value></data>
+  <data name="Controllers.Dodge"><value>Dodge</value></data>
 </root>

@@ -121,4 +121,6 @@
   <data name="Controllers.Place" xml:space="preserve"><value>ที่หลัก ๆ</value></data>
   <data name="Controllers.Pass" xml:space="preserve"><value>ผ่าน</value></data>
   <data name="Controllers.Time"><value>นาฬิกา</value></data>
+  <data name="Controllers.Hit"><value>ตี</value></data>
+  <data name="Controllers.Dodge"><value>หลบ</value></data>
 </root>
