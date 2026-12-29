@@ -272,6 +272,18 @@ internal static partial class InputSettingsFunctions
                 bindings.Add(PeripheralHardwareIds.NintendoGameWatchBallControls, [new(PeripheralControlIds.Left, "Left"), new(PeripheralControlIds.Right, "Right")]);
                 bindings.Add(PeripheralHardwareIds.NintendoGameWatchBallOptions, [new(PeripheralControlIds.Select, "Time"), new(PeripheralControlIds.A, "GameA"), new(PeripheralControlIds.B, "GameB"), new(PeripheralControlIds.Mode, "Reset")]);
                 break;
+            case ModelConstants.GameWatchManhole:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchManholeControls, [new(PeripheralControlIds.A, "LeftUp"), new(PeripheralControlIds.B, "RightUp"), new(PeripheralControlIds.X, "LeftDown"), new(PeripheralControlIds.Y, "RightDown")]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchManholeOptions, [new(PeripheralControlIds.Select, "Time"), new(PeripheralControlIds.A, "GameA"), new(PeripheralControlIds.B, "GameB"), new(PeripheralControlIds.Mode, "Reset"), new(PeripheralControlIds.X, "Alarm")]);
+                break;
+            case ModelConstants.GameWatchHelmet:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchHelmetControls, [new(PeripheralControlIds.Left, "Left"), new(PeripheralControlIds.Right, "Right")]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchHelmetOptions, [new(PeripheralControlIds.Select, "Time"), new(PeripheralControlIds.A, "GameA"), new(PeripheralControlIds.B, "GameB"), new(PeripheralControlIds.Mode, "Reset"), new(PeripheralControlIds.X, "Alarm")]);
+                break;
+            case ModelConstants.GameWatchLion:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchLionControls, [new(PeripheralControlIds.A, "LeftUp"), new(PeripheralControlIds.B, "LeftDown"), new(PeripheralControlIds.X, "RightUp"), new(PeripheralControlIds.Y, "RightDown")]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchLionOptions, [new(PeripheralControlIds.Select, "Time"), new(PeripheralControlIds.A, "GameA"), new(PeripheralControlIds.B, "GameB"), new(PeripheralControlIds.Mode, "Reset"), new(PeripheralControlIds.X, "Alarm")]);
+                break;
             case ModelConstants.GameWatchVermin:
                 bindings.Add(PeripheralHardwareIds.NintendoGameWatchVerminControls, [new(PeripheralControlIds.Left, "Left"), new(PeripheralControlIds.Right, "Right")]);
                 bindings.Add(PeripheralHardwareIds.NintendoGameWatchVerminOptions, [new(PeripheralControlIds.Select, "Time"), new(PeripheralControlIds.A, "GameA"), new(PeripheralControlIds.B, "GameB"), new(PeripheralControlIds.Mode, "Reset")]);

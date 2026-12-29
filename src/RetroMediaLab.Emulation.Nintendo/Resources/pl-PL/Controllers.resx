@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Zegar</value></data>
   <data name="Controllers.Hit"><value>Uderz</value></data>
   <data name="Controllers.Dodge"><value>Unik</value></data>
+  <data name="Controllers.Alarm"><value>Budzik</value></data>
+  <data name="Controllers.LeftUp"><value>Lewa: do góry</value></data>
+  <data name="Controllers.LeftDown"><value>Lewa: dół</value></data>
+  <data name="Controllers.RightUp"><value>Prawa: do góry</value></data>
+  <data name="Controllers.RightDown"><value>W prawo: dół</value></data>
 </root>

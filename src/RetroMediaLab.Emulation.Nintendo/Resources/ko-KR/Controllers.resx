@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>의 시계</value></data>
   <data name="Controllers.Hit"><value>공격</value></data>
   <data name="Controllers.Dodge"><value>회피</value></data>
+  <data name="Controllers.Alarm"><value>알람</value></data>
+  <data name="Controllers.LeftUp"><value>왼쪽: 위</value></data>
+  <data name="Controllers.LeftDown"><value>왼쪽: 아래</value></data>
+  <data name="Controllers.RightUp"><value>오른쪽: 위</value></data>
+  <data name="Controllers.RightDown"><value>오른쪽: 아래</value></data>
 </root>

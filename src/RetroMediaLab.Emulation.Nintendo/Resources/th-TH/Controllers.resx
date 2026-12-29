@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>นาฬิกา</value></data>
   <data name="Controllers.Hit"><value>ตี</value></data>
   <data name="Controllers.Dodge"><value>หลบ</value></data>
+  <data name="Controllers.Alarm"><value>นาฬิกาปลุก</value></data>
+  <data name="Controllers.LeftUp"><value>ด้านซ้าย: ขึ้น</value></data>
+  <data name="Controllers.LeftDown"><value>ด้านซ้าย: ลง</value></data>
+  <data name="Controllers.RightUp"><value>ขวา: ขึ้น</value></data>
+  <data name="Controllers.RightDown"><value>ขวา: ลง</value></data>
 </root>

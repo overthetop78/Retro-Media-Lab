@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Đồng hồ</value></data>
   <data name="Controllers.Hit"><value>Đánh</value></data>
   <data name="Controllers.Dodge"><value>Né</value></data>
+  <data name="Controllers.Alarm"><value>Báo thức</value></data>
+  <data name="Controllers.LeftUp"><value>Trái: lên</value></data>
+  <data name="Controllers.LeftDown"><value>Trái: xuống</value></data>
+  <data name="Controllers.RightUp"><value>Phải: lên</value></data>
+  <data name="Controllers.RightDown"><value>Phải: xuống</value></data>
 </root>

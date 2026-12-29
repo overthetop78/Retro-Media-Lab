@@ -1,3 +1,9 @@
+using ManholeSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Manhole.Constants.ManholeConstants;
+using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Manhole.Functions;
+using HelmetSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Helmet.Constants.HelmetConstants;
+using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Helmet.Functions;
+using LionSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Lion.Constants.LionConstants;
+using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Lion.Functions;
 using VerminSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Vermin.Constants.VerminConstants;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Vermin.Functions;
 using FireSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Fire.Constants.FireConstants;
@@ -41,6 +47,18 @@ internal static class ModelCatalog
                 false, BallSettings.InputGroups, BallConfiguration.Defaults, BallConfiguration.DescribeSettings,
                 BallConfiguration.Summarize, BallConfiguration.Validate, BallInputFunctions.Prepare, BallInputFunctions.Map,
                 BallConfiguration.Create, BallConfiguration.FirmwareSlots, BallConfiguration.ScanFileAsync),
+            [ManholeSettings.Model] = new(ManholeSettings.Model, ManholeSettings.FrameRate, ManholeSettings.SampleRate,
+                false, ManholeSettings.InputGroups, ManholeConfiguration.Defaults, ManholeConfiguration.DescribeSettings,
+                ManholeConfiguration.Summarize, ManholeConfiguration.Validate, ManholeInputFunctions.Prepare, ManholeInputFunctions.Map,
+                ManholeConfiguration.Create, ManholeConfiguration.FirmwareSlots, ManholeConfiguration.ScanFileAsync),
+            [HelmetSettings.Model] = new(HelmetSettings.Model, HelmetSettings.FrameRate, HelmetSettings.SampleRate,
+                false, HelmetSettings.InputGroups, HelmetConfiguration.Defaults, HelmetConfiguration.DescribeSettings,
+                HelmetConfiguration.Summarize, HelmetConfiguration.Validate, HelmetInputFunctions.Prepare, HelmetInputFunctions.Map,
+                HelmetConfiguration.Create, HelmetConfiguration.FirmwareSlots, HelmetConfiguration.ScanFileAsync),
+            [LionSettings.Model] = new(LionSettings.Model, LionSettings.FrameRate, LionSettings.SampleRate,
+                false, LionSettings.InputGroups, LionConfiguration.Defaults, LionConfiguration.DescribeSettings,
+                LionConfiguration.Summarize, LionConfiguration.Validate, LionInputFunctions.Prepare, LionInputFunctions.Map,
+                LionConfiguration.Create, LionConfiguration.FirmwareSlots, LionConfiguration.ScanFileAsync),
             [VerminSettings.Model] = new(VerminSettings.Model, VerminSettings.FrameRate, VerminSettings.SampleRate,
                 false, VerminSettings.InputGroups, VerminConfiguration.Defaults, VerminConfiguration.DescribeSettings,
                 VerminConfiguration.Summarize, VerminConfiguration.Validate, VerminInputFunctions.Prepare, VerminInputFunctions.Map,

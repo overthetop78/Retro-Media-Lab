@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Ur</value></data>
   <data name="Controllers.Hit"><value>Slå</value></data>
   <data name="Controllers.Dodge"><value>Undvig</value></data>
+  <data name="Controllers.Alarm"><value>Vækkeur</value></data>
+  <data name="Controllers.LeftUp"><value>Venstre: op</value></data>
+  <data name="Controllers.LeftDown"><value>Venstre: ned</value></data>
+  <data name="Controllers.RightUp"><value>Højre: op</value></data>
+  <data name="Controllers.RightDown"><value>Højre: ned</value></data>
 </root>

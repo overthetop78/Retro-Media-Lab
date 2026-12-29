@@ -316,4 +316,9 @@
   <data name="Controllers.Number4"><value>4</value></data>
   <data name="Controllers.Hit"><value>Hit</value></data>
   <data name="Controllers.Dodge"><value>Dodge</value></data>
+  <data name="Controllers.Alarm"><value>Alarm</value></data>
+  <data name="Controllers.LeftUp"><value>Left: up</value></data>
+  <data name="Controllers.LeftDown"><value>Left: down</value></data>
+  <data name="Controllers.RightUp"><value>Right: up</value></data>
+  <data name="Controllers.RightDown"><value>Right: down</value></data>
 </root>

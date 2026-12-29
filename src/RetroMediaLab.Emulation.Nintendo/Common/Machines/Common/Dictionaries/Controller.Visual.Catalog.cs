@@ -1,3 +1,6 @@
+using ManholeInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Manhole.Constants.ManholeConstants;
+using HelmetInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Helmet.Constants.HelmetConstants;
+using LionInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Lion.Constants.LionConstants;
 using VerminInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Vermin.Constants.VerminConstants;
 using FireInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Fire.Constants.FireConstants;
 using JudgeInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Judge.Constants.JudgeConstants;
@@ -49,6 +52,43 @@ internal static partial class ControllerVisualCatalog
                     [EmulationControllerVisualControl.Start] = BallInputs.GameA,
                     [EmulationControllerVisualControl.Turbo] = BallInputs.GameB,
                     [EmulationControllerVisualControl.Reset] = BallInputs.Reset
+                }),
+            [ModelConstants.GameWatchManhole] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchManholeControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.Key1] = "LeftUp",
+                    [EmulationControllerVisualControl.Key2] = "RightUp",
+                    [EmulationControllerVisualControl.Key3] = "LeftDown",
+                    [EmulationControllerVisualControl.Key4] = "RightDown",
+                    [EmulationControllerVisualControl.Option] = ManholeInputs.Time,
+                    [EmulationControllerVisualControl.Start] = ManholeInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = ManholeInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = ManholeInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = ManholeInputs.Reset
+                }),
+            [ModelConstants.GameWatchHelmet] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchHelmetControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = HelmetInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = HelmetInputs.Right,
+                    [EmulationControllerVisualControl.Option] = HelmetInputs.Time,
+                    [EmulationControllerVisualControl.Start] = HelmetInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = HelmetInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = HelmetInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = HelmetInputs.Reset
+                }),
+            [ModelConstants.GameWatchLion] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchLionControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.Key1] = "LeftUp",
+                    [EmulationControllerVisualControl.Key2] = "LeftDown",
+                    [EmulationControllerVisualControl.Key3] = "RightUp",
+                    [EmulationControllerVisualControl.Key4] = "RightDown",
+                    [EmulationControllerVisualControl.Option] = LionInputs.Time,
+                    [EmulationControllerVisualControl.Start] = LionInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = LionInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = LionInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = LionInputs.Reset
                 }),
             [ModelConstants.GameWatchVermin] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
                 [PeripheralHardwareIds.NintendoGameWatchVerminControls], new Dictionary<EmulationControllerVisualControl, string>

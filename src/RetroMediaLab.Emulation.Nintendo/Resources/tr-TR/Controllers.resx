@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat Saat</value></data>
   <data name="Controllers.Hit"><value>Vur</value></data>
   <data name="Controllers.Dodge"><value>Kaçın</value></data>
+  <data name="Controllers.Alarm"><value>Çalar saat</value></data>
+  <data name="Controllers.LeftUp"><value>Sol: yukarı</value></data>
+  <data name="Controllers.LeftDown"><value>Sol: aşağı</value></data>
+  <data name="Controllers.RightUp"><value>Sağ: yukarı</value></data>
+  <data name="Controllers.RightDown"><value>Sağ: aşağı</value></data>
 </root>

@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Jam</value></data>
   <data name="Controllers.Hit"><value>Pukul</value></data>
   <data name="Controllers.Dodge"><value>Menghindar</value></data>
+  <data name="Controllers.Alarm"><value>Alarm</value></data>
+  <data name="Controllers.LeftUp"><value>Kiri: atas</value></data>
+  <data name="Controllers.LeftDown"><value>Kiri: bawah</value></data>
+  <data name="Controllers.RightUp"><value>Kanan: atas</value></data>
+  <data name="Controllers.RightDown"><value>Kanan: bawah</value></data>
 </root>

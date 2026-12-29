@@ -20,6 +20,12 @@ internal static partial class ControllerArtworkCatalog
         profiles[PeripheralHardwareIds.NintendoComputerTvGameOptions] = CreateNintendoComputerTvGameOptions();
         profiles[PeripheralHardwareIds.NintendoGameWatchFlagmanControls] = CreateNintendoGameWatchFlagmanControls();
         profiles[PeripheralHardwareIds.NintendoGameWatchFlagmanOptions] = CreateNintendoGameWatchFlagmanOptions();
+        profiles[PeripheralHardwareIds.NintendoGameWatchManholeControls] = CreateNintendoGameWatchManholeControls();
+        profiles[PeripheralHardwareIds.NintendoGameWatchManholeOptions] = CreateNintendoGameWatchManholeOptions();
+        profiles[PeripheralHardwareIds.NintendoGameWatchHelmetControls] = CreateNintendoGameWatchHelmetControls();
+        profiles[PeripheralHardwareIds.NintendoGameWatchHelmetOptions] = CreateNintendoGameWatchHelmetOptions();
+        profiles[PeripheralHardwareIds.NintendoGameWatchLionControls] = CreateNintendoGameWatchLionControls();
+        profiles[PeripheralHardwareIds.NintendoGameWatchLionOptions] = CreateNintendoGameWatchLionOptions();
         profiles[PeripheralHardwareIds.NintendoGameWatchVerminControls] = CreateNintendoGameWatchVerminControls();
         profiles[PeripheralHardwareIds.NintendoGameWatchVerminOptions] = CreateNintendoGameWatchVerminOptions();
         profiles[PeripheralHardwareIds.NintendoGameWatchFireControls] = CreateNintendoGameWatchFireControls();

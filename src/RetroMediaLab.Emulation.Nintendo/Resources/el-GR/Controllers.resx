@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Ρολόι</value></data>
   <data name="Controllers.Hit"><value>Χτύπημα</value></data>
   <data name="Controllers.Dodge"><value>Αποφυγή</value></data>
+  <data name="Controllers.Alarm"><value>Ξυπνητήρι</value></data>
+  <data name="Controllers.LeftUp"><value>Αριστερά: πάνω</value></data>
+  <data name="Controllers.LeftDown"><value>Αριστερά: κάτω</value></data>
+  <data name="Controllers.RightUp"><value>Δεξιά: πάνω</value></data>
+  <data name="Controllers.RightDown"><value>Δεξιά: κάτω</value></data>
 </root>

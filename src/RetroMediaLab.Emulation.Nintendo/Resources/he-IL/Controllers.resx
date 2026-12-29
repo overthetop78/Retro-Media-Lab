@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>שעון השעון</value></data>
   <data name="Controllers.Hit"><value>הכה</value></data>
   <data name="Controllers.Dodge"><value>התחמק</value></data>
+  <data name="Controllers.Alarm"><value>שעון מעורר</value></data>
+  <data name="Controllers.LeftUp"><value>שמאל: למעלה</value></data>
+  <data name="Controllers.LeftDown"><value>שמאל: למטה</value></data>
+  <data name="Controllers.RightUp"><value>ימין: למעלה</value></data>
+  <data name="Controllers.RightDown"><value>ימין: למטה</value></data>
 </root>

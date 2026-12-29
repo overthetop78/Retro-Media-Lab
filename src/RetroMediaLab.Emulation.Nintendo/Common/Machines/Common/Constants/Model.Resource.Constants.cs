@@ -4,6 +4,7 @@ namespace RetroMediaLab.Emulation.Nintendo.Common.Machines.Common.Constants;
 internal static class ModelResourceConstants
 {
     internal const string SharpSm5A = "Emulation.Nintendo.Hardware.SharpSm5A";
+    internal const string GameWatchSeriesGold = "Emulation.Nintendo.GameAndWatch.Series.Gold";
     internal const string GameWatchSeriesSilver = "Emulation.Nintendo.GameAndWatch.Series.Silver";
     internal const string ModuleResourcePrefix = "Emulation.Nintendo.";
     internal const string MitsubishiM58710S = "Emulation.Nintendo.Hardware.MitsubishiM58710S";

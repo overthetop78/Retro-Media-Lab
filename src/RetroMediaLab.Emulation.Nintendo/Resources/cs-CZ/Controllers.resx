@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Hodiny</value></data>
   <data name="Controllers.Hit"><value>Úder</value></data>
   <data name="Controllers.Dodge"><value>Úhyb</value></data>
+  <data name="Controllers.Alarm"><value>Budík</value></data>
+  <data name="Controllers.LeftUp"><value>Vlevo: nahoru</value></data>
+  <data name="Controllers.LeftDown"><value>Vlevo: dolů</value></data>
+  <data name="Controllers.RightUp"><value>Vpravo: nahoru</value></data>
+  <data name="Controllers.RightDown"><value>Vpravo: dolů</value></data>
 </root>

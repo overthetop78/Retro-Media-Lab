@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Heure</value></data>
   <data name="Controllers.Hit"><value>Frapper</value></data>
   <data name="Controllers.Dodge"><value>Esquiver</value></data>
+  <data name="Controllers.Alarm"><value>Réveil</value></data>
+  <data name="Controllers.LeftUp"><value>Gauche : haut</value></data>
+  <data name="Controllers.LeftDown"><value>Gauche : bas</value></data>
+  <data name="Controllers.RightUp"><value>Droite : haut</value></data>
+  <data name="Controllers.RightDown"><value>Droite : bas</value></data>
 </root>

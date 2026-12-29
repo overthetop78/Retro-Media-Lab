@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Clock</value></data>
   <data name="Controllers.Hit"><value>ضرب</value></data>
   <data name="Controllers.Dodge"><value>تفادٍ</value></data>
+  <data name="Controllers.Alarm"><value>المنبّه</value></data>
+  <data name="Controllers.LeftUp"><value>يسار: أعلى</value></data>
+  <data name="Controllers.LeftDown"><value>يسار: أسفل</value></data>
+  <data name="Controllers.RightUp"><value>يمين: أعلى</value></data>
+  <data name="Controllers.RightDown"><value>يمين: أسفل</value></data>
 </root>

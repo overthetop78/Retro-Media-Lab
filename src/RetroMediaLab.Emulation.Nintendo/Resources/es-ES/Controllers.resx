@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Reloj</value></data>
   <data name="Controllers.Hit"><value>Golpear</value></data>
   <data name="Controllers.Dodge"><value>Esquivar</value></data>
+  <data name="Controllers.Alarm"><value>Despertador</value></data>
+  <data name="Controllers.LeftUp"><value>Izquierda: arriba</value></data>
+  <data name="Controllers.LeftDown"><value>Izquierda: abajo</value></data>
+  <data name="Controllers.RightUp"><value>Derecha: arriba</value></data>
+  <data name="Controllers.RightDown"><value>Derecha: abajo</value></data>
 </root>

@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Часы</value></data>
   <data name="Controllers.Hit"><value>Удар</value></data>
   <data name="Controllers.Dodge"><value>Уклонение</value></data>
+  <data name="Controllers.Alarm"><value>Будильник</value></data>
+  <data name="Controllers.LeftUp"><value>Слева: вверх</value></data>
+  <data name="Controllers.LeftDown"><value>Слева: вниз</value></data>
+  <data name="Controllers.RightUp"><value>Справа: вверх</value></data>
+  <data name="Controllers.RightDown"><value>Справа: вниз</value></data>
 </root>

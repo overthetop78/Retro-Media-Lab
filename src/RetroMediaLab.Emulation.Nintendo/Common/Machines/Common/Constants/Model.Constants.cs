@@ -9,6 +9,12 @@ internal static class ModelConstants
     internal const string ColorTvGameRacing112 = "ColorTvGameRacing112";
     internal const string ComputerTvGame = "ComputerTvGame";
     internal const string BackendComputerTvGame = "ctghc10";
+    internal const string GameWatchManhole = "GameAndWatchManhole";
+    internal const string BackendGameWatchManhole = "gamewatch-manhole";
+    internal const string GameWatchHelmet = "GameAndWatchHelmet";
+    internal const string BackendGameWatchHelmet = "gamewatch-helmet";
+    internal const string GameWatchLion = "GameAndWatchLion";
+    internal const string BackendGameWatchLion = "gamewatch-lion";
     internal const string GameWatchVermin = "GameAndWatchVermin";
     internal const string BackendGameWatchVermin = "gnw_vermin";
     internal const string GameWatchFire = "GameAndWatchFire";

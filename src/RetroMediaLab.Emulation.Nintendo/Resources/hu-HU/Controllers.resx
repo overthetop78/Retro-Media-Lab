@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Óra</value></data>
   <data name="Controllers.Hit"><value>Ütés</value></data>
   <data name="Controllers.Dodge"><value>Kitérés</value></data>
+  <data name="Controllers.Alarm"><value>Ébresztő</value></data>
+  <data name="Controllers.LeftUp"><value>Bal: fel</value></data>
+  <data name="Controllers.LeftDown"><value>Bal: lefelé</value></data>
+  <data name="Controllers.RightUp"><value>Jobbra: fel</value></data>
+  <data name="Controllers.RightDown"><value>Jobbra: lefelé</value></data>
 </root>

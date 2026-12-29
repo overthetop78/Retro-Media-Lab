@@ -110,7 +110,7 @@ Catalogue fourni par l’utilisateur. « Double écran » correspond à la séri
 ### Gold — 3 appareils
 
 - Manhole
-- Helmet — appelé *Headache* au Royaume-Uni
+- Helmet
 - Lion
 
 ### Wide Screen — 10 appareils
@@ -324,3 +324,28 @@ Limites : il s'agit d'une implémentation fonctionnelle par événements, pas d'
 [Flagman — Silver](Silver/Flagman/Flagman.Tests.FPS.md) possède sa propre board et son moteur fonctionnel C#, avec les quatre commandes, les modes A/B, l’horloge et les savestates. Ball et Flagman sont regroupés sous Game & Watch/Silver par le catalogue de classement.
 
 Les trois autres Silver sont raccordés à NintendoEmu : [Vermin](Silver/Vermin/Vermin.Tests.FPS.md), [Fire](Silver/Fire/Fire.Tests.FPS.md) et [Judge](Silver/Judge/Judge.Tests.FPS.md), chacun avec sa board, ses commandes et son état.
+
+
+### Implémentations Gold
+
+Les trois appareils sont raccordés à NintendoEmu, avec jeu direct C#, décor et LCD vectoriels, commandes GameInput, réveil, horloge persistante et états sauvegardés :
+
+- [Manhole](Gold/Manhole/Manhole.Tests.FPS.md)
+- [Helmet](Gold/Helmet/Helmet.Tests.FPS.md)
+- [Lion](Gold/Lion/Lion.Tests.FPS.md)
+
+### Contrôle de l’affichage complet
+
+Une capture avec tous les segments LCD allumés est conservée pour chacun des huit appareils implémentés, dans `artifacts/Tests_Machines/Nintendo/Game & Watch/<série>/<jeu>/Captures/<jeu>.AllLcd.png` : Silver (Ball, Flagman, Vermin, Fire, Judge) et Gold (Manhole, Helmet, Lion).
+
+Pour les Gold, les contours du décor et des LCD utilisent un repère d’écran commun, relevé dans les données de référence. Les silhouettes restent vectorielles : les images des sources ne sont pas chargées pendant l’émulation.
+
+### Coût du rendu commun monochrome
+
+Contrôle ciblé lors de l’ajout des décors couleur : tampon 1650 × 1080, tracés et correspondances LCD de Vermin, dessin de toutes les correspondances à chaque passage, 1 s de chauffe puis 3 s de mesure par passage, ordre avant/après/après/avant, DebugOptimized. Ce relevé mesure le rendu commun et la copie du tampon, pas les FPS d’une machine.
+
+| Traitement | Avant 1 (µs) | Après 1 (µs) | Après 2 (µs) | Avant 2 (µs) |
+| --- | ---: | ---: | ---: | ---: |
+| Image LCD complète | 3216,615 | 3080,715 | 3100,762 | 2853,781 |
+
+Empreinte de l’image identique sur les quatre passages : `5F07A891385D144BD392FF810D98D6004E03D1141C34F3B01855960AE058767F`. La moyenne passe de 3035,198 à 3090,738 µs (+1,83 %) ; l’écart entre les deux passages avant atteint 12 %. Cette dispersion ne permet pas de conclure à un effet de vitesse de cette taille. Aucun gain de performances n’est revendiqué.

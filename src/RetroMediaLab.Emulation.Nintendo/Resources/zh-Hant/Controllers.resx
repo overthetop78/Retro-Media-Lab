@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>时钟</value></data>
   <data name="Controllers.Hit"><value>擊打</value></data>
   <data name="Controllers.Dodge"><value>閃避</value></data>
+  <data name="Controllers.Alarm"><value>鬧鐘</value></data>
+  <data name="Controllers.LeftUp"><value>左：上</value></data>
+  <data name="Controllers.LeftDown"><value>左：下</value></data>
+  <data name="Controllers.RightUp"><value>右：上</value></data>
+  <data name="Controllers.RightDown"><value>右：下</value></data>
 </root>

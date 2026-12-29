@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>クロック</value></data>
   <data name="Controllers.Hit"><value>たたく</value></data>
   <data name="Controllers.Dodge"><value>よける</value></data>
+  <data name="Controllers.Alarm"><value>アラーム</value></data>
+  <data name="Controllers.LeftUp"><value>左：上</value></data>
+  <data name="Controllers.LeftDown"><value>左：下</value></data>
+  <data name="Controllers.RightUp"><value>右：上</value></data>
+  <data name="Controllers.RightDown"><value>右：下</value></data>
 </root>

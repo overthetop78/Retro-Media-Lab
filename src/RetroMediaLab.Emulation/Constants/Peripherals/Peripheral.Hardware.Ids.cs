@@ -12,6 +12,12 @@ public static class PeripheralHardwareIds
     public const string NintendoColorTvGame15RightControls = "nintendo-color-tv-game-15-right-controls";
     public const string NintendoGameWatchFlagmanControls = "nintendo-game-watch-flagman-controls";
     public const string NintendoGameWatchFlagmanOptions = "nintendo-game-watch-flagman-options";
+    public const string NintendoGameWatchManholeControls = "nintendo-game-watch-manhole-controls";
+    public const string NintendoGameWatchManholeOptions = "nintendo-game-watch-manhole-options";
+    public const string NintendoGameWatchHelmetControls = "nintendo-game-watch-helmet-controls";
+    public const string NintendoGameWatchHelmetOptions = "nintendo-game-watch-helmet-options";
+    public const string NintendoGameWatchLionControls = "nintendo-game-watch-lion-controls";
+    public const string NintendoGameWatchLionOptions = "nintendo-game-watch-lion-options";
     public const string NintendoGameWatchVerminControls = "nintendo-game-watch-vermin-controls";
     public const string NintendoGameWatchVerminOptions = "nintendo-game-watch-vermin-options";
     public const string NintendoGameWatchFireControls = "nintendo-game-watch-fire-controls";

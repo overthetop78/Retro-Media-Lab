@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Ceas</value></data>
   <data name="Controllers.Hit"><value>Lovește</value></data>
   <data name="Controllers.Dodge"><value>Eschivează</value></data>
+  <data name="Controllers.Alarm"><value>Deșteptător</value></data>
+  <data name="Controllers.LeftUp"><value>Stânga: sus</value></data>
+  <data name="Controllers.LeftDown"><value>Stânga: jos</value></data>
+  <data name="Controllers.RightUp"><value>Dreapta: sus</value></data>
+  <data name="Controllers.RightDown"><value>Dreapta: jos</value></data>
 </root>

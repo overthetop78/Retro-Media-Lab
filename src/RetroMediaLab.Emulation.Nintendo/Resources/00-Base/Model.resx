@@ -31,4 +31,7 @@
   <data name="Emulation.Nintendo.Model.GameAndWatchVermin" xml:space="preserve"><value>Game &amp; Watch — Vermin</value></data>
   <data name="Emulation.Nintendo.Model.GameAndWatchFire" xml:space="preserve"><value>Game &amp; Watch — Fire</value></data>
   <data name="Emulation.Nintendo.Model.GameAndWatchJudge" xml:space="preserve"><value>Game &amp; Watch — Judge</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchManhole"><value>Game &amp; Watch — Manhole</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchHelmet"><value>Game &amp; Watch — Helmet</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchLion"><value>Game &amp; Watch — Lion</value></data>
 </root>

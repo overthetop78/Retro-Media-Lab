@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Kello</value></data>
   <data name="Controllers.Hit"><value>Lyö</value></data>
   <data name="Controllers.Dodge"><value>Väistä</value></data>
+  <data name="Controllers.Alarm"><value>Herätys</value></data>
+  <data name="Controllers.LeftUp"><value>Vasemmalle: ylös</value></data>
+  <data name="Controllers.LeftDown"><value>Vasemmalle: alas</value></data>
+  <data name="Controllers.RightUp"><value>Oikea: ylös</value></data>
+  <data name="Controllers.RightDown"><value>Oikea: alas</value></data>
 </root>

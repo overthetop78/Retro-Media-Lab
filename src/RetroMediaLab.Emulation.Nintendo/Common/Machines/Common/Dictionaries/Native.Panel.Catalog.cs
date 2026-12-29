@@ -1,3 +1,9 @@
+using ManholeControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Manhole.Functions.ManholeInputFunctions;
+using ManholeSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Manhole.Constants.ManholeConstants;
+using HelmetControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Helmet.Functions.HelmetInputFunctions;
+using HelmetSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Helmet.Constants.HelmetConstants;
+using LionControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Lion.Functions.LionInputFunctions;
+using LionSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Gold.Lion.Constants.LionConstants;
 using VerminControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Vermin.Functions.VerminInputFunctions;
 using VerminSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Vermin.Constants.VerminConstants;
 using FireControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.Silver.Fire.Functions.FireInputFunctions;
@@ -29,6 +35,12 @@ internal static class NativePanelCatalog
         {
             [ModelConstants.GameWatchBall] = new(BallSettings.OptionsGroup, BallControls.Prepare,
                 BallControls.Definitions, BallControls.TabName, BallControls.VisualId),
+            [ModelConstants.GameWatchManhole] = new(ManholeSettings.OptionsGroup, ManholeControls.Prepare,
+                ManholeControls.Definitions, ManholeControls.TabName, ManholeControls.VisualId),
+            [ModelConstants.GameWatchHelmet] = new(HelmetSettings.OptionsGroup, HelmetControls.Prepare,
+                HelmetControls.Definitions, HelmetControls.TabName, HelmetControls.VisualId),
+            [ModelConstants.GameWatchLion] = new(LionSettings.OptionsGroup, LionControls.Prepare,
+                LionControls.Definitions, LionControls.TabName, LionControls.VisualId),
             [ModelConstants.GameWatchVermin] = new(VerminSettings.OptionsGroup, VerminControls.Prepare,
                 VerminControls.Definitions, VerminControls.TabName, VerminControls.VisualId),
             [ModelConstants.GameWatchFire] = new(FireSettings.OptionsGroup, FireControls.Prepare,

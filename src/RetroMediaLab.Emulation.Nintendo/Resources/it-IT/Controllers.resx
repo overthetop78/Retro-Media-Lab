@@ -39,4 +39,9 @@
   <data name="Controllers.Time"><value>Orologio orologio orologio</value></data>
   <data name="Controllers.Hit"><value>Colpire</value></data>
   <data name="Controllers.Dodge"><value>Schivare</value></data>
+  <data name="Controllers.Alarm"><value>Sveglia</value></data>
+  <data name="Controllers.LeftUp"><value>Sinistra: su</value></data>
+  <data name="Controllers.LeftDown"><value>Sinistra: giù</value></data>
+  <data name="Controllers.RightUp"><value>Destra: su</value></data>
+  <data name="Controllers.RightDown"><value>Destra: giù</value></data>
 </root>
