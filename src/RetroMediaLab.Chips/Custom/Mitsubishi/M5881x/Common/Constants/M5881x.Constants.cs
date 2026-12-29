@@ -1,0 +1,73 @@
+namespace RetroMediaLab.Chips.Custom.Mitsubishi.M5881x.Common.Constants;
+
+/// <summary>Géométrie et temps du portage fonctionnel de la simulation ThomasVisvader/Pong.</summary>
+/// <remarks>Ces valeurs ne constituent pas une mesure du silicium Mitsubishi.</remarks>
+internal static class M5881xConstants
+{
+    internal const int Width = 320;
+    internal const int Height = 240;
+    internal const int PixelBytes = 4;
+    internal const int RenderScale = 4;
+    internal const int FramesPerSecond = 60;
+    internal const int SampleRate = 44100;
+    internal const int SamplesPerFrame = SampleRate / FramesPerSecond;
+    internal const int SceneWidth = 1280;
+    internal const int SceneHeight = 960;
+    internal const int CourtLeft = 140;
+    internal const int CourtTop = 65;
+    internal const int CourtWidth = 1000;
+    internal const int CourtHeight = 810;
+    internal const int CourtRight = CourtLeft + CourtWidth;
+    internal const int CourtBottom = CourtTop + CourtHeight;
+    internal const int WallThickness = 20;
+    internal const int BallTop = 85;
+    internal const int BallBottom = 855;
+    internal const int PaddleLeft = 190;
+    internal const int PaddleRight = 1060;
+    internal const int PaddleWidth = 30;
+    internal const int LargePaddleHeight = 130;
+    internal const int SmallPaddleHeight = 65;
+    internal const int PaddleOffset = 285;
+    internal const int InitialPaddleY = 405;
+    internal const int BallWidth = 26;
+    internal const int BallHeight = 20;
+    internal const double SlowBallSpeed = 11.5;
+    internal const double FastBallSpeed = 23.0;
+    internal const int ServeFrames = 130;
+    internal const int ScoreBlinkFrames = 32;
+    internal const int WinningScore = 15;
+    internal const int ServeMinY = 66;
+    internal const int ServeMaxY = 726;
+    internal const int ServeCenterLeft = 300;
+    internal const int ServeCenterRight = 800;
+    internal const int GoalLeft = 170;
+    internal const int GoalRight = 1110;
+    internal const int GoalTop = 325;
+    internal const int GoalBottom = 615;
+    internal const int GoalWidth = 30;
+    internal const int NetX = 625;
+    internal const int NetY = 100;
+    internal const int NetStep = 130;
+    internal const int NetHeight = 65;
+    internal const int NetCount = 6;
+    internal const int VolleyRows = 6;
+    internal const int VolleyRedX = 555;
+    internal const int VolleyGreenX = 597;
+    internal const int VolleyColumnStep = 96;
+    internal const int VolleyRedY = 160;
+    internal const int VolleyGreenY = 95;
+    internal const int VolleyRowStep = 129;
+    internal const int VolleyWidth = 32;
+    internal const int VolleyHeight = 25;
+    internal const uint VolleyRed = 0xffcc4b49;
+    internal const uint VolleyGreen = 0xff30ae18;
+    internal const double MaximumBounceAngle = 50;
+    internal const int MaximumObstacleBounces = 10;
+    internal const int DigitWidth = 3;
+    internal const int DigitHeight = 5;
+    internal const int DigitScale = 16;
+    internal const int DigitGap = 4;
+    internal const int LeftScoreX = 220;
+    internal const int RightScoreX = 920;
+    internal const int ScoreY = 165;
+}

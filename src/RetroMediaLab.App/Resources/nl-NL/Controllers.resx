@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>Analoge stick Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>L trigger klik</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>R trigger klik</value></data>
+  <data name="Controllers.Serve"><value>Serve</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Plaats</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Passeer</value></data>
 </root>

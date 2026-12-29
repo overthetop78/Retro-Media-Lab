@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>Vara analógica Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>L gatilho clique</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>Clique no botão de gatilho R</value></data>
+  <data name="Controllers.Serve"><value>Servir</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Local</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Passar</value></data>
 </root>

@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Nintendoシステム言語</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>中国語(簡体)</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>フレンチ</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>スペイン語</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>システムROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Nintendo Entertainment SystemおよびFamicom Disk Systemをエミュレートして下さい。</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Nintendo Game &amp; Watchをエミュレートして下さい。</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Nintendo Virtual Boyをエミュレートします。</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Nintendo 64システムをエミュレートします。</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Nintendo DS および DSi システムを模倣して下さい。</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Super Nintendo および Super Famicom システムを模倣して下さい。</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Nintendo Game Boyシステムを模倣して下さい。 また、Game Boy Colorシステムをエミュレートします。</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Nintendo Game Boy Advanceシステムをエミュレートして下さい。</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>CitraとNintendo 3DSシステムをエミュレートします。</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>DolphinのNintendo GameCubeおよびWiiシステムを模倣して下さい。</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>システムROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Nintendoシステム言語</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>中国語(簡体)</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>フレンチ</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>スペイン語</value></data>
+  <data name="Controllers.Revision"><value>リビジョン</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire"><value>ファイアー</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA"><value>ホッケーA</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB"><value>ホッケー B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong"><value>卓球</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting"><value>シューティングゲーム</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA"><value>テニス A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB"><value>テニスB</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA"><value>バレーボールA</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB"><value>バレーボールB</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey"><value>ホッケー</value></data>
+  <data name="Emulation.Nintendo.Common.Logic"><value>固定ロジック</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis"><value>テニス</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball"><value>バレーボール</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram"><value>コンピュータオセロアーケードプログラム。国内コンピュータ TV-ゲーム ROM アイデンティティは未確認です。</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper"><value>ビーパー</value></data>
+  <data name="Emulation.Nintendo.Racing112.High"><value>高知県 高知市</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low"><value>低いです</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium"><value>ミディミアム</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow"><value>1人のプレーヤー、狭い道</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start"><value>スタート/リセット</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>2人の選手</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide"><value>1人のプレーヤー、広い道</value></data>
 </root>

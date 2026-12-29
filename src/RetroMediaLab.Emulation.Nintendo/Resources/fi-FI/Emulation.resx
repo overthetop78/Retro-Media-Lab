@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Nintendo järjestelmän kieli</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>Englannin kieli</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>ranska</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>espanja</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>Järjestelmä ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Emulates Nintendo Entertainment System ja Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Emulates Nintendo Game &amp; Watch.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Emuloidaan Nintendo Virtual Boy.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Emuloi Nintendo 64 -järjestelmiä.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Emuloidaan Nintendo DS ja DSi järjestelmiä.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Emulgoi Super Nintendo ja Super Famicom järjestelmiä.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Emulgoi Nintendo Game Boy -järjestelmää. Emuloidaan myös Game Boy Color-järjestelmää.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Emulates Nintendo Game Boy Advance järjestelmiä.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>Emulgoi Nintendo 3DS järjestelmiä Citra.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>Emulates Nintendo GameCube ja Wii järjestelmiä Dolphin.</value></data>
+  <data name="Controllers.Revision"><value>Versio</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire" xml:space="preserve"><value>Tulipalo</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA" xml:space="preserve"><value>Jääkiekko A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB" xml:space="preserve"><value>Jääkiekko B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong" xml:space="preserve"><value>Pöytätennis</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting" xml:space="preserve"><value>Ammuntapeli</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA" xml:space="preserve"><value>Tennis A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB" xml:space="preserve"><value>Tennis B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA" xml:space="preserve"><value>Lentopallo A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB" xml:space="preserve"><value>Lentopallo B</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey" xml:space="preserve"><value>Jääkiekko</value></data>
+  <data name="Emulation.Nintendo.Common.Logic" xml:space="preserve"><value>Kiinteä logiikka</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis" xml:space="preserve"><value>Tennis</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball" xml:space="preserve"><value>Lentopallo</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram" xml:space="preserve"><value>Tietokone Othello arcade ohjelma. Kotitietokone TV- Peli ROM Henkilöllisyyttä ei ole vahvistettu.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper" xml:space="preserve"><value>Hakulaite</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>Järjestelmä ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Nintendo järjestelmän kieli</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>Englannin kieli</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>ranska</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>espanja</value></data>
+  <data name="Emulation.Nintendo.Racing112.High" xml:space="preserve"><value>Korkea</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low" xml:space="preserve"><value>Matala</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium" xml:space="preserve"><value>Keskisuuri</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow" xml:space="preserve"><value>Yksi pelaaja, kapea tie</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start" xml:space="preserve"><value>Käynnistä tai nollaa</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers" xml:space="preserve"><value>Kaksi pelaajaa</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide" xml:space="preserve"><value>Yksi pelaaja, leveä tie</value></data>
 </root>

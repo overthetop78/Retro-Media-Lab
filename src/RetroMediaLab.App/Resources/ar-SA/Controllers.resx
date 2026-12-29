@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>عصا الأنالوك</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>نقرة الزناد</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>نقرة الزناد</value></data>
+  <data name="Controllers.Serve"><value>الخدمة</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>المكان</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>مرّة</value></data>
 </root>

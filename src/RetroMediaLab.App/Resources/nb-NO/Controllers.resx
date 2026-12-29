@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>Analog pinne Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>L utløser klikk</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>R-utløser klikk</value></data>
+  <data name="Controllers.Serve"><value>Server</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Sted</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Pass</value></data>
 </root>

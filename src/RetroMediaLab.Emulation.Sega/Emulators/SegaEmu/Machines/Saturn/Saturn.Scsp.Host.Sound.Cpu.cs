@@ -61,6 +61,12 @@ internal sealed partial class SaturnScspHost
 
     private uint SoundCpuDataRamMask => Chip.SoundMemory.DataMask;
 
+    private M68000ReadWindow? GetSoundCpuReadWindow()
+    {
+        var memory = Chip.SoundMemory;
+        return new M68000ReadWindow(0, 0x100000, memory.Ram, memory.DataMask, true);
+    }
+
     private void UpdateSoundCpuFetch()
     {
         if (SoundCpuRamMask == 0x7FFFFu)

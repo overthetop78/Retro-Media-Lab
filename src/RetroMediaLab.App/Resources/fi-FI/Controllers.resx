@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>Analoginen tikku Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>L- liipaisinpainike</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>R-liipaisin napsauta</value></data>
+  <data name="Controllers.Serve"><value>Palvele</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Paikka</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Ohita</value></data>
 </root>

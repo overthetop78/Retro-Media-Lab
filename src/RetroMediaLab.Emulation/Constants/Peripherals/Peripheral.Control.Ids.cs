@@ -49,6 +49,7 @@ public static class PeripheralControlIds
     public const string DirectionalPad = "directional-pad";
 
     public const string Steering = "steering";
+    public const string GearShift = "gear-shift";
     public const string Accelerator = "accelerator";
     public const string Brake = "brake";
     public const string Clutch = "clutch";

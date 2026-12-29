@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Emulation.Nintendo.Hardware.AudioArm11" xml:space="preserve"><value>ARM11 Unité sonore</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm7Tdmi" xml:space="preserve"><value>ARM7TDMI Unité sonore</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm946Es" xml:space="preserve"><value>ARM946E-S Unité sonore</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioDsp" xml:space="preserve"><value>Processeur de signal numérique</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioHollywood" xml:space="preserve"><value>Unité audio Hollywood</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioLatte" xml:space="preserve"><value>Unité audio Latte</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNecV810" xml:space="preserve"><value>NEC V810 Unité sonore</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNintendo2C33" xml:space="preserve"><value>Nintendo 2C33 Unité audio</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNvidia" xml:space="preserve"><value>NVIDIA Unité audio</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioPokemonMini" xml:space="preserve"><value>S1C88 Unité sonore</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpLr35902" xml:space="preserve"><value>Écarlate LR35902 Unité sonore</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpSm5" xml:space="preserve"><value>Écarlate SMUnité sonore 5xx</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm11" xml:space="preserve"><value>ARM11 unité d'affichage</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm7Tdmi" xml:space="preserve"><value>ARM7TDMI unité d'affichage</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm946Es" xml:space="preserve"><value>ARM946E-S unité d'affichage</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoPokemonMini" xml:space="preserve"><value>Monochrome LCD</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpLr35902" xml:space="preserve"><value>Écarlate LCD contrôleur</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpSm5" xml:space="preserve"><value>Écarlate SM5xx LCD contrôleur</value></data>
+</root>

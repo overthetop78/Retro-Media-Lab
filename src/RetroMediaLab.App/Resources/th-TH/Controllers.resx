@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>แท่ง Analog</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>คลิกเพื่อเรียกตัวทํางาน</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>คลิกที่ปุ่ม กระตุ้น</value></data>
+  <data name="Controllers.Serve"><value>รับ ใช้</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>ที่หลัก ๆ</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>ผ่าน</value></data>
 </root>

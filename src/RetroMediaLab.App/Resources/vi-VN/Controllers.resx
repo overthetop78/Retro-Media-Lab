@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>Dấu phân tích Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>Tôi gây ra nhắp vào</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>Nhấn vào nút gây nên</value></data>
+  <data name="Controllers.Serve"><value>Phụng sự</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Nơi</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Qua</value></data>
 </root>

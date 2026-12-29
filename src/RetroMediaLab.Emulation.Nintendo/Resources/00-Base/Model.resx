@@ -4,19 +4,26 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Model.GameWatch"><value>Game &amp; Watch</value></data>
-  <data name="Emulation.Nintendo.Model.Nes"><value>NES</value></data>
-  <data name="Emulation.Nintendo.Model.FamicomDisk"><value>Famicom Disk System</value></data>
-  <data name="Emulation.Nintendo.Model.Snes"><value>SNES</value></data>
-  <data name="Emulation.Nintendo.Model.VirtualBoy"><value>Virtual Boy</value></data>
-  <data name="Emulation.Nintendo.Model.Nintendo64"><value>Nintendo 64</value></data>
-  <data name="Emulation.Nintendo.Model.GameBoy"><value>Game Boy</value></data>
-  <data name="Emulation.Nintendo.Model.GameBoyColor"><value>Game Boy Color</value></data>
-  <data name="Emulation.Nintendo.Model.GameBoyAdvance"><value>Game Boy Advance</value></data>
-  <data name="Emulation.Nintendo.Model.NintendoDs"><value>Nintendo DS</value></data>
-  <data name="Emulation.Nintendo.Model.Nintendo3Ds"><value>Nintendo 3DS</value></data>
-  <data name="Emulation.Nintendo.Model.GameCube"><value>Nintendo GameCube</value></data>
-  <data name="Emulation.Nintendo.Model.Wii"><value>Nintendo Wii</value></data>
-  <data name="Emulation.Nintendo.Model.WiiU"><value>Nintendo Wii U</value></data>
-  <data name="Emulation.Nintendo.Model.Switch"><value>Nintendo Switch</value></data>
+  <data name="Emulation.Nintendo.Model.ColorTvGame15" xml:space="preserve"><value>Color TV-Game 15</value></data>
+  <data name="Emulation.Nintendo.Model.ColorTvGame6" xml:space="preserve"><value>Color TV-Game 6</value></data>
+  <data name="Emulation.Nintendo.Model.ColorTvGameBlockKuzushi" xml:space="preserve"><value>Color TV-Game Block Kuzushi</value></data>
+  <data name="Emulation.Nintendo.Model.ColorTvGameRacing112" xml:space="preserve"><value>Color TV-Game Racing 112</value></data>
+  <data name="Emulation.Nintendo.Model.ComputerTvGame" xml:space="preserve"><value>Computer TV-Game</value></data>
+  <data name="Emulation.Nintendo.Model.FamicomDisk" xml:space="preserve"><value>Famicom Disk System</value></data>
+  <data name="Emulation.Nintendo.Model.GameBoy" xml:space="preserve"><value>Game Boy</value></data>
+  <data name="Emulation.Nintendo.Model.GameBoyAdvance" xml:space="preserve"><value>Game Boy Advance</value></data>
+  <data name="Emulation.Nintendo.Model.GameBoyColor" xml:space="preserve"><value>Game Boy Color</value></data>
+  <data name="Emulation.Nintendo.Model.GameCube" xml:space="preserve"><value>Nintendo GameCube</value></data>
+  <data name="Emulation.Nintendo.Model.GameWatch" xml:space="preserve"><value>Game &amp; Watch</value></data>
+  <data name="Emulation.Nintendo.Model.Nes" xml:space="preserve"><value>NES</value></data>
+  <data name="Emulation.Nintendo.Model.Nintendo3Ds" xml:space="preserve"><value>Nintendo 3DS</value></data>
+  <data name="Emulation.Nintendo.Model.Nintendo64" xml:space="preserve"><value>Nintendo 64</value></data>
+  <data name="Emulation.Nintendo.Model.NintendoDs" xml:space="preserve"><value>Nintendo DS</value></data>
+  <data name="Emulation.Nintendo.Model.NintendoDsi" xml:space="preserve"><value>Nintendo DSi</value></data>
+  <data name="Emulation.Nintendo.Model.PokemonMini" xml:space="preserve"><value>Pokémon Mini</value></data>
+  <data name="Emulation.Nintendo.Model.Snes" xml:space="preserve"><value>SNES</value></data>
+  <data name="Emulation.Nintendo.Model.Switch" xml:space="preserve"><value>Nintendo Switch</value></data>
+  <data name="Emulation.Nintendo.Model.VirtualBoy" xml:space="preserve"><value>Virtual Boy</value></data>
+  <data name="Emulation.Nintendo.Model.Wii" xml:space="preserve"><value>Nintendo Wii</value></data>
+  <data name="Emulation.Nintendo.Model.WiiU" xml:space="preserve"><value>Nintendo Wii U</value></data>
 </root>

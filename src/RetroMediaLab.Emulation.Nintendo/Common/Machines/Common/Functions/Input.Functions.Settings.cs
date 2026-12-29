@@ -1,12 +1,15 @@
 using RetroMediaLab.Emulation.Enums;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Nintendo.Common.Functions.ControllerFunctions;
 using RetroMediaLab.Emulation;
+using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.ColorTvGame6.Functions;
+using ColorTvGame6ConfigurationConstants = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.ColorTvGame6.Constants.ColorTvGame6ConfigurationConstants;
 namespace RetroMediaLab.Emulation.Nintendo.Common.Machines.Common.Functions;
 
 internal static partial class InputSettingsFunctions
 {
     internal static EmulationInputSettings Describe(MachineConfiguration configuration)
     {
+        if (configuration.Model is ModelConstants.ComputerTvGame or ModelConstants.ColorTvGame6 or ModelConstants.ColorTvGame15 or ModelConstants.ColorTvGameRacing112 or ModelConstants.ColorTvGameBlockKuzushi) configuration = PrepareColorTvGameInput(configuration);
         var model = ModelCatalog.Get(configuration.Model);
         var input = configuration.Input ?? new InputConfiguration();
         var keyboard = model.HasKeyboard ? new EmulationInputBindingSet((new Engine().SelectedAdapter(configuration)?.GetKeyboardDefinitions(configuration) ?? KeyboardDefinitions(model)), input.KeyboardBindings ?? EmulationSdk.InputProcessing.ToStrings(input.KeyboardMappings), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller) : null;
@@ -17,12 +20,18 @@ internal static partial class InputSettingsFunctions
             var current = configured.FirstOrDefault(item => item.Port == index);
             var type = current?.Peripheral ?? ControllerCatalog.Default(model);
             return new EmulationControllerPort(index + 1,
-                ControllerCatalog.Types(model).Select(choice => Choice(choice, model)).ToArray(),
+                ControllerCatalog.Types(model).Select(choice => Choice(choice, model, index)).ToArray(),
                 type.ToString(),
                 current?.DeviceId,
-                new EmulationInputBindingSet(ControllerDefinitions(type, model), current?.Mappings ?? new Dictionary<string, string>(), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller, true),
-                DeadZonePercent: current?.DeadZonePercent ?? 0, VisualId: current?.VisualId) { BindingProfiles = current?.BindingProfiles ?? [], OutputBindings = current?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() };
+                new EmulationInputBindingSet(IsColorTvGame(model) && type != PeripheralCategory.None ? ColorTvGameDefinitions(model, index) : ControllerDefinitions(type, model), current?.Mappings ?? new Dictionary<string, string>(), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller, true),
+                DeadZonePercent: current?.DeadZonePercent ?? 0, VisualId: current?.VisualId)
+            {
+                DisplayName = IsColorTvGame(model) ? ColorTvGameTabName(model, index) : null,
+                BindingProfiles = current?.BindingProfiles ?? [], OutputBindings = current?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>()
+            };
         }).ToArray();
+        if (IsColorTvGame(model))
+            ports = ports.OrderBy(port => port.Number == ColorTvGameOptionsGroup(model) + 1 ? 0 : port.Number).ToArray();
         return new EmulationInputSettings(keyboard, mouse, ports);
     }
 
@@ -59,7 +68,8 @@ internal static partial class InputSettingsFunctions
         Definition(nameof(MouseAction.RightButton), InputSettingsFunctionsConstants.ResourceMouseButtonRight, InputSettingsFunctionsConstants.MouseRight)
     ];
 
-    private static IReadOnlyList<InputBindingDefinition> ControllerDefinitions(PeripheralCategory type, Model model) => type is PeripheralCategory.None ? []
+    private static IReadOnlyList<InputBindingDefinition> ControllerDefinitions(PeripheralCategory type, Model model, int port = 0) => type is PeripheralCategory.None ? []
+        : IsColorTvGame(model) ? ColorTvGameDefinitions(model, port)
         : model.Id is ModelConstants.Nes or ModelConstants.FamicomDisk
             ? NintendoControllerDefinitions(false, nes: true)
         : model.Id == ModelConstants.Snes ? NintendoControllerDefinitions(true)
@@ -179,20 +189,21 @@ internal static partial class InputSettingsFunctions
 
     private static EmulationControllerChoice Choice(
         PeripheralCategory type,
-        Model model)
+        Model model, int port)
     {
         return new EmulationControllerChoice(
             type.ToString(),
-            ControllerResourceKey(type, model),
+            type != PeripheralCategory.None && IsColorTvGame(model) && port == ColorTvGameOptionsGroup(model)
+                ? ColorTvGameOptionsResource(model) : ControllerResourceKey(type, model),
 
             BindingDefinitions:
-                ControllerDefinitions(type, model),
+                ControllerDefinitions(type, model, port),
 
             CompatibleVisualIds:
-                CompatibleVisualIds(type, model),
+                type == PeripheralCategory.None ? null : IsColorTvGame(model) ? [ColorTvGameVisualId(model, port)] : CompatibleVisualIds(type, model),
 
             DefaultVisualId:
-                DefaultVisualId(type, model),
+                type == PeripheralCategory.None ? null : IsColorTvGame(model) ? ColorTvGameVisualId(model, port) : DefaultVisualId(type, model),
 
             VisualCommandIds:
                 VisualCommandIds(type, model))
@@ -201,7 +212,7 @@ internal static partial class InputSettingsFunctions
 
                 ? PeripheralHardwareCategory.None
 
-                : PeripheralHardwareCategory.Gamepad,
+                : IsColorTvGame(model) ? PeripheralHardwareCategory.Unspecified : PeripheralHardwareCategory.Gamepad,
 
             PeripheralControlBindings =
                 BuildPeripheralControlBindings(

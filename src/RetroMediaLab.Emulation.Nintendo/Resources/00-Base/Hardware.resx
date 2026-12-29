@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Emulation.Nintendo.ColorTvGame15.Ctg15S" xml:space="preserve"><value>CTG-15S · M58815P</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Ctg15V" xml:space="preserve"><value>CTG-15V · M58816P</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame6.Ctg6S" xml:space="preserve"><value>CTG-6S · M58815P</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame6.Ctg6V" xml:space="preserve"><value>CTG-6V · M58816P</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm11" xml:space="preserve"><value>ARM11 sound unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm7Tdmi" xml:space="preserve"><value>ARM7TDMI sound unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm946Es" xml:space="preserve"><value>ARM946E-S sound unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioDsp" xml:space="preserve"><value>Digital signal processor</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioHollywood" xml:space="preserve"><value>Hollywood audio unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioLatte" xml:space="preserve"><value>Latte audio unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNecV810" xml:space="preserve"><value>NEC V810 sound unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNintendo2C33" xml:space="preserve"><value>Nintendo 2C33 audio unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNvidia" xml:space="preserve"><value>NVIDIA audio unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioPokemonMini" xml:space="preserve"><value>S1C88 sound unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioRicoh2A03" xml:space="preserve"><value>Ricoh 2A03 / 2A07 APU</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpLr35902" xml:space="preserve"><value>Sharp LR35902 sound unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpSm5" xml:space="preserve"><value>Sharp SM5xx sound unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSonySpc700" xml:space="preserve"><value>Sony SPC700 / S-DSP</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuArm11" xml:space="preserve"><value>ARM11 MPCore / ARM9</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuArm7Tdmi" xml:space="preserve"><value>ARM7TDMI</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuArm946Es" xml:space="preserve"><value>ARM946E-S / ARM7TDMI</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuArmCortexA57" xml:space="preserve"><value>ARM Cortex-A57</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuIbmBroadway" xml:space="preserve"><value>IBM Broadway</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuIbmEspresso" xml:space="preserve"><value>IBM Espresso</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuIbmGekko" xml:space="preserve"><value>IBM Gekko</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuNecV810" xml:space="preserve"><value>NEC V810</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuNecVr4300" xml:space="preserve"><value>NEC VR4300</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuPokemonMini" xml:space="preserve"><value>S1C88</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuRicoh2A03" xml:space="preserve"><value>Ricoh 2A03 / 2A07</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuRicoh5A22" xml:space="preserve"><value>Ricoh 5A22</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuSharpLr35902" xml:space="preserve"><value>Sharp LR35902</value></data>
+  <data name="Emulation.Nintendo.Hardware.CpuSharpSm5" xml:space="preserve"><value>Sharp SM5xx</value></data>
+  <data name="Emulation.Nintendo.Hardware.MitsubishiM58710S" xml:space="preserve"><value>Mitsubishi M58710S</value></data>
+  <data name="Emulation.Nintendo.Hardware.MitsubishiM58741P" xml:space="preserve"><value>Mitsubishi M58741P</value></data>
+  <data name="Emulation.Nintendo.Hardware.MitsubishiM5881x" xml:space="preserve"><value>Mitsubishi M58815P / M58816P</value></data>
+  <data name="Emulation.Nintendo.Hardware.MitsubishiM58820P" xml:space="preserve"><value>Mitsubishi M58820P</value></data>
+  <data name="Emulation.Nintendo.Hardware.MitsubishiM58821P" xml:space="preserve"><value>Mitsubishi M58821P</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm11" xml:space="preserve"><value>ARM11 display unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm7Tdmi" xml:space="preserve"><value>ARM7TDMI display unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm946Es" xml:space="preserve"><value>ARM946E-S display unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoFlipper" xml:space="preserve"><value>ATI Flipper</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoHollywood" xml:space="preserve"><value>ATI Hollywood</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoLatte" xml:space="preserve"><value>AMD Latte</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoNecV810" xml:space="preserve"><value>NEC V810 video unit</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoNintendoSppu" xml:space="preserve"><value>Nintendo S-PPU</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoNvidiaMaxwell" xml:space="preserve"><value>NVIDIA Maxwell</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoPokemonMini" xml:space="preserve"><value>Monochrome LCD</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoRealityCoprocessor" xml:space="preserve"><value>Reality Co-Processor</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoRicoh2C02" xml:space="preserve"><value>Ricoh 2C02 / 2C07 PPU</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpLr35902" xml:space="preserve"><value>Sharp LCD controller</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpSm5" xml:space="preserve"><value>Sharp SM5xx LCD controller</value></data>
+</root>

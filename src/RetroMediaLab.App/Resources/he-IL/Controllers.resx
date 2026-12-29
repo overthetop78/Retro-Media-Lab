@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>אנליסט דבק Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>לחץ על</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>לחץ על</value></data>
+  <data name="Controllers.Serve"><value>לשרת</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>מקום</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>מעבר</value></data>
 </root>

@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Nintendo</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>اللغة الإنكليزية</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>الفرنسية</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>الإسبانية</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>نظام ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>:: فرض نظم متوافقة قوامها Nintendo مع Mesen.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Emulates Nintendo Game &amp; Watch.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Emulates the Nintendo Virtual Boy.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>:: فرض Nintendo 64 نظاماً.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>:: فرض نظم متوافقة قوامها Nintendo مع melonDS.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Emulates Super Nintendo and Super Famicom systems.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>:: فرض نظم متوافقة قوامها Nintendo مع Gambatte.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Emulates Nintendo Game Boy Advance systems.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>:: فرض نظم متوافقة قوامها Nintendo مع Citra.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>يحاكي أنظمة Nintendo GameCube وWii باستخدام Dolphin.</value></data>
+  <data name="Controllers.Revision"><value>المراجعة</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire" xml:space="preserve"><value>أطلق النار</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA" xml:space="preserve"><value>هوكي ألف</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB" xml:space="preserve"><value>هوكي باء</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong" xml:space="preserve"><value>تنس الطاولة</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting" xml:space="preserve"><value>لعبة إطلاق النار</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA" xml:space="preserve"><value>التنس ألف</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB" xml:space="preserve"><value>التنس باء</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA" xml:space="preserve"><value>فولي بول A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB" xml:space="preserve"><value>فولي بول بي</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey" xml:space="preserve"><value>هوكي</value></data>
+  <data name="Emulation.Nintendo.Common.Logic" xml:space="preserve"><value>المنطق الثابت</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis" xml:space="preserve"><value>تنس</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball" xml:space="preserve"><value>فولي بول</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram" xml:space="preserve"><value>برنامج حاسوبي أوثيلو للحواسيب المحلية TV-الآنسة ROM الهوية غير مؤكدة</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper" xml:space="preserve"><value>النحل</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>نظام ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Nintendo</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>اللغة الإنكليزية</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>الفرنسية</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>الإسبانية</value></data>
+  <data name="Emulation.Nintendo.Racing112.High" xml:space="preserve"><value>عالية</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low" xml:space="preserve"><value>منخفض</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium" xml:space="preserve"><value>متوسطة</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow" xml:space="preserve"><value>لاعب واحد، طريق ضيق</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start" xml:space="preserve"><value>البداية/إعادة التوطين</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers" xml:space="preserve"><value>لاعبان</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide" xml:space="preserve"><value>لاعب واحد، طريق واسع</value></data>
 </root>

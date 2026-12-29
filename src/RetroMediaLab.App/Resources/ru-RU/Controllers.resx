@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>Аналоговая палочка Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>L триггер кликнуть</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>R - триггер щелкнуть</value></data>
+  <data name="Controllers.Serve"><value>Служить</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Место</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Пассажир</value></data>
 </root>

@@ -4,4 +4,36 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Common.Reset"><value>Nulstil</value></data>
+  <data name="Controllers.Pass"><value>Pass</value></data>
+  <data name="Controllers.Place"><value>Sted</value></data>
+  <data name="Controllers.Serve"><value>Server</value></data>
+  <data name="Emulation.Controller.Action.Down"><value>Ned</value></data>
+  <data name="Emulation.Controller.Action.Right"><value>Højre</value></data>
+  <data name="Emulation.Nintendo.BlockKuzushi.Balls" xml:space="preserve"><value>Bolde</value></data>
+  <data name="Emulation.Nintendo.BlockKuzushi.Controller" xml:space="preserve"><value>Padle</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Controller" xml:space="preserve"><value>Pagaj-styring</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame6.Controller" xml:space="preserve"><value>Bygge-i padle-kontrol</value></data>
+  <data name="Emulation.Nintendo.Common.Double" xml:space="preserve"><value>Doubles</value></data>
+  <data name="Emulation.Nintendo.Common.Doubles" xml:space="preserve"><value>Singler / Doubles</value></data>
+  <data name="Emulation.Nintendo.Common.FastBall" xml:space="preserve"><value>Fast bold</value></data>
+  <data name="Emulation.Nintendo.Common.Game" xml:space="preserve"><value>Spil</value></data>
+  <data name="Emulation.Nintendo.Common.NextGame" xml:space="preserve"><value>Vælg næste spil</value></data>
+  <data name="Emulation.Nintendo.Common.PaddleDown" xml:space="preserve"><value>Flyt padle ned</value></data>
+  <data name="Emulation.Nintendo.Common.PaddleUp" xml:space="preserve"><value>Flyt padle op</value></data>
+  <data name="Emulation.Nintendo.Common.Singles" xml:space="preserve"><value>Singler</value></data>
+  <data name="Emulation.Nintendo.Common.SmallLeftPaddle" xml:space="preserve"><value>Lille venstre padle</value></data>
+  <data name="Emulation.Nintendo.Common.SmallRightPaddle" xml:space="preserve"><value>Lille højre padle</value></data>
+  <data name="Emulation.Nintendo.Common.Switches" xml:space="preserve"><value>Konsolbeskyttere</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Controller" xml:space="preserve"><value>Kontrolpanel</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Judge" xml:space="preserve"><value>Tællematerialer</value></data>
+  <data name="Emulation.Nintendo.Racing112.BadRoad" xml:space="preserve"><value>Dårlig vej</value></data>
+  <data name="Emulation.Nintendo.Racing112.Controller" xml:space="preserve"><value>Styreanordninger</value></data>
+  <data name="Emulation.Nintendo.Racing112.Course" xml:space="preserve"><value>Kursus</value></data>
+  <data name="Emulation.Nintendo.Racing112.Gear" xml:space="preserve"><value>Redskab</value></data>
+  <data name="Emulation.Nintendo.Racing112.GuardRail" xml:space="preserve"><value>Vagtskinnekollisioner</value></data>
+  <data name="Emulation.Nintendo.Racing112.Speed" xml:space="preserve"><value>Hastighed</value></data>
+  <data name="Emulation.Nintendo.Racing112.Traffic" xml:space="preserve"><value>Tæt trafik</value></data>
+  <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>Zigzag trafik</value></data>
+  <data name="Options.Title"><value>Valgmuligheder</value></data>
 </root>

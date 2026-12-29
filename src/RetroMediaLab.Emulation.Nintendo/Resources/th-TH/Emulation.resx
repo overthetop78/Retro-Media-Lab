@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Nintendo ภาษาระบบ</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>ภาษาอังกฤษName</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>ฝรั่งเศส</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>สเปน</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>ROM ของระบบ</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>จำลองระบบ Nintendo Entertainment System และ Famicom Disk System</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>จำลองเครื่อง Nintendo Game &amp; Watch</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>จำลองเครื่อง Nintendo Virtual Boy</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>จำลองระบบ Nintendo 64</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>จำลองระบบ Nintendo DS และ DSi</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>จำลองระบบ Super Nintendo และ Super Famicom</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>จำลองระบบ Nintendo Game Boy และ Game Boy Color</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>จำลองระบบ Nintendo Game Boy Advance</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>จำลองระบบ Nintendo 3DS ด้วย Citra</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>จำลองระบบ Nintendo GameCube และ Wii ด้วย Dolphin</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>ROM ของระบบ</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Nintendo ภาษาระบบ</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>ภาษาอังกฤษName</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>ฝรั่งเศส</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>สเปน</value></data>
+  <data name="Controllers.Revision"><value>รุ่นแก้ไข</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire"><value>ยิง</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA"><value>ฮอกกี้ A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB"><value>ฮอกกี้ B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong"><value>เทนนิสของตาราง</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting"><value>เกมยิง</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA"><value>เทนนิส A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB"><value>เทนนิส B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA"><value>โวลลีย์บอล A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB"><value>โวลลีย์บอล B</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey"><value>ฮอกกี้</value></data>
+  <data name="Emulation.Nintendo.Common.Logic"><value>ตรรกะคงที่</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis"><value>เทนนิส</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball"><value>ลูกบอลวอลเลย์บอล</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram"><value>คอมพิวเตอร์ Otella โปรแกรม GNU. คอมพิวเตอร์ภายใน TV- แกม ROM ตัวตนยังไม่ยืนยัน</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper"><value>ออดเกอร์</value></data>
+  <data name="Emulation.Nintendo.Racing112.High"><value>สูง</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low"><value>ต่ํา</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium"><value>สื่อ</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow"><value>หนึ่งผู้เล่นถนนแคบ</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start"><value>เริ่ม/ ตั้งค่าใหม่</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>ผู้เล่นสองคน</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide"><value>ผู้เล่นหนึ่งคน ถนนกว้าง</value></data>
 </root>

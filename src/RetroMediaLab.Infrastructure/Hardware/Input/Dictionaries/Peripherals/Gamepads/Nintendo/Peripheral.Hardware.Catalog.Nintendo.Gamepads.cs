@@ -9,6 +9,11 @@ public static partial class PeripheralHardwareCatalog
 {
     private static void RegisterNintendoGamepads(Dictionary<string, PeripheralHardwareDefinition> definitions)
     {
+        RegisterColorTvGame6Controls(definitions);
+        RegisterColorTvGame15Controls(definitions);
+        RegisterRacing112Controls(definitions);
+        RegisterComputerTvGameControls(definitions);
+        RegisterBlockKuzushiControls(definitions);
         definitions.Add(PeripheralHardwareIds.Nintendo64Pad,
             new PeripheralHardwareDefinition(PeripheralHardwareIds.Nintendo64Pad,
                 PeripheralGamepadIdentificationConstants.Nintendo64Name,

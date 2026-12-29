@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Limbajul sistemului Nintendo</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>Limba engleză</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>Franceză</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>Spaniolă</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>Sistemul ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Emulează Nintendo Entertainment System și Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Emulează Nintendo Game &amp; Watch.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Emulează Nintendo Virtual Boy.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Emulează Nintendo 64 sisteme.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Emulează sistemele Nintendo DS și DSi.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Emulează sistemele Super Nintendo și Super Famicom.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Emulează sistemul Nintendo Game Boy. De asemenea, emulează sistemul Game Boy Color.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Emulează sistemele Nintendo Game Boy Advance.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>Emulează Nintendo 3DS sisteme cu Citra.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>Emulează Nintendo GameCube și Wii sisteme cu Dolphin.</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>Sistemul ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Limbajul sistemului Nintendo</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>Limba engleză</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>Franceză</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>Spaniolă</value></data>
+  <data name="Controllers.Revision"><value>Revizie</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire"><value>Foc.</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA"><value>Hochei A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB"><value>Hochei B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong"><value>Tenis de masă</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting"><value>Joc de fotografiere</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA"><value>Tenis A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB"><value>Tenis B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA"><value>Volei A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB"><value>Volei B</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey"><value>Hochei</value></data>
+  <data name="Emulation.Nintendo.Common.Logic"><value>Logică fixă</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis"><value>Tenis</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball"><value>Volei</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram"><value>Program de arcade pentru computerul Othello. TV- Joc ROM Identitatea este neconfirmată.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper"><value>Beeper</value></data>
+  <data name="Emulation.Nintendo.Racing112.High"><value>Ridicat</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low"><value>Mică</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium"><value>Mediu</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow"><value>Un jucător, drum îngust</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start"><value>Start / Resetare</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>Doi jucători</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide"><value>Un jucător, drum larg</value></data>
 </root>

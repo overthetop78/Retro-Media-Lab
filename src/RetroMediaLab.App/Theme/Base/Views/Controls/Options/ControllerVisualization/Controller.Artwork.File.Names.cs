@@ -1,7 +1,14 @@
-﻿namespace RetroMediaLab.App.Views.Controls.Options.ControllerVisualization;
+namespace RetroMediaLab.App.Views.Controls.Options.ControllerVisualization;
 
 internal static class ControllerArtworkFileNames
 {
+    internal const string NintendoColorTvGame6 = "nintendo-color-tv-game-6.png";
+    internal const string NintendoComputerTvGame = "nintendo-computer-tv-game.png";
+    internal const string NintendoBlockKuzushi = "nintendo-block-kuzushi.png";
+    internal const string NintendoRacing112 = "nintendo-racing-112.png";
+    internal const string NintendoRacing112Paddle = "nintendo-racing-112-paddle.png";
+    internal const string NintendoColorTvGame15 = "nintendo-color-tv-game-15.png";
+    internal const string NintendoColorTvGame15Paddle = "nintendo-color-tv-game-15-paddle.png";
     internal const string DirectoryPath = "Assets/Controllers";
     internal const string SonyBuzzWireless = "sony-buzz-wireless.png";
     internal const string SonySingStarWireless = "sony-singstar-wireless.png";

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Emulation.Nintendo.Hardware.AudioArm11" xml:space="preserve"><value>ARM11 lydenhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm7Tdmi" xml:space="preserve"><value>ARM7TDMI lydenhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm946Es" xml:space="preserve"><value>ARM946E-S lydenhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioDsp" xml:space="preserve"><value>Digitalt signalprocessor</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioHollywood" xml:space="preserve"><value>Hollywood lydenhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioLatte" xml:space="preserve"><value>Latte audio enhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNecV810" xml:space="preserve"><value>NEC V810 lydenhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNintendo2C33" xml:space="preserve"><value>Nintendo 2C33 lydenhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNvidia" xml:space="preserve"><value>NVIDIA lydenhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioPokemonMini" xml:space="preserve"><value>S1C88 lydenhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpLr35902" xml:space="preserve"><value>Sharp LR35902 lydenhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpSm5" xml:space="preserve"><value>Sharp SM5xx lydenhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm11" xml:space="preserve"><value>ARM11 display-enhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm7Tdmi" xml:space="preserve"><value>ARM7TDMI display-enhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm946Es" xml:space="preserve"><value>ARM946E-S display-enhed</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoPokemonMini" xml:space="preserve"><value>Monokrom LCD</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpLr35902" xml:space="preserve"><value>Sharp LCD controller</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpSm5" xml:space="preserve"><value>Sharp SM5xx LCD controller</value></data>
+</root>

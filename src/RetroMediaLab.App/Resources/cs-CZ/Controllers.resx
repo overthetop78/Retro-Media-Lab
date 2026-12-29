@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>Analogová tyč Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>L spouštění kliknutím</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>R tlačítko spouštění</value></data>
+  <data name="Controllers.Serve"><value>Podávat</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Místo</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Projít</value></data>
 </root>

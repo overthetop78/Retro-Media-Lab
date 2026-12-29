@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Nintendo rendszer nyelve</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>Angol nyelv</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>Francia</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>Spanyol</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>Rendszer ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Emulátok Nintendo Entertainment System és Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Emulates Nintendo Game &amp; Watch.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Emulálja a Nintendo Virtual Boy.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Emulates Nintendo 64 rendszerek.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Emulates Nintendo DS és DSi rendszerek.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Emulates Super Nintendo és Super Famicom rendszerek.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Emulálja a Nintendo Game Boy rendszert. A Game Boy Color rendszert is emulálja.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Emulates Nintendo Game Boy Advance rendszerek.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>Emulates Nintendo 3DS rendszerek Citra.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>Emulátumok Nintendo GameCube és Wii rendszerekkel Dolphin.</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>Rendszer ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Nintendo rendszer nyelve</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>Angol nyelv</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>Francia</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>Spanyol</value></data>
+  <data name="Controllers.Revision"><value>Revízió</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire"><value>Tűz</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA"><value>Hockey A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB"><value>Hockey B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong"><value>Asztalitenisz</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting"><value>Lövöldözős játék</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA"><value>Tenisz A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB"><value>B tenisz</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA"><value>A röplabda</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB"><value>B röplabda</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey"><value>Hoki</value></data>
+  <data name="Emulation.Nintendo.Common.Logic"><value>Rögzített logika</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis"><value>Tenisz</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball"><value>Röplabda</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram"><value>Számítógép Othello arcade program. Háztartási számítógép TV- Játék ROM A személyazonosságuk még nincs megerősítve.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper"><value>Beeper</value></data>
+  <data name="Emulation.Nintendo.Racing112.High"><value>Magas</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low"><value>Alacsony</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium"><value>Közepes</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow"><value>Egy játékos, keskeny út</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start"><value>Indítás / újraindítás</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>Két játékos</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide"><value>Egy játékos, széles út</value></data>
 </root>

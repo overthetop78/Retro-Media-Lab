@@ -60,4 +60,5 @@ public enum Emulator
     TgbDual,
     VbaM,
     VbaNext,
+    NintendoEmu,
 }

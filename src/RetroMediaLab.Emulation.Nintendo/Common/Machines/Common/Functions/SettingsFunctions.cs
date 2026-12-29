@@ -50,6 +50,10 @@ internal static partial class SettingsDescriptionFunctions
                     SettingsDescriptionFunctionsConstants.ResourceAudio,
                     model.AudioChip ?? SettingsDescriptionFunctionsConstants.CpuFrequency))
         ];
+        if (model.Id is ModelConstants.ColorTvGame6 or ModelConstants.ColorTvGame15 or ModelConstants.ColorTvGameRacing112 or ModelConstants.ColorTvGameBlockKuzushi)
+            blocks.RemoveAll(block => block.Tab is EmulationMachineTab.Cpu or EmulationMachineTab.Ram or EmulationMachineTab.Rom);
+        if (model.Id == ModelConstants.ComputerTvGame)
+            blocks.RemoveAll(block => block.Tab is EmulationMachineTab.Cpu or EmulationMachineTab.Ram);
         foreach (var coreBlock in adapter?.GetMachineSettingsBlocks(configuration) ?? [])
         {
             var index = blocks.FindIndex(block => block.Tab == coreBlock.Tab);

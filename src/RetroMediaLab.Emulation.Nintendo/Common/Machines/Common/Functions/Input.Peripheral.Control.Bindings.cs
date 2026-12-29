@@ -1,3 +1,4 @@
+using ComputerInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.ComputerTvGame.Constants.ComputerTvGameInputConstants;
 using RetroMediaLab.Emulation.Constants;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
@@ -263,6 +264,46 @@ internal static partial class InputSettingsFunctions
 
         switch (model.Id)
         {
+            case ModelConstants.ComputerTvGame:
+                IReadOnlyList<PeripheralControlBinding> computerControls =
+                [
+                    new(PeripheralControlIds.Down, ComputerInputs.Down),
+                    new(PeripheralControlIds.Right, ComputerInputs.Right),
+                    new(PeripheralControlIds.A, ComputerInputs.Place),
+                    new(PeripheralControlIds.B, ComputerInputs.Pass)
+                ];
+                bindings.Add(PeripheralHardwareIds.NintendoComputerTvGameLeft, computerControls);
+                bindings.Add(PeripheralHardwareIds.NintendoComputerTvGameRight, computerControls);
+                break;
+            case ModelConstants.ColorTvGameBlockKuzushi:
+                bindings.Add(PeripheralHardwareIds.NintendoBlockKuzushiControls,
+                [
+                    new(PeripheralControlIds.Steering, EmulationControllerCommandIds.Up) { PositionId = PeripheralControlIds.Up },
+                    new(PeripheralControlIds.Steering, EmulationControllerCommandIds.Down) { PositionId = PeripheralControlIds.Down },
+                    new(PeripheralControlIds.A, RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.ColorTvGameBlockKuzushi.Constants.BlockKuzushiInputConstants.Serve)
+                ]);
+                break;
+            case ModelConstants.ColorTvGameRacing112:
+                IReadOnlyList<PeripheralControlBinding> racingSteering =
+                [
+                    new(PeripheralControlIds.Steering, EmulationControllerCommandIds.Up) { PositionId = PeripheralControlIds.Up },
+                    new(PeripheralControlIds.Steering, EmulationControllerCommandIds.Down) { PositionId = PeripheralControlIds.Down }
+                ];
+                bindings.Add(PeripheralHardwareIds.NintendoRacing112Wheel,
+                    [.. racingSteering, new(PeripheralControlIds.GearShift,
+                        RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.ColorTvGameRacing112.Constants.Racing112InputConstants.Gear)]);
+                bindings.Add(PeripheralHardwareIds.NintendoRacing112Paddle, racingSteering);
+                break;
+            case ModelConstants.ColorTvGame6:
+            case ModelConstants.ColorTvGame15:
+                IReadOnlyList<PeripheralControlBinding> paddle =
+                [
+                    new(PeripheralControlIds.Steering, EmulationControllerCommandIds.Up) { PositionId = PeripheralControlIds.Up },
+                    new(PeripheralControlIds.Steering, EmulationControllerCommandIds.Down) { PositionId = PeripheralControlIds.Down }
+                ];
+                bindings.Add(model.Id == ModelConstants.ColorTvGame15 ? PeripheralHardwareIds.NintendoColorTvGame15Controls : PeripheralHardwareIds.NintendoColorTvGame6Controls, paddle);
+                bindings.Add(model.Id == ModelConstants.ColorTvGame15 ? PeripheralHardwareIds.NintendoColorTvGame15RightControls : PeripheralHardwareIds.NintendoColorTvGame6RightControls, paddle);
+                break;
             case ModelConstants.Nintendo64:
 
                 bindings.Add(

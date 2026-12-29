@@ -2,6 +2,20 @@ namespace RetroMediaLab.Emulation.Constants;
 
 public static class PeripheralHardwareIds
 {
+    public const string NintendoComputerTvGameLeft = "nintendo-computer-tv-game-left";
+    public const string NintendoComputerTvGameRight = "nintendo-computer-tv-game-right";
+    public const string NintendoComputerTvGameOptions = "nintendo-computer-tv-game-options";
+    public const string NintendoColorTvGame6Controls = "nintendo-color-tv-game-6-controls";
+    public const string NintendoColorTvGame6RightControls = "nintendo-color-tv-game-6-right-controls";
+    public const string NintendoColorTvGame6Options = "nintendo-color-tv-game-6-options";
+    public const string NintendoColorTvGame15Controls = "nintendo-color-tv-game-15-controls";
+    public const string NintendoColorTvGame15RightControls = "nintendo-color-tv-game-15-right-controls";
+    public const string NintendoBlockKuzushiControls = "nintendo-block-kuzushi-controls";
+    public const string NintendoBlockKuzushiOptions = "nintendo-block-kuzushi-options";
+    public const string NintendoRacing112Wheel = "nintendo-racing-112-wheel";
+    public const string NintendoRacing112Paddle = "nintendo-racing-112-paddle";
+    public const string NintendoRacing112Options = "nintendo-racing-112-options";
+    public const string NintendoColorTvGame15Options = "nintendo-color-tv-game-15-options";
     public const string AppleStandardJ665 = "apple-standard-j665";
     public const string AppleA2M2002 = "apple-a2m2002";
     public const string AppleChMachII = "apple-ch-mach-ii";

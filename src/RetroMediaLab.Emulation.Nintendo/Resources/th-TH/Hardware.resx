@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Emulation.Nintendo.Hardware.AudioArm11"><value>ARM11 หน่วยของเสียง</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm7Tdmi"><value>ARM7TDMI หน่วยของเสียง</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm946Es"><value>ARM946E-S หน่วยของเสียง</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioDsp"><value>ตัวประมวลผลสัญญาณดิจิทัล</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioHollywood"><value>หน่วยเสียงฮอลลีวูด</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioLatte"><value>หน่วยเสียง Lette</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNecV810"><value>NEC V810 หน่วยของเสียง</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNintendo2C33"><value>นินเทนโด 2C33 หน่วยเสียง</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNvidia"><value>NVIDIA หน่วยเสียง</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioPokemonMini"><value>S1C88 หน่วยของเสียง</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpLr35902"><value>คม LR35902 หน่วยของเสียง</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpSm5"><value>คม SMขนาดหน่วยเสียง 5xx</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm11"><value>ARM11 แสดงหน่วย</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm7Tdmi"><value>ARM7TDMI แสดงหน่วย</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm946Es"><value>ARM946E-S แสดงหน่วย</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoPokemonMini"><value>พิมพ์สีเดียว LCD</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpLr35902"><value>คม LCD ตัวควบคุม</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpSm5"><value>คม SM5x LCD ตัวควบคุม</value></data>
+</root>

@@ -6,7 +6,13 @@ internal static partial class SettingsDescriptionFunctions
 {
     private static EmulationSettingsBlock Block(string id, EmulationMachineTab tab, string title, string icon, int columns, params EmulationSettingsField[] fields) => CommonCoreHostFunctions.HardwareSettings.Block(id, tab, title, icon, columns, fields);
 
-    private static EmulationSettingsField Information(string id, EmulationMachineTab tab, string block, string label, string value) => CommonCoreHostFunctions.HardwareSettings.Information(id, tab, block, label, value, ShortHelp(id), DetailedHelp(id));
+    private static EmulationSettingsField Information(string id, EmulationMachineTab tab, string block, string label, string value)
+    {
+        var field = CommonCoreHostFunctions.HardwareSettings.Information(id, tab, block, label, value, ShortHelp(id), DetailedHelp(id));
+        return value.StartsWith(ModelResourceConstants.ModuleResourcePrefix, StringComparison.Ordinal)
+            ? field with { Choices = [new EmulationSettingsChoice(value, value)] }
+            : field;
+    }
 
     private static EmulationSettingsField Toggle(string id, EmulationMachineTab tab, string block, string label, bool value, bool refreshSettingsOnChange = false) =>
         CommonCoreHostFunctions.HardwareSettings.Toggle(id, tab, block, label, value, ShortHelp(id), DetailedHelp(id), refreshSettingsOnChange);

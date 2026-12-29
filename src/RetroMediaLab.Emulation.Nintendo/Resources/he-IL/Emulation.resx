@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>שפת Nintendo</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>שפה אנגלית</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>צרפת צרפתית</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>ספרדית</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>מערכת ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Nintendo Entertainment System ו-Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>עקבו אחרי Nintendo Game &amp; Watch</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>עקבו אחרי Nintendo Virtual Boy</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>עקבו אחרי Nintendo 64 Systems</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>עקבו אחרי Nintendo DS ו-DSi Systems.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>מערכות Super Nintendo ו- Super Famicom</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>עקבו אחרי Nintendo Game Boy System כמו כן, מחקה את מערכת Game Boy Color.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>עקבו אחרי Nintendo Game Boy Advance Systems</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>מערכות Nintendo 3DS עם Citra</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>מדמה מערכות Nintendo GameCube ו-Wii באמצעות Dolphin.</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>מערכת ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>שפת Nintendo</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>שפה אנגלית</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>צרפת צרפתית</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>ספרדית</value></data>
+  <data name="Controllers.Revision"><value>מהדורה</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire"><value>אש אש אש</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA"><value>הוקי A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB"><value>הוקי B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong"><value>טניס שולחן</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting"><value>משחק Shooting</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA"><value>טניס</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB"><value>טניס B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA"><value>וולליטבול A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB"><value>בולטבול B</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey"><value>הוקי הוקיוקי ה-Hock</value></data>
+  <data name="Emulation.Nintendo.Common.Logic"><value>לוגיקה קבועה</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis"><value>טניס טניס טניס</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball"><value>בולטבול</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram"><value>תוכנית מחשב Othello arcade TV- משחק ROM זהות אינה מאומתת.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper"><value>Beeper</value></data>
+  <data name="Emulation.Nintendo.Racing112.High"><value>גבוה גבוה</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low"><value>נמוך נמוך</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium"><value>בינוני בינוני בינוני</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow"><value>שחקן אחד, כביש צר</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start"><value>התחל / איפוס</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>שני שחקנים</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide"><value>שחקן אחד, כביש רחב</value></data>
 </root>

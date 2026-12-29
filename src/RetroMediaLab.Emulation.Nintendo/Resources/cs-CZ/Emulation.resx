@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Jazyk systému Nintendo</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>Anglický jazyk</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>Francouzština</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>Španělština</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>Systém ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Emuláty Nintendo Entertainment System a Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Emuluje Nintendo Game &amp; Watch.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Emuluje Nintendo Virtual Boy.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Emuláty Nintendo 64 systémů.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Emuluje systémy Nintendo DS a DSi.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Emuluje Super Nintendo a Super Famicom systémy.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Emuluje systém Nintendo Game Boy. Také emuluje Game Boy Color systém.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Emuluje systémy Nintendo Game Boy Advance.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>Emuláty Nintendo 3DS se systémy s Citra.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>Emuláty Nintendo GameCube a Wii se systémy s Dolphin.</value></data>
+  <data name="Controllers.Revision"><value>Revize</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire" xml:space="preserve"><value>Oheň</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA" xml:space="preserve"><value>Hokej A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB" xml:space="preserve"><value>Hokej B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong" xml:space="preserve"><value>Stolní tenis</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting" xml:space="preserve"><value>Střílečka</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA" xml:space="preserve"><value>Tenis A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB" xml:space="preserve"><value>Tenis B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA" xml:space="preserve"><value>Volejbal A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB" xml:space="preserve"><value>Volejbal B</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey" xml:space="preserve"><value>Hokej</value></data>
+  <data name="Emulation.Nintendo.Common.Logic" xml:space="preserve"><value>Pevná logika</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis" xml:space="preserve"><value>Tenis</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball" xml:space="preserve"><value>Volejbal</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram" xml:space="preserve"><value>Počítač Othello arkádový program. Domácí počítač TV- Hra ROM Totožnost není potvrzena.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper" xml:space="preserve"><value>Řepa salátová</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>Systém ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Jazyk systému Nintendo</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>Anglický jazyk</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>Francouzština</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>Španělština</value></data>
+  <data name="Emulation.Nintendo.Racing112.High" xml:space="preserve"><value>Vysoká</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low" xml:space="preserve"><value>Nízká</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium" xml:space="preserve"><value>Střední</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow" xml:space="preserve"><value>Jeden hráč, úzká cesta</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start" xml:space="preserve"><value>Spustit / obnovit</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers" xml:space="preserve"><value>Dva hráči</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide" xml:space="preserve"><value>Jeden hráč, široká cesta</value></data>
 </root>

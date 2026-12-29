@@ -4,20 +4,21 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Help.Memory.Ram.Short"><value>Množství RAM dostupné pro emulovaný stroj.</value></data>
-  <data name="Emulation.Nintendo.Help.Memory.Ram.Detailed"><value>Zobrazí RAM, které poskytuje vybraný stroj Nintendo.</value></data>
-  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Short"><value>Systém ROM.</value></data>
-  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Detailed"><value>Zobrazí stav systému ROM pro vybraný stroj a emulátor.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Model.Short"><value>Model Nintendo stroje je nastaven.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Emulator.Short"><value>Emulátor vybrán pro tento stroj.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Emulator.Detailed"><value>Identifikuje implementaci emulátoru používanou pro spuštění této konfigurace stroje.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Model.Short"><value>Procesor emuloval pro tento stroj.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Model.Detailed"><value>Zobrazuje model procesoru poskytnutý vybraným zařízením Nintendo.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Short"><value>Původní procesorová hodinová frekvence.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Detailed"><value>Zobrazuje nominální hodinovou frekvenci procesoru ve zvoleném zařízení Nintendo.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Enabled.Short"><value>Povolit nebo zakázat emulovaný zvuk.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Enabled.Detailed"><value>Kontroluje, zda Retro Media Lab přehrává audio vzorky generované emulátorem.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Output.Short"><value>Audio výstup použitý Retro Media Lab.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Output.Detailed"><value>Vybere zvukový výstup Windows použitý pro přehrávání zvuku z tohoto emulovaného stroje.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Model.Detailed"><value>Identifikuje model Nintendo, jehož hardwarová konfigurace je editována.</value></data>
+  <data name="Emulation.Nintendo.Common.Doubles.Help" xml:space="preserve"><value>V režimu Doubles každý hráč ovládá dvě pádla jedním ciferníkem.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Enabled.Detailed" xml:space="preserve"><value>Kontroluje, zda Retro Media Lab přehrává audio vzorky generované emulátorem.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Enabled.Short" xml:space="preserve"><value>Povolit nebo zakázat emulovaný zvuk.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Output.Detailed" xml:space="preserve"><value>Vybere zvukový výstup Windows použitý pro přehrávání zvuku z tohoto emulovaného stroje.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Output.Short" xml:space="preserve"><value>Audio výstup použitý Retro Media Lab.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Detailed" xml:space="preserve"><value>Zobrazuje nominální hodinovou frekvenci procesoru ve zvoleném zařízení Nintendo.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Short" xml:space="preserve"><value>Původní procesorová hodinová frekvence.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Model.Detailed" xml:space="preserve"><value>Zobrazuje model procesoru poskytnutý vybraným zařízením Nintendo.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Model.Short" xml:space="preserve"><value>Procesor emuloval pro tento stroj.</value></data>
+  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Detailed" xml:space="preserve"><value>Zobrazí stav systému ROM pro vybraný stroj a emulátor.</value></data>
+  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Short" xml:space="preserve"><value>Systém ROM.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Emulator.Detailed" xml:space="preserve"><value>Identifikuje implementaci emulátoru používanou pro spuštění této konfigurace stroje.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Emulator.Short" xml:space="preserve"><value>Emulátor vybrán pro tento stroj.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Model.Detailed" xml:space="preserve"><value>Identifikuje model Nintendo, jehož hardwarová konfigurace je editována.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Model.Short" xml:space="preserve"><value>Model Nintendo stroje je nastaven.</value></data>
+  <data name="Emulation.Nintendo.Help.Memory.Ram.Detailed" xml:space="preserve"><value>Zobrazí RAM, které poskytuje vybraný stroj Nintendo.</value></data>
+  <data name="Emulation.Nintendo.Help.Memory.Ram.Short" xml:space="preserve"><value>Množství RAM dostupné pro emulovaný stroj.</value></data>
 </root>

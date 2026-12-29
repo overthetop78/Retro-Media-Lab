@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>Bastone analogico Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>Fare clic su di giri</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>Fare clic su R</value></data>
+  <data name="Controllers.Serve"><value>Serve</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Luogo</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Passaggio</value></data>
 </root>

@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>Analóg pálca Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>Az L indító kattintás</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>R indító kattintás</value></data>
+  <data name="Controllers.Serve"><value>Szolgáltatás</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Hely</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Passz.</value></data>
 </root>

@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>Αναλογικό ραβδί Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>Κλικ ενεργοποίησης L</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>Κλικ ενεργοποίησης R</value></data>
+  <data name="Controllers.Serve"><value>Σερβίρουμε</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Τόπος</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Πάσο</value></data>
 </root>

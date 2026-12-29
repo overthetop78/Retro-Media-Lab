@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>类似棒 Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>L 触发点</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>R 触发点</value></data>
+  <data name="Controllers.Serve"><value>服务</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>地点</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>传出</value></data>
 </root>

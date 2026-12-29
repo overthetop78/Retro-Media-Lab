@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Emulation.Nintendo.Hardware.AudioArm11"><value>ARM11 声音单位</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm7Tdmi"><value>ARM7TDMI 声音单位</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm946Es"><value>ARM946E-S 声音单位</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioDsp"><value>数字信号处理器</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioHollywood"><value>好莱坞音频单元</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioLatte"><value>拿铁音频单元</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNecV810"><value>NEC V810 声音单位</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNintendo2C33"><value>任天堂 2C33 音频单元</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNvidia"><value>NVIDIA 音频单元</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioPokemonMini"><value>S1C88 声音单位</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpLr35902"><value>锐利 LR35902 声音单位</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpSm5"><value>锐利 SM5xx 声音单元</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm11"><value>ARM11 显示单位</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm7Tdmi"><value>ARM7TDMI 显示单位</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm946Es"><value>ARM946E-S 显示单位</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoPokemonMini"><value>单色 LCD</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpLr35902"><value>锐利 LCD 控制器</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpSm5"><value>锐利 SM5xx (韩语). LCD 控制器</value></data>
+</root>

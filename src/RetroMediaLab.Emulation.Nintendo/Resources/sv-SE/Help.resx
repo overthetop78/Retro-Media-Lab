@@ -4,20 +4,21 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Help.Memory.Ram.Short"><value>Mängden RAM tillgänglig för den emulerade maskinen.</value></data>
-  <data name="Emulation.Nintendo.Help.Memory.Ram.Detailed"><value>Visar RAM som tillhandahålls av den valda Nintendo-maskinen.</value></data>
-  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Short"><value>System ROM.</value></data>
-  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Detailed"><value>Visar systemet ROM status för den valda maskinen och emulatorn.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Model.Short"><value>Nintendo maskinmodell konfigureras.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Emulator.Short"><value>Emulator vald för denna maskin.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Emulator.Detailed"><value>Identifierar emulatorgenomförandet som används för att köra denna maskinkonfiguration.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Model.Short"><value>Processorn emulerade för denna maskin.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Model.Detailed"><value>Visar processormodellen som tillhandahålls av den valda Nintendo-maskinen.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Short"><value>Ursprunglig processorklockfrekvens.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Detailed"><value>Visar processorns nominella klockfrekvens i den valda Nintendo-maskinen.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Enabled.Short"><value>Aktivera eller inaktivera emulerat ljud.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Enabled.Detailed"><value>Kontrollerar om Retro Media Lab spelar ljudprover som genereras av emulatorn.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Output.Short"><value>Ljudproduktion som används av Retro Media Lab.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Output.Detailed"><value>Väljer den Windows-ljudutgång som används för att spela ljud från denna emulerade maskin.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Model.Detailed"><value>Identifierar Nintendo-modellen vars hårdvarukonfiguration redigeras.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Enabled.Detailed" xml:space="preserve"><value>Kontrollerar om Retro Media Lab spelar ljudprover som genereras av emulatorn.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Enabled.Short" xml:space="preserve"><value>Aktivera eller inaktivera emulerat ljud.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Output.Detailed" xml:space="preserve"><value>Väljer den Windows-ljudutgång som används för att spela ljud från denna emulerade maskin.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Output.Short" xml:space="preserve"><value>Ljudproduktion som används av Retro Media Lab.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Detailed" xml:space="preserve"><value>Visar processorns nominella klockfrekvens i den valda Nintendo-maskinen.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Short" xml:space="preserve"><value>Ursprunglig processorklockfrekvens.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Model.Detailed" xml:space="preserve"><value>Visar processormodellen som tillhandahålls av den valda Nintendo-maskinen.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Model.Short" xml:space="preserve"><value>Processorn emulerade för denna maskin.</value></data>
+  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Detailed" xml:space="preserve"><value>Visar systemet ROM status för den valda maskinen och emulatorn.</value></data>
+  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Short" xml:space="preserve"><value>System ROM.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Emulator.Detailed" xml:space="preserve"><value>Identifierar emulatorgenomförandet som används för att köra denna maskinkonfiguration.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Emulator.Short" xml:space="preserve"><value>Emulator vald för denna maskin.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Model.Detailed" xml:space="preserve"><value>Identifierar Nintendo-modellen vars hårdvarukonfiguration redigeras.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Model.Short" xml:space="preserve"><value>Nintendo maskinmodell konfigureras.</value></data>
+  <data name="Emulation.Nintendo.Help.Memory.Ram.Detailed" xml:space="preserve"><value>Visar RAM som tillhandahålls av den valda Nintendo-maskinen.</value></data>
+  <data name="Emulation.Nintendo.Help.Memory.Ram.Short" xml:space="preserve"><value>Mängden RAM tillgänglig för den emulerade maskinen.</value></data>
+  <data name="Emulation.Nintendo.Common.Doubles.Help"><value>I dubbelläge kontrollerar varje spelare två paddlar med en uppringning.</value></data>
 </root>

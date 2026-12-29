@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>Patyk analogowy Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>L przycisk wyzwalający</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>R przycisk myszy</value></data>
+  <data name="Controllers.Serve"><value>Podawać</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Miejsce</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Przepustka</value></data>
 </root>

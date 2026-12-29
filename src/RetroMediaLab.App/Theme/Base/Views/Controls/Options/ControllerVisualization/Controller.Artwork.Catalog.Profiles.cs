@@ -9,6 +9,20 @@ internal static partial class ControllerArtworkCatalog
     private static IReadOnlyDictionary<string, ProfileDefinition> CreateProfiles()
     {
         var profiles = new Dictionary<string, ProfileDefinition>(StringComparer.Ordinal);
+        profiles[PeripheralHardwareIds.NintendoColorTvGame6Controls] = CreateNintendoColorTvGame6(false);
+        profiles[PeripheralHardwareIds.NintendoColorTvGame6RightControls] = CreateNintendoColorTvGame6(true);
+        profiles[PeripheralHardwareIds.NintendoColorTvGame6Options] = CreateNintendoColorTvGame6Options();
+        profiles[PeripheralHardwareIds.NintendoColorTvGame15Controls] = CreateNintendoColorTvGame15Paddle();
+        profiles[PeripheralHardwareIds.NintendoColorTvGame15RightControls] = CreateNintendoColorTvGame15Paddle();
+        profiles[PeripheralHardwareIds.NintendoColorTvGame15Options] = CreateNintendoColorTvGame15Options();
+        profiles[PeripheralHardwareIds.NintendoComputerTvGameLeft] = CreateNintendoComputerTvGame(false);
+        profiles[PeripheralHardwareIds.NintendoComputerTvGameRight] = CreateNintendoComputerTvGame(true);
+        profiles[PeripheralHardwareIds.NintendoComputerTvGameOptions] = CreateNintendoComputerTvGameOptions();
+        profiles[PeripheralHardwareIds.NintendoBlockKuzushiControls] = CreateNintendoBlockKuzushiControls();
+        profiles[PeripheralHardwareIds.NintendoBlockKuzushiOptions] = CreateNintendoBlockKuzushiOptions();
+        profiles[PeripheralHardwareIds.NintendoRacing112Wheel] = CreateNintendoRacing112Wheel();
+        profiles[PeripheralHardwareIds.NintendoRacing112Paddle] = CreateNintendoRacing112Paddle();
+        profiles[PeripheralHardwareIds.NintendoRacing112Options] = CreateNintendoRacing112Options();
         profiles[PeripheralHardwareIds.AppleStandardJ665] = CreateAppleStandardJ665();
         profiles[PeripheralHardwareIds.AppleA2M2002] = CreateAppleA2M2002();
         profiles[PeripheralHardwareIds.AppleChMachII] = CreateAppleChMachII();

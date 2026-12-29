@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Системный язык Nintendo</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>Английский язык</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>французский</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>испанский</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>Система ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Имитирует Nintendo Entertainment System и Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Имитирует Nintendo Game &amp; Watch.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Похожие игры на Nintendo Virtual Boy</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Имитирует системы Nintendo 64.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Имитирует системы Nintendo DS и DSi.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Имитирует системы Super Nintendo и Super Famicom.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Подражает системе Nintendo Game Boy. Кроме того, она является эмулятором системы Game Boy Color.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Имитирует системы Nintendo Game Boy Advance.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>Подражает системам Nintendo 3DS с Citra.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>Подражает системам Nintendo GameCube и Wii с Dolphin.</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>Система ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Системный язык Nintendo</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>Английский язык</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>французский</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>испанский</value></data>
+  <data name="Controllers.Revision"><value>Ревизия</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire"><value>Огонь</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA"><value>Хоккей А</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB"><value>Хоккей Б</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong"><value>Настольный теннис</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting"><value>Стрельба игра</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA"><value>Теннис А</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB"><value>Теннис B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA"><value>Волейбол АА</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB"><value>Волейбол B</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey"><value>хоккей</value></data>
+  <data name="Emulation.Nintendo.Common.Logic"><value>Фиксированная логика</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis"><value>теннис</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball"><value>волейбол</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram"><value>Компьютерная аркада Othello. TV-Игра ROM Идентичность не подтверждена.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper"><value>Бипер</value></data>
+  <data name="Emulation.Nintendo.Racing112.High"><value>высокий</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low"><value>низкий</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium"><value>средний</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow"><value>Один игрок, узкая дорога</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start"><value>Начало / Перезагрузка</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>Два игрока</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide"><value>Один игрок, широкая дорога</value></data>
 </root>

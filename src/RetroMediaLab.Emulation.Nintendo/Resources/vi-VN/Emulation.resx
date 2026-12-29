@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Ngôn ngữ hệ thống Nintendo</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>Tiếng Anh</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>PhápName</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>Tây Ban Nha</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>ROM hệ thống</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Tốc độ Nintendo Entertainment System và Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Tốc độ Nintendo Game &amp; Watch.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Tốc độ Nintendo Virtual Boy.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Kết hợp các hệ thống Nintendo 64.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Kết nối hệ thống Nintendo DS và DSi.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Kết hợp Super Nintendo và Super Famicom hệ thống.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Hệ thống Nintendo Game Boy. Cũng mô phỏng hệ thống Game Boy Color.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Hệ thống Nintendo Game Boy Advance.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>Kết hợp các hệ thống Nintendo 3DS với Citra.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>Hệ thống Nintendo GameCube và Wii với Dolphin.</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>ROM hệ thống</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Ngôn ngữ hệ thống Nintendo</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>Tiếng Anh</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>PhápName</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>Tây Ban Nha</value></data>
+  <data name="Controllers.Revision"><value>Bản sửa đổi</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire"><value>Hỏa.</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA"><value>Hockey A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB"><value>Hockey B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong"><value>Bàn tennis</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting"><value>Trò chơi bắn súng</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA"><value>Trò chơi tennis A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB"><value>Trò chơi tennis B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA"><value>Volleyball A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB"><value>Volleyball B</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey"><value>Khúc gôn cầu</value></data>
+  <data name="Emulation.Nintendo.Common.Logic"><value>Lập luận cố định</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis"><value>tennis</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball"><value>Bóng chuyền Volley</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram"><value>Chương trình trò chơi điện tử Ot hi. Máy tính nội địa TV- Trò chơi ROM Danh tính chưa được xác nhận.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper"><value>Beeper</value></data>
+  <data name="Emulation.Nintendo.Racing112.High"><value>Cao</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low"><value>Thấp</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium"><value>Vừa</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow"><value>Một người chơi, một con đường hẹp</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start"><value>Chạy/ đặt lại</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>♪ Hai người chơi</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide"><value>♪ Một người chơi, một con đường rộng ♪</value></data>
 </root>

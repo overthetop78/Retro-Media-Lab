@@ -4,4 +4,36 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Common.Reset"><value>Nollaa</value></data>
+  <data name="Controllers.Pass"><value>Ohita</value></data>
+  <data name="Controllers.Place"><value>Paikka</value></data>
+  <data name="Controllers.Serve"><value>Palvele</value></data>
+  <data name="Emulation.Controller.Action.Down"><value>Alas</value></data>
+  <data name="Emulation.Controller.Action.Right"><value>Oikea</value></data>
+  <data name="Emulation.Nintendo.BlockKuzushi.Balls" xml:space="preserve"><value>Pallot</value></data>
+  <data name="Emulation.Nintendo.BlockKuzushi.Controller" xml:space="preserve"><value>Melo</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Controller" xml:space="preserve"><value>Melonnan ohjaimet</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame6.Controller" xml:space="preserve"><value>Sisäänrakennetut melonhallintalaitteet</value></data>
+  <data name="Emulation.Nintendo.Common.Double" xml:space="preserve"><value>Kaksoiskappaleet</value></data>
+  <data name="Emulation.Nintendo.Common.Doubles" xml:space="preserve"><value>Yksin/kaksinkertainen</value></data>
+  <data name="Emulation.Nintendo.Common.FastBall" xml:space="preserve"><value>Nopea pallo</value></data>
+  <data name="Emulation.Nintendo.Common.Game" xml:space="preserve"><value>Peli</value></data>
+  <data name="Emulation.Nintendo.Common.NextGame" xml:space="preserve"><value>Valitse seuraava peli</value></data>
+  <data name="Emulation.Nintendo.Common.PaddleDown" xml:space="preserve"><value>Siirrä meloa alas</value></data>
+  <data name="Emulation.Nintendo.Common.PaddleUp" xml:space="preserve"><value>Liikuta melaa ylös</value></data>
+  <data name="Emulation.Nintendo.Common.Singles" xml:space="preserve"><value>singlet</value></data>
+  <data name="Emulation.Nintendo.Common.SmallLeftPaddle" xml:space="preserve"><value>Pieni vasen mela</value></data>
+  <data name="Emulation.Nintendo.Common.SmallRightPaddle" xml:space="preserve"><value>Pieni oikea melo</value></data>
+  <data name="Emulation.Nintendo.Common.Switches" xml:space="preserve"><value>Konsolikytkimet</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Controller" xml:space="preserve"><value>Ohjauspaneeli</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Judge" xml:space="preserve"><value>Lukumäärä</value></data>
+  <data name="Emulation.Nintendo.Racing112.BadRoad" xml:space="preserve"><value>Huono tie</value></data>
+  <data name="Emulation.Nintendo.Racing112.Controller" xml:space="preserve"><value>Ohjauslaitteet</value></data>
+  <data name="Emulation.Nintendo.Racing112.Course" xml:space="preserve"><value>Kurssi</value></data>
+  <data name="Emulation.Nintendo.Racing112.Gear" xml:space="preserve"><value>Pyydys</value></data>
+  <data name="Emulation.Nintendo.Racing112.GuardRail" xml:space="preserve"><value>Vartiointikaistojen törmäykset</value></data>
+  <data name="Emulation.Nintendo.Racing112.Speed" xml:space="preserve"><value>Nopeus</value></data>
+  <data name="Emulation.Nintendo.Racing112.Traffic" xml:space="preserve"><value>Tiivis liikenne</value></data>
+  <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>Zigzag-liikenne</value></data>
+  <data name="Options.Title"><value>Vaihtoehdot</value></data>
 </root>

@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Nintendo 系统语言</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>英语</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>法语</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>西班牙语</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>系统ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>相模为Nintendo Entertainment System和Famicom Disk System等.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>模拟 Nintendo Game &amp; Watch (中文(简体) ).</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>模拟了Nintendo Virtual Boy号机车.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>模拟Nintendo 64系统.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>模拟了Nintendo DS和DSi系统.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>模拟了Super Nintendo和Super Famicom系统.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>模拟NintendoGame Boy系统. 还模仿了Game Boy Color系统.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>模拟NintendoGame Boy Advance系统.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>将Nintendo 3DS系统与Citra相模拟.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>模拟Nintendo GameCube和Wii系统,并配有Dolphin.</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>系统ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Nintendo 系统语言</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>英语</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>法语</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>西班牙语</value></data>
+  <data name="Controllers.Revision"><value>修订版</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire"><value>开火</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA"><value>冰球 A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB"><value>冰球 B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong"><value>网球桌球</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting"><value>射击游戏</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA"><value>网球A级</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB"><value>网球B级</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA"><value>排球 A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB"><value>排球B级</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey"><value>冰球</value></data>
+  <data name="Emulation.Nintendo.Common.Logic"><value>固定逻辑</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis"><value>网球</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball"><value>排球运动</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram"><value>电脑Othello街机程序。 TV- 盖姆 ROM 身份未经证实。</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper"><value>比尔</value></data>
+  <data name="Emulation.Nintendo.Racing112.High"><value>高档</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low"><value>低级</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium"><value>中号</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow"><value>一个玩家,窄路</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start"><value>开始/ 重置</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>两个玩家</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide"><value>一个玩家,宽路</value></data>
 </root>

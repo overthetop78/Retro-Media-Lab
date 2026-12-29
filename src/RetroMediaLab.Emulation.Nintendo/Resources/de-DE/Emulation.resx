@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Nintendo Systemsprache</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>Englische Sprache</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>Französisch</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>Spanisch</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>System-ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Emuliert Nintendo Entertainment System und Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Emuliert Nintendo Game &amp; Watch.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Emuliert den Nintendo Virtual Boy.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Emuliert Nintendo 64-Systeme.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Emuliert Nintendo DS und DSi Systeme.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Emuliert Super Nintendo und Super Famicom Systeme.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Emuliert das Nintendo Game Boy System. Emuliert auch das Game Boy Color System.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Emuliert Nintendo Game Boy Advance Systeme.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>Emuliert Nintendo 3DS-Systeme mit Citra.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>Emuliert Nintendo GameCube und Wii-Systeme mit Dolphin.</value></data>
+  <data name="Controllers.Revision"><value>Revision</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire" xml:space="preserve"><value>Feuer</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA" xml:space="preserve"><value>Hockey A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB" xml:space="preserve"><value>Hockey B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong" xml:space="preserve"><value>Tischtennis</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting" xml:space="preserve"><value>Schießspiel</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA" xml:space="preserve"><value>Tennis A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB" xml:space="preserve"><value>Tennis B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA" xml:space="preserve"><value>Volleyball A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB" xml:space="preserve"><value>Volleyball B</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey" xml:space="preserve"><value>Hockey</value></data>
+  <data name="Emulation.Nintendo.Common.Logic" xml:space="preserve"><value>Fixed Logics</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis" xml:space="preserve"><value>Tennis</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball" xml:space="preserve"><value>Volleyball</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram" xml:space="preserve"><value>Computer Othello Arcade-Programm, Hauscomputer TV-Spiel ROM Identität ist nicht bestätigt.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper" xml:space="preserve"><value>Bienenstock</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>System-ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Nintendo Systemsprache</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>Englische Sprache</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>Französisch</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>Spanisch</value></data>
+  <data name="Emulation.Nintendo.Racing112.High" xml:space="preserve"><value>hoch</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low" xml:space="preserve"><value>niedrig</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium" xml:space="preserve"><value>Mittel</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow" xml:space="preserve"><value>Ein Spieler, schmale Straße</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start" xml:space="preserve"><value>Start/Reset</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers" xml:space="preserve"><value>Zwei Spieler</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide" xml:space="preserve"><value>Ein Spieler, breite Straße</value></data>
 </root>

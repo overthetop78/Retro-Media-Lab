@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Bahasa sistem Nintendo</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>Bahasa Inggris</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>Perancis</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>Spanyol</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>ROM sistem</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Emulasi Nintendo Entertainment System dan Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Emulasi Nintendo Game &amp; Watch.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Emulasi Nintendo Virtual Boy.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Emulasi Nintendo 64 sistem.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Emulasi sistem Nintendo DS dan DSi.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Emulasi sistem Super Nintendo dan Super Famicom.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Emulasi sistem Nintendo Game Boy. Juga meniru sistem Game Boy Color.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Emulates Nintendo Game Boy Advance system.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>Emulasi Nintendo 3DS sistem dengan Citra.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>Emulasi Nintendo GameCube dan sistem Wii dengan Dolphin.</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>ROM sistem</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Bahasa sistem Nintendo</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>Bahasa Inggris</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>Perancis</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>Spanyol</value></data>
+  <data name="Controllers.Revision"><value>Revisi</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire"><value>Tembak!</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA"><value>Hockey A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB"><value>Hoki B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong"><value>Tennis meja</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting"><value>Permainan menembak</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA"><value>Tennis A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB"><value>Tenis B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA"><value>Voli A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB"><value>Voli B</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey"><value>Hoki</value></data>
+  <data name="Emulation.Nintendo.Common.Logic"><value>Logika tetap</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis"><value>Tenis</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball"><value>Voli</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram"><value>Computer Othello arcade program. TV-Permainan ROM Identitas belum dikonfirmasi.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper"><value>Beeper</value></data>
+  <data name="Emulation.Nintendo.Racing112.High"><value>Tinggi</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low"><value>Rendah</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium"><value>Sedang</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow"><value>Satu pemain, jalan sempit</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start"><value>Mulai / Reset</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>Dua pemain</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide"><value>Satu pemain, jalan lebar</value></data>
 </root>

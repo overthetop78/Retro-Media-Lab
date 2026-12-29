@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>Analógico de palo Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>L botón de activación</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>R de activación</value></data>
+  <data name="Controllers.Serve"><value>Servir</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>Lugar</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>Paso</value></data>
 </root>

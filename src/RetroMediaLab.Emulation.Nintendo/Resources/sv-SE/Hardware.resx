@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Emulation.Nintendo.Hardware.AudioArm11"><value>ARM11 ljudenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm7Tdmi"><value>ARM7TDMI ljudenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm946Es"><value>ARM946E-S ljudenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioDsp"><value>Digital signalprocessor</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioHollywood"><value>Hollywood ljudenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioLatte"><value>Latte ljudenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNecV810"><value>NEC V810 ljudenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNintendo2C33"><value>Nintendo 2C33 ljudenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNvidia"><value>NVIDIA ljudenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioPokemonMini"><value>S1C88 ljudenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpLr35902"><value>Sharp LR35902 ljudenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpSm5"><value>Sharp SM5xx ljudenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm11"><value>ARM11 displayenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm7Tdmi"><value>ARM7TDMI displayenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm946Es"><value>ARM946E-S displayenhet</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoPokemonMini"><value>Monochrome LCD</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpLr35902"><value>Sharp LCD Controller</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpSm5"><value>Sharp SM5xx LCD Controller</value></data>
+</root>

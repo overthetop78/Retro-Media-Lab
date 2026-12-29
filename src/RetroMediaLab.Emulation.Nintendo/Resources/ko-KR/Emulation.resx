@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Nintendo 시스템 언어</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>한국어 (Korean)</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>담당자: Ms.</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>담당자: Ms.</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>시스템 ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>에뮬레이트 Nintendo Entertainment System 및 Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>에뮬레이트 Nintendo Game &amp; Watch.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Nintendo Virtual Boy를 격리합니다.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Nintendo 64 시스템을 격리합니다.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Nintendo DS 및 DSi 시스템을 격리합니다.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Super Nintendo 및 Super Famicom 시스템을 격리합니다.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Nintendo Game Boy 체계를 격리하십시오. 또한 Game Boy Color 체계를 격리합니다.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Nintendo Game Boy Advance 체계를 격리하십시오.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>Citra를 가진 Nintendo 3DS 체계를 격리하십시오.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>Dolphin를 가진 Nintendo GameCube와 Wii 체계를 격리하십시오.</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>시스템 ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Nintendo 시스템 언어</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>한국어 (Korean)</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>담당자: Ms.</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>담당자: Ms.</value></data>
+  <data name="Controllers.Revision"><value>리비전</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire"><value>의 의</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA"><value>하키 A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB"><value>하키 B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong"><value>탁구대</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting"><value>슈팅 게임</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA"><value>테니스 A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB"><value>테니스 B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA"><value>배구 A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB"><value>배구 B</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey"><value>호키</value></data>
+  <data name="Emulation.Nintendo.Common.Logic"><value>고정 로직</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis"><value>(주)스페인</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball"><value>배구장</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram"><value>컴퓨터 Othello 아케이드 프로그램. 국내 컴퓨터 TV- 게임 ROM 정체성은 확인되지 않습니다.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper"><value>뚱 베어</value></data>
+  <data name="Emulation.Nintendo.Racing112.High"><value>주요 특징</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low"><value>이름 *</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium"><value>, ,</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow"><value>한 선수, 좁은 도로</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start"><value>시작 / 재설정</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>두 선수</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide"><value>한 선수, 넓은 도로</value></data>
 </root>

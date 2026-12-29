@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Emulation.Nintendo.Hardware.AudioArm11" xml:space="preserve"><value>ARM11 ääniyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm7Tdmi" xml:space="preserve"><value>ARM7TDMI ääniyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm946Es" xml:space="preserve"><value>ARM946E-S ääniyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioDsp" xml:space="preserve"><value>Digitaalinen signaaliprosessori</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioHollywood" xml:space="preserve"><value>Hollywoodin ääniyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioLatte" xml:space="preserve"><value>Latte-äänilaite</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNecV810" xml:space="preserve"><value>NEC V810 ääniyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNintendo2C33" xml:space="preserve"><value>Nintendo 2C33 ääniyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNvidia" xml:space="preserve"><value>NVIDIA ääniyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioPokemonMini" xml:space="preserve"><value>S1C88 ääniyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpLr35902" xml:space="preserve"><value>Terävä LR35902 ääniyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpSm5" xml:space="preserve"><value>Terävä SM5xx ääniyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm11" xml:space="preserve"><value>ARM11 näyttöyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm7Tdmi" xml:space="preserve"><value>ARM7TDMI näyttöyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm946Es" xml:space="preserve"><value>ARM946E-S näyttöyksikkö</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoPokemonMini" xml:space="preserve"><value>Yksivärinen LCD</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpLr35902" xml:space="preserve"><value>Terävä LCD ohjain</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpSm5" xml:space="preserve"><value>Terävä SM5xx LCD ohjain</value></data>
+</root>

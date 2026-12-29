@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Nintendo systemspråk</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>Engelska språket</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>Franska franska</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>Spanska spanska</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>System ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Emulerar Nintendo Entertainment System och Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Emulerar Nintendo Game &amp; Watch.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Emulerar Nintendo Virtual Boy.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Emulerar Nintendo 64 system.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Emulerar Nintendo DS och DSi-system.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Emulerar Super Nintendo och Super Famicom-system.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Emulerar Nintendo Game Boy-systemet. Emulerar även Game Boy Color-systemet.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Emulerar Nintendo Game Boy Advance-system.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>Emulerar Nintendo 3DS-system med Citra.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>Emulerar Nintendo GameCube och Wii-system med Dolphin.</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>System ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Nintendo systemspråk</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>Engelska språket</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>Franska franska</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>Spanska spanska</value></data>
+  <data name="Controllers.Revision"><value>Revision</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire"><value>Eld</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA"><value>Hockey A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB"><value>Hockey B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong"><value>Bordtennis</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting"><value>Skjutspel</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA"><value>Tennis A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB"><value>Tennis B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA"><value>Volleyboll A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB"><value>Volleyboll B</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey"><value>Hockey</value></data>
+  <data name="Emulation.Nintendo.Common.Logic"><value>Fast logik</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis"><value>Tennis</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball"><value>Volleyboll</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram"><value>Dator Othello arkadprogram. inhemsk dator TV-Game ROM Identiteten är obekräftad.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper"><value>Beeper</value></data>
+  <data name="Emulation.Nintendo.Racing112.High"><value>Högt högt</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low"><value>Låg</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium"><value>Medium</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow"><value>En spelare, smal väg</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start"><value>Start / Återställ</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>Två spelare</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide"><value>En spelare, bred väg</value></data>
 </root>

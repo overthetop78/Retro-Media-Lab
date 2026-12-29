@@ -4,20 +4,21 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Help.Memory.Ram.Short"><value>Emuloidulle koneelle käytettävissä olevan RAM-muistin määrä.</value></data>
-  <data name="Emulation.Nintendo.Help.Memory.Ram.Detailed"><value>Näyttää valitun Nintendo-koneen antaman RAM:n.</value></data>
-  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Short"><value>Järjestelmä ROM.</value></data>
-  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Detailed"><value>Näyttää valitun koneen ja emulaattorin järjestelmän ROM- tilan.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Model.Short"><value>Nintendo-konemalli konfiguroidaan.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Emulator.Short"><value>Emulaattori valittu tähän koneeseen.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Emulator.Detailed"><value>Tunnistaa tämän koneen konfigurointiin käytetyn emulaattorin toteutuksen.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Model.Short"><value>Prosessori emulgoi tämän koneen.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Model.Detailed"><value>Näyttää valitun Nintendo-koneen tarjoaman prosessorimallin.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Short"><value>Alkuperäinen prosessorin kellotaajuus.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Detailed"><value>Näyttää valitun Nintendo-koneen prosessorin nimellisen kellotaajuuden.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Enabled.Short"><value>Ota käyttöön tai poista emulgoitu ääni.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Enabled.Detailed"><value>Kontrolloi onko Retro Media Lab soittaa ääninäytteitä luotu emulaattori.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Output.Short"><value>Ääniteho Retro Media Lab.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Output.Detailed"><value>Valitsee Windowsin äänilähdön, jota käytetään tämän emulgoidun koneen äänen soittamiseen.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Model.Detailed"><value>Tunnistaa Nintendo-mallin, jonka laitteistokonfiguraatiota muokataan.</value></data>
+  <data name="Emulation.Nintendo.Common.Doubles.Help" xml:space="preserve"><value>Kaksinkertaisessa tilassa jokainen pelaaja ohjaa kahta melaa yhdellä valinnalla.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Enabled.Detailed" xml:space="preserve"><value>Kontrolloi onko Retro Media Lab soittaa ääninäytteitä luotu emulaattori.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Enabled.Short" xml:space="preserve"><value>Ota käyttöön tai poista emulgoitu ääni.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Output.Detailed" xml:space="preserve"><value>Valitsee Windowsin äänilähdön, jota käytetään tämän emulgoidun koneen äänen soittamiseen.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Output.Short" xml:space="preserve"><value>Ääniteho Retro Media Lab.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Detailed" xml:space="preserve"><value>Näyttää valitun Nintendo-koneen prosessorin nimellisen kellotaajuuden.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Short" xml:space="preserve"><value>Alkuperäinen prosessorin kellotaajuus.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Model.Detailed" xml:space="preserve"><value>Näyttää valitun Nintendo-koneen tarjoaman prosessorimallin.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Model.Short" xml:space="preserve"><value>Prosessori emulgoi tämän koneen.</value></data>
+  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Detailed" xml:space="preserve"><value>Näyttää valitun koneen ja emulaattorin järjestelmän ROM- tilan.</value></data>
+  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Short" xml:space="preserve"><value>Järjestelmä ROM.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Emulator.Detailed" xml:space="preserve"><value>Tunnistaa tämän koneen konfigurointiin käytetyn emulaattorin toteutuksen.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Emulator.Short" xml:space="preserve"><value>Emulaattori valittu tähän koneeseen.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Model.Detailed" xml:space="preserve"><value>Tunnistaa Nintendo-mallin, jonka laitteistokonfiguraatiota muokataan.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Model.Short" xml:space="preserve"><value>Nintendo-konemalli konfiguroidaan.</value></data>
+  <data name="Emulation.Nintendo.Help.Memory.Ram.Detailed" xml:space="preserve"><value>Näyttää valitun Nintendo-koneen antaman RAM:n.</value></data>
+  <data name="Emulation.Nintendo.Help.Memory.Ram.Short" xml:space="preserve"><value>Emuloidulle koneelle käytettävissä olevan RAM-muistin määrä.</value></data>
 </root>

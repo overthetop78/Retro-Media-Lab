@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Emulation.Nintendo.Hardware.AudioArm11"><value>ARM11 звуковий блок</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm7Tdmi"><value>ARM7TDMI звуковий блок</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm946Es"><value>ARM946E-S звуковий блок</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioDsp"><value>Процесор цифрового сигналу</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioHollywood"><value>Голлівудський аудіоблок</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioLatte"><value>Аудіоблок Latte</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNecV810"><value>NEC V810 звуковий блок</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNintendo2C33"><value>Аудиторія 2C33 аудіоблок</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNvidia"><value>NVIDIA аудіоблок</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioPokemonMini"><value>S1C88 звуковий блок</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpLr35902"><value>Хмарно LR35902 звуковий блок</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpSm5"><value>Хмарно SM5xx звуковий блок</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm11"><value>ARM11 блок відображення</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm7Tdmi"><value>ARM7TDMI блок відображення</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm946Es"><value>ARM946E-S блок відображення</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoPokemonMini"><value>Монохромний LCD</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpLr35902"><value>Хмарно LCD контролери</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpSm5"><value>Хмарно SM5кскс LCD контролери</value></data>
+</root>

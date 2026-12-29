@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Emulation.Nintendo.Hardware.AudioArm11"><value>ARM11 geluidseenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm7Tdmi"><value>ARM7TDMI geluidseenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioArm946Es"><value>ARM946E-S geluidseenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioDsp"><value>Digitale signaalprocessor</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioHollywood"><value>Hollywood audio-eenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioLatte"><value>Audio-eenheid voor latte</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNecV810"><value>NEC V810 geluidseenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNintendo2C33"><value>Nintendo 2C33 audio-eenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioNvidia"><value>NVIDIA audio-eenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioPokemonMini"><value>S1C88 geluidseenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpLr35902"><value>Scherp LR35902 geluidseenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.AudioSharpSm5"><value>Scherp SM5xx geluidseenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm11"><value>ARM11 display-eenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm7Tdmi"><value>ARM7TDMI display-eenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoArm946Es"><value>ARM946E-S display-eenheid</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoPokemonMini"><value>Monochroom LCD</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpLr35902"><value>Scherp LCD controller</value></data>
+  <data name="Emulation.Nintendo.Hardware.VideoSharpSm5"><value>Scherp SM5xx LCD controller</value></data>
+</root>

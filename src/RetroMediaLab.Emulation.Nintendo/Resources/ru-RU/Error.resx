@@ -4,464 +4,466 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Error.Core.HostConfigurationInvalid"><value>Конфигурация узла эмулятора недействительна.</value></data>
-  <data name="Emulation.Error.GameWatch.HostConfigurationInvalid"><value>Конфигурация хоста Game &amp; Watch недействительна.</value></data>
-  <data name="Emulation.Error.Core.HostNotInitialized"><value>Хостинг эмулятора не инициализируется.</value></data>
-  <data name="Emulation.Error.GameWatch.HostNotInitialized"><value>Игровой хост Game &amp; Watch не является инициализированным.</value></data>
-  <data name="Emulation.Error.Core.CoreNotInitialized"><value>Ядро эмулятора не инициализируется.</value></data>
-  <data name="Emulation.Error.GameWatch.CoreNotInitialized"><value>Ядро Game &amp; Watch не является инициализированным.</value></data>
-  <data name="Emulation.Error.Core.MediaNotFound"><value>Выбранный медиафайл не найден.</value></data>
-  <data name="Emulation.Error.GameWatch.MediaNotFound"><value>Выбранный медиафайл не найден.</value></data>
-  <data name="Emulation.Error.Core.FullContentPathsRequired"><value>Эмулятор не принимает требуемые полные пути содержимого.</value></data>
-  <data name="Emulation.Error.GameWatch.FullContentPathsRequired"><value>Game &amp; Watch не принимает требуемые полные пути контента.</value></data>
-  <data name="Emulation.Error.Core.StartWithoutMediaUnsupported"><value>Это ядро эмулятора не может начаться без носителей.</value></data>
-  <data name="Emulation.Error.GameWatch.StartWithoutMediaUnsupported"><value>Игровое ядро Game &amp; Watch не может начаться без мультимедиа.</value></data>
-  <data name="Emulation.Error.Core.ContentRefused"><value>Эмулятор отказался загружать выбранный контент.</value></data>
-  <data name="Emulation.Error.GameWatch.ContentRefused"><value>Game &amp; Watch отказалась загружать выбранный контент.</value></data>
-  <data name="Emulation.Error.Core.PlaylistLimitExceeded"><value>Слишком много дисков было выбрано для плейлиста эмулятора.</value></data>
-  <data name="Emulation.Error.GameWatch.PlaylistLimitExceeded"><value>Слишком много дисков было выбрано для плейлиста Game &amp; Watch.</value></data>
-  <data name="Emulation.Error.Core.DiskLabelInvalid"><value>Эмулятор вернул недействительный ярлык диска.</value></data>
-  <data name="Emulation.Error.GameWatch.DiskLabelInvalid"><value>Game &amp; Watch вернули недействительный ярлык диска</value></data>
-  <data name="Emulation.Error.Core.StateSaveFailed"><value>Эмулятор не смог спасти текущее состояние.</value></data>
-  <data name="Emulation.Error.GameWatch.StateSaveFailed"><value>Game &amp; Watch не смогла спасти нынешнее состояние.</value></data>
-  <data name="Emulation.Error.Core.StateEmpty"><value>Спасенное государство пусто.</value></data>
-  <data name="Emulation.Error.GameWatch.StateEmpty"><value>Спасенное государство пусто.</value></data>
-  <data name="Emulation.Error.Core.StateRestoreFailed"><value>Эмулятор не смог восстановить сохраненное состояние.</value></data>
-  <data name="Emulation.Error.GameWatch.StateRestoreFailed"><value>Game &amp; Watch не смогла восстановить сохраненное состояние.</value></data>
-  <data name="Emulation.Error.Core.CoreNotLoaded"><value>Библиотека эмулятора не загружается.</value></data>
-  <data name="Emulation.Error.GameWatch.CoreNotLoaded"><value>Библиотека Game &amp; Watch не загружается.</value></data>
-  <data name="Emulation.Error.Core.CorePathNotAbsolute"><value>Путь к библиотеке эмулятора должен быть абсолютным.</value></data>
-  <data name="Emulation.Error.GameWatch.CorePathNotAbsolute"><value>Библиотечный путь Game &amp; Watch должен быть абсолютным.</value></data>
-  <data name="Emulation.Error.Core.CoreNotFound"><value>Библиотека эмулятора не найдена.</value></data>
-  <data name="Emulation.Error.GameWatch.CoreNotFound"><value>Библиотеку Game &amp; Watch не нашли.</value></data>
-  <data name="Emulation.Error.Core.ArchiveMissingLibrary"><value>Загруженный архив не содержит библиотеки эмулятора.</value></data>
-  <data name="Emulation.Error.GameWatch.ArchiveMissingLibrary"><value>Загруженный архив не содержит библиотеку Game &amp; Watch.</value></data>
-  <data name="Emulation.Error.Core.DownloadedCoreNotPe"><value>Загруженная библиотека эмуляторов не является библиотекой Windows.</value></data>
-  <data name="Emulation.Error.GameWatch.DownloadedCoreNotPe"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: Game &amp; Watch.</value></data>
-  <data name="Emulation.Error.Core.DownloadedCoreInvalidPe"><value>Загруженная библиотека эмуляторов имеет недействительный заголовок Windows.</value></data>
-  <data name="Emulation.Error.GameWatch.DownloadedCoreInvalidPe"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: Game &amp; Watch.</value></data>
-  <data name="Emulation.Error.Core.DownloadedCoreWrongArchitecture"><value>Загруженная библиотека эмулятора не является библиотекой x64.</value></data>
-  <data name="Emulation.Error.GameWatch.DownloadedCoreWrongArchitecture"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: Game &amp; Watch.</value></data>
-  <data name="Emulation.Error.Core.MediaEjectFailed"><value>Эмулятор не мог выбросить СМИ.</value></data>
-  <data name="Emulation.Error.GameWatch.MediaEjectFailed"><value>Game &amp; Watch не смогли вытеснить СМИ.</value></data>
-  <data name="Emulation.Error.Core.RequestedDiskSelectionFailed"><value>Эмулятор не мог выбрать запрашиваемый диск.</value></data>
-  <data name="Emulation.Error.GameWatch.RequestedDiskSelectionFailed"><value>Game &amp; Watch не смогли выбрать нужный диск.</value></data>
-  <data name="Emulation.Error.Core.RequestedMediaInsertFailed"><value>Эмулятор не может вставлять запрашиваемые носители.</value></data>
-  <data name="Emulation.Error.GameWatch.RequestedMediaInsertFailed"><value>Game &amp; Watch не смогли вставить запрашиваемые медиа.</value></data>
-  <data name="Emulation.Error.Core.MediaSlotCreationFailed"><value>Эмулятор не смог создать медиаслот.</value></data>
-  <data name="Emulation.Error.GameWatch.MediaSlotCreationFailed"><value>Game &amp; Watch не смогли создать медиа-слот.</value></data>
-  <data name="Emulation.Error.Core.MediaRefused"><value>Эмулятор отказался от выбранных СМИ.</value></data>
-  <data name="Emulation.Error.GameWatch.MediaRefused"><value>Game &amp; Watch отказалась от избранных СМИ.</value></data>
-  <data name="Emulation.Error.Core.MediaSelectionFailed"><value>Эмулятор не мог выбрать носитель.</value></data>
-  <data name="Emulation.Error.GameWatch.MediaSelectionFailed"><value>Game &amp; Watch не смогли отобрать СМИ.</value></data>
-  <data name="Emulation.Error.Core.MediaInsertFailed"><value>Эмулятор не мог вставить носитель.</value></data>
-  <data name="Emulation.Error.GameWatch.MediaInsertFailed"><value>Game &amp; Watch не смогли вставить медиа.</value></data>
-  <data name="Emulation.Error.Core.DiskControlUnavailable"><value>Эмулятор не обеспечивает управление диском.</value></data>
-  <data name="Emulation.Error.GameWatch.DiskControlUnavailable"><value>Game &amp; Watch не обеспечивает управление диском.</value></data>
-  <data name="Emulation.Error.Core.DiskControlIncomplete"><value>Управление диском эмулятора неполное.</value></data>
-  <data name="Emulation.Error.GameWatch.DiskControlIncomplete"><value>Управление диском Game &amp; Watch является неполным.</value></data>
-  <data name="Emulation.Error.Core.ProcessAlreadyInitialized"><value>Процесс эмулятора уже инициализирован.</value></data>
-  <data name="Emulation.Error.GameWatch.ProcessAlreadyInitialized"><value>Процесс Game &amp; Watch уже запущен.</value></data>
-  <data name="Emulation.Error.Core.HostExecutableNotFound"><value>Исполняемый Retro Media Lab, используемый для размещения эмулятора, не был найден.</value></data>
-  <data name="Emulation.Error.GameWatch.HostExecutableNotFound"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: Game &amp; Watch.</value></data>
-  <data name="Emulation.Error.Core.ProcessStartFailed"><value>Процесс эмулятора запустить не удалось.</value></data>
-  <data name="Emulation.Error.GameWatch.ProcessStartFailed"><value>Процесс Game &amp; Watch так и не был запущен.</value></data>
-  <data name="Emulation.Error.Core.VideoBufferUnavailable"><value>Видеобуфер эмулятора недоступен.</value></data>
-  <data name="Emulation.Error.GameWatch.VideoBufferUnavailable"><value>Видеобуфер Game &amp; Watch недоступен.</value></data>
-  <data name="Emulation.Error.Core.ProcessUnavailable"><value>Процесс эмулятора недоступен.</value></data>
-  <data name="Emulation.Error.GameWatch.ProcessUnavailable"><value>Процесс Game &amp; Watch недоступен.</value></data>
-  <data name="Emulation.Error.Core.ProcessNotInitialized"><value>Процесс эмулятора не инициализируется.</value></data>
-  <data name="Emulation.Error.GameWatch.ProcessNotInitialized"><value>Процесс Game &amp; Watch не инициализируется.</value></data>
-  <data name="Emulation.Error.Core.ProcessTimeout"><value>Процесс эмулятора не реагировал вовремя.</value></data>
-  <data name="Emulation.Error.GameWatch.ProcessTimeout"><value>Игровой процесс Game &amp; Watch не был выполнен вовремя.</value></data>
-  <data name="Emulation.Error.Core.ProcessCommunicationFailed"><value>Связь с эмулятором не удалась: {0}</value></data>
-  <data name="Emulation.Error.GameWatch.ProcessCommunicationFailed"><value>Связь с эмулятором не удалась. Эмулятор: Game &amp; Watch. Подробности: {0}</value></data>
-  <data name="Emulation.Error.Core.HostResponseUnavailable"><value>Хозяин эмулятора не ответил.</value></data>
-  <data name="Emulation.Error.GameWatch.HostResponseUnavailable"><value>Хозяин Game &amp; Watch не ответил.</value></data>
-  <data name="Emulation.Error.Core.UnknownCoreOption"><value>Эмулятор возвращал неизвестный вариант ядра.</value></data>
-  <data name="Emulation.Error.GameWatch.UnknownCoreOption"><value>Game &amp; Watch вернули неизвестную опцию.</value></data>
-  <data name="Emulation.Error.Core.UnsupportedPixelFormat"><value>Эмулятор возвращал неподдерживаемый формат пикселей {0}.</value></data>
-  <data name="Emulation.Error.GameWatch.UnsupportedPixelFormat"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: Game &amp; Watch. Формат: {0}</value></data>
-  <data name="Emulation.Error.Core.InvalidOptionValue"><value>Значение {0} является недействительным для опции эмулятора {1}.</value></data>
-  <data name="Emulation.Error.GameWatch.InvalidOptionValue"><value>Опцион имеет недействительное значение. Эмулятор: Game &amp; Watch. Вариант: {1} Значение: {0}</value></data>
-  <data name="Emulation.Error.Core.InvalidResponseLength"><value>Хост эмулятора возвращал недействительный ответ длиной: {0}.</value></data>
-  <data name="Emulation.Error.GameWatch.InvalidResponseLength"><value>Длина ответа хоста недействительна. Эмулятор: Game &amp; Watch. Длина: {0}.</value></data>
-  <data name="Emulation.Error.Core.UnsupportedApiVersion"><value>Базовая версия API {0} не поддерживается.</value></data>
-  <data name="Emulation.Error.GameWatch.UnsupportedApiVersion"><value>Данная версия API не поддерживается. Эмулятор: Game &amp; Watch. Версия: {0}.</value></data>
-  <data name="Emulation.Error.Core.LibraryIdentityMismatch"><value>Выбранная библиотека идентифицирует себя как {0} и не совпадает с выбранным эмулятором.</value></data>
-  <data name="Emulation.Error.GameWatch.LibraryIdentityMismatch"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: Game &amp; Watch. Реальная библиотека: {0}.</value></data>
-  <data name="Emulation.Error.Core.UnsupportedContentExtension"><value>Эмулятор не поддерживает расширение содержимого {0}.</value></data>
-  <data name="Emulation.Error.GameWatch.UnsupportedContentExtension"><value>Расширение контента не поддерживается. Эмулятор: Game &amp; Watch. Расширение: {0}</value></data>
-  <data name="Emulation.Error.Core.InvalidStateSize"><value>Эмулятор возвращал недействительный размер сохраненного состояния: {0}.</value></data>
-  <data name="Emulation.Error.GameWatch.InvalidStateSize"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: Game &amp; Watch. Размер: {0}.</value></data>
-  <data name="Emulation.Error.Core.UnknownHostCommand"><value>Хост эмулятора получил неизвестную команду {0}.</value></data>
-  <data name="Emulation.Error.GameWatch.UnknownHostCommand"><value>Хозяин получил неизвестную команду. Эмулятор: Game &amp; Watch. Командир: {0}</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.HostConfigurationInvalid"><value>Конфигурация Mupen64Plus-Next является недействительной.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.HostNotInitialized"><value>Хост Mupen64Plus-Next не инициализируется.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.CoreNotInitialized"><value>Ядро Mupen64Plus-Next не инициализируется.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.MediaNotFound"><value>Выбранный медиафайл не найден.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.FullContentPathsRequired"><value>Mupen64Plus-Next не принимает требуемые полные пути контента.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.StartWithoutMediaUnsupported"><value>Это ядро Mupen64Plus-Next не может запускаться без носителей.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.ContentRefused"><value>Mupen64Plus-Next отказался загружать выбранный контент.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.PlaylistLimitExceeded"><value>Слишком много дисков было выбрано для плейлиста Mupen64Plus-Next.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.DiskLabelInvalid"><value>Mupen64Plus-Next вернул недействительный ярлык диска.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.StateSaveFailed"><value>Mupen64Plus-Next не смог спасти текущее состояние.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.StateEmpty"><value>Спасенное государство пусто.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.StateRestoreFailed"><value>Mupen64Plus-Next не смог восстановить сохраненное состояние.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.CoreNotLoaded"><value>Библиотека Mupen64Plus-Next не загружается.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.CorePathNotAbsolute"><value>Путь библиотеки Mupen64Plus-Next должен быть абсолютным.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.CoreNotFound"><value>Библиотека Mupen64Plus-Next не была найдена.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.ArchiveMissingLibrary"><value>Загруженный архив не содержит библиотеку Mupen64Plus-Next.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.DownloadedCoreNotPe"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: Mupen64Plus-Next</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.DownloadedCoreInvalidPe"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: Mupen64Plus-Next</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.DownloadedCoreWrongArchitecture"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: Mupen64Plus-Next</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.MediaEjectFailed"><value>Mupen64Plus-Next не смог вытеснить СМИ.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.RequestedDiskSelectionFailed"><value>Mupen64Plus-Next не смог выбрать запрашиваемый диск.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.RequestedMediaInsertFailed"><value>Mupen64Plus-Next не смог вставить запрашиваемые носители.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.MediaSlotCreationFailed"><value>Mupen64Plus-Next не смог создать медиаслот.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.MediaRefused"><value>В Mupen64Plus-Next отказались от выбранных СМИ.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.MediaSelectionFailed"><value>Mupen64Plus-Next не смог выбрать носитель.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.MediaInsertFailed"><value>Mupen64Plus-Next не смог вставить носитель.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.DiskControlUnavailable"><value>Mupen64Plus-Next не обеспечивает управление диском.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.DiskControlIncomplete"><value>Управление диском Mupen64Plus-Next является неполным.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.ProcessAlreadyInitialized"><value>Процесс Mupen64Plus-Next уже запущен.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.HostExecutableNotFound"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: Mupen64Plus-Next</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.ProcessStartFailed"><value>Процесс Mupen64Plus-Next не был запущен.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.VideoBufferUnavailable"><value>Видеобуфер Mupen64Plus-Next недоступен.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.ProcessUnavailable"><value>Процесс Mupen64Plus-Next недоступен.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.ProcessNotInitialized"><value>Процесс Mupen64Plus-Next не инициализируется.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.ProcessTimeout"><value>Процесс Mupen64Plus-Next не реагировал вовремя.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.ProcessCommunicationFailed"><value>Связь с эмулятором не удалась. Эмулятор: Mupen64Plus-Next Подробности: {0}</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.HostResponseUnavailable"><value>Ведущий Mupen64Plus-Next не ответил.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.UnknownCoreOption"><value>Mupen64Plus-Next вернул неизвестный вариант ядра.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.UnsupportedPixelFormat"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: Mupen64Plus-Next Формат: {0}</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.InvalidOptionValue"><value>Опцион имеет недействительное значение. Эмулятор: Mupen64Plus-Next Вариант: {1} Значение: {0}</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.InvalidResponseLength"><value>Длина ответа хоста недействительна. Эмулятор: Mupen64Plus-Next Длина: {0}.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.UnsupportedApiVersion"><value>Данная версия API не поддерживается. Эмулятор: Mupen64Plus-Next Версия: {0}.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.LibraryIdentityMismatch"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: Mupen64Plus-Next Реальная библиотека: {0}.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.UnsupportedContentExtension"><value>Расширение контента не поддерживается. Эмулятор: Mupen64Plus-Next Расширение: {0}</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.InvalidStateSize"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: Mupen64Plus-Next Размер: {0}.</value></data>
-  <data name="Emulation.Error.Mupen64PlusNext.UnknownHostCommand"><value>Хозяин получил неизвестную команду. Эмулятор: Mupen64Plus-Next Командир: {0}</value></data>
-  <data name="Emulation.Error.MelonDs.HostConfigurationInvalid"><value>Конфигурация хоста melonDS недействительна.</value></data>
-  <data name="Emulation.Error.MelonDs.HostNotInitialized"><value>Хостинг melonDS не инициализируется.</value></data>
-  <data name="Emulation.Error.MelonDs.CoreNotInitialized"><value>Ядро melonDS не инициализировано.</value></data>
-  <data name="Emulation.Error.MelonDs.MediaNotFound"><value>Выбранный медиафайл не найден.</value></data>
-  <data name="Emulation.Error.MelonDs.FullContentPathsRequired"><value>melonDS не принимает требуемые полные пути содержания.</value></data>
-  <data name="Emulation.Error.MelonDs.StartWithoutMediaUnsupported"><value>Это ядро melonDS не может запускаться без носителей.</value></data>
-  <data name="Emulation.Error.MelonDs.ContentRefused"><value>melonDS отказался загружать выбранное содержимое.</value></data>
-  <data name="Emulation.Error.MelonDs.PlaylistLimitExceeded"><value>Слишком много дисков было выбрано для плейлиста melonDS.</value></data>
-  <data name="Emulation.Error.MelonDs.DiskLabelInvalid"><value>melonDS вернули недействительный ярлык диска.</value></data>
-  <data name="Emulation.Error.MelonDs.StateSaveFailed"><value>melonDS не смог спасти нынешнее состояние.</value></data>
-  <data name="Emulation.Error.MelonDs.StateEmpty"><value>Спасенное государство пусто.</value></data>
-  <data name="Emulation.Error.MelonDs.StateRestoreFailed"><value>melonDS не смог восстановить спасенное состояние.</value></data>
-  <data name="Emulation.Error.MelonDs.CoreNotLoaded"><value>Библиотека melonDS не загружается.</value></data>
-  <data name="Emulation.Error.MelonDs.CorePathNotAbsolute"><value>Путь библиотеки melonDS должен быть абсолютным.</value></data>
-  <data name="Emulation.Error.MelonDs.CoreNotFound"><value>Библиотека melonDS не была найдена.</value></data>
-  <data name="Emulation.Error.MelonDs.ArchiveMissingLibrary"><value>Загруженный архив не содержит библиотеку melonDS.</value></data>
-  <data name="Emulation.Error.MelonDs.DownloadedCoreNotPe"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: melonDS.</value></data>
-  <data name="Emulation.Error.MelonDs.DownloadedCoreInvalidPe"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: melonDS.</value></data>
-  <data name="Emulation.Error.MelonDs.DownloadedCoreWrongArchitecture"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: melonDS.</value></data>
-  <data name="Emulation.Error.MelonDs.MediaEjectFailed"><value>melonDS не мог выбросить средства массовой информации.</value></data>
-  <data name="Emulation.Error.MelonDs.RequestedDiskSelectionFailed"><value>melonDS не смог выбрать запрашиваемый диск.</value></data>
-  <data name="Emulation.Error.MelonDs.RequestedMediaInsertFailed"><value>melonDS не смог вставить запрашиваемые носители.</value></data>
-  <data name="Emulation.Error.MelonDs.MediaSlotCreationFailed"><value>melonDS не смог создать медиаслот.</value></data>
-  <data name="Emulation.Error.MelonDs.MediaRefused"><value>melonDS отказался от избранных СМИ.</value></data>
-  <data name="Emulation.Error.MelonDs.MediaSelectionFailed"><value>melonDS не смог выбрать носитель.</value></data>
-  <data name="Emulation.Error.MelonDs.MediaInsertFailed"><value>melonDS не мог вставить носитель.</value></data>
-  <data name="Emulation.Error.MelonDs.DiskControlUnavailable"><value>melonDS не обеспечивает управление диском.</value></data>
-  <data name="Emulation.Error.MelonDs.DiskControlIncomplete"><value>Управление диском melonDS является неполным.</value></data>
-  <data name="Emulation.Error.MelonDs.ProcessAlreadyInitialized"><value>Процесс melonDS уже запущен.</value></data>
-  <data name="Emulation.Error.MelonDs.HostExecutableNotFound"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: melonDS.</value></data>
-  <data name="Emulation.Error.MelonDs.ProcessStartFailed"><value>Процесс melonDS не мог быть начат.</value></data>
-  <data name="Emulation.Error.MelonDs.VideoBufferUnavailable"><value>Видеобуфер melonDS недоступен.</value></data>
-  <data name="Emulation.Error.MelonDs.ProcessUnavailable"><value>Процесс melonDS недоступен.</value></data>
-  <data name="Emulation.Error.MelonDs.ProcessNotInitialized"><value>Процесс melonDS не инициализируется.</value></data>
-  <data name="Emulation.Error.MelonDs.ProcessTimeout"><value>Процесс melonDS не реагировал вовремя.</value></data>
-  <data name="Emulation.Error.MelonDs.ProcessCommunicationFailed"><value>Связь с эмулятором не удалась. Эмулятор: melonDS. Подробности: {0}</value></data>
-  <data name="Emulation.Error.MelonDs.HostResponseUnavailable"><value>Ведущий melonDS не ответил.</value></data>
-  <data name="Emulation.Error.MelonDs.UnknownCoreOption"><value>melonDS возвращал неизвестный вариант ядра.</value></data>
-  <data name="Emulation.Error.MelonDs.UnsupportedPixelFormat"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: melonDS. Формат: {0}</value></data>
-  <data name="Emulation.Error.MelonDs.InvalidOptionValue"><value>Опцион имеет недействительное значение. Эмулятор: melonDS. Вариант: {1} Значение: {0}</value></data>
-  <data name="Emulation.Error.MelonDs.InvalidResponseLength"><value>Длина ответа хоста недействительна. Эмулятор: melonDS. Длина: {0}.</value></data>
-  <data name="Emulation.Error.MelonDs.UnsupportedApiVersion"><value>Данная версия API не поддерживается. Эмулятор: melonDS. Версия: {0}.</value></data>
-  <data name="Emulation.Error.MelonDs.LibraryIdentityMismatch"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: melonDS. Реальная библиотека: {0}.</value></data>
-  <data name="Emulation.Error.MelonDs.UnsupportedContentExtension"><value>Расширение контента не поддерживается. Эмулятор: melonDS. Расширение: {0}</value></data>
-  <data name="Emulation.Error.MelonDs.InvalidStateSize"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: melonDS. Размер: {0}.</value></data>
-  <data name="Emulation.Error.MelonDs.UnknownHostCommand"><value>Хозяин получил неизвестную команду. Эмулятор: melonDS. Командир: {0}</value></data>
-  <data name="Emulation.Error.Snes9x.HostConfigurationInvalid"><value>Конфигурация хоста Snes9x недействительна.</value></data>
-  <data name="Emulation.Error.Snes9x.HostNotInitialized"><value>Хозяин Snes9x не инициализируется.</value></data>
-  <data name="Emulation.Error.Snes9x.CoreNotInitialized"><value>Ядро Snes9x не инициализировано.</value></data>
-  <data name="Emulation.Error.Snes9x.MediaNotFound"><value>Выбранный медиафайл не найден.</value></data>
-  <data name="Emulation.Error.Snes9x.FullContentPathsRequired"><value>Snes9x не принимает требуемые полные пути контента.</value></data>
-  <data name="Emulation.Error.Snes9x.StartWithoutMediaUnsupported"><value>Это ядро Snes9x не может начаться без средств массовой информации.</value></data>
-  <data name="Emulation.Error.Snes9x.ContentRefused"><value>Snes9x отказался загружать выбранный контент.</value></data>
-  <data name="Emulation.Error.Snes9x.PlaylistLimitExceeded"><value>Слишком много дисков было выбрано для плейлиста Snes9x.</value></data>
-  <data name="Emulation.Error.Snes9x.DiskLabelInvalid"><value>Snes9x вернул недействительный ярлык диска.</value></data>
-  <data name="Emulation.Error.Snes9x.StateSaveFailed"><value>Snes9x не смог спасти нынешнее состояние.</value></data>
-  <data name="Emulation.Error.Snes9x.StateEmpty"><value>Спасенное государство пусто.</value></data>
-  <data name="Emulation.Error.Snes9x.StateRestoreFailed"><value>Snes9x не смог восстановить спасенное состояние.</value></data>
-  <data name="Emulation.Error.Snes9x.CoreNotLoaded"><value>Библиотека Snes9x не загружается.</value></data>
-  <data name="Emulation.Error.Snes9x.CorePathNotAbsolute"><value>Библиотечный путь Snes9x должен быть абсолютным.</value></data>
-  <data name="Emulation.Error.Snes9x.CoreNotFound"><value>Библиотека Snes9x не была найдена.</value></data>
-  <data name="Emulation.Error.Snes9x.ArchiveMissingLibrary"><value>Загруженный архив не содержит библиотеку Snes9x.</value></data>
-  <data name="Emulation.Error.Snes9x.DownloadedCoreNotPe"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: Snes9x.</value></data>
-  <data name="Emulation.Error.Snes9x.DownloadedCoreInvalidPe"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: Snes9x.</value></data>
-  <data name="Emulation.Error.Snes9x.DownloadedCoreWrongArchitecture"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: Snes9x.</value></data>
-  <data name="Emulation.Error.Snes9x.MediaEjectFailed"><value>Snes9x не смог вытеснить СМИ.</value></data>
-  <data name="Emulation.Error.Snes9x.RequestedDiskSelectionFailed"><value>Snes9x не смог выбрать запрашиваемый диск.</value></data>
-  <data name="Emulation.Error.Snes9x.RequestedMediaInsertFailed"><value>Snes9x не смог вставить запрашиваемые носители.</value></data>
-  <data name="Emulation.Error.Snes9x.MediaSlotCreationFailed"><value>Snes9x не смог создать медиаслот.</value></data>
-  <data name="Emulation.Error.Snes9x.MediaRefused"><value>Snes9x отказалась от выбранных СМИ.</value></data>
-  <data name="Emulation.Error.Snes9x.MediaSelectionFailed"><value>Snes9x не смог выбрать СМИ.</value></data>
-  <data name="Emulation.Error.Snes9x.MediaInsertFailed"><value>Snes9x не может вставлять медиа.</value></data>
-  <data name="Emulation.Error.Snes9x.DiskControlUnavailable"><value>Snes9x не обеспечивает управление диском.</value></data>
-  <data name="Emulation.Error.Snes9x.DiskControlIncomplete"><value>Управление диском Snes9x является неполным.</value></data>
-  <data name="Emulation.Error.Snes9x.ProcessAlreadyInitialized"><value>Процесс Snes9x уже запущен.</value></data>
-  <data name="Emulation.Error.Snes9x.HostExecutableNotFound"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: Snes9x.</value></data>
-  <data name="Emulation.Error.Snes9x.ProcessStartFailed"><value>Процесс Snes9x не может быть запущен.</value></data>
-  <data name="Emulation.Error.Snes9x.VideoBufferUnavailable"><value>Видеобуфер Snes9x недоступен.</value></data>
-  <data name="Emulation.Error.Snes9x.ProcessUnavailable"><value>Процесс Snes9x недоступен.</value></data>
-  <data name="Emulation.Error.Snes9x.ProcessNotInitialized"><value>Процесс Snes9x не инициализируется.</value></data>
-  <data name="Emulation.Error.Snes9x.ProcessTimeout"><value>Процесс Snes9x не ответил вовремя.</value></data>
-  <data name="Emulation.Error.Snes9x.ProcessCommunicationFailed"><value>Связь с эмулятором не удалась. Эмулятор: Snes9x. Подробности: {0}</value></data>
-  <data name="Emulation.Error.Snes9x.HostResponseUnavailable"><value>Хозяин Snes9x не ответил.</value></data>
-  <data name="Emulation.Error.Snes9x.UnknownCoreOption"><value>Snes9x вернул неизвестную опцию ядра</value></data>
-  <data name="Emulation.Error.Snes9x.UnsupportedPixelFormat"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: Snes9x. Формат: {0}</value></data>
-  <data name="Emulation.Error.Snes9x.InvalidOptionValue"><value>Опцион имеет недействительное значение. Эмулятор: Snes9x. Вариант: {1} Значение: {0}</value></data>
-  <data name="Emulation.Error.Snes9x.InvalidResponseLength"><value>Длина ответа хоста недействительна. Эмулятор: Snes9x. Длина: {0}.</value></data>
-  <data name="Emulation.Error.Snes9x.UnsupportedApiVersion"><value>Данная версия API не поддерживается. Эмулятор: Snes9x. Версия: {0}.</value></data>
-  <data name="Emulation.Error.Snes9x.LibraryIdentityMismatch"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: Snes9x. Реальная библиотека: {0}.</value></data>
-  <data name="Emulation.Error.Snes9x.UnsupportedContentExtension"><value>Расширение контента не поддерживается. Эмулятор: Snes9x. Расширение: {0}</value></data>
-  <data name="Emulation.Error.Snes9x.InvalidStateSize"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: Snes9x. Размер: {0}.</value></data>
-  <data name="Emulation.Error.Snes9x.UnknownHostCommand"><value>Хозяин получил неизвестную команду. Эмулятор: Snes9x. Командир: {0}</value></data>
-  <data name="Emulation.Error.Gambatte.HostConfigurationInvalid"><value>Конфигурация хоста Gambatte недействительна.</value></data>
-  <data name="Emulation.Error.Gambatte.HostNotInitialized"><value>Ведущий Gambatte не инициализируется.</value></data>
-  <data name="Emulation.Error.Gambatte.CoreNotInitialized"><value>Ядро Gambatte не инициализируется.</value></data>
-  <data name="Emulation.Error.Gambatte.MediaNotFound"><value>Выбранный медиафайл не найден.</value></data>
-  <data name="Emulation.Error.Gambatte.FullContentPathsRequired"><value>Gambatte не принимает требуемые полные пути контента.</value></data>
-  <data name="Emulation.Error.Gambatte.StartWithoutMediaUnsupported"><value>Это ядро Gambatte не может запускаться без носителей.</value></data>
-  <data name="Emulation.Error.Gambatte.ContentRefused"><value>Gambatte отказалась загружать выбранный контент.</value></data>
-  <data name="Emulation.Error.Gambatte.PlaylistLimitExceeded"><value>Слишком много дисков было выбрано для плейлиста Gambatte.</value></data>
-  <data name="Emulation.Error.Gambatte.DiskLabelInvalid"><value>Gambatte вернули недействительный ярлык диска.</value></data>
-  <data name="Emulation.Error.Gambatte.StateSaveFailed"><value>Gambatte не смог спасти нынешнее состояние.</value></data>
-  <data name="Emulation.Error.Gambatte.StateEmpty"><value>Спасенное государство пусто.</value></data>
-  <data name="Emulation.Error.Gambatte.StateRestoreFailed"><value>Gambatte не смог восстановить спасенное состояние.</value></data>
-  <data name="Emulation.Error.Gambatte.CoreNotLoaded"><value>Библиотека Gambatte не загружается.</value></data>
-  <data name="Emulation.Error.Gambatte.CorePathNotAbsolute"><value>Путь библиотеки Gambatte должен быть абсолютным.</value></data>
-  <data name="Emulation.Error.Gambatte.CoreNotFound"><value>Библиотека Gambatte не была найдена.</value></data>
-  <data name="Emulation.Error.Gambatte.ArchiveMissingLibrary"><value>Загруженный архив не содержит библиотеку Gambatte.</value></data>
-  <data name="Emulation.Error.Gambatte.DownloadedCoreNotPe"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: Gambatte.</value></data>
-  <data name="Emulation.Error.Gambatte.DownloadedCoreInvalidPe"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: Gambatte.</value></data>
-  <data name="Emulation.Error.Gambatte.DownloadedCoreWrongArchitecture"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: Gambatte.</value></data>
-  <data name="Emulation.Error.Gambatte.MediaEjectFailed"><value>Gambatte не мог выбросить средства массовой информации.</value></data>
-  <data name="Emulation.Error.Gambatte.RequestedDiskSelectionFailed"><value>Gambatte не смогла выбрать запрашиваемый диск.</value></data>
-  <data name="Emulation.Error.Gambatte.RequestedMediaInsertFailed"><value>Gambatte не смог вставить запрашиваемые носители.</value></data>
-  <data name="Emulation.Error.Gambatte.MediaSlotCreationFailed"><value>Gambatte не смогла создать медиа-слот.</value></data>
-  <data name="Emulation.Error.Gambatte.MediaRefused"><value>Gambatte отказался от избранных СМИ.</value></data>
-  <data name="Emulation.Error.Gambatte.MediaSelectionFailed"><value>Gambatte не смог выбрать носитель.</value></data>
-  <data name="Emulation.Error.Gambatte.MediaInsertFailed"><value>Gambatte не мог вставить носитель.</value></data>
-  <data name="Emulation.Error.Gambatte.DiskControlUnavailable"><value>Gambatte не обеспечивает управление диском.</value></data>
-  <data name="Emulation.Error.Gambatte.DiskControlIncomplete"><value>Управление диском Gambatte является неполным.</value></data>
-  <data name="Emulation.Error.Gambatte.ProcessAlreadyInitialized"><value>Процесс Gambatte уже запущен.</value></data>
-  <data name="Emulation.Error.Gambatte.HostExecutableNotFound"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: Gambatte.</value></data>
-  <data name="Emulation.Error.Gambatte.ProcessStartFailed"><value>Процесс Gambatte не мог быть начат.</value></data>
-  <data name="Emulation.Error.Gambatte.VideoBufferUnavailable"><value>Видеобуфер Gambatte недоступен.</value></data>
-  <data name="Emulation.Error.Gambatte.ProcessUnavailable"><value>Процесс Gambatte недоступен.</value></data>
-  <data name="Emulation.Error.Gambatte.ProcessNotInitialized"><value>Процесс Gambatte не инициализируется.</value></data>
-  <data name="Emulation.Error.Gambatte.ProcessTimeout"><value>Процесс Gambatte не реагировал вовремя.</value></data>
-  <data name="Emulation.Error.Gambatte.ProcessCommunicationFailed"><value>Связь с эмулятором не удалась. Эмулятор: Gambatte. Подробности: {0}</value></data>
-  <data name="Emulation.Error.Gambatte.HostResponseUnavailable"><value>Ведущий Gambatte не ответил.</value></data>
-  <data name="Emulation.Error.Gambatte.UnknownCoreOption"><value>Gambatte возвращал неизвестный вариант ядра.</value></data>
-  <data name="Emulation.Error.Gambatte.UnsupportedPixelFormat"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: Gambatte. Формат: {0}</value></data>
-  <data name="Emulation.Error.Gambatte.InvalidOptionValue"><value>Опцион имеет недействительное значение. Эмулятор: Gambatte. Вариант: {1} Значение: {0}</value></data>
-  <data name="Emulation.Error.Gambatte.InvalidResponseLength"><value>Длина ответа хоста недействительна. Эмулятор: Gambatte. Длина: {0}.</value></data>
-  <data name="Emulation.Error.Gambatte.UnsupportedApiVersion"><value>Данная версия API не поддерживается. Эмулятор: Gambatte. Версия: {0}.</value></data>
-  <data name="Emulation.Error.Gambatte.LibraryIdentityMismatch"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: Gambatte. Реальная библиотека: {0}.</value></data>
-  <data name="Emulation.Error.Gambatte.UnsupportedContentExtension"><value>Расширение контента не поддерживается. Эмулятор: Gambatte. Расширение: {0}</value></data>
-  <data name="Emulation.Error.Gambatte.InvalidStateSize"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: Gambatte. Размер: {0}.</value></data>
-  <data name="Emulation.Error.Gambatte.UnknownHostCommand"><value>Хозяин получил неизвестную команду. Эмулятор: Gambatte. Командир: {0}</value></data>
-  <data name="Emulation.Error.Mgba.HostConfigurationInvalid"><value>Конфигурация хоста mGBA недействительна.</value></data>
-  <data name="Emulation.Error.Mgba.HostNotInitialized"><value>Хостинг mGBA не инициализируется.</value></data>
-  <data name="Emulation.Error.Mgba.CoreNotInitialized"><value>Ядро mGBA не инициализировано.</value></data>
-  <data name="Emulation.Error.Mgba.MediaNotFound"><value>Выбранный медиафайл не найден.</value></data>
-  <data name="Emulation.Error.Mgba.FullContentPathsRequired"><value>mGBA не принимает требуемые полные пути контента.</value></data>
-  <data name="Emulation.Error.Mgba.StartWithoutMediaUnsupported"><value>Это ядро mGBA не может начаться без средств массовой информации.</value></data>
-  <data name="Emulation.Error.Mgba.ContentRefused"><value>mGBA отказался загружать выбранное содержимое.</value></data>
-  <data name="Emulation.Error.Mgba.PlaylistLimitExceeded"><value>Слишком много дисков было выбрано для плейлиста mGBA.</value></data>
-  <data name="Emulation.Error.Mgba.DiskLabelInvalid"><value>mGBA вернула недействительный ярлык диска.</value></data>
-  <data name="Emulation.Error.Mgba.StateSaveFailed"><value>mGBA не смог спасти нынешнее состояние.</value></data>
-  <data name="Emulation.Error.Mgba.StateEmpty"><value>Спасенное государство пусто.</value></data>
-  <data name="Emulation.Error.Mgba.StateRestoreFailed"><value>mGBA не смог восстановить спасенное состояние.</value></data>
-  <data name="Emulation.Error.Mgba.CoreNotLoaded"><value>Библиотека mGBA не загружается.</value></data>
-  <data name="Emulation.Error.Mgba.CorePathNotAbsolute"><value>Библиотечный путь mGBA должен быть абсолютным.</value></data>
-  <data name="Emulation.Error.Mgba.CoreNotFound"><value>Библиотека mGBA не была найдена.</value></data>
-  <data name="Emulation.Error.Mgba.ArchiveMissingLibrary"><value>Загруженный архив не содержит библиотеку mGBA.</value></data>
-  <data name="Emulation.Error.Mgba.DownloadedCoreNotPe"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: mGBA.</value></data>
-  <data name="Emulation.Error.Mgba.DownloadedCoreInvalidPe"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: mGBA.</value></data>
-  <data name="Emulation.Error.Mgba.DownloadedCoreWrongArchitecture"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: mGBA.</value></data>
-  <data name="Emulation.Error.Mgba.MediaEjectFailed"><value>mGBA не мог выбросить средства массовой информации.</value></data>
-  <data name="Emulation.Error.Mgba.RequestedDiskSelectionFailed"><value>mGBA не может выбрать запрашиваемый диск.</value></data>
-  <data name="Emulation.Error.Mgba.RequestedMediaInsertFailed"><value>mGBA не может вставить запрашиваемые средства массовой информации.</value></data>
-  <data name="Emulation.Error.Mgba.MediaSlotCreationFailed"><value>mGBA не смогла создать медиа-слот.</value></data>
-  <data name="Emulation.Error.Mgba.MediaRefused"><value>mGBA отказался от избранных СМИ.</value></data>
-  <data name="Emulation.Error.Mgba.MediaSelectionFailed"><value>mGBA не смог выбрать носитель.</value></data>
-  <data name="Emulation.Error.Mgba.MediaInsertFailed"><value>mGBA не мог вставить носитель.</value></data>
-  <data name="Emulation.Error.Mgba.DiskControlUnavailable"><value>mGBA не обеспечивает управление диском.</value></data>
-  <data name="Emulation.Error.Mgba.DiskControlIncomplete"><value>Управление диском mGBA является неполным.</value></data>
-  <data name="Emulation.Error.Mgba.ProcessAlreadyInitialized"><value>Процесс mGBA уже запущен.</value></data>
-  <data name="Emulation.Error.Mgba.HostExecutableNotFound"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: mGBA.</value></data>
-  <data name="Emulation.Error.Mgba.ProcessStartFailed"><value>Процесс mGBA не может быть начат.</value></data>
-  <data name="Emulation.Error.Mgba.VideoBufferUnavailable"><value>Видеобуфер mGBA недоступен.</value></data>
-  <data name="Emulation.Error.Mgba.ProcessUnavailable"><value>Процесс mGBA недоступен.</value></data>
-  <data name="Emulation.Error.Mgba.ProcessNotInitialized"><value>Процесс mGBA не инициализируется.</value></data>
-  <data name="Emulation.Error.Mgba.ProcessTimeout"><value>Процесс mGBA не реагировал вовремя.</value></data>
-  <data name="Emulation.Error.Mgba.ProcessCommunicationFailed"><value>Связь с эмулятором не удалась. Эмулятор: mGBA. Подробности: {0}</value></data>
-  <data name="Emulation.Error.Mgba.HostResponseUnavailable"><value>Ведущий mGBA не ответил.</value></data>
-  <data name="Emulation.Error.Mgba.UnknownCoreOption"><value>mGBA вернула неизвестный вариант ядра.</value></data>
-  <data name="Emulation.Error.Mgba.UnsupportedPixelFormat"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: mGBA. Формат: {0}</value></data>
-  <data name="Emulation.Error.Mgba.InvalidOptionValue"><value>Опцион имеет недействительное значение. Эмулятор: mGBA. Вариант: {1} Значение: {0}</value></data>
-  <data name="Emulation.Error.Mgba.InvalidResponseLength"><value>Длина ответа хоста недействительна. Эмулятор: mGBA. Длина: {0}.</value></data>
-  <data name="Emulation.Error.Mgba.UnsupportedApiVersion"><value>Данная версия API не поддерживается. Эмулятор: mGBA. Версия: {0}.</value></data>
-  <data name="Emulation.Error.Mgba.LibraryIdentityMismatch"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: mGBA. Реальная библиотека: {0}.</value></data>
-  <data name="Emulation.Error.Mgba.UnsupportedContentExtension"><value>Расширение контента не поддерживается. Эмулятор: mGBA. Расширение: {0}</value></data>
-  <data name="Emulation.Error.Mgba.InvalidStateSize"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: mGBA. Размер: {0}.</value></data>
-  <data name="Emulation.Error.Mgba.UnknownHostCommand"><value>Хозяин получил неизвестную команду. Эмулятор: mGBA. Командир: {0}</value></data>
-  <data name="Emulation.Error.Citra.HostConfigurationInvalid"><value>Конфигурация хоста Citra недействительна.</value></data>
-  <data name="Emulation.Error.Citra.HostNotInitialized"><value>Ведущий Citra не инициализируется.</value></data>
-  <data name="Emulation.Error.Citra.CoreNotInitialized"><value>Ядро Citra не инициализировано.</value></data>
-  <data name="Emulation.Error.Citra.MediaNotFound"><value>Выбранный медиафайл не найден.</value></data>
-  <data name="Emulation.Error.Citra.FullContentPathsRequired"><value>Citra не принимает требуемые полные пути контента.</value></data>
-  <data name="Emulation.Error.Citra.StartWithoutMediaUnsupported"><value>Ядро Citra не может начаться без средств массовой информации.</value></data>
-  <data name="Emulation.Error.Citra.ContentRefused"><value>Citra отказалась загружать выбранный контент.</value></data>
-  <data name="Emulation.Error.Citra.PlaylistLimitExceeded"><value>Слишком много дисков было выбрано для плейлиста Citra.</value></data>
-  <data name="Emulation.Error.Citra.DiskLabelInvalid"><value>Citra вернула недействительный ярлык диска</value></data>
-  <data name="Emulation.Error.Citra.StateSaveFailed"><value>Citra не смог спасти нынешнее состояние.</value></data>
-  <data name="Emulation.Error.Citra.StateEmpty"><value>Спасенное государство пусто.</value></data>
-  <data name="Emulation.Error.Citra.StateRestoreFailed"><value>Citra не смог восстановить спасенное состояние.</value></data>
-  <data name="Emulation.Error.Citra.CoreNotLoaded"><value>Библиотека Citra не загружается.</value></data>
-  <data name="Emulation.Error.Citra.CorePathNotAbsolute"><value>Путь библиотеки Citra должен быть абсолютным.</value></data>
-  <data name="Emulation.Error.Citra.CoreNotFound"><value>Библиотека Citra не была найдена.</value></data>
-  <data name="Emulation.Error.Citra.ArchiveMissingLibrary"><value>Загруженный архив не содержит библиотеку Citra.</value></data>
-  <data name="Emulation.Error.Citra.DownloadedCoreNotPe"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: Citra.</value></data>
-  <data name="Emulation.Error.Citra.DownloadedCoreInvalidPe"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: Citra.</value></data>
-  <data name="Emulation.Error.Citra.DownloadedCoreWrongArchitecture"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: Citra.</value></data>
-  <data name="Emulation.Error.Citra.MediaEjectFailed"><value>Citra не мог выбросить средства массовой информации.</value></data>
-  <data name="Emulation.Error.Citra.RequestedDiskSelectionFailed"><value>Citra не смогла выбрать запрашиваемый диск.</value></data>
-  <data name="Emulation.Error.Citra.RequestedMediaInsertFailed"><value>Citra не смогла вставить запрошенные средства массовой информации.</value></data>
-  <data name="Emulation.Error.Citra.MediaSlotCreationFailed"><value>Citra не смогла создать медиа-слот.</value></data>
-  <data name="Emulation.Error.Citra.MediaRefused"><value>Citra отказался от избранных СМИ.</value></data>
-  <data name="Emulation.Error.Citra.MediaSelectionFailed"><value>Citra не смог выбрать носитель.</value></data>
-  <data name="Emulation.Error.Citra.MediaInsertFailed"><value>Citra не мог вставить носитель.</value></data>
-  <data name="Emulation.Error.Citra.DiskControlUnavailable"><value>Citra не обеспечивает управление диском.</value></data>
-  <data name="Emulation.Error.Citra.DiskControlIncomplete"><value>Управление диском Citra является неполным.</value></data>
-  <data name="Emulation.Error.Citra.ProcessAlreadyInitialized"><value>Процесс Citra уже инициализирован.</value></data>
-  <data name="Emulation.Error.Citra.HostExecutableNotFound"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: Citra.</value></data>
-  <data name="Emulation.Error.Citra.ProcessStartFailed"><value>Процесс Citra запустить не удалось.</value></data>
-  <data name="Emulation.Error.Citra.VideoBufferUnavailable"><value>Видеобуфер Citra недоступен.</value></data>
-  <data name="Emulation.Error.Citra.ProcessUnavailable"><value>Процесс Citra недоступен.</value></data>
-  <data name="Emulation.Error.Citra.ProcessNotInitialized"><value>Процесс Citra не инициализируется.</value></data>
-  <data name="Emulation.Error.Citra.ProcessTimeout"><value>Процесс Citra не ответил вовремя.</value></data>
-  <data name="Emulation.Error.Citra.ProcessCommunicationFailed"><value>Связь с эмулятором не удалась. Эмулятор: Citra. Подробности: {0}</value></data>
-  <data name="Emulation.Error.Citra.HostResponseUnavailable"><value>Ведущий Citra не ответил.</value></data>
-  <data name="Emulation.Error.Citra.UnknownCoreOption"><value>Citra вернула неизвестный вариант ядра.</value></data>
-  <data name="Emulation.Error.Citra.UnsupportedPixelFormat"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: Citra. Формат: {0}</value></data>
-  <data name="Emulation.Error.Citra.InvalidOptionValue"><value>Опцион имеет недействительное значение. Эмулятор: Citra. Вариант: {1} Значение: {0}</value></data>
-  <data name="Emulation.Error.Citra.InvalidResponseLength"><value>Длина ответа хоста недействительна. Эмулятор: Citra. Длина: {0}.</value></data>
-  <data name="Emulation.Error.Citra.UnsupportedApiVersion"><value>Данная версия API не поддерживается. Эмулятор: Citra. Версия: {0}.</value></data>
-  <data name="Emulation.Error.Citra.LibraryIdentityMismatch"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: Citra. Реальная библиотека: {0}.</value></data>
-  <data name="Emulation.Error.Citra.UnsupportedContentExtension"><value>Расширение контента не поддерживается. Эмулятор: Citra. Расширение: {0}</value></data>
-  <data name="Emulation.Error.Citra.InvalidStateSize"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: Citra. Размер: {0}.</value></data>
-  <data name="Emulation.Error.Citra.UnknownHostCommand"><value>Хозяин получил неизвестную команду. Эмулятор: Citra. Командир: {0}</value></data>
-  <data name="Emulation.Error.Dolphin.HostConfigurationInvalid"><value>Конфигурация хоста Dolphin недействительна.</value></data>
-  <data name="Emulation.Error.Dolphin.HostNotInitialized"><value>Dolphin хост не инициализируется.</value></data>
-  <data name="Emulation.Error.Dolphin.CoreNotInitialized"><value>Ядро Dolphin не инициализировано.</value></data>
-  <data name="Emulation.Error.Dolphin.MediaNotFound"><value>Выбранный медиафайл не найден.</value></data>
-  <data name="Emulation.Error.Dolphin.FullContentPathsRequired"><value>Dolphin не принимает требуемые полные пути содержания.</value></data>
-  <data name="Emulation.Error.Dolphin.StartWithoutMediaUnsupported"><value>Это ядро Dolphin не может запускаться без носителей.</value></data>
-  <data name="Emulation.Error.Dolphin.ContentRefused"><value>Dolphin отказался загружать выбранное содержимое.</value></data>
-  <data name="Emulation.Error.Dolphin.PlaylistLimitExceeded"><value>Слишком много дисков было выбрано для плейлиста Dolphin.</value></data>
-  <data name="Emulation.Error.Dolphin.DiskLabelInvalid"><value>Dolphin вернули недействительный ярлык диска.</value></data>
-  <data name="Emulation.Error.Dolphin.StateSaveFailed"><value>Dolphin не смог спасти нынешнее состояние.</value></data>
-  <data name="Emulation.Error.Dolphin.StateEmpty"><value>Спасенное государство пусто.</value></data>
-  <data name="Emulation.Error.Dolphin.StateRestoreFailed"><value>Dolphin не смог восстановить спасенное состояние.</value></data>
-  <data name="Emulation.Error.Dolphin.CoreNotLoaded"><value>Библиотека Dolphin не загружается.</value></data>
-  <data name="Emulation.Error.Dolphin.CorePathNotAbsolute"><value>Путь библиотеки Dolphin должен быть абсолютным.</value></data>
-  <data name="Emulation.Error.Dolphin.CoreNotFound"><value>Библиотека Dolphin не была найдена.</value></data>
-  <data name="Emulation.Error.Dolphin.ArchiveMissingLibrary"><value>Загруженный архив не содержит библиотеку Dolphin.</value></data>
-  <data name="Emulation.Error.Dolphin.DownloadedCoreNotPe"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: Dolphin.</value></data>
-  <data name="Emulation.Error.Dolphin.DownloadedCoreInvalidPe"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: Dolphin.</value></data>
-  <data name="Emulation.Error.Dolphin.DownloadedCoreWrongArchitecture"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: Dolphin.</value></data>
-  <data name="Emulation.Error.Dolphin.MediaEjectFailed"><value>Dolphin не мог выбросить средства массовой информации.</value></data>
-  <data name="Emulation.Error.Dolphin.RequestedDiskSelectionFailed"><value>Dolphin не смог выбрать запрашиваемый диск.</value></data>
-  <data name="Emulation.Error.Dolphin.RequestedMediaInsertFailed"><value>Dolphin не смог вставить запрашиваемые носители.</value></data>
-  <data name="Emulation.Error.Dolphin.MediaSlotCreationFailed"><value>Dolphin не смог создать медиаслот.</value></data>
-  <data name="Emulation.Error.Dolphin.MediaRefused"><value>Dolphin отказался от избранных СМИ.</value></data>
-  <data name="Emulation.Error.Dolphin.MediaSelectionFailed"><value>Dolphin не смог выбрать носитель.</value></data>
-  <data name="Emulation.Error.Dolphin.MediaInsertFailed"><value>Dolphin не мог вставить носитель.</value></data>
-  <data name="Emulation.Error.Dolphin.DiskControlUnavailable"><value>Dolphin не обеспечивает управление диском.</value></data>
-  <data name="Emulation.Error.Dolphin.DiskControlIncomplete"><value>Управление диском Dolphin является неполным.</value></data>
-  <data name="Emulation.Error.Dolphin.ProcessAlreadyInitialized"><value>Процесс Dolphin уже запущен.</value></data>
-  <data name="Emulation.Error.Dolphin.HostExecutableNotFound"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: Dolphin.</value></data>
-  <data name="Emulation.Error.Dolphin.ProcessStartFailed"><value>Процесс Dolphin не мог быть начат.</value></data>
-  <data name="Emulation.Error.Dolphin.VideoBufferUnavailable"><value>Видеобуфер Dolphin недоступен.</value></data>
-  <data name="Emulation.Error.Dolphin.ProcessUnavailable"><value>Процесс Dolphin недоступен.</value></data>
-  <data name="Emulation.Error.Dolphin.ProcessNotInitialized"><value>Процесс Dolphin не инициализируется.</value></data>
-  <data name="Emulation.Error.Dolphin.ProcessTimeout"><value>Процесс Dolphin не реагировал вовремя.</value></data>
-  <data name="Emulation.Error.Dolphin.ProcessCommunicationFailed"><value>Связь с эмулятором не удалась. Эмулятор: Dolphin. Подробности: {0}</value></data>
-  <data name="Emulation.Error.Dolphin.HostResponseUnavailable"><value>Хост Dolphin не ответил.</value></data>
-  <data name="Emulation.Error.Dolphin.UnknownCoreOption"><value>Dolphin возвращал неизвестный вариант ядра.</value></data>
-  <data name="Emulation.Error.Dolphin.UnsupportedPixelFormat"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: Dolphin. Формат: {0}</value></data>
-  <data name="Emulation.Error.Dolphin.InvalidOptionValue"><value>Опцион имеет недействительное значение. Эмулятор: Dolphin. Вариант: {1} Значение: {0}</value></data>
-  <data name="Emulation.Error.Dolphin.InvalidResponseLength"><value>Длина ответа хоста недействительна. Эмулятор: Dolphin. Длина: {0}.</value></data>
-  <data name="Emulation.Error.Dolphin.UnsupportedApiVersion"><value>Данная версия API не поддерживается. Эмулятор: Dolphin. Версия: {0}.</value></data>
-  <data name="Emulation.Error.Dolphin.LibraryIdentityMismatch"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: Dolphin. Реальная библиотека: {0}.</value></data>
-  <data name="Emulation.Error.Dolphin.UnsupportedContentExtension"><value>Расширение контента не поддерживается. Эмулятор: Dolphin. Расширение: {0}</value></data>
-  <data name="Emulation.Error.Dolphin.InvalidStateSize"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: Dolphin. Размер: {0}.</value></data>
-  <data name="Emulation.Error.Dolphin.UnknownHostCommand"><value>Хозяин получил неизвестную команду. Эмулятор: Dolphin. Командир: {0}</value></data>
-  <data name="Emulation.Error.BeetleVb.ArchiveMissingLibrary"><value>Загруженный архив не содержит библиотеку Beetle VB.</value></data>
-  <data name="Emulation.Error.BeetleVb.ContentRefused"><value>Beetle VB отказалась загружать выбранный контент.</value></data>
-  <data name="Emulation.Error.BeetleVb.CoreNotFound"><value>Библиотека Beetle VB так и не была найдена.</value></data>
-  <data name="Emulation.Error.BeetleVb.CoreNotInitialized"><value>Ядро Beetle VB не инициализировано.</value></data>
-  <data name="Emulation.Error.BeetleVb.CoreNotLoaded"><value>Библиотека Beetle VB не загружается.</value></data>
-  <data name="Emulation.Error.BeetleVb.CorePathNotAbsolute"><value>Библиотечный путь Beetle VB должен быть абсолютным.</value></data>
-  <data name="Emulation.Error.BeetleVb.DiskControlIncomplete"><value>Управление диском Beetle VB является неполным.</value></data>
-  <data name="Emulation.Error.BeetleVb.DiskControlUnavailable"><value>Beetle VB не обеспечивает управление диском.</value></data>
-  <data name="Emulation.Error.BeetleVb.DiskLabelInvalid"><value>Beetle VB вернул недействительный ярлык диска.</value></data>
-  <data name="Emulation.Error.BeetleVb.DownloadedCoreInvalidPe"><value>Загруженная библиотека Beetle VB имеет недействительный заголовок Windows.</value></data>
-  <data name="Emulation.Error.BeetleVb.DownloadedCoreNotPe"><value>Скачанная библиотека Beetle VB не является библиотекой Windows.</value></data>
-  <data name="Emulation.Error.BeetleVb.DownloadedCoreWrongArchitecture"><value>Скачанная библиотека Beetle VB не является библиотекой x64.</value></data>
-  <data name="Emulation.Error.BeetleVb.FullContentPathsRequired"><value>Beetle VB не принимает требуемые полные пути контента.</value></data>
-  <data name="Emulation.Error.BeetleVb.HostConfigurationInvalid"><value>Конфигурация Beetle VB является недействительной.</value></data>
-  <data name="Emulation.Error.BeetleVb.HostExecutableNotFound"><value>Исполняемый Retro Media Lab, используемый для размещения Beetle VB, не был найден.</value></data>
-  <data name="Emulation.Error.BeetleVb.HostNotInitialized"><value>Ведущий Beetle VB не инициализируется.</value></data>
-  <data name="Emulation.Error.BeetleVb.HostResponseUnavailable"><value>Ведущий Beetle VB не ответил.</value></data>
-  <data name="Emulation.Error.BeetleVb.InvalidOptionValue"><value>Значение {0} является недействительным для опции Beetle VB {1}.</value></data>
-  <data name="Emulation.Error.BeetleVb.InvalidResponseLength"><value>У хозяина Beetle VB была обнаружена недействительная длина ответа: {0}.</value></data>
-  <data name="Emulation.Error.BeetleVb.InvalidStateSize"><value>Жук VB вернул недействительный размер сохраненного состояния: {0}.</value></data>
-  <data name="Emulation.Error.BeetleVb.LibraryIdentityMismatch"><value>Выбранная библиотека идентифицирует себя как {0} вместо Beetle VB.</value></data>
-  <data name="Emulation.Error.BeetleVb.MediaEjectFailed"><value>Жук VB не мог выбросить средства массовой информации.</value></data>
-  <data name="Emulation.Error.BeetleVb.MediaInsertFailed"><value>Жук VB не мог вставить носитель.</value></data>
-  <data name="Emulation.Error.BeetleVb.MediaNotFound"><value>Выбранный медиафайл не найден.</value></data>
-  <data name="Emulation.Error.BeetleVb.MediaRefused"><value>Жук VB отказался от выбранных СМИ.</value></data>
-  <data name="Emulation.Error.BeetleVb.MediaSelectionFailed"><value>Жук VB не смог выбрать носитель.</value></data>
-  <data name="Emulation.Error.BeetleVb.MediaSlotCreationFailed"><value>Beetle VB не смог создать медиа-слот.</value></data>
-  <data name="Emulation.Error.BeetleVb.PlaylistLimitExceeded"><value>Слишком много дисков было выбрано для плейлиста Beetle VB.</value></data>
-  <data name="Emulation.Error.BeetleVb.ProcessAlreadyInitialized"><value>Процесс Beetle VB уже запущен.</value></data>
-  <data name="Emulation.Error.BeetleVb.ProcessCommunicationFailed"><value>Связь с Жуком VB процесс не удался: {0}</value></data>
-  <data name="Emulation.Error.BeetleVb.ProcessNotInitialized"><value>Процесс Beetle VB не инициализируется.</value></data>
-  <data name="Emulation.Error.BeetleVb.ProcessStartFailed"><value>Процесс Beetle VB не мог быть запущен.</value></data>
-  <data name="Emulation.Error.BeetleVb.ProcessTimeout"><value>Процесс Beetle VB не ответил вовремя.</value></data>
-  <data name="Emulation.Error.BeetleVb.ProcessUnavailable"><value>Процесс Beetle VB недоступен.</value></data>
-  <data name="Emulation.Error.BeetleVb.RequestedDiskSelectionFailed"><value>Beetle VB не смог выбрать нужный диск.</value></data>
-  <data name="Emulation.Error.BeetleVb.RequestedMediaInsertFailed"><value>Жук VB не смог вставить запрашиваемые носители.</value></data>
-  <data name="Emulation.Error.BeetleVb.StartWithoutMediaUnsupported"><value>Это ядро Beetle VB не может начаться без средств массовой информации.</value></data>
-  <data name="Emulation.Error.BeetleVb.StateEmpty"><value>Спасенное государство пусто.</value></data>
-  <data name="Emulation.Error.BeetleVb.StateRestoreFailed"><value>Жук VB не смог восстановить спасенное состояние.</value></data>
-  <data name="Emulation.Error.BeetleVb.StateSaveFailed"><value>Жук VB не смог спасти нынешнее состояние.</value></data>
-  <data name="Emulation.Error.BeetleVb.UnknownCoreOption"><value>Beetle VB вернул неизвестную опцию ядра</value></data>
-  <data name="Emulation.Error.BeetleVb.UnknownHostCommand"><value>Хост Beetle VB получил неизвестную команду {0}.</value></data>
-  <data name="Emulation.Error.BeetleVb.UnsupportedApiVersion"><value>Beetle VB API версия {0} не поддерживается.</value></data>
-  <data name="Emulation.Error.BeetleVb.UnsupportedContentExtension"><value>Жук VB не поддерживает расширение содержимого {0}.</value></data>
-  <data name="Emulation.Error.BeetleVb.UnsupportedPixelFormat"><value>Beetle VB возвращает неподдерживаемый формат пикселей {0}</value></data>
-  <data name="Emulation.Error.BeetleVb.VideoBufferUnavailable"><value>Видеобуфер Beetle VB недоступен.</value></data>
+  <data name="Emulation.Error.BeetleVb.ArchiveMissingLibrary" xml:space="preserve"><value>Загруженный архив не содержит библиотеку Beetle VB.</value></data>
+  <data name="Emulation.Error.BeetleVb.ContentRefused" xml:space="preserve"><value>Beetle VB отказалась загружать выбранный контент.</value></data>
+  <data name="Emulation.Error.BeetleVb.CoreNotFound" xml:space="preserve"><value>Библиотека Beetle VB так и не была найдена.</value></data>
+  <data name="Emulation.Error.BeetleVb.CoreNotInitialized" xml:space="preserve"><value>Ядро Beetle VB не инициализировано.</value></data>
+  <data name="Emulation.Error.BeetleVb.CoreNotLoaded" xml:space="preserve"><value>Библиотека Beetle VB не загружается.</value></data>
+  <data name="Emulation.Error.BeetleVb.CorePathNotAbsolute" xml:space="preserve"><value>Библиотечный путь Beetle VB должен быть абсолютным.</value></data>
+  <data name="Emulation.Error.BeetleVb.DiskControlIncomplete" xml:space="preserve"><value>Управление диском Beetle VB является неполным.</value></data>
+  <data name="Emulation.Error.BeetleVb.DiskControlUnavailable" xml:space="preserve"><value>Beetle VB не обеспечивает управление диском.</value></data>
+  <data name="Emulation.Error.BeetleVb.DiskLabelInvalid" xml:space="preserve"><value>Beetle VB вернул недействительный ярлык диска.</value></data>
+  <data name="Emulation.Error.BeetleVb.DownloadedCoreInvalidPe" xml:space="preserve"><value>Загруженная библиотека Beetle VB имеет недействительный заголовок Windows.</value></data>
+  <data name="Emulation.Error.BeetleVb.DownloadedCoreNotPe" xml:space="preserve"><value>Скачанная библиотека Beetle VB не является библиотекой Windows.</value></data>
+  <data name="Emulation.Error.BeetleVb.DownloadedCoreWrongArchitecture" xml:space="preserve"><value>Скачанная библиотека Beetle VB не является библиотекой x64.</value></data>
+  <data name="Emulation.Error.BeetleVb.FullContentPathsRequired" xml:space="preserve"><value>Beetle VB не принимает требуемые полные пути контента.</value></data>
+  <data name="Emulation.Error.BeetleVb.HostConfigurationInvalid" xml:space="preserve"><value>Конфигурация Beetle VB является недействительной.</value></data>
+  <data name="Emulation.Error.BeetleVb.HostExecutableNotFound" xml:space="preserve"><value>Исполняемый Retro Media Lab, используемый для размещения Beetle VB, не был найден.</value></data>
+  <data name="Emulation.Error.BeetleVb.HostNotInitialized" xml:space="preserve"><value>Ведущий Beetle VB не инициализируется.</value></data>
+  <data name="Emulation.Error.BeetleVb.HostResponseUnavailable" xml:space="preserve"><value>Ведущий Beetle VB не ответил.</value></data>
+  <data name="Emulation.Error.BeetleVb.InvalidOptionValue" xml:space="preserve"><value>Значение {0} является недействительным для опции Beetle VB {1}.</value></data>
+  <data name="Emulation.Error.BeetleVb.InvalidResponseLength" xml:space="preserve"><value>У хозяина Beetle VB была обнаружена недействительная длина ответа: {0}.</value></data>
+  <data name="Emulation.Error.BeetleVb.InvalidStateSize" xml:space="preserve"><value>Жук VB вернул недействительный размер сохраненного состояния: {0}.</value></data>
+  <data name="Emulation.Error.BeetleVb.LibraryIdentityMismatch" xml:space="preserve"><value>Выбранная библиотека идентифицирует себя как {0} вместо Beetle VB.</value></data>
+  <data name="Emulation.Error.BeetleVb.MediaEjectFailed" xml:space="preserve"><value>Жук VB не мог выбросить средства массовой информации.</value></data>
+  <data name="Emulation.Error.BeetleVb.MediaInsertFailed" xml:space="preserve"><value>Жук VB не мог вставить носитель.</value></data>
+  <data name="Emulation.Error.BeetleVb.MediaNotFound" xml:space="preserve"><value>Выбранный медиафайл не найден.</value></data>
+  <data name="Emulation.Error.BeetleVb.MediaRefused" xml:space="preserve"><value>Жук VB отказался от выбранных СМИ.</value></data>
+  <data name="Emulation.Error.BeetleVb.MediaSelectionFailed" xml:space="preserve"><value>Жук VB не смог выбрать носитель.</value></data>
+  <data name="Emulation.Error.BeetleVb.MediaSlotCreationFailed" xml:space="preserve"><value>Beetle VB не смог создать медиа-слот.</value></data>
+  <data name="Emulation.Error.BeetleVb.PlaylistLimitExceeded" xml:space="preserve"><value>Слишком много дисков было выбрано для плейлиста Beetle VB.</value></data>
+  <data name="Emulation.Error.BeetleVb.ProcessAlreadyInitialized" xml:space="preserve"><value>Процесс Beetle VB уже запущен.</value></data>
+  <data name="Emulation.Error.BeetleVb.ProcessCommunicationFailed" xml:space="preserve"><value>Связь с Жуком VB процесс не удался: {0}</value></data>
+  <data name="Emulation.Error.BeetleVb.ProcessNotInitialized" xml:space="preserve"><value>Процесс Beetle VB не инициализируется.</value></data>
+  <data name="Emulation.Error.BeetleVb.ProcessStartFailed" xml:space="preserve"><value>Процесс Beetle VB не мог быть запущен.</value></data>
+  <data name="Emulation.Error.BeetleVb.ProcessTimeout" xml:space="preserve"><value>Процесс Beetle VB не ответил вовремя.</value></data>
+  <data name="Emulation.Error.BeetleVb.ProcessUnavailable" xml:space="preserve"><value>Процесс Beetle VB недоступен.</value></data>
+  <data name="Emulation.Error.BeetleVb.RequestedDiskSelectionFailed" xml:space="preserve"><value>Beetle VB не смог выбрать нужный диск.</value></data>
+  <data name="Emulation.Error.BeetleVb.RequestedMediaInsertFailed" xml:space="preserve"><value>Жук VB не смог вставить запрашиваемые носители.</value></data>
+  <data name="Emulation.Error.BeetleVb.StartWithoutMediaUnsupported" xml:space="preserve"><value>Это ядро Beetle VB не может начаться без средств массовой информации.</value></data>
+  <data name="Emulation.Error.BeetleVb.StateEmpty" xml:space="preserve"><value>Спасенное государство пусто.</value></data>
+  <data name="Emulation.Error.BeetleVb.StateRestoreFailed" xml:space="preserve"><value>Жук VB не смог восстановить спасенное состояние.</value></data>
+  <data name="Emulation.Error.BeetleVb.StateSaveFailed" xml:space="preserve"><value>Жук VB не смог спасти нынешнее состояние.</value></data>
+  <data name="Emulation.Error.BeetleVb.UnknownCoreOption" xml:space="preserve"><value>Beetle VB вернул неизвестную опцию ядра</value></data>
+  <data name="Emulation.Error.BeetleVb.UnknownHostCommand" xml:space="preserve"><value>Хост Beetle VB получил неизвестную команду {0}.</value></data>
+  <data name="Emulation.Error.BeetleVb.UnsupportedApiVersion" xml:space="preserve"><value>Beetle VB API версия {0} не поддерживается.</value></data>
+  <data name="Emulation.Error.BeetleVb.UnsupportedContentExtension" xml:space="preserve"><value>Жук VB не поддерживает расширение содержимого {0}.</value></data>
+  <data name="Emulation.Error.BeetleVb.UnsupportedPixelFormat" xml:space="preserve"><value>Beetle VB возвращает неподдерживаемый формат пикселей {0}</value></data>
+  <data name="Emulation.Error.BeetleVb.VideoBufferUnavailable" xml:space="preserve"><value>Видеобуфер Beetle VB недоступен.</value></data>
+  <data name="Emulation.Error.Citra.ArchiveMissingLibrary" xml:space="preserve"><value>Загруженный архив не содержит библиотеку Citra.</value></data>
+  <data name="Emulation.Error.Citra.ContentRefused" xml:space="preserve"><value>Citra отказалась загружать выбранный контент.</value></data>
+  <data name="Emulation.Error.Citra.CoreNotFound" xml:space="preserve"><value>Библиотека Citra не была найдена.</value></data>
+  <data name="Emulation.Error.Citra.CoreNotInitialized" xml:space="preserve"><value>Ядро Citra не инициализировано.</value></data>
+  <data name="Emulation.Error.Citra.CoreNotLoaded" xml:space="preserve"><value>Библиотека Citra не загружается.</value></data>
+  <data name="Emulation.Error.Citra.CorePathNotAbsolute" xml:space="preserve"><value>Путь библиотеки Citra должен быть абсолютным.</value></data>
+  <data name="Emulation.Error.Citra.DiskControlIncomplete" xml:space="preserve"><value>Управление диском Citra является неполным.</value></data>
+  <data name="Emulation.Error.Citra.DiskControlUnavailable" xml:space="preserve"><value>Citra не обеспечивает управление диском.</value></data>
+  <data name="Emulation.Error.Citra.DiskLabelInvalid" xml:space="preserve"><value>Citra вернула недействительный ярлык диска</value></data>
+  <data name="Emulation.Error.Citra.DownloadedCoreInvalidPe" xml:space="preserve"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: Citra.</value></data>
+  <data name="Emulation.Error.Citra.DownloadedCoreNotPe" xml:space="preserve"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: Citra.</value></data>
+  <data name="Emulation.Error.Citra.DownloadedCoreWrongArchitecture" xml:space="preserve"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: Citra.</value></data>
+  <data name="Emulation.Error.Citra.FullContentPathsRequired" xml:space="preserve"><value>Citra не принимает требуемые полные пути контента.</value></data>
+  <data name="Emulation.Error.Citra.HostConfigurationInvalid" xml:space="preserve"><value>Конфигурация хоста Citra недействительна.</value></data>
+  <data name="Emulation.Error.Citra.HostExecutableNotFound" xml:space="preserve"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: Citra.</value></data>
+  <data name="Emulation.Error.Citra.HostNotInitialized" xml:space="preserve"><value>Ведущий Citra не инициализируется.</value></data>
+  <data name="Emulation.Error.Citra.HostResponseUnavailable" xml:space="preserve"><value>Ведущий Citra не ответил.</value></data>
+  <data name="Emulation.Error.Citra.InvalidOptionValue" xml:space="preserve"><value>Опцион имеет недействительное значение. Эмулятор: Citra. Вариант: {1} Значение: {0}</value></data>
+  <data name="Emulation.Error.Citra.InvalidResponseLength" xml:space="preserve"><value>Длина ответа хоста недействительна. Эмулятор: Citra. Длина: {0}.</value></data>
+  <data name="Emulation.Error.Citra.InvalidStateSize" xml:space="preserve"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: Citra. Размер: {0}.</value></data>
+  <data name="Emulation.Error.Citra.LibraryIdentityMismatch" xml:space="preserve"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: Citra. Реальная библиотека: {0}.</value></data>
+  <data name="Emulation.Error.Citra.MediaEjectFailed" xml:space="preserve"><value>Citra не мог выбросить средства массовой информации.</value></data>
+  <data name="Emulation.Error.Citra.MediaInsertFailed" xml:space="preserve"><value>Citra не мог вставить носитель.</value></data>
+  <data name="Emulation.Error.Citra.MediaNotFound" xml:space="preserve"><value>Выбранный медиафайл не найден.</value></data>
+  <data name="Emulation.Error.Citra.MediaRefused" xml:space="preserve"><value>Citra отказался от избранных СМИ.</value></data>
+  <data name="Emulation.Error.Citra.MediaSelectionFailed" xml:space="preserve"><value>Citra не смог выбрать носитель.</value></data>
+  <data name="Emulation.Error.Citra.MediaSlotCreationFailed" xml:space="preserve"><value>Citra не смогла создать медиа-слот.</value></data>
+  <data name="Emulation.Error.Citra.PlaylistLimitExceeded" xml:space="preserve"><value>Слишком много дисков было выбрано для плейлиста Citra.</value></data>
+  <data name="Emulation.Error.Citra.ProcessAlreadyInitialized" xml:space="preserve"><value>Процесс Citra уже инициализирован.</value></data>
+  <data name="Emulation.Error.Citra.ProcessCommunicationFailed" xml:space="preserve"><value>Связь с эмулятором не удалась. Эмулятор: Citra. Подробности: {0}</value></data>
+  <data name="Emulation.Error.Citra.ProcessNotInitialized" xml:space="preserve"><value>Процесс Citra не инициализируется.</value></data>
+  <data name="Emulation.Error.Citra.ProcessStartFailed" xml:space="preserve"><value>Процесс Citra запустить не удалось.</value></data>
+  <data name="Emulation.Error.Citra.ProcessTimeout" xml:space="preserve"><value>Процесс Citra не ответил вовремя.</value></data>
+  <data name="Emulation.Error.Citra.ProcessUnavailable" xml:space="preserve"><value>Процесс Citra недоступен.</value></data>
+  <data name="Emulation.Error.Citra.RequestedDiskSelectionFailed" xml:space="preserve"><value>Citra не смогла выбрать запрашиваемый диск.</value></data>
+  <data name="Emulation.Error.Citra.RequestedMediaInsertFailed" xml:space="preserve"><value>Citra не смогла вставить запрошенные средства массовой информации.</value></data>
+  <data name="Emulation.Error.Citra.StartWithoutMediaUnsupported" xml:space="preserve"><value>Ядро Citra не может начаться без средств массовой информации.</value></data>
+  <data name="Emulation.Error.Citra.StateEmpty" xml:space="preserve"><value>Спасенное государство пусто.</value></data>
+  <data name="Emulation.Error.Citra.StateRestoreFailed" xml:space="preserve"><value>Citra не смог восстановить спасенное состояние.</value></data>
+  <data name="Emulation.Error.Citra.StateSaveFailed" xml:space="preserve"><value>Citra не смог спасти нынешнее состояние.</value></data>
+  <data name="Emulation.Error.Citra.UnknownCoreOption" xml:space="preserve"><value>Citra вернула неизвестный вариант ядра.</value></data>
+  <data name="Emulation.Error.Citra.UnknownHostCommand" xml:space="preserve"><value>Хозяин получил неизвестную команду. Эмулятор: Citra. Командир: {0}</value></data>
+  <data name="Emulation.Error.Citra.UnsupportedApiVersion" xml:space="preserve"><value>Данная версия API не поддерживается. Эмулятор: Citra. Версия: {0}.</value></data>
+  <data name="Emulation.Error.Citra.UnsupportedContentExtension" xml:space="preserve"><value>Расширение контента не поддерживается. Эмулятор: Citra. Расширение: {0}</value></data>
+  <data name="Emulation.Error.Citra.UnsupportedPixelFormat" xml:space="preserve"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: Citra. Формат: {0}</value></data>
+  <data name="Emulation.Error.Citra.VideoBufferUnavailable" xml:space="preserve"><value>Видеобуфер Citra недоступен.</value></data>
+  <data name="Emulation.Error.Core.ArchiveMissingLibrary" xml:space="preserve"><value>Загруженный архив не содержит библиотеки эмулятора.</value></data>
+  <data name="Emulation.Error.Core.ContentRefused" xml:space="preserve"><value>Эмулятор отказался загружать выбранный контент.</value></data>
+  <data name="Emulation.Error.Core.CoreNotFound" xml:space="preserve"><value>Библиотека эмулятора не найдена.</value></data>
+  <data name="Emulation.Error.Core.CoreNotInitialized" xml:space="preserve"><value>Ядро эмулятора не инициализируется.</value></data>
+  <data name="Emulation.Error.Core.CoreNotLoaded" xml:space="preserve"><value>Библиотека эмулятора не загружается.</value></data>
+  <data name="Emulation.Error.Core.CorePathNotAbsolute" xml:space="preserve"><value>Путь к библиотеке эмулятора должен быть абсолютным.</value></data>
+  <data name="Emulation.Error.Core.DiskControlIncomplete" xml:space="preserve"><value>Управление диском эмулятора неполное.</value></data>
+  <data name="Emulation.Error.Core.DiskControlUnavailable" xml:space="preserve"><value>Эмулятор не обеспечивает управление диском.</value></data>
+  <data name="Emulation.Error.Core.DiskLabelInvalid" xml:space="preserve"><value>Эмулятор вернул недействительный ярлык диска.</value></data>
+  <data name="Emulation.Error.Core.DownloadedCoreInvalidPe" xml:space="preserve"><value>Загруженная библиотека эмуляторов имеет недействительный заголовок Windows.</value></data>
+  <data name="Emulation.Error.Core.DownloadedCoreNotPe" xml:space="preserve"><value>Загруженная библиотека эмуляторов не является библиотекой Windows.</value></data>
+  <data name="Emulation.Error.Core.DownloadedCoreWrongArchitecture" xml:space="preserve"><value>Загруженная библиотека эмулятора не является библиотекой x64.</value></data>
+  <data name="Emulation.Error.Core.FullContentPathsRequired" xml:space="preserve"><value>Эмулятор не принимает требуемые полные пути содержимого.</value></data>
+  <data name="Emulation.Error.Core.HostConfigurationInvalid" xml:space="preserve"><value>Конфигурация узла эмулятора недействительна.</value></data>
+  <data name="Emulation.Error.Core.HostExecutableNotFound" xml:space="preserve"><value>Исполняемый Retro Media Lab, используемый для размещения эмулятора, не был найден.</value></data>
+  <data name="Emulation.Error.Core.HostNotInitialized" xml:space="preserve"><value>Хостинг эмулятора не инициализируется.</value></data>
+  <data name="Emulation.Error.Core.HostResponseUnavailable" xml:space="preserve"><value>Хозяин эмулятора не ответил.</value></data>
+  <data name="Emulation.Error.Core.InvalidOptionValue" xml:space="preserve"><value>Значение {0} является недействительным для опции эмулятора {1}.</value></data>
+  <data name="Emulation.Error.Core.InvalidResponseLength" xml:space="preserve"><value>Хост эмулятора возвращал недействительный ответ длиной: {0}.</value></data>
+  <data name="Emulation.Error.Core.InvalidStateSize" xml:space="preserve"><value>Эмулятор возвращал недействительный размер сохраненного состояния: {0}.</value></data>
+  <data name="Emulation.Error.Core.LibraryIdentityMismatch" xml:space="preserve"><value>Выбранная библиотека идентифицирует себя как {0} и не совпадает с выбранным эмулятором.</value></data>
+  <data name="Emulation.Error.Core.MediaEjectFailed" xml:space="preserve"><value>Эмулятор не мог выбросить СМИ.</value></data>
+  <data name="Emulation.Error.Core.MediaInsertFailed" xml:space="preserve"><value>Эмулятор не мог вставить носитель.</value></data>
+  <data name="Emulation.Error.Core.MediaNotFound" xml:space="preserve"><value>Выбранный медиафайл не найден.</value></data>
+  <data name="Emulation.Error.Core.MediaRefused" xml:space="preserve"><value>Эмулятор отказался от выбранных СМИ.</value></data>
+  <data name="Emulation.Error.Core.MediaSelectionFailed" xml:space="preserve"><value>Эмулятор не мог выбрать носитель.</value></data>
+  <data name="Emulation.Error.Core.MediaSlotCreationFailed" xml:space="preserve"><value>Эмулятор не смог создать медиаслот.</value></data>
+  <data name="Emulation.Error.Core.PlaylistLimitExceeded" xml:space="preserve"><value>Слишком много дисков было выбрано для плейлиста эмулятора.</value></data>
+  <data name="Emulation.Error.Core.ProcessAlreadyInitialized" xml:space="preserve"><value>Процесс эмулятора уже инициализирован.</value></data>
+  <data name="Emulation.Error.Core.ProcessCommunicationFailed" xml:space="preserve"><value>Связь с эмулятором не удалась: {0}</value></data>
+  <data name="Emulation.Error.Core.ProcessNotInitialized" xml:space="preserve"><value>Процесс эмулятора не инициализируется.</value></data>
+  <data name="Emulation.Error.Core.ProcessStartFailed" xml:space="preserve"><value>Процесс эмулятора запустить не удалось.</value></data>
+  <data name="Emulation.Error.Core.ProcessTimeout" xml:space="preserve"><value>Процесс эмулятора не реагировал вовремя.</value></data>
+  <data name="Emulation.Error.Core.ProcessUnavailable" xml:space="preserve"><value>Процесс эмулятора недоступен.</value></data>
+  <data name="Emulation.Error.Core.RequestedDiskSelectionFailed" xml:space="preserve"><value>Эмулятор не мог выбрать запрашиваемый диск.</value></data>
+  <data name="Emulation.Error.Core.RequestedMediaInsertFailed" xml:space="preserve"><value>Эмулятор не может вставлять запрашиваемые носители.</value></data>
+  <data name="Emulation.Error.Core.StartWithoutMediaUnsupported" xml:space="preserve"><value>Это ядро эмулятора не может начаться без носителей.</value></data>
+  <data name="Emulation.Error.Core.StateEmpty" xml:space="preserve"><value>Спасенное государство пусто.</value></data>
+  <data name="Emulation.Error.Core.StateRestoreFailed" xml:space="preserve"><value>Эмулятор не смог восстановить сохраненное состояние.</value></data>
+  <data name="Emulation.Error.Core.StateSaveFailed" xml:space="preserve"><value>Эмулятор не смог спасти текущее состояние.</value></data>
+  <data name="Emulation.Error.Core.UnknownCoreOption" xml:space="preserve"><value>Эмулятор возвращал неизвестный вариант ядра.</value></data>
+  <data name="Emulation.Error.Core.UnknownHostCommand" xml:space="preserve"><value>Хост эмулятора получил неизвестную команду {0}.</value></data>
+  <data name="Emulation.Error.Core.UnsupportedApiVersion" xml:space="preserve"><value>Базовая версия API {0} не поддерживается.</value></data>
+  <data name="Emulation.Error.Core.UnsupportedContentExtension" xml:space="preserve"><value>Эмулятор не поддерживает расширение содержимого {0}.</value></data>
+  <data name="Emulation.Error.Core.UnsupportedPixelFormat" xml:space="preserve"><value>Эмулятор возвращал неподдерживаемый формат пикселей {0}.</value></data>
+  <data name="Emulation.Error.Core.VideoBufferUnavailable" xml:space="preserve"><value>Видеобуфер эмулятора недоступен.</value></data>
+  <data name="Emulation.Error.Dolphin.ArchiveMissingLibrary" xml:space="preserve"><value>Загруженный архив не содержит библиотеку Dolphin.</value></data>
+  <data name="Emulation.Error.Dolphin.ContentRefused" xml:space="preserve"><value>Dolphin отказался загружать выбранное содержимое.</value></data>
+  <data name="Emulation.Error.Dolphin.CoreNotFound" xml:space="preserve"><value>Библиотека Dolphin не была найдена.</value></data>
+  <data name="Emulation.Error.Dolphin.CoreNotInitialized" xml:space="preserve"><value>Ядро Dolphin не инициализировано.</value></data>
+  <data name="Emulation.Error.Dolphin.CoreNotLoaded" xml:space="preserve"><value>Библиотека Dolphin не загружается.</value></data>
+  <data name="Emulation.Error.Dolphin.CorePathNotAbsolute" xml:space="preserve"><value>Путь библиотеки Dolphin должен быть абсолютным.</value></data>
+  <data name="Emulation.Error.Dolphin.DiskControlIncomplete" xml:space="preserve"><value>Управление диском Dolphin является неполным.</value></data>
+  <data name="Emulation.Error.Dolphin.DiskControlUnavailable" xml:space="preserve"><value>Dolphin не обеспечивает управление диском.</value></data>
+  <data name="Emulation.Error.Dolphin.DiskLabelInvalid" xml:space="preserve"><value>Dolphin вернули недействительный ярлык диска.</value></data>
+  <data name="Emulation.Error.Dolphin.DownloadedCoreInvalidPe" xml:space="preserve"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: Dolphin.</value></data>
+  <data name="Emulation.Error.Dolphin.DownloadedCoreNotPe" xml:space="preserve"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: Dolphin.</value></data>
+  <data name="Emulation.Error.Dolphin.DownloadedCoreWrongArchitecture" xml:space="preserve"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: Dolphin.</value></data>
+  <data name="Emulation.Error.Dolphin.FullContentPathsRequired" xml:space="preserve"><value>Dolphin не принимает требуемые полные пути содержания.</value></data>
+  <data name="Emulation.Error.Dolphin.HostConfigurationInvalid" xml:space="preserve"><value>Конфигурация хоста Dolphin недействительна.</value></data>
+  <data name="Emulation.Error.Dolphin.HostExecutableNotFound" xml:space="preserve"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: Dolphin.</value></data>
+  <data name="Emulation.Error.Dolphin.HostNotInitialized" xml:space="preserve"><value>Dolphin хост не инициализируется.</value></data>
+  <data name="Emulation.Error.Dolphin.HostResponseUnavailable" xml:space="preserve"><value>Хост Dolphin не ответил.</value></data>
+  <data name="Emulation.Error.Dolphin.InvalidOptionValue" xml:space="preserve"><value>Опцион имеет недействительное значение. Эмулятор: Dolphin. Вариант: {1} Значение: {0}</value></data>
+  <data name="Emulation.Error.Dolphin.InvalidResponseLength" xml:space="preserve"><value>Длина ответа хоста недействительна. Эмулятор: Dolphin. Длина: {0}.</value></data>
+  <data name="Emulation.Error.Dolphin.InvalidStateSize" xml:space="preserve"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: Dolphin. Размер: {0}.</value></data>
+  <data name="Emulation.Error.Dolphin.LibraryIdentityMismatch" xml:space="preserve"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: Dolphin. Реальная библиотека: {0}.</value></data>
+  <data name="Emulation.Error.Dolphin.MediaEjectFailed" xml:space="preserve"><value>Dolphin не мог выбросить средства массовой информации.</value></data>
+  <data name="Emulation.Error.Dolphin.MediaInsertFailed" xml:space="preserve"><value>Dolphin не мог вставить носитель.</value></data>
+  <data name="Emulation.Error.Dolphin.MediaNotFound" xml:space="preserve"><value>Выбранный медиафайл не найден.</value></data>
+  <data name="Emulation.Error.Dolphin.MediaRefused" xml:space="preserve"><value>Dolphin отказался от избранных СМИ.</value></data>
+  <data name="Emulation.Error.Dolphin.MediaSelectionFailed" xml:space="preserve"><value>Dolphin не смог выбрать носитель.</value></data>
+  <data name="Emulation.Error.Dolphin.MediaSlotCreationFailed" xml:space="preserve"><value>Dolphin не смог создать медиаслот.</value></data>
+  <data name="Emulation.Error.Dolphin.PlaylistLimitExceeded" xml:space="preserve"><value>Слишком много дисков было выбрано для плейлиста Dolphin.</value></data>
+  <data name="Emulation.Error.Dolphin.ProcessAlreadyInitialized" xml:space="preserve"><value>Процесс Dolphin уже запущен.</value></data>
+  <data name="Emulation.Error.Dolphin.ProcessCommunicationFailed" xml:space="preserve"><value>Связь с эмулятором не удалась. Эмулятор: Dolphin. Подробности: {0}</value></data>
+  <data name="Emulation.Error.Dolphin.ProcessNotInitialized" xml:space="preserve"><value>Процесс Dolphin не инициализируется.</value></data>
+  <data name="Emulation.Error.Dolphin.ProcessStartFailed" xml:space="preserve"><value>Процесс Dolphin не мог быть начат.</value></data>
+  <data name="Emulation.Error.Dolphin.ProcessTimeout" xml:space="preserve"><value>Процесс Dolphin не реагировал вовремя.</value></data>
+  <data name="Emulation.Error.Dolphin.ProcessUnavailable" xml:space="preserve"><value>Процесс Dolphin недоступен.</value></data>
+  <data name="Emulation.Error.Dolphin.RequestedDiskSelectionFailed" xml:space="preserve"><value>Dolphin не смог выбрать запрашиваемый диск.</value></data>
+  <data name="Emulation.Error.Dolphin.RequestedMediaInsertFailed" xml:space="preserve"><value>Dolphin не смог вставить запрашиваемые носители.</value></data>
+  <data name="Emulation.Error.Dolphin.StartWithoutMediaUnsupported" xml:space="preserve"><value>Это ядро Dolphin не может запускаться без носителей.</value></data>
+  <data name="Emulation.Error.Dolphin.StateEmpty" xml:space="preserve"><value>Спасенное государство пусто.</value></data>
+  <data name="Emulation.Error.Dolphin.StateRestoreFailed" xml:space="preserve"><value>Dolphin не смог восстановить спасенное состояние.</value></data>
+  <data name="Emulation.Error.Dolphin.StateSaveFailed" xml:space="preserve"><value>Dolphin не смог спасти нынешнее состояние.</value></data>
+  <data name="Emulation.Error.Dolphin.UnknownCoreOption" xml:space="preserve"><value>Dolphin возвращал неизвестный вариант ядра.</value></data>
+  <data name="Emulation.Error.Dolphin.UnknownHostCommand" xml:space="preserve"><value>Хозяин получил неизвестную команду. Эмулятор: Dolphin. Командир: {0}</value></data>
+  <data name="Emulation.Error.Dolphin.UnsupportedApiVersion" xml:space="preserve"><value>Данная версия API не поддерживается. Эмулятор: Dolphin. Версия: {0}.</value></data>
+  <data name="Emulation.Error.Dolphin.UnsupportedContentExtension" xml:space="preserve"><value>Расширение контента не поддерживается. Эмулятор: Dolphin. Расширение: {0}</value></data>
+  <data name="Emulation.Error.Dolphin.UnsupportedPixelFormat" xml:space="preserve"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: Dolphin. Формат: {0}</value></data>
+  <data name="Emulation.Error.Dolphin.VideoBufferUnavailable" xml:space="preserve"><value>Видеобуфер Dolphin недоступен.</value></data>
+  <data name="Emulation.Error.Gambatte.ArchiveMissingLibrary" xml:space="preserve"><value>Загруженный архив не содержит библиотеку Gambatte.</value></data>
+  <data name="Emulation.Error.Gambatte.ContentRefused" xml:space="preserve"><value>Gambatte отказалась загружать выбранный контент.</value></data>
+  <data name="Emulation.Error.Gambatte.CoreNotFound" xml:space="preserve"><value>Библиотека Gambatte не была найдена.</value></data>
+  <data name="Emulation.Error.Gambatte.CoreNotInitialized" xml:space="preserve"><value>Ядро Gambatte не инициализируется.</value></data>
+  <data name="Emulation.Error.Gambatte.CoreNotLoaded" xml:space="preserve"><value>Библиотека Gambatte не загружается.</value></data>
+  <data name="Emulation.Error.Gambatte.CorePathNotAbsolute" xml:space="preserve"><value>Путь библиотеки Gambatte должен быть абсолютным.</value></data>
+  <data name="Emulation.Error.Gambatte.DiskControlIncomplete" xml:space="preserve"><value>Управление диском Gambatte является неполным.</value></data>
+  <data name="Emulation.Error.Gambatte.DiskControlUnavailable" xml:space="preserve"><value>Gambatte не обеспечивает управление диском.</value></data>
+  <data name="Emulation.Error.Gambatte.DiskLabelInvalid" xml:space="preserve"><value>Gambatte вернули недействительный ярлык диска.</value></data>
+  <data name="Emulation.Error.Gambatte.DownloadedCoreInvalidPe" xml:space="preserve"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: Gambatte.</value></data>
+  <data name="Emulation.Error.Gambatte.DownloadedCoreNotPe" xml:space="preserve"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: Gambatte.</value></data>
+  <data name="Emulation.Error.Gambatte.DownloadedCoreWrongArchitecture" xml:space="preserve"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: Gambatte.</value></data>
+  <data name="Emulation.Error.Gambatte.FullContentPathsRequired" xml:space="preserve"><value>Gambatte не принимает требуемые полные пути контента.</value></data>
+  <data name="Emulation.Error.Gambatte.HostConfigurationInvalid" xml:space="preserve"><value>Конфигурация хоста Gambatte недействительна.</value></data>
+  <data name="Emulation.Error.Gambatte.HostExecutableNotFound" xml:space="preserve"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: Gambatte.</value></data>
+  <data name="Emulation.Error.Gambatte.HostNotInitialized" xml:space="preserve"><value>Ведущий Gambatte не инициализируется.</value></data>
+  <data name="Emulation.Error.Gambatte.HostResponseUnavailable" xml:space="preserve"><value>Ведущий Gambatte не ответил.</value></data>
+  <data name="Emulation.Error.Gambatte.InvalidOptionValue" xml:space="preserve"><value>Опцион имеет недействительное значение. Эмулятор: Gambatte. Вариант: {1} Значение: {0}</value></data>
+  <data name="Emulation.Error.Gambatte.InvalidResponseLength" xml:space="preserve"><value>Длина ответа хоста недействительна. Эмулятор: Gambatte. Длина: {0}.</value></data>
+  <data name="Emulation.Error.Gambatte.InvalidStateSize" xml:space="preserve"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: Gambatte. Размер: {0}.</value></data>
+  <data name="Emulation.Error.Gambatte.LibraryIdentityMismatch" xml:space="preserve"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: Gambatte. Реальная библиотека: {0}.</value></data>
+  <data name="Emulation.Error.Gambatte.MediaEjectFailed" xml:space="preserve"><value>Gambatte не мог выбросить средства массовой информации.</value></data>
+  <data name="Emulation.Error.Gambatte.MediaInsertFailed" xml:space="preserve"><value>Gambatte не мог вставить носитель.</value></data>
+  <data name="Emulation.Error.Gambatte.MediaNotFound" xml:space="preserve"><value>Выбранный медиафайл не найден.</value></data>
+  <data name="Emulation.Error.Gambatte.MediaRefused" xml:space="preserve"><value>Gambatte отказался от избранных СМИ.</value></data>
+  <data name="Emulation.Error.Gambatte.MediaSelectionFailed" xml:space="preserve"><value>Gambatte не смог выбрать носитель.</value></data>
+  <data name="Emulation.Error.Gambatte.MediaSlotCreationFailed" xml:space="preserve"><value>Gambatte не смогла создать медиа-слот.</value></data>
+  <data name="Emulation.Error.Gambatte.PlaylistLimitExceeded" xml:space="preserve"><value>Слишком много дисков было выбрано для плейлиста Gambatte.</value></data>
+  <data name="Emulation.Error.Gambatte.ProcessAlreadyInitialized" xml:space="preserve"><value>Процесс Gambatte уже запущен.</value></data>
+  <data name="Emulation.Error.Gambatte.ProcessCommunicationFailed" xml:space="preserve"><value>Связь с эмулятором не удалась. Эмулятор: Gambatte. Подробности: {0}</value></data>
+  <data name="Emulation.Error.Gambatte.ProcessNotInitialized" xml:space="preserve"><value>Процесс Gambatte не инициализируется.</value></data>
+  <data name="Emulation.Error.Gambatte.ProcessStartFailed" xml:space="preserve"><value>Процесс Gambatte не мог быть начат.</value></data>
+  <data name="Emulation.Error.Gambatte.ProcessTimeout" xml:space="preserve"><value>Процесс Gambatte не реагировал вовремя.</value></data>
+  <data name="Emulation.Error.Gambatte.ProcessUnavailable" xml:space="preserve"><value>Процесс Gambatte недоступен.</value></data>
+  <data name="Emulation.Error.Gambatte.RequestedDiskSelectionFailed" xml:space="preserve"><value>Gambatte не смогла выбрать запрашиваемый диск.</value></data>
+  <data name="Emulation.Error.Gambatte.RequestedMediaInsertFailed" xml:space="preserve"><value>Gambatte не смог вставить запрашиваемые носители.</value></data>
+  <data name="Emulation.Error.Gambatte.StartWithoutMediaUnsupported" xml:space="preserve"><value>Это ядро Gambatte не может запускаться без носителей.</value></data>
+  <data name="Emulation.Error.Gambatte.StateEmpty" xml:space="preserve"><value>Спасенное государство пусто.</value></data>
+  <data name="Emulation.Error.Gambatte.StateRestoreFailed" xml:space="preserve"><value>Gambatte не смог восстановить спасенное состояние.</value></data>
+  <data name="Emulation.Error.Gambatte.StateSaveFailed" xml:space="preserve"><value>Gambatte не смог спасти нынешнее состояние.</value></data>
+  <data name="Emulation.Error.Gambatte.UnknownCoreOption" xml:space="preserve"><value>Gambatte возвращал неизвестный вариант ядра.</value></data>
+  <data name="Emulation.Error.Gambatte.UnknownHostCommand" xml:space="preserve"><value>Хозяин получил неизвестную команду. Эмулятор: Gambatte. Командир: {0}</value></data>
+  <data name="Emulation.Error.Gambatte.UnsupportedApiVersion" xml:space="preserve"><value>Данная версия API не поддерживается. Эмулятор: Gambatte. Версия: {0}.</value></data>
+  <data name="Emulation.Error.Gambatte.UnsupportedContentExtension" xml:space="preserve"><value>Расширение контента не поддерживается. Эмулятор: Gambatte. Расширение: {0}</value></data>
+  <data name="Emulation.Error.Gambatte.UnsupportedPixelFormat" xml:space="preserve"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: Gambatte. Формат: {0}</value></data>
+  <data name="Emulation.Error.Gambatte.VideoBufferUnavailable" xml:space="preserve"><value>Видеобуфер Gambatte недоступен.</value></data>
+  <data name="Emulation.Error.GameWatch.ArchiveMissingLibrary" xml:space="preserve"><value>Загруженный архив не содержит библиотеку Game &amp; Watch.</value></data>
+  <data name="Emulation.Error.GameWatch.ContentRefused" xml:space="preserve"><value>Game &amp; Watch отказалась загружать выбранный контент.</value></data>
+  <data name="Emulation.Error.GameWatch.CoreNotFound" xml:space="preserve"><value>Библиотеку Game &amp; Watch не нашли.</value></data>
+  <data name="Emulation.Error.GameWatch.CoreNotInitialized" xml:space="preserve"><value>Ядро Game &amp; Watch не является инициализированным.</value></data>
+  <data name="Emulation.Error.GameWatch.CoreNotLoaded" xml:space="preserve"><value>Библиотека Game &amp; Watch не загружается.</value></data>
+  <data name="Emulation.Error.GameWatch.CorePathNotAbsolute" xml:space="preserve"><value>Библиотечный путь Game &amp; Watch должен быть абсолютным.</value></data>
+  <data name="Emulation.Error.GameWatch.DiskControlIncomplete" xml:space="preserve"><value>Управление диском Game &amp; Watch является неполным.</value></data>
+  <data name="Emulation.Error.GameWatch.DiskControlUnavailable" xml:space="preserve"><value>Game &amp; Watch не обеспечивает управление диском.</value></data>
+  <data name="Emulation.Error.GameWatch.DiskLabelInvalid" xml:space="preserve"><value>Game &amp; Watch вернули недействительный ярлык диска</value></data>
+  <data name="Emulation.Error.GameWatch.DownloadedCoreInvalidPe" xml:space="preserve"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: Game &amp; Watch.</value></data>
+  <data name="Emulation.Error.GameWatch.DownloadedCoreNotPe" xml:space="preserve"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: Game &amp; Watch.</value></data>
+  <data name="Emulation.Error.GameWatch.DownloadedCoreWrongArchitecture" xml:space="preserve"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: Game &amp; Watch.</value></data>
+  <data name="Emulation.Error.GameWatch.FullContentPathsRequired" xml:space="preserve"><value>Game &amp; Watch не принимает требуемые полные пути контента.</value></data>
+  <data name="Emulation.Error.GameWatch.HostConfigurationInvalid" xml:space="preserve"><value>Конфигурация хоста Game &amp; Watch недействительна.</value></data>
+  <data name="Emulation.Error.GameWatch.HostExecutableNotFound" xml:space="preserve"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: Game &amp; Watch.</value></data>
+  <data name="Emulation.Error.GameWatch.HostNotInitialized" xml:space="preserve"><value>Игровой хост Game &amp; Watch не является инициализированным.</value></data>
+  <data name="Emulation.Error.GameWatch.HostResponseUnavailable" xml:space="preserve"><value>Хозяин Game &amp; Watch не ответил.</value></data>
+  <data name="Emulation.Error.GameWatch.InvalidOptionValue" xml:space="preserve"><value>Опцион имеет недействительное значение. Эмулятор: Game &amp; Watch. Вариант: {1} Значение: {0}</value></data>
+  <data name="Emulation.Error.GameWatch.InvalidResponseLength" xml:space="preserve"><value>Длина ответа хоста недействительна. Эмулятор: Game &amp; Watch. Длина: {0}.</value></data>
+  <data name="Emulation.Error.GameWatch.InvalidStateSize" xml:space="preserve"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: Game &amp; Watch. Размер: {0}.</value></data>
+  <data name="Emulation.Error.GameWatch.LibraryIdentityMismatch" xml:space="preserve"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: Game &amp; Watch. Реальная библиотека: {0}.</value></data>
+  <data name="Emulation.Error.GameWatch.MediaEjectFailed" xml:space="preserve"><value>Game &amp; Watch не смогли вытеснить СМИ.</value></data>
+  <data name="Emulation.Error.GameWatch.MediaInsertFailed" xml:space="preserve"><value>Game &amp; Watch не смогли вставить медиа.</value></data>
+  <data name="Emulation.Error.GameWatch.MediaNotFound" xml:space="preserve"><value>Выбранный медиафайл не найден.</value></data>
+  <data name="Emulation.Error.GameWatch.MediaRefused" xml:space="preserve"><value>Game &amp; Watch отказалась от избранных СМИ.</value></data>
+  <data name="Emulation.Error.GameWatch.MediaSelectionFailed" xml:space="preserve"><value>Game &amp; Watch не смогли отобрать СМИ.</value></data>
+  <data name="Emulation.Error.GameWatch.MediaSlotCreationFailed" xml:space="preserve"><value>Game &amp; Watch не смогли создать медиа-слот.</value></data>
+  <data name="Emulation.Error.GameWatch.PlaylistLimitExceeded" xml:space="preserve"><value>Слишком много дисков было выбрано для плейлиста Game &amp; Watch.</value></data>
+  <data name="Emulation.Error.GameWatch.ProcessAlreadyInitialized" xml:space="preserve"><value>Процесс Game &amp; Watch уже запущен.</value></data>
+  <data name="Emulation.Error.GameWatch.ProcessCommunicationFailed" xml:space="preserve"><value>Связь с эмулятором не удалась. Эмулятор: Game &amp; Watch. Подробности: {0}</value></data>
+  <data name="Emulation.Error.GameWatch.ProcessNotInitialized" xml:space="preserve"><value>Процесс Game &amp; Watch не инициализируется.</value></data>
+  <data name="Emulation.Error.GameWatch.ProcessStartFailed" xml:space="preserve"><value>Процесс Game &amp; Watch так и не был запущен.</value></data>
+  <data name="Emulation.Error.GameWatch.ProcessTimeout" xml:space="preserve"><value>Игровой процесс Game &amp; Watch не был выполнен вовремя.</value></data>
+  <data name="Emulation.Error.GameWatch.ProcessUnavailable" xml:space="preserve"><value>Процесс Game &amp; Watch недоступен.</value></data>
+  <data name="Emulation.Error.GameWatch.RequestedDiskSelectionFailed" xml:space="preserve"><value>Game &amp; Watch не смогли выбрать нужный диск.</value></data>
+  <data name="Emulation.Error.GameWatch.RequestedMediaInsertFailed" xml:space="preserve"><value>Game &amp; Watch не смогли вставить запрашиваемые медиа.</value></data>
+  <data name="Emulation.Error.GameWatch.StartWithoutMediaUnsupported" xml:space="preserve"><value>Игровое ядро Game &amp; Watch не может начаться без мультимедиа.</value></data>
+  <data name="Emulation.Error.GameWatch.StateEmpty" xml:space="preserve"><value>Спасенное государство пусто.</value></data>
+  <data name="Emulation.Error.GameWatch.StateRestoreFailed" xml:space="preserve"><value>Game &amp; Watch не смогла восстановить сохраненное состояние.</value></data>
+  <data name="Emulation.Error.GameWatch.StateSaveFailed" xml:space="preserve"><value>Game &amp; Watch не смогла спасти нынешнее состояние.</value></data>
+  <data name="Emulation.Error.GameWatch.UnknownCoreOption" xml:space="preserve"><value>Game &amp; Watch вернули неизвестную опцию.</value></data>
+  <data name="Emulation.Error.GameWatch.UnknownHostCommand" xml:space="preserve"><value>Хозяин получил неизвестную команду. Эмулятор: Game &amp; Watch. Командир: {0}</value></data>
+  <data name="Emulation.Error.GameWatch.UnsupportedApiVersion" xml:space="preserve"><value>Данная версия API не поддерживается. Эмулятор: Game &amp; Watch. Версия: {0}.</value></data>
+  <data name="Emulation.Error.GameWatch.UnsupportedContentExtension" xml:space="preserve"><value>Расширение контента не поддерживается. Эмулятор: Game &amp; Watch. Расширение: {0}</value></data>
+  <data name="Emulation.Error.GameWatch.UnsupportedPixelFormat" xml:space="preserve"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: Game &amp; Watch. Формат: {0}</value></data>
+  <data name="Emulation.Error.GameWatch.VideoBufferUnavailable" xml:space="preserve"><value>Видеобуфер Game &amp; Watch недоступен.</value></data>
+  <data name="Emulation.Error.MelonDs.ArchiveMissingLibrary" xml:space="preserve"><value>Загруженный архив не содержит библиотеку melonDS.</value></data>
+  <data name="Emulation.Error.MelonDs.ContentRefused" xml:space="preserve"><value>melonDS отказался загружать выбранное содержимое.</value></data>
+  <data name="Emulation.Error.MelonDs.CoreNotFound" xml:space="preserve"><value>Библиотека melonDS не была найдена.</value></data>
+  <data name="Emulation.Error.MelonDs.CoreNotInitialized" xml:space="preserve"><value>Ядро melonDS не инициализировано.</value></data>
+  <data name="Emulation.Error.MelonDs.CoreNotLoaded" xml:space="preserve"><value>Библиотека melonDS не загружается.</value></data>
+  <data name="Emulation.Error.MelonDs.CorePathNotAbsolute" xml:space="preserve"><value>Путь библиотеки melonDS должен быть абсолютным.</value></data>
+  <data name="Emulation.Error.MelonDs.DiskControlIncomplete" xml:space="preserve"><value>Управление диском melonDS является неполным.</value></data>
+  <data name="Emulation.Error.MelonDs.DiskControlUnavailable" xml:space="preserve"><value>melonDS не обеспечивает управление диском.</value></data>
+  <data name="Emulation.Error.MelonDs.DiskLabelInvalid" xml:space="preserve"><value>melonDS вернули недействительный ярлык диска.</value></data>
+  <data name="Emulation.Error.MelonDs.DownloadedCoreInvalidPe" xml:space="preserve"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: melonDS.</value></data>
+  <data name="Emulation.Error.MelonDs.DownloadedCoreNotPe" xml:space="preserve"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: melonDS.</value></data>
+  <data name="Emulation.Error.MelonDs.DownloadedCoreWrongArchitecture" xml:space="preserve"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: melonDS.</value></data>
+  <data name="Emulation.Error.MelonDs.FullContentPathsRequired" xml:space="preserve"><value>melonDS не принимает требуемые полные пути содержания.</value></data>
+  <data name="Emulation.Error.MelonDs.HostConfigurationInvalid" xml:space="preserve"><value>Конфигурация хоста melonDS недействительна.</value></data>
+  <data name="Emulation.Error.MelonDs.HostExecutableNotFound" xml:space="preserve"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: melonDS.</value></data>
+  <data name="Emulation.Error.MelonDs.HostNotInitialized" xml:space="preserve"><value>Хостинг melonDS не инициализируется.</value></data>
+  <data name="Emulation.Error.MelonDs.HostResponseUnavailable" xml:space="preserve"><value>Ведущий melonDS не ответил.</value></data>
+  <data name="Emulation.Error.MelonDs.InvalidOptionValue" xml:space="preserve"><value>Опцион имеет недействительное значение. Эмулятор: melonDS. Вариант: {1} Значение: {0}</value></data>
+  <data name="Emulation.Error.MelonDs.InvalidResponseLength" xml:space="preserve"><value>Длина ответа хоста недействительна. Эмулятор: melonDS. Длина: {0}.</value></data>
+  <data name="Emulation.Error.MelonDs.InvalidStateSize" xml:space="preserve"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: melonDS. Размер: {0}.</value></data>
+  <data name="Emulation.Error.MelonDs.LibraryIdentityMismatch" xml:space="preserve"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: melonDS. Реальная библиотека: {0}.</value></data>
+  <data name="Emulation.Error.MelonDs.MediaEjectFailed" xml:space="preserve"><value>melonDS не мог выбросить средства массовой информации.</value></data>
+  <data name="Emulation.Error.MelonDs.MediaInsertFailed" xml:space="preserve"><value>melonDS не мог вставить носитель.</value></data>
+  <data name="Emulation.Error.MelonDs.MediaNotFound" xml:space="preserve"><value>Выбранный медиафайл не найден.</value></data>
+  <data name="Emulation.Error.MelonDs.MediaRefused" xml:space="preserve"><value>melonDS отказался от избранных СМИ.</value></data>
+  <data name="Emulation.Error.MelonDs.MediaSelectionFailed" xml:space="preserve"><value>melonDS не смог выбрать носитель.</value></data>
+  <data name="Emulation.Error.MelonDs.MediaSlotCreationFailed" xml:space="preserve"><value>melonDS не смог создать медиаслот.</value></data>
+  <data name="Emulation.Error.MelonDs.PlaylistLimitExceeded" xml:space="preserve"><value>Слишком много дисков было выбрано для плейлиста melonDS.</value></data>
+  <data name="Emulation.Error.MelonDs.ProcessAlreadyInitialized" xml:space="preserve"><value>Процесс melonDS уже запущен.</value></data>
+  <data name="Emulation.Error.MelonDs.ProcessCommunicationFailed" xml:space="preserve"><value>Связь с эмулятором не удалась. Эмулятор: melonDS. Подробности: {0}</value></data>
+  <data name="Emulation.Error.MelonDs.ProcessNotInitialized" xml:space="preserve"><value>Процесс melonDS не инициализируется.</value></data>
+  <data name="Emulation.Error.MelonDs.ProcessStartFailed" xml:space="preserve"><value>Процесс melonDS не мог быть начат.</value></data>
+  <data name="Emulation.Error.MelonDs.ProcessTimeout" xml:space="preserve"><value>Процесс melonDS не реагировал вовремя.</value></data>
+  <data name="Emulation.Error.MelonDs.ProcessUnavailable" xml:space="preserve"><value>Процесс melonDS недоступен.</value></data>
+  <data name="Emulation.Error.MelonDs.RequestedDiskSelectionFailed" xml:space="preserve"><value>melonDS не смог выбрать запрашиваемый диск.</value></data>
+  <data name="Emulation.Error.MelonDs.RequestedMediaInsertFailed" xml:space="preserve"><value>melonDS не смог вставить запрашиваемые носители.</value></data>
+  <data name="Emulation.Error.MelonDs.StartWithoutMediaUnsupported" xml:space="preserve"><value>Это ядро melonDS не может запускаться без носителей.</value></data>
+  <data name="Emulation.Error.MelonDs.StateEmpty" xml:space="preserve"><value>Спасенное государство пусто.</value></data>
+  <data name="Emulation.Error.MelonDs.StateRestoreFailed" xml:space="preserve"><value>melonDS не смог восстановить спасенное состояние.</value></data>
+  <data name="Emulation.Error.MelonDs.StateSaveFailed" xml:space="preserve"><value>melonDS не смог спасти нынешнее состояние.</value></data>
+  <data name="Emulation.Error.MelonDs.UnknownCoreOption" xml:space="preserve"><value>melonDS возвращал неизвестный вариант ядра.</value></data>
+  <data name="Emulation.Error.MelonDs.UnknownHostCommand" xml:space="preserve"><value>Хозяин получил неизвестную команду. Эмулятор: melonDS. Командир: {0}</value></data>
+  <data name="Emulation.Error.MelonDs.UnsupportedApiVersion" xml:space="preserve"><value>Данная версия API не поддерживается. Эмулятор: melonDS. Версия: {0}.</value></data>
+  <data name="Emulation.Error.MelonDs.UnsupportedContentExtension" xml:space="preserve"><value>Расширение контента не поддерживается. Эмулятор: melonDS. Расширение: {0}</value></data>
+  <data name="Emulation.Error.MelonDs.UnsupportedPixelFormat" xml:space="preserve"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: melonDS. Формат: {0}</value></data>
+  <data name="Emulation.Error.MelonDs.VideoBufferUnavailable" xml:space="preserve"><value>Видеобуфер melonDS недоступен.</value></data>
+  <data name="Emulation.Error.Mgba.ArchiveMissingLibrary" xml:space="preserve"><value>Загруженный архив не содержит библиотеку mGBA.</value></data>
+  <data name="Emulation.Error.Mgba.ContentRefused" xml:space="preserve"><value>mGBA отказался загружать выбранное содержимое.</value></data>
+  <data name="Emulation.Error.Mgba.CoreNotFound" xml:space="preserve"><value>Библиотека mGBA не была найдена.</value></data>
+  <data name="Emulation.Error.Mgba.CoreNotInitialized" xml:space="preserve"><value>Ядро mGBA не инициализировано.</value></data>
+  <data name="Emulation.Error.Mgba.CoreNotLoaded" xml:space="preserve"><value>Библиотека mGBA не загружается.</value></data>
+  <data name="Emulation.Error.Mgba.CorePathNotAbsolute" xml:space="preserve"><value>Библиотечный путь mGBA должен быть абсолютным.</value></data>
+  <data name="Emulation.Error.Mgba.DiskControlIncomplete" xml:space="preserve"><value>Управление диском mGBA является неполным.</value></data>
+  <data name="Emulation.Error.Mgba.DiskControlUnavailable" xml:space="preserve"><value>mGBA не обеспечивает управление диском.</value></data>
+  <data name="Emulation.Error.Mgba.DiskLabelInvalid" xml:space="preserve"><value>mGBA вернула недействительный ярлык диска.</value></data>
+  <data name="Emulation.Error.Mgba.DownloadedCoreInvalidPe" xml:space="preserve"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: mGBA.</value></data>
+  <data name="Emulation.Error.Mgba.DownloadedCoreNotPe" xml:space="preserve"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: mGBA.</value></data>
+  <data name="Emulation.Error.Mgba.DownloadedCoreWrongArchitecture" xml:space="preserve"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: mGBA.</value></data>
+  <data name="Emulation.Error.Mgba.FullContentPathsRequired" xml:space="preserve"><value>mGBA не принимает требуемые полные пути контента.</value></data>
+  <data name="Emulation.Error.Mgba.HostConfigurationInvalid" xml:space="preserve"><value>Конфигурация хоста mGBA недействительна.</value></data>
+  <data name="Emulation.Error.Mgba.HostExecutableNotFound" xml:space="preserve"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: mGBA.</value></data>
+  <data name="Emulation.Error.Mgba.HostNotInitialized" xml:space="preserve"><value>Хостинг mGBA не инициализируется.</value></data>
+  <data name="Emulation.Error.Mgba.HostResponseUnavailable" xml:space="preserve"><value>Ведущий mGBA не ответил.</value></data>
+  <data name="Emulation.Error.Mgba.InvalidOptionValue" xml:space="preserve"><value>Опцион имеет недействительное значение. Эмулятор: mGBA. Вариант: {1} Значение: {0}</value></data>
+  <data name="Emulation.Error.Mgba.InvalidResponseLength" xml:space="preserve"><value>Длина ответа хоста недействительна. Эмулятор: mGBA. Длина: {0}.</value></data>
+  <data name="Emulation.Error.Mgba.InvalidStateSize" xml:space="preserve"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: mGBA. Размер: {0}.</value></data>
+  <data name="Emulation.Error.Mgba.LibraryIdentityMismatch" xml:space="preserve"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: mGBA. Реальная библиотека: {0}.</value></data>
+  <data name="Emulation.Error.Mgba.MediaEjectFailed" xml:space="preserve"><value>mGBA не мог выбросить средства массовой информации.</value></data>
+  <data name="Emulation.Error.Mgba.MediaInsertFailed" xml:space="preserve"><value>mGBA не мог вставить носитель.</value></data>
+  <data name="Emulation.Error.Mgba.MediaNotFound" xml:space="preserve"><value>Выбранный медиафайл не найден.</value></data>
+  <data name="Emulation.Error.Mgba.MediaRefused" xml:space="preserve"><value>mGBA отказался от избранных СМИ.</value></data>
+  <data name="Emulation.Error.Mgba.MediaSelectionFailed" xml:space="preserve"><value>mGBA не смог выбрать носитель.</value></data>
+  <data name="Emulation.Error.Mgba.MediaSlotCreationFailed" xml:space="preserve"><value>mGBA не смогла создать медиа-слот.</value></data>
+  <data name="Emulation.Error.Mgba.PlaylistLimitExceeded" xml:space="preserve"><value>Слишком много дисков было выбрано для плейлиста mGBA.</value></data>
+  <data name="Emulation.Error.Mgba.ProcessAlreadyInitialized" xml:space="preserve"><value>Процесс mGBA уже запущен.</value></data>
+  <data name="Emulation.Error.Mgba.ProcessCommunicationFailed" xml:space="preserve"><value>Связь с эмулятором не удалась. Эмулятор: mGBA. Подробности: {0}</value></data>
+  <data name="Emulation.Error.Mgba.ProcessNotInitialized" xml:space="preserve"><value>Процесс mGBA не инициализируется.</value></data>
+  <data name="Emulation.Error.Mgba.ProcessStartFailed" xml:space="preserve"><value>Процесс mGBA не может быть начат.</value></data>
+  <data name="Emulation.Error.Mgba.ProcessTimeout" xml:space="preserve"><value>Процесс mGBA не реагировал вовремя.</value></data>
+  <data name="Emulation.Error.Mgba.ProcessUnavailable" xml:space="preserve"><value>Процесс mGBA недоступен.</value></data>
+  <data name="Emulation.Error.Mgba.RequestedDiskSelectionFailed" xml:space="preserve"><value>mGBA не может выбрать запрашиваемый диск.</value></data>
+  <data name="Emulation.Error.Mgba.RequestedMediaInsertFailed" xml:space="preserve"><value>mGBA не может вставить запрашиваемые средства массовой информации.</value></data>
+  <data name="Emulation.Error.Mgba.StartWithoutMediaUnsupported" xml:space="preserve"><value>Это ядро mGBA не может начаться без средств массовой информации.</value></data>
+  <data name="Emulation.Error.Mgba.StateEmpty" xml:space="preserve"><value>Спасенное государство пусто.</value></data>
+  <data name="Emulation.Error.Mgba.StateRestoreFailed" xml:space="preserve"><value>mGBA не смог восстановить спасенное состояние.</value></data>
+  <data name="Emulation.Error.Mgba.StateSaveFailed" xml:space="preserve"><value>mGBA не смог спасти нынешнее состояние.</value></data>
+  <data name="Emulation.Error.Mgba.UnknownCoreOption" xml:space="preserve"><value>mGBA вернула неизвестный вариант ядра.</value></data>
+  <data name="Emulation.Error.Mgba.UnknownHostCommand" xml:space="preserve"><value>Хозяин получил неизвестную команду. Эмулятор: mGBA. Командир: {0}</value></data>
+  <data name="Emulation.Error.Mgba.UnsupportedApiVersion" xml:space="preserve"><value>Данная версия API не поддерживается. Эмулятор: mGBA. Версия: {0}.</value></data>
+  <data name="Emulation.Error.Mgba.UnsupportedContentExtension" xml:space="preserve"><value>Расширение контента не поддерживается. Эмулятор: mGBA. Расширение: {0}</value></data>
+  <data name="Emulation.Error.Mgba.UnsupportedPixelFormat" xml:space="preserve"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: mGBA. Формат: {0}</value></data>
+  <data name="Emulation.Error.Mgba.VideoBufferUnavailable" xml:space="preserve"><value>Видеобуфер mGBA недоступен.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.ArchiveMissingLibrary" xml:space="preserve"><value>Загруженный архив не содержит библиотеку Mupen64Plus-Next.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.ContentRefused" xml:space="preserve"><value>Mupen64Plus-Next отказался загружать выбранный контент.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.CoreNotFound" xml:space="preserve"><value>Библиотека Mupen64Plus-Next не была найдена.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.CoreNotInitialized" xml:space="preserve"><value>Ядро Mupen64Plus-Next не инициализируется.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.CoreNotLoaded" xml:space="preserve"><value>Библиотека Mupen64Plus-Next не загружается.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.CorePathNotAbsolute" xml:space="preserve"><value>Путь библиотеки Mupen64Plus-Next должен быть абсолютным.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.DiskControlIncomplete" xml:space="preserve"><value>Управление диском Mupen64Plus-Next является неполным.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.DiskControlUnavailable" xml:space="preserve"><value>Mupen64Plus-Next не обеспечивает управление диском.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.DiskLabelInvalid" xml:space="preserve"><value>Mupen64Plus-Next вернул недействительный ярлык диска.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.DownloadedCoreInvalidPe" xml:space="preserve"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: Mupen64Plus-Next</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.DownloadedCoreNotPe" xml:space="preserve"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: Mupen64Plus-Next</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.DownloadedCoreWrongArchitecture" xml:space="preserve"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: Mupen64Plus-Next</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.FullContentPathsRequired" xml:space="preserve"><value>Mupen64Plus-Next не принимает требуемые полные пути контента.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.HostConfigurationInvalid" xml:space="preserve"><value>Конфигурация Mupen64Plus-Next является недействительной.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.HostExecutableNotFound" xml:space="preserve"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: Mupen64Plus-Next</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.HostNotInitialized" xml:space="preserve"><value>Хост Mupen64Plus-Next не инициализируется.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.HostResponseUnavailable" xml:space="preserve"><value>Ведущий Mupen64Plus-Next не ответил.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.InvalidOptionValue" xml:space="preserve"><value>Опцион имеет недействительное значение. Эмулятор: Mupen64Plus-Next Вариант: {1} Значение: {0}</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.InvalidResponseLength" xml:space="preserve"><value>Длина ответа хоста недействительна. Эмулятор: Mupen64Plus-Next Длина: {0}.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.InvalidStateSize" xml:space="preserve"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: Mupen64Plus-Next Размер: {0}.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.LibraryIdentityMismatch" xml:space="preserve"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: Mupen64Plus-Next Реальная библиотека: {0}.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.MediaEjectFailed" xml:space="preserve"><value>Mupen64Plus-Next не смог вытеснить СМИ.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.MediaInsertFailed" xml:space="preserve"><value>Mupen64Plus-Next не смог вставить носитель.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.MediaNotFound" xml:space="preserve"><value>Выбранный медиафайл не найден.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.MediaRefused" xml:space="preserve"><value>В Mupen64Plus-Next отказались от выбранных СМИ.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.MediaSelectionFailed" xml:space="preserve"><value>Mupen64Plus-Next не смог выбрать носитель.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.MediaSlotCreationFailed" xml:space="preserve"><value>Mupen64Plus-Next не смог создать медиаслот.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.PlaylistLimitExceeded" xml:space="preserve"><value>Слишком много дисков было выбрано для плейлиста Mupen64Plus-Next.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.ProcessAlreadyInitialized" xml:space="preserve"><value>Процесс Mupen64Plus-Next уже запущен.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.ProcessCommunicationFailed" xml:space="preserve"><value>Связь с эмулятором не удалась. Эмулятор: Mupen64Plus-Next Подробности: {0}</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.ProcessNotInitialized" xml:space="preserve"><value>Процесс Mupen64Plus-Next не инициализируется.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.ProcessStartFailed" xml:space="preserve"><value>Процесс Mupen64Plus-Next не был запущен.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.ProcessTimeout" xml:space="preserve"><value>Процесс Mupen64Plus-Next не реагировал вовремя.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.ProcessUnavailable" xml:space="preserve"><value>Процесс Mupen64Plus-Next недоступен.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.RequestedDiskSelectionFailed" xml:space="preserve"><value>Mupen64Plus-Next не смог выбрать запрашиваемый диск.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.RequestedMediaInsertFailed" xml:space="preserve"><value>Mupen64Plus-Next не смог вставить запрашиваемые носители.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.StartWithoutMediaUnsupported" xml:space="preserve"><value>Это ядро Mupen64Plus-Next не может запускаться без носителей.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.StateEmpty" xml:space="preserve"><value>Спасенное государство пусто.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.StateRestoreFailed" xml:space="preserve"><value>Mupen64Plus-Next не смог восстановить сохраненное состояние.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.StateSaveFailed" xml:space="preserve"><value>Mupen64Plus-Next не смог спасти текущее состояние.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.UnknownCoreOption" xml:space="preserve"><value>Mupen64Plus-Next вернул неизвестный вариант ядра.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.UnknownHostCommand" xml:space="preserve"><value>Хозяин получил неизвестную команду. Эмулятор: Mupen64Plus-Next Командир: {0}</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.UnsupportedApiVersion" xml:space="preserve"><value>Данная версия API не поддерживается. Эмулятор: Mupen64Plus-Next Версия: {0}.</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.UnsupportedContentExtension" xml:space="preserve"><value>Расширение контента не поддерживается. Эмулятор: Mupen64Plus-Next Расширение: {0}</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.UnsupportedPixelFormat" xml:space="preserve"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: Mupen64Plus-Next Формат: {0}</value></data>
+  <data name="Emulation.Error.Mupen64PlusNext.VideoBufferUnavailable" xml:space="preserve"><value>Видеобуфер Mupen64Plus-Next недоступен.</value></data>
+  <data name="Emulation.Error.Snes9x.ArchiveMissingLibrary" xml:space="preserve"><value>Загруженный архив не содержит библиотеку Snes9x.</value></data>
+  <data name="Emulation.Error.Snes9x.ContentRefused" xml:space="preserve"><value>Snes9x отказался загружать выбранный контент.</value></data>
+  <data name="Emulation.Error.Snes9x.CoreNotFound" xml:space="preserve"><value>Библиотека Snes9x не была найдена.</value></data>
+  <data name="Emulation.Error.Snes9x.CoreNotInitialized" xml:space="preserve"><value>Ядро Snes9x не инициализировано.</value></data>
+  <data name="Emulation.Error.Snes9x.CoreNotLoaded" xml:space="preserve"><value>Библиотека Snes9x не загружается.</value></data>
+  <data name="Emulation.Error.Snes9x.CorePathNotAbsolute" xml:space="preserve"><value>Библиотечный путь Snes9x должен быть абсолютным.</value></data>
+  <data name="Emulation.Error.Snes9x.DiskControlIncomplete" xml:space="preserve"><value>Управление диском Snes9x является неполным.</value></data>
+  <data name="Emulation.Error.Snes9x.DiskControlUnavailable" xml:space="preserve"><value>Snes9x не обеспечивает управление диском.</value></data>
+  <data name="Emulation.Error.Snes9x.DiskLabelInvalid" xml:space="preserve"><value>Snes9x вернул недействительный ярлык диска.</value></data>
+  <data name="Emulation.Error.Snes9x.DownloadedCoreInvalidPe" xml:space="preserve"><value>Загруженная библиотека имеет недействительный заголовок Windows. Эмулятор: Snes9x.</value></data>
+  <data name="Emulation.Error.Snes9x.DownloadedCoreNotPe" xml:space="preserve"><value>Загруженная библиотека не является библиотекой Windows. Эмулятор: Snes9x.</value></data>
+  <data name="Emulation.Error.Snes9x.DownloadedCoreWrongArchitecture" xml:space="preserve"><value>Скачиваемая библиотека не является библиотекой x64. Эмулятор: Snes9x.</value></data>
+  <data name="Emulation.Error.Snes9x.FullContentPathsRequired" xml:space="preserve"><value>Snes9x не принимает требуемые полные пути контента.</value></data>
+  <data name="Emulation.Error.Snes9x.HostConfigurationInvalid" xml:space="preserve"><value>Конфигурация хоста Snes9x недействительна.</value></data>
+  <data name="Emulation.Error.Snes9x.HostExecutableNotFound" xml:space="preserve"><value>Исполняемый Retro Media Lab, необходимый для размещения эмулятора, не был найден. Эмулятор: Snes9x.</value></data>
+  <data name="Emulation.Error.Snes9x.HostNotInitialized" xml:space="preserve"><value>Хозяин Snes9x не инициализируется.</value></data>
+  <data name="Emulation.Error.Snes9x.HostResponseUnavailable" xml:space="preserve"><value>Хозяин Snes9x не ответил.</value></data>
+  <data name="Emulation.Error.Snes9x.InvalidOptionValue" xml:space="preserve"><value>Опцион имеет недействительное значение. Эмулятор: Snes9x. Вариант: {1} Значение: {0}</value></data>
+  <data name="Emulation.Error.Snes9x.InvalidResponseLength" xml:space="preserve"><value>Длина ответа хоста недействительна. Эмулятор: Snes9x. Длина: {0}.</value></data>
+  <data name="Emulation.Error.Snes9x.InvalidStateSize" xml:space="preserve"><value>Недействительный размер сохраненного состояния был возвращен. Эмулятор: Snes9x. Размер: {0}.</value></data>
+  <data name="Emulation.Error.Snes9x.LibraryIdentityMismatch" xml:space="preserve"><value>Выбранная библиотека имеет неожиданную идентичность. Эмулятор: Snes9x. Реальная библиотека: {0}.</value></data>
+  <data name="Emulation.Error.Snes9x.MediaEjectFailed" xml:space="preserve"><value>Snes9x не смог вытеснить СМИ.</value></data>
+  <data name="Emulation.Error.Snes9x.MediaInsertFailed" xml:space="preserve"><value>Snes9x не может вставлять медиа.</value></data>
+  <data name="Emulation.Error.Snes9x.MediaNotFound" xml:space="preserve"><value>Выбранный медиафайл не найден.</value></data>
+  <data name="Emulation.Error.Snes9x.MediaRefused" xml:space="preserve"><value>Snes9x отказалась от выбранных СМИ.</value></data>
+  <data name="Emulation.Error.Snes9x.MediaSelectionFailed" xml:space="preserve"><value>Snes9x не смог выбрать СМИ.</value></data>
+  <data name="Emulation.Error.Snes9x.MediaSlotCreationFailed" xml:space="preserve"><value>Snes9x не смог создать медиаслот.</value></data>
+  <data name="Emulation.Error.Snes9x.PlaylistLimitExceeded" xml:space="preserve"><value>Слишком много дисков было выбрано для плейлиста Snes9x.</value></data>
+  <data name="Emulation.Error.Snes9x.ProcessAlreadyInitialized" xml:space="preserve"><value>Процесс Snes9x уже запущен.</value></data>
+  <data name="Emulation.Error.Snes9x.ProcessCommunicationFailed" xml:space="preserve"><value>Связь с эмулятором не удалась. Эмулятор: Snes9x. Подробности: {0}</value></data>
+  <data name="Emulation.Error.Snes9x.ProcessNotInitialized" xml:space="preserve"><value>Процесс Snes9x не инициализируется.</value></data>
+  <data name="Emulation.Error.Snes9x.ProcessStartFailed" xml:space="preserve"><value>Процесс Snes9x не может быть запущен.</value></data>
+  <data name="Emulation.Error.Snes9x.ProcessTimeout" xml:space="preserve"><value>Процесс Snes9x не ответил вовремя.</value></data>
+  <data name="Emulation.Error.Snes9x.ProcessUnavailable" xml:space="preserve"><value>Процесс Snes9x недоступен.</value></data>
+  <data name="Emulation.Error.Snes9x.RequestedDiskSelectionFailed" xml:space="preserve"><value>Snes9x не смог выбрать запрашиваемый диск.</value></data>
+  <data name="Emulation.Error.Snes9x.RequestedMediaInsertFailed" xml:space="preserve"><value>Snes9x не смог вставить запрашиваемые носители.</value></data>
+  <data name="Emulation.Error.Snes9x.StartWithoutMediaUnsupported" xml:space="preserve"><value>Это ядро Snes9x не может начаться без средств массовой информации.</value></data>
+  <data name="Emulation.Error.Snes9x.StateEmpty" xml:space="preserve"><value>Спасенное государство пусто.</value></data>
+  <data name="Emulation.Error.Snes9x.StateRestoreFailed" xml:space="preserve"><value>Snes9x не смог восстановить спасенное состояние.</value></data>
+  <data name="Emulation.Error.Snes9x.StateSaveFailed" xml:space="preserve"><value>Snes9x не смог спасти нынешнее состояние.</value></data>
+  <data name="Emulation.Error.Snes9x.UnknownCoreOption" xml:space="preserve"><value>Snes9x вернул неизвестную опцию ядра</value></data>
+  <data name="Emulation.Error.Snes9x.UnknownHostCommand" xml:space="preserve"><value>Хозяин получил неизвестную команду. Эмулятор: Snes9x. Командир: {0}</value></data>
+  <data name="Emulation.Error.Snes9x.UnsupportedApiVersion" xml:space="preserve"><value>Данная версия API не поддерживается. Эмулятор: Snes9x. Версия: {0}.</value></data>
+  <data name="Emulation.Error.Snes9x.UnsupportedContentExtension" xml:space="preserve"><value>Расширение контента не поддерживается. Эмулятор: Snes9x. Расширение: {0}</value></data>
+  <data name="Emulation.Error.Snes9x.UnsupportedPixelFormat" xml:space="preserve"><value>Вернулся неподдерживаемый формат пикселей. Эмулятор: Snes9x. Формат: {0}</value></data>
+  <data name="Emulation.Error.Snes9x.VideoBufferUnavailable" xml:space="preserve"><value>Видеобуфер Snes9x недоступен.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.InvalidRomSize"><value>Каждая программа ROM Он должен содержать ровно 1024 байта.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.MissingRom"><value>Выберите все три ПЗУ перед запуском машины.</value></data>
 </root>

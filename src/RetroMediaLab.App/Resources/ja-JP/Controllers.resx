@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>アナログスティック Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>Lトリガー クリック</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>Rトリガー クリック</value></data>
+  <data name="Controllers.Serve"><value>サーブ</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>開催場所</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>パス</value></data>
 </root>

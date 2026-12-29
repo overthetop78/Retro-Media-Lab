@@ -4,4 +4,36 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Common.Reset"><value>Επαναφορά</value></data>
+  <data name="Controllers.Pass"><value>Πάσο</value></data>
+  <data name="Controllers.Place"><value>Τόπος</value></data>
+  <data name="Controllers.Serve"><value>Σερβίρουμε</value></data>
+  <data name="Emulation.Controller.Action.Down"><value>Κάτω</value></data>
+  <data name="Emulation.Controller.Action.Right"><value>Δεξιά</value></data>
+  <data name="Emulation.Nintendo.BlockKuzushi.Balls" xml:space="preserve"><value>Μπάλες</value></data>
+  <data name="Emulation.Nintendo.BlockKuzushi.Controller" xml:space="preserve"><value>Κουπί</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Controller" xml:space="preserve"><value>Έλεγχος της κυκλοφορίας</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame6.Controller" xml:space="preserve"><value>Ενσωματωμένοι μηχανισμοί ελέγχου με κουπί</value></data>
+  <data name="Emulation.Nintendo.Common.Double" xml:space="preserve"><value>Διπλά</value></data>
+  <data name="Emulation.Nintendo.Common.Doubles" xml:space="preserve"><value>Μονά / Διπλά</value></data>
+  <data name="Emulation.Nintendo.Common.FastBall" xml:space="preserve"><value>Γρήγορη μπάλα</value></data>
+  <data name="Emulation.Nintendo.Common.Game" xml:space="preserve"><value>Παιχνίδι</value></data>
+  <data name="Emulation.Nintendo.Common.NextGame" xml:space="preserve"><value>Επιλογή επόμενου παιχνιδιού</value></data>
+  <data name="Emulation.Nintendo.Common.PaddleDown" xml:space="preserve"><value>Μετακίνηση κουπί κάτω</value></data>
+  <data name="Emulation.Nintendo.Common.PaddleUp" xml:space="preserve"><value>Μετακίνηση κουπί πάνω</value></data>
+  <data name="Emulation.Nintendo.Common.Singles" xml:space="preserve"><value>Μονά</value></data>
+  <data name="Emulation.Nintendo.Common.SmallLeftPaddle" xml:space="preserve"><value>Μικρό αριστερό κουπί</value></data>
+  <data name="Emulation.Nintendo.Common.SmallRightPaddle" xml:space="preserve"><value>Μικρό δεξί κουπί</value></data>
+  <data name="Emulation.Nintendo.Common.Switches" xml:space="preserve"><value>Διακόπτες κονσόλας</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Controller" xml:space="preserve"><value>Πίνακας ελέγχου</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Judge" xml:space="preserve"><value>Μετρήστε κομμάτια</value></data>
+  <data name="Emulation.Nintendo.Racing112.BadRoad" xml:space="preserve"><value>Κακός δρόμος.</value></data>
+  <data name="Emulation.Nintendo.Racing112.Controller" xml:space="preserve"><value>Χειριστήρια διεύθυνσης</value></data>
+  <data name="Emulation.Nintendo.Racing112.Course" xml:space="preserve"><value>Πορεία</value></data>
+  <data name="Emulation.Nintendo.Racing112.Gear" xml:space="preserve"><value>Εργαλεία</value></data>
+  <data name="Emulation.Nintendo.Racing112.GuardRail" xml:space="preserve"><value>Συγκρούσεις σιδηροτροχιάς-φρούρησης</value></data>
+  <data name="Emulation.Nintendo.Racing112.Speed" xml:space="preserve"><value>Ταχύτητα</value></data>
+  <data name="Emulation.Nintendo.Racing112.Traffic" xml:space="preserve"><value>Πυκνή κυκλοφορία</value></data>
+  <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>Κυκλοφορία Zigzag</value></data>
+  <data name="Options.Title"><value>Επιλογές</value></data>
 </root>

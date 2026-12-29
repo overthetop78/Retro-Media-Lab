@@ -4,4 +4,36 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Common.Reset"><value>Zurücksetzen</value></data>
+  <data name="Controllers.Pass"><value>Pass</value></data>
+  <data name="Controllers.Place"><value>Ort</value></data>
+  <data name="Controllers.Serve"><value>Servieren</value></data>
+  <data name="Emulation.Controller.Action.Down"><value>Unten</value></data>
+  <data name="Emulation.Controller.Action.Right"><value>Rechts</value></data>
+  <data name="Emulation.Nintendo.BlockKuzushi.Balls" xml:space="preserve"><value>Bälle</value></data>
+  <data name="Emulation.Nintendo.BlockKuzushi.Controller" xml:space="preserve"><value>Paddle</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Controller" xml:space="preserve"><value>Bremsanlagen</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame6.Controller" xml:space="preserve"><value>Einbau-Paddelsteuerung</value></data>
+  <data name="Emulation.Nintendo.Common.Double" xml:space="preserve"><value>Doppel</value></data>
+  <data name="Emulation.Nintendo.Common.Doubles" xml:space="preserve"><value>Singles / Doppel</value></data>
+  <data name="Emulation.Nintendo.Common.FastBall" xml:space="preserve"><value>Schneller Ballen</value></data>
+  <data name="Emulation.Nintendo.Common.Game" xml:space="preserve"><value>Spiel</value></data>
+  <data name="Emulation.Nintendo.Common.NextGame" xml:space="preserve"><value>Nächstes Spiel auswählen</value></data>
+  <data name="Emulation.Nintendo.Common.PaddleDown" xml:space="preserve"><value>Paddel nach unten bewegen</value></data>
+  <data name="Emulation.Nintendo.Common.PaddleUp" xml:space="preserve"><value>Bewege das Paddel nach oben</value></data>
+  <data name="Emulation.Nintendo.Common.Singles" xml:space="preserve"><value>Singles</value></data>
+  <data name="Emulation.Nintendo.Common.SmallLeftPaddle" xml:space="preserve"><value>Kleines linkes Paddel</value></data>
+  <data name="Emulation.Nintendo.Common.SmallRightPaddle" xml:space="preserve"><value>Kleines rechtes Paddel</value></data>
+  <data name="Emulation.Nintendo.Common.Switches" xml:space="preserve"><value>Konsolenschalter</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Controller" xml:space="preserve"><value>Bedientafel</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Judge" xml:space="preserve"><value>Zählstücke</value></data>
+  <data name="Emulation.Nintendo.Racing112.BadRoad" xml:space="preserve"><value>Bad Road</value></data>
+  <data name="Emulation.Nintendo.Racing112.Controller" xml:space="preserve"><value>Lenkungssteuerung</value></data>
+  <data name="Emulation.Nintendo.Racing112.Course" xml:space="preserve"><value>Kurs</value></data>
+  <data name="Emulation.Nintendo.Racing112.Gear" xml:space="preserve"><value>Getriebe</value></data>
+  <data name="Emulation.Nintendo.Racing112.GuardRail" xml:space="preserve"><value>Zusammenstöße von Eisenbahnen</value></data>
+  <data name="Emulation.Nintendo.Racing112.Speed" xml:space="preserve"><value>Drehzahl</value></data>
+  <data name="Emulation.Nintendo.Racing112.Traffic" xml:space="preserve"><value>dichter Verkehr</value></data>
+  <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>Zigzag-Verkehr</value></data>
+  <data name="Options.Title"><value>Optionen</value></data>
 </root>

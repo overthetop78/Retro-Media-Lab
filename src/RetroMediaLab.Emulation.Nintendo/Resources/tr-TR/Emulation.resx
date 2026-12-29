@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Nintendo sistemi dili</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>İngilizce dil dili</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>Fransız Fransızca</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>İspanyol İspanyolca</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>System ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Nintendo Entertainment System ve Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Nintendo Game &amp; Watch'u tebrik edin.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Nintendo Virtual Boy'u bağışlayın.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Nintendo 64 sistemlerini destekler.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Nintendo DS ve DSi sistemlerini destekler.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Super Nintendo ve Super Famicom sistemlerini destekler.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Nintendo Game Boy sistemini destekler. Ayrıca Game Boy Color sistemini taklit eder.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Nintendo Game Boy Advance sistemlerini destekler.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>Citra ile Nintendo 3DS sistemlerini destekler.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>Nintendo GameCube ve Wii sistemlerini Dolphin ile destekler.</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>System ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Nintendo sistemi dili</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>İngilizce dil dili</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>Fransız Fransızca</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>İspanyol İspanyolca</value></data>
+  <data name="Controllers.Revision"><value>Revizyon</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire"><value>Yangın Ateşi</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA"><value>Hokey A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB"><value>Hokey B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong"><value>Masa tenisi</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting"><value>Atış oyunu</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA"><value>Tenis A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB"><value>Tenis B</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA"><value>Volleyball A</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB"><value>Volleyball B</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey"><value>Hokey Hokey</value></data>
+  <data name="Emulation.Nintendo.Common.Logic"><value>Sabit mantık</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis"><value>Tenis Tenis Tenis</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball"><value>Volleyball</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram"><value>Bilgisayar Othello arcade programı. Yurtiçi Bilgisayar TV-Game ROM Kimlik onaylanmamıştır.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper"><value>Arıper</value></data>
+  <data name="Emulation.Nintendo.Racing112.High"><value>Yüksek yüksek yüksek yüksek</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low"><value>Low Low Low</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium"><value>Medium Medium Medium</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow"><value>Bir oyuncu, dar yol</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start"><value>Start / reset</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>İki oyuncu</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide"><value>Bir oyuncu, geniş yol</value></data>
 </root>

@@ -4,20 +4,21 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Help.Memory.Ram.Short"><value>Menge an RAM, die der emulierten Maschine zur Verfügung steht.</value></data>
-  <data name="Emulation.Nintendo.Help.Memory.Ram.Detailed"><value>Zeigt den RAM an, der von dem ausgewählten Nintendo-Computer bereitgestellt wird.</value></data>
-  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Short"><value>System ROM.</value></data>
-  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Detailed"><value>Zeigt den System-ROM-Status für die ausgewählte Maschine und den Emulator an.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Model.Short"><value>Nintendo-Maschinenmodell wird konfiguriert.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Emulator.Short"><value>Emulator für diese Maschine ausgewählt.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Emulator.Detailed"><value>Identifiziert die Emulatorimplementierung, mit der diese Maschinenkonfiguration ausgeführt wird.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Model.Short"><value>Prozessor emuliert für diese Maschine.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Model.Detailed"><value>Zeigt das Prozessormodell an, das von der ausgewählten Nintendo-Maschine bereitgestellt wird.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Short"><value>Ursprüngliche Prozessortaktfrequenz.</value></data>
-  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Detailed"><value>Zeigt die nominale Taktfrequenz des Prozessors in der ausgewählten Nintendo-Maschine an.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Enabled.Short"><value>Emulierten Sound aktivieren oder deaktivieren.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Enabled.Detailed"><value>Steuert, ob Retro Media Lab die vom Emulator erzeugten Audio-Samples abspielt.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Output.Short"><value>Audio-Ausgabe von Retro Media Lab verwendet.</value></data>
-  <data name="Emulation.Nintendo.Help.Audio.Output.Detailed"><value>Wählen Sie die Windows-Audioausgabe aus, mit der Sound von diesem emulierten Computer abgespielt wird.</value></data>
-  <data name="Emulation.Nintendo.Help.General.Model.Detailed"><value>Identifiziert das Nintendo-Modell, dessen Hardwarekonfiguration gerade bearbeitet wird.</value></data>
+  <data name="Emulation.Nintendo.Common.Doubles.Help" xml:space="preserve"><value>Im Doppelmodus steuert jeder Spieler zwei Paddel mit einem Zifferblatt.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Enabled.Detailed" xml:space="preserve"><value>Steuert, ob Retro Media Lab die vom Emulator erzeugten Audio-Samples abspielt.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Enabled.Short" xml:space="preserve"><value>Emulierten Sound aktivieren oder deaktivieren.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Output.Detailed" xml:space="preserve"><value>Wählen Sie die Windows-Audioausgabe aus, mit der Sound von diesem emulierten Computer abgespielt wird.</value></data>
+  <data name="Emulation.Nintendo.Help.Audio.Output.Short" xml:space="preserve"><value>Audio-Ausgabe von Retro Media Lab verwendet.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Detailed" xml:space="preserve"><value>Zeigt die nominale Taktfrequenz des Prozessors in der ausgewählten Nintendo-Maschine an.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Frequency.Short" xml:space="preserve"><value>Ursprüngliche Prozessortaktfrequenz.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Model.Detailed" xml:space="preserve"><value>Zeigt das Prozessormodell an, das von der ausgewählten Nintendo-Maschine bereitgestellt wird.</value></data>
+  <data name="Emulation.Nintendo.Help.Cpu.Model.Short" xml:space="preserve"><value>Prozessor emuliert für diese Maschine.</value></data>
+  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Detailed" xml:space="preserve"><value>Zeigt den System-ROM-Status für die ausgewählte Maschine und den Emulator an.</value></data>
+  <data name="Emulation.Nintendo.Help.Firmware.Integrated.Short" xml:space="preserve"><value>System ROM.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Emulator.Detailed" xml:space="preserve"><value>Identifiziert die Emulatorimplementierung, mit der diese Maschinenkonfiguration ausgeführt wird.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Emulator.Short" xml:space="preserve"><value>Emulator für diese Maschine ausgewählt.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Model.Detailed" xml:space="preserve"><value>Identifiziert das Nintendo-Modell, dessen Hardwarekonfiguration gerade bearbeitet wird.</value></data>
+  <data name="Emulation.Nintendo.Help.General.Model.Short" xml:space="preserve"><value>Nintendo-Maschinenmodell wird konfiguriert.</value></data>
+  <data name="Emulation.Nintendo.Help.Memory.Ram.Detailed" xml:space="preserve"><value>Zeigt den RAM an, der von dem ausgewählten Nintendo-Computer bereitgestellt wird.</value></data>
+  <data name="Emulation.Nintendo.Help.Memory.Ram.Short" xml:space="preserve"><value>Menge an RAM, die der emulierten Maschine zur Verfügung steht.</value></data>
 </root>

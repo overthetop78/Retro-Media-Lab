@@ -4,4 +4,36 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Common.Reset"><value>إعادة ضبط</value></data>
+  <data name="Controllers.Pass"><value>مرّة</value></data>
+  <data name="Controllers.Place"><value>المكان</value></data>
+  <data name="Controllers.Serve"><value>الخدمة</value></data>
+  <data name="Emulation.Controller.Action.Down"><value>أسفل</value></data>
+  <data name="Emulation.Controller.Action.Right"><value>يمين</value></data>
+  <data name="Emulation.Nintendo.BlockKuzushi.Balls" xml:space="preserve"><value>الكرات</value></data>
+  <data name="Emulation.Nintendo.BlockKuzushi.Controller" xml:space="preserve"><value>باد</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Controller" xml:space="preserve"><value>الضوابط على الطرق</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame6.Controller" xml:space="preserve"><value>ضوابط البناء في المعبد</value></data>
+  <data name="Emulation.Nintendo.Common.Double" xml:space="preserve"><value>مزدوجة</value></data>
+  <data name="Emulation.Nintendo.Common.Doubles" xml:space="preserve"><value>العازبات/الزبابات</value></data>
+  <data name="Emulation.Nintendo.Common.FastBall" xml:space="preserve"><value>الكرة السريعة</value></data>
+  <data name="Emulation.Nintendo.Common.Game" xml:space="preserve"><value>اللعبة</value></data>
+  <data name="Emulation.Nintendo.Common.NextGame" xml:space="preserve"><value>اختيار اللعبة القادمة</value></data>
+  <data name="Emulation.Nintendo.Common.PaddleDown" xml:space="preserve"><value>تحرك</value></data>
+  <data name="Emulation.Nintendo.Common.PaddleUp" xml:space="preserve"><value>تحرك</value></data>
+  <data name="Emulation.Nintendo.Common.Singles" xml:space="preserve"><value>العازبين</value></data>
+  <data name="Emulation.Nintendo.Common.SmallLeftPaddle" xml:space="preserve"><value>ملعب صغير يسار</value></data>
+  <data name="Emulation.Nintendo.Common.SmallRightPaddle" xml:space="preserve"><value>المعبد الصغير</value></data>
+  <data name="Emulation.Nintendo.Common.Switches" xml:space="preserve"><value>مفاتيح مفاتيح</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Controller" xml:space="preserve"><value>فريق الرقابة</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Judge" xml:space="preserve"><value>القطع</value></data>
+  <data name="Emulation.Nintendo.Racing112.BadRoad" xml:space="preserve"><value>طريق سيئ</value></data>
+  <data name="Emulation.Nintendo.Racing112.Controller" xml:space="preserve"><value>الضوابط التوجيهية</value></data>
+  <data name="Emulation.Nintendo.Racing112.Course" xml:space="preserve"><value>الدورة</value></data>
+  <data name="Emulation.Nintendo.Racing112.Gear" xml:space="preserve"><value>غلاف</value></data>
+  <data name="Emulation.Nintendo.Racing112.GuardRail" xml:space="preserve"><value>اصطدامات السكك الحديدية</value></data>
+  <data name="Emulation.Nintendo.Racing112.Speed" xml:space="preserve"><value>السرعة</value></data>
+  <data name="Emulation.Nintendo.Racing112.Traffic" xml:space="preserve"><value>حركة المرور</value></data>
+  <data name="Emulation.Nintendo.Racing112.Zigzag" xml:space="preserve"><value>زغ زد زداغ</value></data>
+  <data name="Options.Title"><value>خيارات</value></data>
 </root>

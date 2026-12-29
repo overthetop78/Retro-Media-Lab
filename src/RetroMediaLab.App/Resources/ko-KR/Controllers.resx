@@ -117,4 +117,7 @@
   <data name="Controllers.Hardware.AnalogStickY"><value>아날로그 스틱 Y</value></data>
   <data name="Controllers.Hardware.LeftTriggerClick"><value>L 트리거 클릭</value></data>
   <data name="Controllers.Hardware.RightTriggerClick"><value>R 트리거 클릭</value></data>
+  <data name="Controllers.Serve"><value>의붓기</value></data>
+  <data name="Controllers.Place" xml:space="preserve"><value>의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의</value></data>
+  <data name="Controllers.Pass" xml:space="preserve"><value>의 특징</value></data>
 </root>

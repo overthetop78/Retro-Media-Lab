@@ -4,19 +4,32 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="Emulation.Nintendo.Language"><value>Γλώσσα συστήματος Nintendo</value></data>
-  <data name="Emulation.Nintendo.Language.English"><value>Αγγλική γλώσσα</value></data>
-  <data name="Emulation.Nintendo.Language.French"><value>Γαλλικά</value></data>
-  <data name="Emulation.Nintendo.Language.Spanish"><value>Ισπανικά</value></data>
-  <data name="Emulation.Nintendo.Firmware.Integrated"><value>Σύστημα ROM</value></data>
-  <data name="Emulation.Emulator.mesen.Description"><value>Προσομοιάζει Nintendo Entertainment System και Famicom Disk System.</value></data>
-  <data name="Emulation.Emulator.gw.Description"><value>Προσομοιάζει Nintendo Game &amp; Watch.</value></data>
-  <data name="Emulation.Emulator.beetle_vb.Description"><value>Προσομοιάζει το Nintendo Virtual Boy.</value></data>
-  <data name="Emulation.Emulator.mupen64plus-next.Description"><value>Προσομοιάζει τα συστήματα Nintendo 64.</value></data>
-  <data name="Emulation.Emulator.melonds.Description"><value>Προσομοιάζει τα συστήματα Nintendo DS και DSi.</value></data>
-  <data name="Emulation.Emulator.snes9x.Description"><value>Προσομοιάζει τα συστήματα Super Nintendo και Super Famicom.</value></data>
-  <data name="Emulation.Emulator.gambatte.Description"><value>Προσομοιάζει το σύστημα Nintendo Game Boy. Επίσης μιμείται το σύστημα Game Boy Color.</value></data>
-  <data name="Emulation.Emulator.mgba.Description"><value>Προσομοιάζει τα συστήματα Nintendo Game Boy Advance.</value></data>
-  <data name="Emulation.Emulator.citra.Description"><value>Προσομοιάζει τα συστήματα Nintendo 3DS με το Citra.</value></data>
-  <data name="Emulation.Emulator.dolphin.Description"><value>Προσομοιάζει τα συστήματα Nintendo GameCube και Wii με Dolphin.</value></data>
+  <data name="Controllers.Revision"><value>Αναθεώρηση</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Fire" xml:space="preserve"><value>Πυρ</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyA" xml:space="preserve"><value>Χόκεϊ Α</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.HockeyB" xml:space="preserve"><value>Χόκεϊ Β</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.PingPong" xml:space="preserve"><value>Επιτραπέζια αντισφαίριση</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.Shooting" xml:space="preserve"><value>Παιχνίδι σκοποβολής</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisA" xml:space="preserve"><value>Τένις Α</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.TennisB" xml:space="preserve"><value>Τένις Β</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballA" xml:space="preserve"><value>Βόλεϊ Α</value></data>
+  <data name="Emulation.Nintendo.ColorTvGame15.VolleyballB" xml:space="preserve"><value>Βόλεϊ Β</value></data>
+  <data name="Emulation.Nintendo.Common.Hockey" xml:space="preserve"><value>Χόκεϊ</value></data>
+  <data name="Emulation.Nintendo.Common.Logic" xml:space="preserve"><value>Σταθερή λογική</value></data>
+  <data name="Emulation.Nintendo.Common.Tennis" xml:space="preserve"><value>Τένις</value></data>
+  <data name="Emulation.Nintendo.Common.Volleyball" xml:space="preserve"><value>Βόλεϊ</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.ArcadeProgram" xml:space="preserve"><value>Πρόγραμμα arcade του υπολογιστή Othello. TV-Παιχνίδι. ROM Η ταυτότητα είναι ανεπιβεβαίωτη.</value></data>
+  <data name="Emulation.Nintendo.ComputerTvGame.Beeper" xml:space="preserve"><value>Μπιζέλια</value></data>
+  <data name="Emulation.Nintendo.Firmware.Integrated" xml:space="preserve"><value>Σύστημα ROM</value></data>
+  <data name="Emulation.Nintendo.Language" xml:space="preserve"><value>Γλώσσα συστήματος Nintendo</value></data>
+  <data name="Emulation.Nintendo.Language.English" xml:space="preserve"><value>Αγγλική γλώσσα</value></data>
+  <data name="Emulation.Nintendo.Language.French" xml:space="preserve"><value>Γαλλικά</value></data>
+  <data name="Emulation.Nintendo.Language.Spanish" xml:space="preserve"><value>Ισπανικά</value></data>
+  <data name="Emulation.Nintendo.Racing112.High" xml:space="preserve"><value>Υψηλό</value></data>
+  <data name="Emulation.Nintendo.Racing112.Low" xml:space="preserve"><value>Χαμηλή</value></data>
+  <data name="Emulation.Nintendo.Racing112.Medium" xml:space="preserve"><value>Μεσαίο</value></data>
+  <data name="Emulation.Nintendo.Racing112.Narrow" xml:space="preserve"><value>Ένας παίκτης, στενός δρόμος</value></data>
+  <data name="Emulation.Nintendo.Racing112.Start" xml:space="preserve"><value>Έναρξη / Επαναφορά</value></data>
+  <data name="Emulation.Nintendo.Racing112.TwoPlayers" xml:space="preserve"><value>Δύο παίκτες</value></data>
+  <data name="Emulation.Nintendo.Racing112.Wide" xml:space="preserve"><value>Ένας παίκτης, φαρδιά δρόμο</value></data>
 </root>
