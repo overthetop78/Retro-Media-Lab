@@ -32,4 +32,6 @@
   <data name="Emulation.Nintendo.Racing112.Start"><value>スタート/リセット</value></data>
   <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>2人の選手</value></data>
   <data name="Emulation.Nintendo.Racing112.Wide"><value>1人のプレーヤー、広い道</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenVertical"><value>Multi Screen — 縦</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenHorizontal"><value>マルチスクリーン — 水平</value></data>
 </root>

@@ -1,0 +1,20 @@
+namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenHorizontal.Lifeboat.Constants;
+
+internal static class LifeboatConstants
+{
+    internal const string Model = ModelConstants.GameWatchLifeboat;
+    internal const string Prefix = "nintendoemu.game-watch.lifeboat.";
+    internal const int Width = 2134, Height = 720, BytesPerPixel = 4;
+    internal const int LcdNativeWidth = Width, LcdNativeHeight = Height;
+    internal const int LeftWidth = 1058, RightX = 1106, RightWidth = 1028;
+    internal const uint LcdBackground = 0xff262727;
+    internal const int OscillatorHz = 32768;
+    internal const int LcdThreshold = 17, LcdMaximumCharge = 34;
+    internal const int FrameRate = 60, SampleRate = 44100, SamplesPerFrame = SampleRate / FrameRate;
+    internal const int MaximumScore = 999, InputGroups = 2, OptionsGroup = 1;
+    internal const string ControlsVisual = PeripheralHardwareIds.NintendoGameWatchLifeboatControls;
+    internal const string OptionsVisual = PeripheralHardwareIds.NintendoGameWatchLifeboatOptions;
+    internal const short SpeakerLevel = 8192;
+    internal const string Left = "Left", Right = "Right";
+    internal const string Time = "Time", GameA = "GameA", GameB = "GameB", Alarm = "Alarm", Reset = "Reset";
+}

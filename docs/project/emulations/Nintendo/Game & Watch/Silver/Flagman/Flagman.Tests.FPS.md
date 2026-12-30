@@ -1,4 +1,4 @@
-# Game & Watch — Flagman (Silver, FL-02) — tests
+﻿# Game & Watch — Flagman (Silver, FL-02) — tests
 
 ## Machine et commandes
 
@@ -22,9 +22,14 @@ Résultats et captures du banc : `artifacts/Tests_Machines/Nintendo/Game & Watch
 
 ## FPS
 
-| Tests | Debug | DebugOptimized | Release |
-|---|---:|---:|---:|
-| Flagman fonctionnel · Game A / Game B | 10 947,620 | 11 814,326 | 12 358,083 |
+| Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Référence | 476820ef3a + worktree | 10947.620 | — | 11814.326 | — | 12358.083 | — |
+| 30/12/2026 | afa19f43f5 + worktree | — | — | 12863.297 | — | — | — |
+| Fonctionnel C# · avant | afa19f43f5 + worktree | — | — | 12493.837 | — | — | — |
+| Fonctionnel C# · après | afa19f43f5 + worktree | — | — | 12918.088 | — | — | — |
+
+Mesure du 30/12/2026 : 10 s de chauffe et 30 s chronométrées, sans limite de vitesse. Rejeu Game A / Game B, 600 trames par scène, mêmes savestates et commandes entre configurations ; restauration incluse. Empreintes image/PCM vérifiées. Board, LCD et audio compris ; présentation RML et shaders exclus. Aucun dynarec disponible pour ces moteurs ; les colonnes Interpreter indiquent l’exécution C# actuelle. Résultats structurés dans `artifacts/Tests_Machines/Nintendo/Game & Watch/Silver/Flagman/Results/`.
 
 Campagne du 29 décembre 2026, sur `476820ef3a` avec les modifications Flagman non commitées. Deux scènes Game A / Game B de 600 trames chacune, préparées puis rejouées depuis leurs savestates ; restauration toutes les 600 trames incluse dans le temps mesuré. Chauffe de 10 s puis mesure de 30 s par configuration, sans autre compilation simultanée. Board, commandes, horloge, rendu LCD et PCM inclus ; présentation RML et shaders exclus. Sortie 1 510 × 1 080, audio mono 44 100 Hz. Il s’agit du débit maximal du banc ; la vitesse normale du jeu reste 60 trames émulées/s. Aucun interpréteur/dynarec distinct pour cette implémentation fonctionnelle.
 
@@ -43,3 +48,11 @@ Les deux scènes restent actives, sans perte de vie, avec score non nul et produ
 ## Références et limites
 
 [Manuel original](https://datassette.s3.us-west-004.backblazeb2.com/manuais/flagman_silver_series.pdf), [description des règles Nintendo](https://www.nintendo.com/en-gb/Games/Nintendo-DSiWare/Game-Watch-Flagman-263313.html) et [référence fonctionnelle](https://github.com/gamesexplained/gamesexplained/tree/main/games/gnw/flagman). La sortie est de 1 510 × 1 080 à 60 trames émulées/s, audio mono 44 100 Hz. La précision temporelle est d'une trame ; les formes d'onde d'erreur/célébration et le test usine ne sont pas certifiés identiques au matériel. Le tableau FPS ne constitue pas un relevé de fidélité.
+
+## Rendu LCD commun — 30 décembre 2026
+
+Les tables graphiques, les chiffres et la sélection des segments restent propres à Flagman. Le tracé est maintenant assuré par `GameAndWatchLcdDisplay`, partagé avec les autres jeux. Le premier passage avant/après utilise les mêmes états et commandes Game A/B : 600 trames par scène, 10 s de chauffe et 30 s de mesure. Les empreintes image/PCM échantillonnées sont identiques. Les deux lignes ajoutées consignent les moyennes des deux passages avant et des deux passages après. La comparaison alternée est terminée. Résultats détaillés dans `artifacts/Tests_Machines/Nintendo/Game & Watch/Silver/Flagman/Results/Flagman.Renderer.*.DebugOptimized.json`.
+
+Empreinte commune du rejeu contrôlé avant/après : `0FBA71ED5F8E867D7A25A5D8240B4038856CDBA187553CBDF25A7B68BDEA9376`. Images et PCM sont contrôlés aux trames 199 et 599 de chacune des deux scènes ; ce contrôle est échantillonné, pas une comparaison de chaque trame. Assembly Nintendo avant : `4EA4F4C6FB9E8EF8530BDF5C25A09881FB4C7C2E045E6BC21EE688C6998C87F8` ; après : `DC921C8F13BA91E8C6D0BCEF2803941D30FD442C6A190DC71A011DA3FAF0FBE8`. Mesure hors présentation RML et shaders, avec restauration toutes les 600 trames. Ces informations et les FPS restent consignés ici indépendamment des fichiers temporaires.
+
+Passages avant / après / après / avant : **12147.670 / 13094.191 / 12741.986 / 12840.005 FPS**. Moyennes : **12493.837 → 12918.088 FPS (+3.40 %)**. Allocations normalisées : 5.794 octets/trame avant et 5.792 après. Les quatre empreintes image/PCM échantillonnées sont identiques. Le raccordement commun est conservé après acceptation de cette comparaison par l’utilisateur ; aucun gain global uniforme n’est revendiqué. Aucun temps par circuit mesuré lors de cette comparaison.

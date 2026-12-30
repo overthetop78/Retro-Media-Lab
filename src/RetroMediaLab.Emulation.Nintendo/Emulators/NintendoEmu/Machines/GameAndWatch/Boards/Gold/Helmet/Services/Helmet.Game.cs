@@ -16,6 +16,7 @@ internal sealed partial class HelmetBoard
 
     private void MovePlayer(uint pressed)
     {
+        var previousPose = _pose;
         if (_shelterFrames > 0) return;
         if ((pressed & 1) != 0 && _pose > 2) _pose--;
         else if ((pressed & 2) != 0)
@@ -26,7 +27,7 @@ internal sealed partial class HelmetBoard
             }
             else if (_pose < 6) _pose++;
         }
-        CheckCollision(); _dirty = true;
+        CheckCollision(); _dirty |= _pose != previousPose;
     }
 
     private void CheckCollision()

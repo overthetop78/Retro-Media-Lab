@@ -32,4 +32,6 @@
   <data name="Emulation.Nintendo.Racing112.Start"><value>התחל / איפוס</value></data>
   <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>שני שחקנים</value></data>
   <data name="Emulation.Nintendo.Racing112.Wide"><value>שחקן אחד, כביש רחב</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenVertical"><value>Multi Screen — אנכי</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenHorizontal"><value>Multi Screen - אופקי</value></data>
 </root>

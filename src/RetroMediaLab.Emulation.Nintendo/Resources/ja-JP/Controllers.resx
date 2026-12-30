@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>左：下</value></data>
   <data name="Controllers.RightUp"><value>右：上</value></data>
   <data name="Controllers.RightDown"><value>右：下</value></data>
+  <data name="Controllers.Jump"><value>ジャンプ</value></data>
+  <data name="Controllers.Spray"><value>スプレー</value></data>
+  <data name="Controllers.DoubleDown"><value>ベットを倍増</value></data>
+  <data name="Controllers.BetHit"><value>ベット×10 / カードを引く</value></data>
+  <data name="Controllers.BetStand"><value>ベット×1/手を保つ</value></data>
+  <data name="Controllers.Enter"><value>確認する</value></data>
+  <data name="Controllers.Attack"><value>攻撃</value></data>
+  <data name="Controllers.Open"><value>営業部</value></data>
 </root>

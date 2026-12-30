@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Links: naar beneden</value></data>
   <data name="Controllers.RightUp"><value>Rechts: omhoog</value></data>
   <data name="Controllers.RightDown"><value>Rechts: naar beneden</value></data>
+  <data name="Controllers.Jump"><value>Springen</value></data>
+  <data name="Controllers.Spray"><value>Sproeien</value></data>
+  <data name="Controllers.DoubleDown"><value>Verdubbel de inzet</value></data>
+  <data name="Controllers.BetHit"><value>Inzet ×10 / Teken een kaart</value></data>
+  <data name="Controllers.BetStand"><value>Bet ×1 / Houd de hand</value></data>
+  <data name="Controllers.Enter"><value>Bevestigen</value></data>
+  <data name="Controllers.Attack"><value>Aanvallen</value></data>
+  <data name="Controllers.Open"><value>Openen</value></data>
 </root>

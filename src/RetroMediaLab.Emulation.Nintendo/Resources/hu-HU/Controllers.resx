@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Bal: lefelé</value></data>
   <data name="Controllers.RightUp"><value>Jobbra: fel</value></data>
   <data name="Controllers.RightDown"><value>Jobbra: lefelé</value></data>
+  <data name="Controllers.Jump"><value>Ugrani</value></data>
+  <data name="Controllers.Spray"><value>Permetezés</value></data>
+  <data name="Controllers.DoubleDown"><value>Duplázd meg a tétet.</value></data>
+  <data name="Controllers.BetHit"><value>Tét × 10 / Kártya rajzolása</value></data>
+  <data name="Controllers.BetStand"><value>Fogadás × 1 / Tartsa meg a kezét</value></data>
+  <data name="Controllers.Enter"><value>Megerősítés</value></data>
+  <data name="Controllers.Attack"><value>Támadás</value></data>
+  <data name="Controllers.Open"><value>Megnyitás</value></data>
 </root>

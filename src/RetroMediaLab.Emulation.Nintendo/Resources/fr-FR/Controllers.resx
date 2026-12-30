@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Gauche : bas</value></data>
   <data name="Controllers.RightUp"><value>Droite : haut</value></data>
   <data name="Controllers.RightDown"><value>Droite : bas</value></data>
+  <data name="Controllers.Jump"><value>Sauter</value></data>
+  <data name="Controllers.Spray"><value>Pulvériser</value></data>
+  <data name="Controllers.DoubleDown"><value>Doubler</value></data>
+  <data name="Controllers.BetHit"><value>Mise ×10 / Tirer</value></data>
+  <data name="Controllers.BetStand"><value>Mise ×1 / Rester</value></data>
+  <data name="Controllers.Enter"><value>Valider</value></data>
+  <data name="Controllers.Attack"><value>Attaquer</value></data>
+  <data name="Controllers.Open"><value>Ouvrir</value></data>
 </root>

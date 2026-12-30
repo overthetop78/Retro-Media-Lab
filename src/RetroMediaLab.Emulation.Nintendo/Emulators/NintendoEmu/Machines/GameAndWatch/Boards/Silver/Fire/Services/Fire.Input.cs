@@ -26,9 +26,10 @@ internal sealed partial class FireBoard
         }
         else if(_mode is FireMode.Playing or FireMode.Miss)
         {
+            var previousPose = _pose;
             if(_pad==1 && moved!=0) _pose=Math.Max(0,_pose-1);
             else if(_pad==2 && moved!=0) _pose=Math.Min(2,_pose+1);
-            if(moved!=0) {CheckHits();_dirty=true;}
+            if(moved!=0) {CheckHits();if(_pose!=previousPose)_dirty=true;}
         }
         _previousPad=_pad;_previousPanel=_panel;
     }

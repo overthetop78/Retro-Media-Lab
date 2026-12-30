@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>ด้านซ้าย: ลง</value></data>
   <data name="Controllers.RightUp"><value>ขวา: ขึ้น</value></data>
   <data name="Controllers.RightDown"><value>ขวา: ลง</value></data>
+  <data name="Controllers.Jump"><value>กระโดด</value></data>
+  <data name="Controllers.Spray"><value>สเปรย์</value></data>
+  <data name="Controllers.DoubleDown"><value>เดิมพันสองเท่า</value></data>
+  <data name="Controllers.BetHit"><value>เดิมพัน 87/ วาดไพ่</value></data>
+  <data name="Controllers.BetStand"><value>เดิมพัน 1 ×1 / เก็บมือไว้</value></data>
+  <data name="Controllers.Enter"><value>ยืนยัน</value></data>
+  <data name="Controllers.Attack"><value>โจมตี</value></data>
+  <data name="Controllers.Open"><value>เปิด</value></data>
 </root>

@@ -10,8 +10,8 @@ internal sealed partial class LionBoard : INintendoMachine
     private readonly short[] _audio = new short[LionConstants.SamplesPerFrame];
     internal LionBoard()
     {
-        _display = new GameAndWatchLcdDisplay(LionLcdPaths.Paths, LionLcdPaths.Bindings, LionConstants.Width, LionConstants.Height, LionConstants.LcdNativeWidth, LionConstants.LcdNativeHeight, LionConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(LionLcdPaths.Paths, LionLcdPaths.Bindings, LionConstants.Width, LionConstants.Height, LionConstants.LcdNativeWidth, LionConstants.LcdNativeHeight, LionConstants.LcdBackground, LionConstants.OutputOffsetX, LionConstants.OutputOffsetY); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => LionConstants.Width;

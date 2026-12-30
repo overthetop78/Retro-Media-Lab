@@ -1,4 +1,4 @@
-# Game & Watch — Fire (Silver, RC-04) — tests
+﻿# Game & Watch — Fire (Silver, RC-04) — tests
 
 ## Machine et commandes
 
@@ -22,11 +22,33 @@ Empreinte du rejeu contrôlé : `7ABAA07081CB9EF5344375D5AC2634F442F67CE7C2E6231
 
 ## FPS
 
-| Tests | Debug | DebugOptimized | Release |
-|---|---:|---:|---:|
-| Fire fonctionnel · Game A / Game B | — | — | — |
+| Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Fonctionnel C# | afa19f43f5 + worktree | — | — | 7630.030 | — | — | — |
+| Fonctionnel C# | afa19f43f5 + worktree | — | — | 14534.402 | — | — | — |
 
-Aucune mesure FPS encore réalisée pour ce jeu.
+Mesure du 30/12/2026 : 10 s de chauffe et 30 s chronométrées, sans limite de vitesse. Rejeu Game A / Game B, 120 trames par scène, mêmes savestates et commandes entre configurations ; restauration incluse. Empreintes image/PCM vérifiées. Board, LCD et audio compris ; présentation RML et shaders exclus. Aucun dynarec disponible pour ces moteurs ; les colonnes Interpreter indiquent l’exécution C# actuelle. Résultats structurés dans `artifacts/Tests_Machines/Nintendo/Game & Watch/Silver/Fire/Results/`.
+
+
+## Comparaison avec les autres Silver — 30 décembre 2026
+
+Fire atteint 7 630,030 FPS contre 29 021,255 pour Judge en DebugOptimized, sur la même assembly Nintendo et avec 10 secondes de chauffe puis 30 secondes de mesure. Ce rapport de 3,80 ne mesure pas une différence de vitesse du même travail : les scènes des deux jeux sont différentes.
+
+Après substitution du nom du modèle, `RunFrame()` est identique dans Flagman, Vermin, Fire et Judge. Ball avance le jeu dans sa boucle d'échantillons audio. Les fichiers audio de Vermin, Fire et Judge sont identiques après substitution du nom du modèle et normalisation des espaces.
+
+Les cinq jeux évitent le rendu lorsque `_dirty` est faux. Ils utilisent désormais le même `GameAndWatchLcdDisplay` : Ball et Flagman y transmettent leurs segments indexés, Vermin, Fire et Judge leurs groupes nommés. Les tables et le décodage restent propres à chaque jeu. Une recomposition efface, dessine puis copie l’image complète ; Fire évite désormais aussi les recompositions de segments inchangés.
+
+Dans Judge, `FinishRound()` maintient le résultat pendant 132 trames ; durant cette phase, le jeu décrémente son compteur sans invalider systématiquement l'image. Fire déplace ses sauteurs, anime les pompiers et les effets, ce qui demande davantage de mises à jour. Son rendu redessine aussi les éléments fixes Back, Inlay et Ambu. Chaque copie complète de Fire représente 7 110 720 octets (1 646 × 1 080 × 4).
+
+### Correction du rendu — 30 décembre 2026
+
+Les appuis en butée ne demandent plus de rendu lorsque la pose reste identique ; les contacts et les sons continuent d'être traités. Une description compacte des segments visibles évite aussi de recomposer une image inchangée. Ce cache est dérivé, sans modification du format de savestate ni des temporisations du jeu.
+
+Comparaison alternée avant / après / après / avant : **7994.608 / 14311.323 / 14757.481 / 8075.145 FPS**, en DebugOptimized. Moyenne avant **8034.876 FPS**, après **14534.402 FPS**, soit **+80.89 %**. Chaque passage conserve 10 s de chauffe, 30 s de mesure et les mêmes deux scènes enregistrées de 120 trames. La nouvelle ligne FPS contient la moyenne des deux passages après correction ; la ligne historique reste conservée.
+
+Images et PCM des deux scènes identiques sur les quatre passages. Allocations normalisées : 62.769 octets/trame avant, 47.470 après. Ces allocations comprennent les restaurations du banc ; elles ne mesurent pas uniquement le rendu. Le bénéfice concerne cette correction combinée des invalidations et de la recomposition, sans attribution chiffrée à chacun des deux changements.
+
+Assembly Nintendo avant : `A49620ED99C996883D2E180D4EEAD285169013EBEF4F19E35081F2396BD399E3` ; après : `4EA4F4C6FB9E8EF8530BDF5C25A09881FB4C7C2E045E6BC21EE688C6998C87F8`. Les résultats `Fire.BeforeA`, `Fire.AfterA`, `Fire.AfterB` et `Fire.BeforeB.DebugOptimized.json` sont conservés dans le dossier Results de la machine. Aucun temps par circuit n'est déduit artificiellement de ces FPS.
 
 ## Temps par circuit
 

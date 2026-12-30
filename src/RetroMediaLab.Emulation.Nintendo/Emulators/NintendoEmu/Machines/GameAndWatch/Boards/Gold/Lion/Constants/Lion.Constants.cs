@@ -8,6 +8,8 @@ internal static class LionConstants
     internal const int SamplesPerFrame = SampleRate / FrameRate, BytesPerPixel = 4;
     internal const int InputGroups = 2, OptionsGroup = 1;
     internal const int LcdNativeWidth = 2048, LcdNativeHeight = 1348;
+    // Centrage du décor et de tous les LCD dans la surface de sortie, en pixels.
+    internal const int OutputOffsetX = -6, OutputOffsetY = -19;
     internal const uint LcdBackground = 0xff81928c;
     internal const int FramePhaseUnit = 1000;
     internal const int EscapeStepPhase = FrameRate * 360;

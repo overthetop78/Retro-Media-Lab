@@ -19,10 +19,11 @@ internal sealed partial class ManholeBoard
 
     private void MovePlayer(uint pressed)
     {
+        var previousPose = _pose;
         for (var position = 0; position < 4; position++)
             if ((pressed & (1u << position)) != 0) { _pose = position; break; }
         if (_pendingHole == _pose) { AddPoint(); _pendingHole = -1; }
-        _dirty = true;
+        _dirty |= _pose != previousPose;
     }
 
     private void AddPoint()

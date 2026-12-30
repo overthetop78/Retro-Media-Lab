@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Stânga: jos</value></data>
   <data name="Controllers.RightUp"><value>Dreapta: sus</value></data>
   <data name="Controllers.RightDown"><value>Dreapta: jos</value></data>
+  <data name="Controllers.Jump"><value>Sari</value></data>
+  <data name="Controllers.Spray"><value>Pulverizare</value></data>
+  <data name="Controllers.DoubleDown"><value>Dublează pariul.</value></data>
+  <data name="Controllers.BetHit"><value>Pariu × 10 / Trageți o carte</value></data>
+  <data name="Controllers.BetStand"><value>Pariu × 1 / Păstrați mâna</value></data>
+  <data name="Controllers.Enter"><value>Confirmă</value></data>
+  <data name="Controllers.Attack"><value>Atacă!</value></data>
+  <data name="Controllers.Open"><value>Deschide</value></data>
 </root>

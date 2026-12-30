@@ -32,4 +32,6 @@
   <data name="Emulation.Nintendo.Racing112.Start"><value>Начало / Перезагрузка</value></data>
   <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>Два игрока</value></data>
   <data name="Emulation.Nintendo.Racing112.Wide"><value>Один игрок, широкая дорога</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenVertical"><value>Multi Screen — вертикальный</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenHorizontal"><value>Многоэкранный — горизонтальный</value></data>
 </root>

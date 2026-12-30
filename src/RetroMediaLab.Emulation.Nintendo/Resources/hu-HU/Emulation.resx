@@ -32,4 +32,6 @@
   <data name="Emulation.Nintendo.Racing112.Start"><value>Indítás / újraindítás</value></data>
   <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>Két játékos</value></data>
   <data name="Emulation.Nintendo.Racing112.Wide"><value>Egy játékos, széles út</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenVertical"><value>Multi Screen — Függőleges</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenHorizontal"><value>Multi képernyős - vízszintes</value></data>
 </root>

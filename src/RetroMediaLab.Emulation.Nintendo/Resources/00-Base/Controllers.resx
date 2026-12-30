@@ -321,4 +321,21 @@
   <data name="Controllers.LeftDown"><value>Left: down</value></data>
   <data name="Controllers.RightUp"><value>Right: up</value></data>
   <data name="Controllers.RightDown"><value>Right: down</value></data>
+  <data name="Controllers.Jump"><value>Jump</value></data>
+  <data name="Controllers.Spray" xml:space="preserve"><value>Spray</value></data>
+  <data name="Controllers.DoubleDown"><value>Double the bet</value></data>
+  <data name="Controllers.BetHit"><value>Bet ×10 / Draw a card</value></data>
+  <data name="Controllers.BetStand"><value>Bet ×1 / Keep the hand</value></data>
+  <data name="Controllers.Enter"><value>Confirm</value></data>
+  <data name="Controllers.Attack"><value>Attack</value></data>
+  <data name="Controllers.Luigi.Up" xml:space="preserve"><value>Luigi ↑</value></data>
+  <data name="Controllers.Luigi.Down" xml:space="preserve"><value>Luigi ↓</value></data>
+  <data name="Controllers.Mario.Up" xml:space="preserve"><value>Mario ↑</value></data>
+  <data name="Controllers.Mario.Down" xml:space="preserve"><value>Mario ↓</value></data>
+  <data name="Controllers.RopeMove" xml:space="preserve"><value>L/R</value></data>
+  <data name="Emulation.Nintendo.Controller.GameWatchLifeboat" xml:space="preserve"><value>Nintendo Game &amp; Watch Lifeboat (TC-58)</value></data>
+  <data name="Emulation.Nintendo.Controller.GameWatchDonkeyKongJr" xml:space="preserve"><value>Nintendo Game &amp; Watch Donkey Kong Jr. (DJ-101)</value></data>
+  <data name="Controllers.Open"><value>Open</value></data>
+  <data name="Emulation.Nintendo.Controller.GameWatchMariosCementFactory" xml:space="preserve"><value>Nintendo Game &amp; Watch Mario’s Cement Factory (ML-102)</value></data>
+  <data name="Emulation.Nintendo.Controller.GameWatchManholeNewWideScreen" xml:space="preserve"><value>Nintendo Game &amp; Watch Manhole (NH-103)</value></data>
 </root>

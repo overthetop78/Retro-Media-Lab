@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Vänster: ner</value></data>
   <data name="Controllers.RightUp"><value>Höger: upp</value></data>
   <data name="Controllers.RightDown"><value>Höger: ner</value></data>
+  <data name="Controllers.Jump"><value>Hoppa</value></data>
+  <data name="Controllers.Spray"><value>Spray</value></data>
+  <data name="Controllers.DoubleDown"><value>Dubbel satsningen</value></data>
+  <data name="Controllers.BetHit"><value>Bet × 10 / Rita ett kort</value></data>
+  <data name="Controllers.BetStand"><value>Bet ×1 / Behåll handen</value></data>
+  <data name="Controllers.Enter"><value>Bekräftelse</value></data>
+  <data name="Controllers.Attack"><value>Attack</value></data>
+  <data name="Controllers.Open"><value>Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Ö</value></data>
 </root>

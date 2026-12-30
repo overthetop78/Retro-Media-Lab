@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Ліворуч: вниз</value></data>
   <data name="Controllers.RightUp"><value>Праворуч: вгору</value></data>
   <data name="Controllers.RightDown"><value>Праворуч: вниз</value></data>
+  <data name="Controllers.Jump"><value>Стрибок</value></data>
+  <data name="Controllers.Spray"><value>Розпилення</value></data>
+  <data name="Controllers.DoubleDown"><value>Подвійна ставка</value></data>
+  <data name="Controllers.BetHit"><value>Bet ×10 / Накладна картка</value></data>
+  <data name="Controllers.BetStand"><value>Bet ×1 / Збережіть руку</value></data>
+  <data name="Controllers.Enter"><value>Підтвердження</value></data>
+  <data name="Controllers.Attack"><value>Атака</value></data>
+  <data name="Controllers.Open"><value>Відкрито</value></data>
 </root>

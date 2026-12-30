@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>左：下</value></data>
   <data name="Controllers.RightUp"><value>右：上</value></data>
   <data name="Controllers.RightDown"><value>右：下</value></data>
+  <data name="Controllers.Jump"><value>跳躍</value></data>
+  <data name="Controllers.Spray"><value>噴灑</value></data>
+  <data name="Controllers.DoubleDown"><value>赌注加倍</value></data>
+  <data name="Controllers.BetHit"><value>赌×10 / 画出一张牌</value></data>
+  <data name="Controllers.BetStand"><value>赌×1 / 保持手</value></data>
+  <data name="Controllers.Enter"><value>确认</value></data>
+  <data name="Controllers.Attack"><value>攻击</value></data>
+  <data name="Controllers.Open"><value>打开</value></data>
 </root>

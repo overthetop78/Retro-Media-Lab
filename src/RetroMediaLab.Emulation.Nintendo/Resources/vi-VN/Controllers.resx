@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Trái: xuống</value></data>
   <data name="Controllers.RightUp"><value>Phải: lên</value></data>
   <data name="Controllers.RightDown"><value>Phải: xuống</value></data>
+  <data name="Controllers.Jump"><value>Nhảy</value></data>
+  <data name="Controllers.Spray"><value>Phun</value></data>
+  <data name="Controllers.DoubleDown"><value>Đặt gấp đôi</value></data>
+  <data name="Controllers.BetHit"><value>Đặt ×10 / Vẽ một lá bài</value></data>
+  <data name="Controllers.BetStand"><value>Đặt ×1 / Giữ tay</value></data>
+  <data name="Controllers.Enter"><value>Xác nhận</value></data>
+  <data name="Controllers.Attack"><value>Tấn công</value></data>
+  <data name="Controllers.Open"><value>Mở</value></data>
 </root>

@@ -1,4 +1,4 @@
-# Game & Watch — organisation et catalogue
+﻿# Game & Watch — organisation et catalogue
 
 ## Principe retenu
 
@@ -349,3 +349,96 @@ Contrôle ciblé lors de l’ajout des décors couleur : tampon 1650 × 1080, tr
 | Image LCD complète | 3216,615 | 3080,715 | 3100,762 | 2853,781 |
 
 Empreinte de l’image identique sur les quatre passages : `5F07A891385D144BD392FF810D98D6004E03D1141C34F3B01855960AE058767F`. La moyenne passe de 3035,198 à 3090,738 µs (+1,83 %) ; l’écart entre les deux passages avant atteint 12 %. Cette dispersion ne permet pas de conclure à un effet de vitesse de cette taille. Aucun gain de performances n’est revendiqué.
+
+### Implémentations Wide Screen
+
+Les dix appareils ont une board, un écran vectoriel et des commandes propres, avec horloge, réveil, persistance et savestate. Fire FR-27 reste distinct de Fire RC-04 Silver. Les fiches ci-dessous contiennent le protocole et le tableau FPS ; aucune mesure FPS n’est inventée.
+
+- [Parachute](Wide%20Screen/Parachute/Parachute.Tests.FPS.md)
+- [Octopus](Wide%20Screen/Octopus/Octopus.Tests.FPS.md)
+- [Popeye](Wide%20Screen/Popeye/Popeye.Tests.FPS.md)
+- [Chef](Wide%20Screen/Chef/Chef.Tests.FPS.md)
+- [Mickey Mouse](Wide%20Screen/Mickey%20Mouse/MickeyMouse.Tests.FPS.md)
+- [Egg](Wide%20Screen/Egg/Egg.Tests.FPS.md)
+- [Fire](Wide%20Screen/Fire/Fire.Tests.FPS.md)
+- [Turtle Bridge](Wide%20Screen/Turtle%20Bridge/TurtleBridge.Tests.FPS.md)
+- [Fire Attack](Wide%20Screen/Fire%20Attack/FireAttack.Tests.FPS.md)
+- [Snoopy Tennis](Wide%20Screen/Snoopy%20Tennis/SnoopyTennis.Tests.FPS.md)
+
+Les captures avec tous les LCD allumés sont classées dans `artifacts/Tests_Machines/Nintendo/Game & Watch/Wide Screen/<jeu>/Captures/<jeu>.AllLcd.png`.
+
+Validation du 30 décembre 2026 : **150 contrôles réussis en DebugOptimized** (quinze par appareil), dont les parties A/B, la fin de partie, les réglages et le déclenchement du réveil, la reprise identique de 600 trames et 125 secondes de temps RTC écoulé hors session. **70 captures** sont conservées. Les animations de perte et de prime sont simplifiées ; les bips sont synthétisés. Le banc temporaire et ses binaires ont été supprimés après utilisation ; les fiches machine conservent le protocole et les résultats utiles.
+
+### Multi Screen vertical
+
+[Oil Panic](Multi%20Screen%20vertical/Oil%20Panic/OilPanic.Tests.FPS.md) dispose de sa board et de ses deux LCD composés en une image vidéo. Validation DebugOptimized : 22 contrôles, dont les deux compteurs d’erreurs, les versements et primes, les parties A/B et la reprise de 600 trames. Les autres appareils suivent l’ordre du [plan de réalisation](GameAndWatch.Implementation.md).
+
+[Donkey Kong DK-52](Multi%20Screen%20vertical/Donkey%20Kong/DonkeyKong.Tests.FPS.md) : 43 contrôles DebugOptimized, parcours naturel des deux LCD jusqu’au premier câble en A/B, quatre scènes ciblées de grue et reprise de 600 trames sur le crochet. Les limites de ce protocole sont précisées dans sa fiche.
+
+## Mickey & Donald — Multi Screen vertical
+
+Appareil DM-53 raccordé à NintendoEmu, deux dalles composées, commandes indépendantes Mickey/Donald et états persistants. [Résultats de validation](<Multi Screen vertical/Mickey & Donald/MickeyAndDonald.Tests.FPS.md>) : 41 contrôles, dont le premier niveau naturel sans erreur en A/B.
+
+## Green House — Multi Screen vertical
+
+Appareil GH-54 raccordé à NintendoEmu, deux dalles composées, déplacements différés et pulvérisation configurables. [Résultats de validation](<Multi Screen vertical/Green House/GreenHouse.Tests.FPS.md>) : 67 contrôles, dont dix points sans erreur dans les parties naturelles A/B.
+
+## Donkey Kong II — Multi Screen vertical
+
+Appareil JR-55 raccordé à NintendoEmu, deux dalles composées, saut combiné et clé en mouvement. [Résultats de validation](<Multi Screen vertical/Donkey Kong II/DonkeyKongII.Tests.FPS.md>) : 74 contrôles, dont les parcours naturels A/B jusqu’à la première serrure sans perte de vie et le sauvetage de Kong en scènes ciblées.
+
+## Pinball — Multi Screen vertical
+
+Appareil PB-59 raccordé à NintendoEmu, deux dalles composées et commandes des deux paires de batteurs. [Résultats de validation](<Multi Screen vertical/Pinball/Pinball.Tests.FPS.md>) : **106 contrôles DebugOptimized et 16 captures**, dont comparaison indépendante de 69 étapes, trois pertes naturelles en A, fins de partie, multibille B aux seuils ciblés, pile avec 125 secondes écoulées et rejeu identique de 600 trames. Les routines sont fixées en C#, sans ROM ou SVG sélectionnable. Le signal sonore est une substitution fonctionnelle ; les mélodies originales ne sont pas reproduites.
+
+## Black Jack — Multi Screen vertical
+
+La board BJ-60 est raccordée à NintendoEmu : deux dalles, quatre commandes GameInput, heure sur 24 heures, réveil, pile et savestate. **45 contrôles DebugOptimized et 26 captures**, dont les sept combinaisons B et les pénalités en scènes ciblées, le passage de minuit avec réveil, 125 secondes hors session et un rejeu identique de 180 trames. [Fiche de test](<Multi Screen vertical/Black Jack/BlackJack.Tests.FPS.md>). Aucun FPS mesuré ; son de substitution fonctionnel.
+
+## Squish — Multi Screen vertical
+
+La board MG-61 et ses raccordements sont créés : deux dalles, quatre directions, heure/réveil, pile et savestate, avec filtrage des segments LCD transitoires. 36 contrôles et 24 captures valident les parties A/B ciblées, l’heure/réveil, la pile, GameInput et les savestates. [Fiche de test](<Multi Screen vertical/Squish/Squish.Tests.FPS.md>).
+
+## Bomb Sweeper — Multi Screen vertical
+
+La board BD-62 et ses raccordements sont créés : deux dalles, quatre directions, heure/réveil, pile et savestate. 29 contrôles et 22 captures : labyrinthes A/B terminés naturellement, 80 étapes de RAM identiques au relevé indépendant, GameInput, heure/réveil, pile et savestates. [Fiche de test](<Multi Screen vertical/Bomb Sweeper/BombSweeper.Tests.FPS.md>).
+
+## Safebuster — Multi Screen vertical
+
+La board JB-63 et ses raccordements sont créés : deux dalles, gauche/droite, heure/réveil, pile et savestate. 35 contrôles et 27 captures : 273 étapes de RAM identiques au relevé indépendant, réception/vidage, quatrième bombe, bonus à 200 points, GameInput, heure/réveil, pile et savestates. [Fiche de test](<Multi Screen vertical/Safebuster/Safebuster.Tests.FPS.md>).
+
+## Gold Cliff — Multi Screen vertical
+
+La board MV-64 et ses raccordements sont créés : deux dalles, quatre directions/saut, Game/Continue, heure/réveil, pile et savestate. 37 contrôles réussis, dont 207 étapes comparées sur toute la RAM, trois pertes naturelles, checkpoint Continue, GameInput, pile et rejeu exact de 180 trames. 18 captures conservées ; les récompenses de fin de niveau et un parcours humain complet restent sans contrôle dédié. [Fiche de test](<Multi Screen vertical/Gold Cliff/GoldCliff.Tests.FPS.md>).
+
+## Zelda — Multi Screen vertical
+
+La board ZL-65 et ses raccordements sont créés : deux dalles vectorielles, combat, commandes, heure/réveil, pile et savestate. 39 contrôles réussis, dont 340 étapes RAM, un Goblin vaincu, escalier vers la deuxième chambre, fin de partie et checkpoint Continue. 19 captures ; parcours des huit mondes et objets sans contrôle dédié. [Fiche de test](<Multi Screen vertical/Zelda/Zelda.Tests.FPS.md>).
+
+## Mario Bros. — Multi Screen horizontal
+
+La board MW-56 appelle le SM510 autonome de Chips et compose ses deux dalles côte à côte avec 123 groupes LCD. Les 37 contrôles fonctionnels courants passent ; voir les limites et mesures de board dans la fiche. [Fiche de test](<Multi Screen horizontal/Mario Bros/MarioBros.Tests.FPS.md>).
+
+### Rain Shower — LP-57
+
+Board propre au LP-57 avec SM510 autonome, trois groupes d’entrées, directions et L/R via GameInput, deux dalles horizontales et 131 groupes LCD vectoriels. Les 39 contrôles courants passent, dont 330 étapes de RAM A/B, rejeu image/PCM, pile et trois fautes naturelles. [Fiche de test](<Multi Screen horizontal/Rain Shower/RainShower.Tests.FPS.md>).
+
+### Lifeboat — TC-58
+
+Board propre au TC-58 avec SM510 autonome, gauche/droite et Options via GameInput, deux dalles horizontales et 114 groupes LCD vectoriels. Les 32 contrôles courants passent, dont 330 étapes de RAM A/B, rejeu image/PCM et pile correcte pendant l’affichage du record B. [Fiche de test](<Multi Screen horizontal/Lifeboat/Lifeboat.Tests.FPS.md>).
+
+## Donkey Kong Jr. New Wide Screen — DJ-101
+
+Raccordement au SM510 autonome, programme fixe DJ-101, commandes directionnelles et saut par GameInput, panneau Options séparé. Vidéo d'une dalle 1647 × 1080 composée en vecteurs : décor imprimé et 94 groupes LCD. Savestate courant, heure réglée conservée avec temps écoulé, records A/B et alarme. Voir [la fiche DJ-101](New%20Wide%20Screen/Donkey%20Kong%20Jr/DonkeyKongJr.Tests.FPS.md) pour les validations et limites. Ce modèle est distinct des autres appareils Donkey Kong Jr.
+
+## Mario’s Cement Factory New Wide Screen — ML-102
+
+Board propre au ML-102 avec SM510 autonome, distinct du Table Top CM-72. Gauche/droite et ouverture, Options séparé, GameInput et commandes reconfigurables. Vidéo vectorielle 1647 × 1080 avec 129 groupes LCD et décor imprimé ; savestate et pile avec heure réglée + temps écoulé, records A/B et alarme. Voir [la fiche ML-102](New%20Wide%20Screen/Mario’s%20Cement%20Factory/MariosCementFactory.Tests.FPS.md) pour les résultats et limites.
+
+## Manhole New Wide Screen — NH-103
+
+Le NH-103 possède sa propre board et son SM510, distinct du Gold MH-06. Identité RML GameAndWatchManholeNewWideScreen ; quatre positions de plaque et Options raccordés à GameInput. Vidéo vectorielle avec 107 groupes LCD, savestate, pile, heure réglée + temps écoulé, records A/B et alarme. Voir [la fiche NH-103](New%20Wide%20Screen/Manhole/Manhole.Tests.FPS.md) pour les résultats et limites.
+
+## Tropical Fish New Wide Screen — TF-104
+
+Board propre au TF-104 avec SM510 autonome. Gauche/droite et Options raccordés à GameInput, vidéo vectorielle avec 116 groupes LCD, savestate, pile, heure réglée + temps écoulé, records A/B et alarme. Les échanges transitoires heure/alarme sont pris en compte lors de la capture. Voir [la fiche TF-104](New%20Wide%20Screen/Tropical%20Fish/TropicalFish.Tests.FPS.md) pour les résultats et limites.

@@ -6,11 +6,11 @@ namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAn
 /// <remarks>Aucune ROM ni SVG externe n'est chargé. La référence matérielle reste le SM5A intégré à l'appareil.</remarks>
 internal sealed partial class FlagmanBoard : INintendoMachine
 {
-    private readonly FlagmanDisplay _display;
+    private readonly FlagmanLcdDecoder _display;
     private readonly short[] _audio = new short[FlagmanConstants.SamplesPerFrame];
     internal FlagmanBoard()
     {
-        _display = new FlagmanDisplay(); var initialized = false;
+        _display = new FlagmanLcdDecoder(); var initialized = false;
         try { Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }

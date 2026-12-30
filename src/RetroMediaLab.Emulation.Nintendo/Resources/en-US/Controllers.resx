@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Left: down</value></data>
   <data name="Controllers.RightUp"><value>Right: up</value></data>
   <data name="Controllers.RightDown"><value>Right: down</value></data>
+  <data name="Controllers.Jump"><value>Jump</value></data>
+  <data name="Controllers.Spray" xml:space="preserve"><value>Spray</value></data>
+  <data name="Controllers.DoubleDown"><value>Double the bet</value></data>
+  <data name="Controllers.BetHit"><value>Bet ×10 / Draw a card</value></data>
+  <data name="Controllers.BetStand"><value>Bet ×1 / Keep the hand</value></data>
+  <data name="Controllers.Enter"><value>Confirm</value></data>
+  <data name="Controllers.Attack"><value>Attack</value></data>
+  <data name="Controllers.Open"><value>Open</value></data>
 </root>

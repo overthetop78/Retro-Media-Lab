@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>يسار: أسفل</value></data>
   <data name="Controllers.RightUp"><value>يمين: أعلى</value></data>
   <data name="Controllers.RightDown"><value>يمين: أسفل</value></data>
+  <data name="Controllers.Jump"><value>قفز</value></data>
+  <data name="Controllers.Spray"><value>رشّ</value></data>
+  <data name="Controllers.DoubleDown"><value>مضاعفة الرهان</value></data>
+  <data name="Controllers.BetHit"><value>رطل ×10 / سحب بطاقة</value></data>
+  <data name="Controllers.BetStand"><value>×1 / حافظ على اليد</value></data>
+  <data name="Controllers.Enter"><value>Confirm</value></data>
+  <data name="Controllers.Attack"><value>هجوم</value></data>
+  <data name="Controllers.Open"><value>افتح الباب</value></data>
 </root>

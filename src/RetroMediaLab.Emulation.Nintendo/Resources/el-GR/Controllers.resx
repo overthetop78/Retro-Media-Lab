@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Αριστερά: κάτω</value></data>
   <data name="Controllers.RightUp"><value>Δεξιά: πάνω</value></data>
   <data name="Controllers.RightDown"><value>Δεξιά: κάτω</value></data>
+  <data name="Controllers.Jump"><value>Άλμα</value></data>
+  <data name="Controllers.Spray"><value>Ψεκασμός</value></data>
+  <data name="Controllers.DoubleDown"><value>Διπλασιάστε το στοίχημα</value></data>
+  <data name="Controllers.BetHit"><value>Στοίχημα ×10 / Σχεδίαση μιας κάρτας</value></data>
+  <data name="Controllers.BetStand"><value>Ποντάρισμα ×1 / Κρατήστε το χέρι</value></data>
+  <data name="Controllers.Enter"><value>Επιβεβαίωση</value></data>
+  <data name="Controllers.Attack"><value>Επίθεση</value></data>
+  <data name="Controllers.Open"><value>Άνοιγμα</value></data>
 </root>

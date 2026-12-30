@@ -166,6 +166,767 @@ internal static class EmulatedPeripheralCatalog
     }
 
 
+    private static void RegisterGameWatchChefControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchChefControls,
+            new(PeripheralHardwareIds.NintendoGameWatchChefControls, EmulatedPeripheralConstants.GameAndWatchChefName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchChefMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchChefOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchChefOptions, EmulatedPeripheralConstants.GameAndWatchChefName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchChefMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchChefTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchChefGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchChefGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchChefResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchEggControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchEggControls,
+            new(PeripheralHardwareIds.NintendoGameWatchEggControls, EmulatedPeripheralConstants.GameAndWatchEggName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchEggMachine)],
+                Controls = [new(PeripheralControlIds.A, new("Controllers.LeftUp", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new("Controllers.RightUp", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.LeftDown", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Y, new("Controllers.RightDown", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchEggOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchEggOptions, EmulatedPeripheralConstants.GameAndWatchEggName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchEggMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchEggTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchEggGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchEggGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchEggResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchFireWideScreenControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchFireWideScreenControls,
+            new(PeripheralHardwareIds.NintendoGameWatchFireWideScreenControls, EmulatedPeripheralConstants.GameAndWatchFireWideScreenName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchFireWideScreenMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchFireWideScreenOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchFireWideScreenOptions, EmulatedPeripheralConstants.GameAndWatchFireWideScreenName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchFireWideScreenMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchFireWideScreenTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchFireWideScreenGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchFireWideScreenGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchFireWideScreenResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchFireAttackControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchFireAttackControls,
+            new(PeripheralHardwareIds.NintendoGameWatchFireAttackControls, EmulatedPeripheralConstants.GameAndWatchFireAttackName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchFireAttackMachine)],
+                Controls = [new(PeripheralControlIds.A, new("Controllers.LeftUp", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new("Controllers.RightUp", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.LeftDown", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Y, new("Controllers.RightDown", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchFireAttackOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchFireAttackOptions, EmulatedPeripheralConstants.GameAndWatchFireAttackName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchFireAttackMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchFireAttackTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchFireAttackGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchFireAttackGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchFireAttackResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchMickeyMouseControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchMickeyMouseControls,
+            new(PeripheralHardwareIds.NintendoGameWatchMickeyMouseControls, EmulatedPeripheralConstants.GameAndWatchMickeyMouseName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchMickeyMouseMachine)],
+                Controls = [new(PeripheralControlIds.A, new("Controllers.LeftUp", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new("Controllers.RightUp", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.LeftDown", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Y, new("Controllers.RightDown", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchMickeyMouseOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchMickeyMouseOptions, EmulatedPeripheralConstants.GameAndWatchMickeyMouseName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchMickeyMouseMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchMickeyMouseTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchMickeyMouseGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchMickeyMouseGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchMickeyMouseResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchOctopusControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchOctopusControls,
+            new(PeripheralHardwareIds.NintendoGameWatchOctopusControls, EmulatedPeripheralConstants.GameAndWatchOctopusName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchOctopusMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchOctopusOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchOctopusOptions, EmulatedPeripheralConstants.GameAndWatchOctopusName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchOctopusMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchOctopusTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchOctopusGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchOctopusGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchOctopusResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchMickeyAndDonaldControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchMickeyAndDonaldControls,
+            new(PeripheralHardwareIds.NintendoGameWatchMickeyAndDonaldControls, EmulatedPeripheralConstants.GameAndWatchMickeyAndDonaldName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchMickeyAndDonaldMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Up, new("Emulation.Controller.Action.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Down, new("Emulation.Controller.Action.Down", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchMickeyAndDonaldOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchMickeyAndDonaldOptions, EmulatedPeripheralConstants.GameAndWatchMickeyAndDonaldName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchMickeyAndDonaldMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchMickeyAndDonaldTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchMickeyAndDonaldGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchMickeyAndDonaldGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchMickeyAndDonaldResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchGreenHouseControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchGreenHouseControls,
+            new(PeripheralHardwareIds.NintendoGameWatchGreenHouseControls, EmulatedPeripheralConstants.GameAndWatchGreenHouseName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchGreenHouseMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Up, new("Emulation.Controller.Action.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Down, new("Emulation.Controller.Action.Down", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new("Controllers.Spray", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchGreenHouseOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchGreenHouseOptions, EmulatedPeripheralConstants.GameAndWatchGreenHouseName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchGreenHouseMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchGreenHouseTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchGreenHouseGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchGreenHouseGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchGreenHouseResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchDonkeyKongIIControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongIIControls,
+            new(PeripheralHardwareIds.NintendoGameWatchDonkeyKongIIControls, EmulatedPeripheralConstants.GameAndWatchDonkeyKongIIName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchDonkeyKongIIMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Up, new("Emulation.Controller.Action.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Down, new("Emulation.Controller.Action.Down", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new("Controllers.Jump", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongIIOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchDonkeyKongIIOptions, EmulatedPeripheralConstants.GameAndWatchDonkeyKongIIName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchDonkeyKongIIMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchDonkeyKongIITimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchDonkeyKongIIGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchDonkeyKongIIGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchDonkeyKongIIResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchPinballControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchPinballControls,
+            new(PeripheralHardwareIds.NintendoGameWatchPinballControls, EmulatedPeripheralConstants.GameAndWatchPinballName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchPinballMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchPinballOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchPinballOptions, EmulatedPeripheralConstants.GameAndWatchPinballName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchPinballMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchPinballTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchPinballGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchPinballGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchPinballResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchSafebusterControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchSafebusterControls,
+            new(PeripheralHardwareIds.NintendoGameWatchSafebusterControls, EmulatedPeripheralConstants.GameAndWatchSafebusterName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchSafebusterMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchSafebusterOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchSafebusterOptions, EmulatedPeripheralConstants.GameAndWatchSafebusterName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchSafebusterMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchSafebusterTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchSafebusterGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchSafebusterGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchSafebusterResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchSquishControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchSquishControls,
+            new(PeripheralHardwareIds.NintendoGameWatchSquishControls, EmulatedPeripheralConstants.GameAndWatchSquishName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchSquishMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Up, new("Emulation.Controller.Action.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Down, new("Emulation.Controller.Action.Down", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchSquishOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchSquishOptions, EmulatedPeripheralConstants.GameAndWatchSquishName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchSquishMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchSquishTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchSquishGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchSquishGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchSquishResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchMarioBrosControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchMarioBrosControls,
+            new(PeripheralHardwareIds.NintendoGameWatchMarioBrosControls, EmulatedPeripheralConstants.GameAndWatchMarioBrosName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchMarioBrosMachine)],
+                Controls = [new(PeripheralControlIds.Up, new("Controllers.Luigi.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Down, new("Controllers.Luigi.Down", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new("Controllers.Mario.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new("Controllers.Mario.Down", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchMarioBrosOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchMarioBrosOptions, EmulatedPeripheralConstants.GameAndWatchMarioBrosName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchMarioBrosMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchMarioBrosTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchMarioBrosGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchMarioBrosGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchMarioBrosResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchRainShowerControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchRainShowerControls,
+            new(PeripheralHardwareIds.NintendoGameWatchRainShowerControls, EmulatedPeripheralConstants.GameAndWatchRainShowerName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchRainShowerMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Up, new("Emulation.Controller.Action.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Down, new("Emulation.Controller.Action.Down", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new("Controllers.RopeMove", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchRainShowerOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchRainShowerOptions, EmulatedPeripheralConstants.GameAndWatchRainShowerName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchRainShowerMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchRainShowerTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchRainShowerGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchRainShowerGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchRainShowerResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+    private static void RegisterGameWatchDonkeyKongJrControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongJrControls,
+            new(PeripheralHardwareIds.NintendoGameWatchDonkeyKongJrControls, EmulatedPeripheralConstants.GameAndWatchDonkeyKongJrName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchDonkeyKongJrMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Up, new("Emulation.Controller.Action.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Down, new("Emulation.Controller.Action.Down", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new("Controllers.Jump", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongJrOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchDonkeyKongJrOptions, EmulatedPeripheralConstants.GameAndWatchDonkeyKongJrName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchDonkeyKongJrMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchDonkeyKongJrTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchDonkeyKongJrGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchDonkeyKongJrGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchDonkeyKongJrResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+    private static void RegisterGameWatchMariosCementFactoryControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchMariosCementFactoryControls,
+            new(PeripheralHardwareIds.NintendoGameWatchMariosCementFactoryControls, EmulatedPeripheralConstants.GameAndWatchMariosCementFactoryName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchMariosCementFactoryMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new("Controllers.Open", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchMariosCementFactoryOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchMariosCementFactoryOptions, EmulatedPeripheralConstants.GameAndWatchMariosCementFactoryName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchMariosCementFactoryMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchMariosCementFactoryTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchMariosCementFactoryGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchMariosCementFactoryGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchMariosCementFactoryResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+    private static void RegisterGameWatchTropicalFishControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchTropicalFishControls,
+            new(PeripheralHardwareIds.NintendoGameWatchTropicalFishControls, EmulatedPeripheralConstants.GameAndWatchTropicalFishName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchTropicalFishMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchTropicalFishOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchTropicalFishOptions, EmulatedPeripheralConstants.GameAndWatchTropicalFishName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchTropicalFishMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchTropicalFishTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchTropicalFishGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchTropicalFishGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchTropicalFishResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+    private static void RegisterGameWatchManholeNewWideScreenControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchManholeNewWideScreenControls,
+            new(PeripheralHardwareIds.NintendoGameWatchManholeNewWideScreenControls, EmulatedPeripheralConstants.GameAndWatchManholeNewWideScreenName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchManholeNewWideScreenMachine)],
+                Controls = [new(PeripheralControlIds.A, new("Controllers.LeftUp", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new("Controllers.RightUp", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.LeftDown", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Y, new("Controllers.RightDown", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchManholeNewWideScreenOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchManholeNewWideScreenOptions, EmulatedPeripheralConstants.GameAndWatchManholeNewWideScreenName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchManholeNewWideScreenMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchManholeNewWideScreenTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchManholeNewWideScreenGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchManholeNewWideScreenGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchManholeNewWideScreenResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchLifeboatControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchLifeboatControls,
+            new(PeripheralHardwareIds.NintendoGameWatchLifeboatControls, EmulatedPeripheralConstants.GameAndWatchLifeboatName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchLifeboatMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchLifeboatOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchLifeboatOptions, EmulatedPeripheralConstants.GameAndWatchLifeboatName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchLifeboatMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchLifeboatTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchLifeboatGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchLifeboatGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchLifeboatResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchBombSweeperControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchBombSweeperControls,
+            new(PeripheralHardwareIds.NintendoGameWatchBombSweeperControls, EmulatedPeripheralConstants.GameAndWatchBombSweeperName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchBombSweeperMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Up, new("Emulation.Controller.Action.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Down, new("Emulation.Controller.Action.Down", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchBombSweeperOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchBombSweeperOptions, EmulatedPeripheralConstants.GameAndWatchBombSweeperName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchBombSweeperMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchBombSweeperTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchBombSweeperGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchBombSweeperGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchBombSweeperResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchGoldCliffControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchGoldCliffControls,
+            new(PeripheralHardwareIds.NintendoGameWatchGoldCliffControls, EmulatedPeripheralConstants.GameAndWatchGoldCliffName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchGoldCliffMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Up, new("Emulation.Controller.Action.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Down, new("Emulation.Controller.Action.Down", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new("Controllers.Jump", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchGoldCliffOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchGoldCliffOptions, EmulatedPeripheralConstants.GameAndWatchGoldCliffName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchGoldCliffMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchGoldCliffTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchGoldCliffGameResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchGoldCliffContinueResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchGoldCliffResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchZeldaControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchZeldaControls,
+            new(PeripheralHardwareIds.NintendoGameWatchZeldaControls, EmulatedPeripheralConstants.GameAndWatchZeldaName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchZeldaMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Up, new("Emulation.Controller.Action.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Down, new("Emulation.Controller.Action.Down", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new("Controllers.Attack", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchZeldaOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchZeldaOptions, EmulatedPeripheralConstants.GameAndWatchZeldaName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchZeldaMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchZeldaTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchZeldaGameResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchZeldaContinueResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchZeldaResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchBlackJackControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchBlackJackControls,
+            new(PeripheralHardwareIds.NintendoGameWatchBlackJackControls, EmulatedPeripheralConstants.GameAndWatchBlackJackName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchBlackJackMachine)],
+                Controls = [new(PeripheralControlIds.A, new("Controllers.DoubleDown", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new("Controllers.BetHit", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.BetStand", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Y, new("Controllers.Enter", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchBlackJackOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchBlackJackOptions, EmulatedPeripheralConstants.GameAndWatchBlackJackName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchBlackJackMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchBlackJackTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchBlackJackGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchBlackJackGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchBlackJackResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchDonkeyKongControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongControls,
+            new(PeripheralHardwareIds.NintendoGameWatchDonkeyKongControls, EmulatedPeripheralConstants.GameAndWatchDonkeyKongName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchDonkeyKongMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Up, new("Emulation.Controller.Action.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Down, new("Emulation.Controller.Action.Down", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new("Controllers.Jump", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchDonkeyKongOptions, EmulatedPeripheralConstants.GameAndWatchDonkeyKongName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchDonkeyKongMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchDonkeyKongTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchDonkeyKongGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchDonkeyKongGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchDonkeyKongResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchOilPanicControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchOilPanicControls,
+            new(PeripheralHardwareIds.NintendoGameWatchOilPanicControls, EmulatedPeripheralConstants.GameAndWatchOilPanicName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchOilPanicMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchOilPanicOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchOilPanicOptions, EmulatedPeripheralConstants.GameAndWatchOilPanicName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchOilPanicMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchOilPanicTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchOilPanicGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchOilPanicGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchOilPanicResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchParachuteControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchParachuteControls,
+            new(PeripheralHardwareIds.NintendoGameWatchParachuteControls, EmulatedPeripheralConstants.GameAndWatchParachuteName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchParachuteMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchParachuteOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchParachuteOptions, EmulatedPeripheralConstants.GameAndWatchParachuteName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchParachuteMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchParachuteTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchParachuteGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchParachuteGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchParachuteResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchPopeyeControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchPopeyeControls,
+            new(PeripheralHardwareIds.NintendoGameWatchPopeyeControls, EmulatedPeripheralConstants.GameAndWatchPopeyeName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchPopeyeMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchPopeyeOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchPopeyeOptions, EmulatedPeripheralConstants.GameAndWatchPopeyeName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchPopeyeMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchPopeyeTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchPopeyeGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchPopeyeGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchPopeyeResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchSnoopyTennisControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchSnoopyTennisControls,
+            new(PeripheralHardwareIds.NintendoGameWatchSnoopyTennisControls, EmulatedPeripheralConstants.GameAndWatchSnoopyTennisName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchSnoopyTennisMachine)],
+                Controls = [new(PeripheralControlIds.Up, new("Emulation.Controller.Action.Up", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Down, new("Emulation.Controller.Action.Down", false), PeripheralControlKind.Button), new(PeripheralControlIds.A, new("Controllers.Hit", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchSnoopyTennisOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchSnoopyTennisOptions, EmulatedPeripheralConstants.GameAndWatchSnoopyTennisName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchSnoopyTennisMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchSnoopyTennisTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchSnoopyTennisGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchSnoopyTennisGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchSnoopyTennisResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
+    private static void RegisterGameWatchTurtleBridgeControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
+    {
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchTurtleBridgeControls,
+            new(PeripheralHardwareIds.NintendoGameWatchTurtleBridgeControls, EmulatedPeripheralConstants.GameAndWatchTurtleBridgeName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.Gamepad)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchTurtleBridgeMachine)],
+                Controls = [new(PeripheralControlIds.Left, new("Emulation.Controller.Action.Left", false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Right, new("Emulation.Controller.Action.Right", false), PeripheralControlKind.Button)]
+            });
+        definitions.Add(PeripheralHardwareIds.NintendoGameWatchTurtleBridgeOptions,
+            new(PeripheralHardwareIds.NintendoGameWatchTurtleBridgeOptions, EmulatedPeripheralConstants.GameAndWatchTurtleBridgeName,
+                EmulatedPeripheralConstants.NintendoManufacturer, PeripheralHardwareCategory.ControlPanel)
+            {
+                IsIntegrated = true,
+                AssociatedMachines = [new(EmulatedPeripheralConstants.NintendoManufacturer, EmulatedPeripheralConstants.GameAndWatchTurtleBridgeMachine)],
+                Controls = [new(PeripheralControlIds.Select, new(EmulatedPeripheralConstants.GameAndWatchTurtleBridgeTimeResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.A, new(EmulatedPeripheralConstants.GameAndWatchTurtleBridgeGameAResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.B, new(EmulatedPeripheralConstants.GameAndWatchTurtleBridgeGameBResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.Mode, new(EmulatedPeripheralConstants.GameAndWatchTurtleBridgeResetResource, false), PeripheralControlKind.Button),
+                            new(PeripheralControlIds.X, new("Controllers.Alarm", false), PeripheralControlKind.Button)]
+            });
+    }
+
     private static void RegisterGameWatchHelmetControls(Dictionary<string, PeripheralHardwareDefinition> definitions)
     {
         definitions.Add(PeripheralHardwareIds.NintendoGameWatchHelmetControls,
@@ -329,6 +1090,35 @@ internal static class EmulatedPeripheralCatalog
         RegisterBlockKuzushiControls(definitions);
         RegisterGameWatchBallControls(definitions);
         RegisterGameWatchManholeControls(definitions);
+        RegisterGameWatchChefControls(definitions);
+        RegisterGameWatchEggControls(definitions);
+        RegisterGameWatchFireWideScreenControls(definitions);
+        RegisterGameWatchFireAttackControls(definitions);
+        RegisterGameWatchMickeyMouseControls(definitions);
+        RegisterGameWatchOctopusControls(definitions);
+        RegisterGameWatchMickeyAndDonaldControls(definitions);
+        RegisterGameWatchGreenHouseControls(definitions);
+        RegisterGameWatchDonkeyKongIIControls(definitions);
+        RegisterGameWatchPinballControls(definitions);
+        RegisterGameWatchSafebusterControls(definitions);
+        RegisterGameWatchSquishControls(definitions);
+        RegisterGameWatchMarioBrosControls(definitions);
+        RegisterGameWatchRainShowerControls(definitions);
+        RegisterGameWatchDonkeyKongJrControls(definitions);
+        RegisterGameWatchMariosCementFactoryControls(definitions);
+        RegisterGameWatchTropicalFishControls(definitions);
+        RegisterGameWatchManholeNewWideScreenControls(definitions);
+        RegisterGameWatchLifeboatControls(definitions);
+        RegisterGameWatchBombSweeperControls(definitions);
+        RegisterGameWatchGoldCliffControls(definitions);
+        RegisterGameWatchZeldaControls(definitions);
+        RegisterGameWatchBlackJackControls(definitions);
+        RegisterGameWatchDonkeyKongControls(definitions);
+        RegisterGameWatchOilPanicControls(definitions);
+        RegisterGameWatchParachuteControls(definitions);
+        RegisterGameWatchPopeyeControls(definitions);
+        RegisterGameWatchSnoopyTennisControls(definitions);
+        RegisterGameWatchTurtleBridgeControls(definitions);
         RegisterGameWatchHelmetControls(definitions);
         RegisterGameWatchLionControls(definitions);
         RegisterGameWatchVerminControls(definitions);

@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>왼쪽: 아래</value></data>
   <data name="Controllers.RightUp"><value>오른쪽: 위</value></data>
   <data name="Controllers.RightDown"><value>오른쪽: 아래</value></data>
+  <data name="Controllers.Jump"><value>점프</value></data>
+  <data name="Controllers.Spray"><value>분사</value></data>
+  <data name="Controllers.DoubleDown"><value>두 배 베팅</value></data>
+  <data name="Controllers.BetHit"><value>베팅 ×10 / 카드 그리기</value></data>
+  <data name="Controllers.BetStand"><value>×1 / 손을 유지</value></data>
+  <data name="Controllers.Enter"><value>의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의</value></data>
+  <data name="Controllers.Attack"><value>뚱 베어</value></data>
+  <data name="Controllers.Open"><value>의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의</value></data>
 </root>

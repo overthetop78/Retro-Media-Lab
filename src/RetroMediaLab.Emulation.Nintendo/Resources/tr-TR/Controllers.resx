@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Sol: aşağı</value></data>
   <data name="Controllers.RightUp"><value>Sağ: yukarı</value></data>
   <data name="Controllers.RightDown"><value>Sağ: aşağı</value></data>
+  <data name="Controllers.Jump"><value>Zıpla</value></data>
+  <data name="Controllers.Spray"><value>Püskürt</value></data>
+  <data name="Controllers.DoubleDown"><value>Double the bet</value></data>
+  <data name="Controllers.BetHit"><value>Bet ×10 / Bir kart çiz</value></data>
+  <data name="Controllers.BetStand"><value>Bet ×1 / Elini tut</value></data>
+  <data name="Controllers.Enter"><value>Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay Onay</value></data>
+  <data name="Controllers.Attack"><value>Saldırı Saldırı Saldırı Saldırı</value></data>
+  <data name="Controllers.Open"><value>Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık Açık</value></data>
 </root>

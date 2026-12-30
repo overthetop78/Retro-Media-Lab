@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Vasemmalle: alas</value></data>
   <data name="Controllers.RightUp"><value>Oikea: ylös</value></data>
   <data name="Controllers.RightDown"><value>Oikea: alas</value></data>
+  <data name="Controllers.Jump"><value>Hypätä</value></data>
+  <data name="Controllers.Spray"><value>Sumuta</value></data>
+  <data name="Controllers.DoubleDown"><value>Tuplapanos</value></data>
+  <data name="Controllers.BetHit"><value>Bet ×10 / Piirrä kortti</value></data>
+  <data name="Controllers.BetStand"><value>Bet × 1 / Pidä käsi</value></data>
+  <data name="Controllers.Enter"><value>Vahvista</value></data>
+  <data name="Controllers.Attack"><value>Hyökkäys</value></data>
+  <data name="Controllers.Open"><value>Avaa</value></data>
 </root>

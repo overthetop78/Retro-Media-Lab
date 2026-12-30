@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Kiri: bawah</value></data>
   <data name="Controllers.RightUp"><value>Kanan: atas</value></data>
   <data name="Controllers.RightDown"><value>Kanan: bawah</value></data>
+  <data name="Controllers.Jump"><value>Lompat</value></data>
+  <data name="Controllers.Spray"><value>Semprot</value></data>
+  <data name="Controllers.DoubleDown"><value>Gandakan taruhannya.</value></data>
+  <data name="Controllers.BetHit"><value>Bet × 10 / Draw kartu</value></data>
+  <data name="Controllers.BetStand"><value>Bet × 1 / Jaga tangan</value></data>
+  <data name="Controllers.Enter"><value>Konfirmasi</value></data>
+  <data name="Controllers.Attack"><value>Serang!</value></data>
+  <data name="Controllers.Open"><value>Buka</value></data>
 </root>

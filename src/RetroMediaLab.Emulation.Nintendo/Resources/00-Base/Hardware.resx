@@ -56,4 +56,7 @@
   <data name="Emulation.Nintendo.Hardware.VideoSharpLr35902" xml:space="preserve"><value>Sharp LCD controller</value></data>
   <data name="Emulation.Nintendo.Hardware.VideoSharpSm5" xml:space="preserve"><value>Sharp SM5xx LCD controller</value></data>
   <data name="Emulation.Nintendo.Hardware.SharpSm5A"><value>Sharp SM5A</value></data>
+  <data name="Emulation.Nintendo.Hardware.SharpSm510"><value>Sharp SM510</value></data>
+  <data name="Emulation.Nintendo.Hardware.SharpSm511"><value>Sharp SM511</value></data>
+  <data name="Emulation.Nintendo.Hardware.SharpSm512"><value>Sharp SM512</value></data>
 </root>

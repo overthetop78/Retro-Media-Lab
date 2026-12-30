@@ -32,4 +32,6 @@
   <data name="Emulation.Nintendo.Racing112.Start" xml:space="preserve"><value>Start / Reset</value></data>
   <data name="Emulation.Nintendo.Racing112.TwoPlayers" xml:space="preserve"><value>Two players</value></data>
   <data name="Emulation.Nintendo.Racing112.Wide" xml:space="preserve"><value>One player, wide road</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenVertical"><value>Multi Screen — vertical</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenHorizontal"><value>Multi Screen — horizontal</value></data>
 </root>

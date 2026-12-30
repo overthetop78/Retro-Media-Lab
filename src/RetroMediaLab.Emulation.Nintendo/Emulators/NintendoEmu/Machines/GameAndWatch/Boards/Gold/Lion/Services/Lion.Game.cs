@@ -29,11 +29,12 @@ internal sealed partial class LionBoard
 
     private void MovePlayer(uint pressed)
     {
+        var previousPose = _pose; var previousRightPose = _rightPose;
         if ((pressed & 1) != 0) _pose = Math.Min(3, _pose + 1);
         else if ((pressed & 2) != 0) _pose = Math.Max(1, _pose - 1);
         else if ((pressed & 4) != 0) _rightPose = Math.Min(3, _rightPose + 1);
         else if ((pressed & 8) != 0) _rightPose = Math.Max(1, _rightPose - 1);
-        _dirty = true;
+        _dirty |= _pose != previousPose || _rightPose != previousRightPose;
     }
 
     private bool MoveLion(int lion, int depth = 0)

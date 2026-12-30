@@ -32,4 +32,6 @@
   <data name="Emulation.Nintendo.Racing112.Start" xml:space="preserve"><value>Έναρξη / Επαναφορά</value></data>
   <data name="Emulation.Nintendo.Racing112.TwoPlayers" xml:space="preserve"><value>Δύο παίκτες</value></data>
   <data name="Emulation.Nintendo.Racing112.Wide" xml:space="preserve"><value>Ένας παίκτης, φαρδιά δρόμο</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenVertical"><value>Multi Screen — Κατακόρυφα</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenHorizontal"><value>Πολλαπλή οθόνη — οριζόντια</value></data>
 </root>

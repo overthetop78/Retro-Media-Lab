@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Sinistra: giù</value></data>
   <data name="Controllers.RightUp"><value>Destra: su</value></data>
   <data name="Controllers.RightDown"><value>Destra: giù</value></data>
+  <data name="Controllers.Jump"><value>Saltare</value></data>
+  <data name="Controllers.Spray"><value>Spruzzare</value></data>
+  <data name="Controllers.DoubleDown"><value>Doppio della scommessa</value></data>
+  <data name="Controllers.BetHit"><value>Scommessa ×10 / Disegnare una carta</value></data>
+  <data name="Controllers.BetStand"><value>Scommessa ×1 / Tenere la mano</value></data>
+  <data name="Controllers.Enter"><value>Conferma</value></data>
+  <data name="Controllers.Attack"><value>Attacco</value></data>
+  <data name="Controllers.Open"><value>Aprire</value></data>
 </root>

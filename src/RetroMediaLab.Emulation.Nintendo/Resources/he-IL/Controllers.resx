@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>שמאל: למטה</value></data>
   <data name="Controllers.RightUp"><value>ימין: למעלה</value></data>
   <data name="Controllers.RightDown"><value>ימין: למטה</value></data>
+  <data name="Controllers.Jump"><value>לקפוץ</value></data>
+  <data name="Controllers.Spray"><value>ריסוס</value></data>
+  <data name="Controllers.DoubleDown"><value>כפול ההימור</value></data>
+  <data name="Controllers.BetHit"><value>B ×10 / צייר כרטיס</value></data>
+  <data name="Controllers.BetStand"><value>×1 - שמור את היד</value></data>
+  <data name="Controllers.Enter"><value>אישור</value></data>
+  <data name="Controllers.Attack"><value>התקפה</value></data>
+  <data name="Controllers.Open"><value>פתוח פתוח</value></data>
 </root>

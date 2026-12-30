@@ -32,4 +32,6 @@
   <data name="Emulation.Nintendo.Racing112.Start"><value>Chạy/ đặt lại</value></data>
   <data name="Emulation.Nintendo.Racing112.TwoPlayers"><value>♪ Hai người chơi</value></data>
   <data name="Emulation.Nintendo.Racing112.Wide"><value>♪ Một người chơi, một con đường rộng ♪</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenVertical"><value>Multi Screen — Dọc</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenHorizontal"><value>Nhiều màn hình — ngang</value></data>
 </root>

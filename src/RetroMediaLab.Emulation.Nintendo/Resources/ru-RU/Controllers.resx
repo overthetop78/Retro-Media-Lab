@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Слева: вниз</value></data>
   <data name="Controllers.RightUp"><value>Справа: вверх</value></data>
   <data name="Controllers.RightDown"><value>Справа: вниз</value></data>
+  <data name="Controllers.Jump"><value>Прыжок</value></data>
+  <data name="Controllers.Spray"><value>распылить</value></data>
+  <data name="Controllers.DoubleDown"><value>Удвоить ставку</value></data>
+  <data name="Controllers.BetHit"><value>Ставка ×10 / Нарисуйте карту</value></data>
+  <data name="Controllers.BetStand"><value>Ставка ×1 / Держите руку</value></data>
+  <data name="Controllers.Enter"><value>Подтверждаю</value></data>
+  <data name="Controllers.Attack"><value>Нападение</value></data>
+  <data name="Controllers.Open"><value>Открыть</value></data>
 </root>

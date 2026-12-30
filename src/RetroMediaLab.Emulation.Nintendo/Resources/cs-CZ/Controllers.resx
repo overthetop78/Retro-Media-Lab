@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Vlevo: dolů</value></data>
   <data name="Controllers.RightUp"><value>Vpravo: nahoru</value></data>
   <data name="Controllers.RightDown"><value>Vpravo: dolů</value></data>
+  <data name="Controllers.Jump"><value>Skočit</value></data>
+  <data name="Controllers.Spray"><value>Postřik</value></data>
+  <data name="Controllers.DoubleDown"><value>Zdvojnásobte sázku.</value></data>
+  <data name="Controllers.BetHit"><value>Sázka × 10 / Vylosovat kartu</value></data>
+  <data name="Controllers.BetStand"><value>Sázka × 1 / Ruku si nechte</value></data>
+  <data name="Controllers.Enter"><value>Potvrdit</value></data>
+  <data name="Controllers.Attack"><value>Útok</value></data>
+  <data name="Controllers.Open"><value>Otevřít</value></data>
 </root>

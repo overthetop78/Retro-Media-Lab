@@ -34,4 +34,33 @@
   <data name="Emulation.Nintendo.Model.GameAndWatchManhole"><value>Game &amp; Watch — Manhole</value></data>
   <data name="Emulation.Nintendo.Model.GameAndWatchHelmet"><value>Game &amp; Watch — Helmet</value></data>
   <data name="Emulation.Nintendo.Model.GameAndWatchLion"><value>Game &amp; Watch — Lion</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchChef"><value>Game &amp; Watch — Chef</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchEgg"><value>Game &amp; Watch — Egg</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchFireWideScreen"><value>Game &amp; Watch — Fire</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchFireAttack"><value>Game &amp; Watch — Fire Attack</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchMickeyMouse"><value>Game &amp; Watch — Mickey Mouse</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchOctopus"><value>Game &amp; Watch — Octopus</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchParachute"><value>Game &amp; Watch — Parachute</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchPopeye"><value>Game &amp; Watch — Popeye</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchSnoopyTennis"><value>Game &amp; Watch — Snoopy Tennis</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchTurtleBridge"><value>Game &amp; Watch — Turtle Bridge</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchOilPanic"><value>Game &amp; Watch — Oil Panic</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchDonkeyKong"><value>Game &amp; Watch — Donkey Kong</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchMickeyAndDonald" xml:space="preserve"><value>Game &amp; Watch — Mickey &amp; Donald</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchGreenHouse" xml:space="preserve"><value>Game &amp; Watch — Green House</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchDonkeyKongII" xml:space="preserve"><value>Game &amp; Watch — Donkey Kong II</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchPinball" xml:space="preserve"><value>Game &amp; Watch — Pinball</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchSquish" xml:space="preserve"><value>Game &amp; Watch — Squish</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchBlackJack" xml:space="preserve"><value>Game &amp; Watch — Black Jack</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchBombSweeper" xml:space="preserve"><value>Game &amp; Watch — Bomb Sweeper</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchSafebuster" xml:space="preserve"><value>Game &amp; Watch — Safebuster</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchGoldCliff" xml:space="preserve"><value>Game &amp; Watch — Gold Cliff</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchZelda" xml:space="preserve"><value>Game &amp; Watch — Zelda</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchMarioBros" xml:space="preserve"><value>Game &amp; Watch — Mario Bros.</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchRainShower" xml:space="preserve"><value>Game &amp; Watch — Rain Shower</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchLifeboat" xml:space="preserve"><value>Game &amp; Watch — Lifeboat</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchDonkeyKongJr" xml:space="preserve"><value>Game &amp; Watch — Donkey Kong Jr.</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchMariosCementFactory" xml:space="preserve"><value>Game &amp; Watch — Mario’s Cement Factory</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchManholeNewWideScreen" xml:space="preserve"><value>Game &amp; Watch — Manhole (New Wide Screen)</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchTropicalFish" xml:space="preserve"><value>Game &amp; Watch — Tropical Fish</value></data>
 </root>

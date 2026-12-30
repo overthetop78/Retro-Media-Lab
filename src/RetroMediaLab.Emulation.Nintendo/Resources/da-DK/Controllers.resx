@@ -44,4 +44,12 @@
   <data name="Controllers.LeftDown"><value>Venstre: ned</value></data>
   <data name="Controllers.RightUp"><value>Højre: op</value></data>
   <data name="Controllers.RightDown"><value>Højre: ned</value></data>
+  <data name="Controllers.Jump"><value>Hoppe</value></data>
+  <data name="Controllers.Spray"><value>Spray</value></data>
+  <data name="Controllers.DoubleDown"><value>Dobbelt indsats</value></data>
+  <data name="Controllers.BetHit"><value>Bet × 10 / Tegn et kort</value></data>
+  <data name="Controllers.BetStand"><value>Bet × 1 / Hold hånden</value></data>
+  <data name="Controllers.Enter"><value>Bekræft</value></data>
+  <data name="Controllers.Attack"><value>Angreb</value></data>
+  <data name="Controllers.Open"><value>Åbn</value></data>
 </root>

@@ -20,6 +20,9 @@
   <ItemGroup>
 
 
+    <EmbeddedResource Include="Emulators\NintendoEmu\Machines\GameAndWatch\Boards\**\Tables\*.Lcd.bin"
+                      LogicalName="RetroMediaLab.Emulation.Nintendo.GameAndWatch.%(Filename)" />
+
     <EmbeddedResource Update="Resources\*\*.resx">
       <WithCulture>false</WithCulture>
       <LogicalName>RetroMediaLab.Emulation.Nintendo.Resources.%(Filename).$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('%(Identity)')))).resources</LogicalName>
