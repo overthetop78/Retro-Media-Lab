@@ -11,7 +11,7 @@ internal sealed partial class HelmetBoard : INintendoMachine
     internal HelmetBoard()
     {
         _display = new GameAndWatchLcdDisplay(HelmetLcdPaths.Paths, HelmetLcdPaths.Bindings, HelmetConstants.Width, HelmetConstants.Height, HelmetConstants.LcdNativeWidth, HelmetConstants.LcdNativeHeight, HelmetConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => HelmetConstants.Width;

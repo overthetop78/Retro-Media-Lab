@@ -559,3 +559,47 @@ Lion final : 11069.365 FPS en DebugOptimized ; témoin avant marges 11227.752, m
 - [x] Enregistrer les travaux présents sans poursuivre d’autre modification fonctionnelle avant le commit.
   - [x] Modifier l’index `.git/index` avec les fichiers source, ressources et documents du worktree après contrôle du diff ; conserver les bancs et captures locaux.
   - [x] Créer le commit Git dans `.git/objects/` puis vérifier l’identifiant et l’état du worktree ; communiquer le FPS final de Lion et le commit.
+
+## Demande utilisateur : fond et LCD de Helmet
+
+- [x] Corriger Helmet à partir de la photo fournie et de la référence locale, sans déplacer les personnages corrects.
+  - [x] Créer `Gold/Helmet/Benchmarks/Helmet.Background.py` : relever finement bâtiment, végétation, toit et sol depuis `References/Machines/Nintendo/GameAndWatch/Gold/Helmet/screen.jpg`, séparer les cailloux pour contrôler leur hauteur ; modifier uniquement les données imprimées de `Boards/Gold/Helmet/Tables/Helmet.Lcd.Paths.cs`.
+  - [x] Modifier `Boards/Gold/Helmet/Helmet.Board.cs` : préparer le groupe Inlay une seule fois dans le constructeur, et conserver les positions des personnages.
+  - [x] Modifier les seuls contours LCD débordants de Helmet après comparaison : retirer le bout de corps à droite de la figure supérieure et le surplus au bout de la main du personnage tombé, sans déplacer les personnages.
+  - [x] Modifier `Gold/Helmet/Benchmarks/Helmet.Fps.cs` : produire les captures du fond seul et de tous les LCD ; contrôler la préparation unique par lecture du constructeur et du renderer, sans nouvelle campagne PCM/états ou FPS ; conserver le banc et les références précédentes.
+  - [x] Modifier `Gold/Helmet/Helmet.Tests.FPS.md` : consigner les sources, les corrections de dessin et de placement, les captures et les validations réelles.
+
+
+## Ajustement demandé : dernière pose de Helmet avant la porte
+
+- [x] Reculer la pose montrée par l’utilisateur, sans modifier la porte ou les règles du jeu.
+  - [x] Modifier `Boards/Gold/Helmet/Tables/Helmet.Lcd.Paths.cs` : translater uniquement `lcd.player6` vers la gauche, en conservant sa forme et sa hauteur.
+  - [x] Remplacer `Gold/Helmet/Captures/Helmet.AllLcd.png` via le banc Helmet existant après compilation ciblée ; conserver le fond seul.
+  - [x] Modifier `Gold/Helmet/Helmet.Tests.FPS.md` : consigner le déplacement visuel et la capture remplacée, sans nouveau relevé FPS.
+
+
+## Vérification demandée : pose et porte de Helmet
+
+- [x] Identifier l’écart entre le fond, les LCD et la référence avant de retoucher leur placement.
+  - [x] Créer `Gold/Helmet/Benchmarks/Helmet.Lcd.Placement.py` : comparer les bornes des poses et des portes aux coordonnées de la référence locale ; écrire le relevé dans `Gold/Helmet/Results/Helmet.Lcd.Placement.json`.
+  - [x] Modifier `Gold/Helmet/Benchmarks/Helmet.Fps.cs` : ajouter une capture de comparaison des tracés SVG indépendants sur le fond, dans `Gold/Helmet/Captures/Helmet.Reference.Svg.png`.
+  - [x] Modifier `Boards/Gold/Helmet/Tables/Helmet.Lcd.Paths.cs` : rétablir `lcd.player6` à sa position de référence et remplacer la capture tous LCD ; conserver le fond, car la dernière photo ne confirme pas le déplacement du mur précédemment supposé.
+  - [x] Modifier `Gold/Helmet/Helmet.Tests.FPS.md` : consigner le diagnostic et distinguer l’erreur démontrée du simple ajustement visuel précédent.
+
+
+## Correction demandée : contour de la main avant la porte de Helmet
+
+- [x] Ajuster le bras tendu d’après la dernière photo, sans déplacer la pose ou le décor.
+  - [x] Modifier `Boards/Gold/Helmet/Tables/Helmet.Lcd.Paths.cs` : réduire seulement l’extension horizontale de l’avant-bras et de la main de `lcd.player6`, après recalage visuel par les cadres de porte ; conserver tête, tronc, jambes et hauteur.
+  - [x] Remplacer `Gold/Helmet/Captures/Helmet.AllLcd.png` avec le banc existant après compilation ciblée ; inspecter le contour et l’écart au montant.
+  - [x] Modifier `Gold/Helmet/Helmet.Tests.FPS.md` : consigner le recalage, l’ajustement local et ses limites photographiques, sans ajouter de mesure FPS.
+
+
+## Demande utilisateur : FPS Helmet et commit du worktree
+
+- [x] Mesurer Helmet et enregistrer le worktree.
+  - [x] Modifier `Gold/Helmet/Helmet.Tests.FPS.md` : supprimer le rapport depuis « Correction du rendu — 30 décembre 2026 » jusqu’à la fin, en conservant les résultats FPS historiques du tableau.
+  - [x] Modifier les références visuelles `Gold/Helmet/States/Helmet.Fps.GameA.json` et `Helmet.Fps.GameB.json` après vérification des PCM/états avec le témoin précédant les changements graphiques ; conserver les anciennes références. Écrire le relevé courant dans `Results/Helmet.Replay.Final.json`.
+  - [x] Créer `Gold/Helmet/Results/Helmet.Fps.Final.DebugOptimized.json` avec le banc existant, puis modifier `Gold/Helmet/Helmet.Tests.FPS.md` : ajouter uniquement la ligne FPS mesurée et le commit de référence ; supprimer le paragraphe de commentaires et le rapport de correction.
+  - [x] Modifier `Boards/Gold/Helmet/Tables/Helmet.Lcd.Paths.cs` et `Gold/Helmet/Benchmarks/Helmet.Background.py` : rétablir les espaces entre commandes et coordonnées SVG, sans changer les valeurs ni les tracés.
+  - [x] Modifier l’index `.git/index` avec le worktree vérifié, créer le commit dans `.git/objects/` et vérifier son identifiant et l’état final.
