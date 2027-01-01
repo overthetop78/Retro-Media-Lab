@@ -38,7 +38,7 @@ public sealed class EmulationModuleLoadContext : AssemblyLoadContext
     protected override Assembly? Load(AssemblyName assemblyName)
     {
         if (assemblyName.Name is not null && SharedAssemblyNames.Contains(assemblyName.Name))
-            return Default.LoadFromAssemblyName(assemblyName);
+            return Default.LoadFromAssemblyName(new AssemblyName(assemblyName.Name));
 
         var path = _resolver.ResolveAssemblyToPath(assemblyName) ?? DirectDependencyPath(assemblyName);
         return path is null ? null : LoadFromAssemblyPath(EnsurePackagePath(path));
