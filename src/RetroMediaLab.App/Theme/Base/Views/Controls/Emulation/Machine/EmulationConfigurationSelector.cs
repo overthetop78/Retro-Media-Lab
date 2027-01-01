@@ -13,7 +13,16 @@ internal sealed class EmulationConfigurationSelector : UserControl
     private readonly TextBlock _brandLabel = new();
     private readonly TextBlock _machineLabel = new();
     private readonly WrapPanel _brands = new() { Margin = new Thickness(0, 2, 0, 2) };
-    private readonly WrapPanel _machines = new() { Margin = new Thickness(0, 2, 0, 2) };
+    private readonly StackPanel _machines = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+    private readonly ScrollViewer _machineScroll = new()
+    {
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        CanContentScroll = false,
+        PanningMode = PanningMode.HorizontalOnly
+    };
+    private readonly Button _previousMachines = ScrollButton("\uE76B");
+    private readonly Button _nextMachines = ScrollButton("\uE76C");
 
     internal event Action<IEmulationModule>? BrandSelected;
     internal event Action<IEmulationModule, EmulationMachineDefinition>? MachineSelected;
@@ -23,7 +32,7 @@ internal sealed class EmulationConfigurationSelector : UserControl
     {
         Content = new StackPanel
         {
-            Children = { Row(_brandLabel, _brands), Row(_machineLabel, _machines) }
+            Children = { Row(_brandLabel, _brands), Row(_machineLabel, MachineStrip()) }
         };
     }
 
@@ -32,6 +41,8 @@ internal sealed class EmulationConfigurationSelector : UserControl
     {
         Label(_brandLabel, _brands, ControlVisualConstants.ConfigurationBrandResource);
         Label(_machineLabel, _machines, ControlVisualConstants.ConfigurationMachineResource);
+        ConfigureScrollButton(_previousMachines, "Emulation.Controller.Action.Left");
+        ConfigureScrollButton(_nextMachines, "Emulation.Controller.Action.Right");
         _brands.Children.Clear();
         _machines.Children.Clear();
         foreach (var module in modules)
@@ -60,7 +71,53 @@ internal sealed class EmulationConfigurationSelector : UserControl
         }
     }
 
-    private static DockPanel Row(TextBlock label, WrapPanel images)
+    private Grid MachineStrip()
+    {
+        var strip = new Grid();
+        strip.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        strip.ColumnDefinitions.Add(new ColumnDefinition());
+        strip.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _machineScroll.Content = _machines;
+        Grid.SetColumn(_machineScroll, 1);
+        Grid.SetColumn(_nextMachines, 2);
+        strip.Children.Add(_previousMachines);
+        strip.Children.Add(_machineScroll);
+        strip.Children.Add(_nextMachines);
+        _previousMachines.Click += (_, _) => _machineScroll.PageLeft();
+        _nextMachines.Click += (_, _) => _machineScroll.PageRight();
+        _machineScroll.ScrollChanged += (_, _) =>
+        {
+            _previousMachines.Visibility = _machineScroll.HorizontalOffset > 0
+                ? Visibility.Visible : Visibility.Hidden;
+            _nextMachines.Visibility = _machineScroll.HorizontalOffset < _machineScroll.ScrollableWidth
+                ? Visibility.Visible : Visibility.Hidden;
+        };
+        return strip;
+    }
+
+    private static Button ScrollButton(string glyph) => new()
+    {
+        Content = new TextBlock { Text = glyph, FontFamily = ControlVisualConstants.IconFont, FontSize = 16 },
+        Width = 28,
+        Height = 40,
+        MinWidth = 0,
+        MinHeight = 0,
+        Padding = new Thickness(0),
+        Margin = new Thickness(2, 0, 2, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        HorizontalContentAlignment = HorizontalAlignment.Center,
+        VerticalContentAlignment = VerticalAlignment.Center,
+        Visibility = Visibility.Hidden
+    };
+
+    private static void ConfigureScrollButton(Button button, string resource)
+    {
+        var text = LocExtension.Get(resource);
+        button.ToolTip = text;
+        AutomationProperties.SetName(button, text);
+    }
+
+    private static DockPanel Row(TextBlock label, FrameworkElement images)
     {
         var row = new DockPanel { MinHeight = 56 };
         DockPanel.SetDock(label, Dock.Left);
@@ -69,7 +126,7 @@ internal sealed class EmulationConfigurationSelector : UserControl
         return row;
     }
 
-    private static void Label(TextBlock label, WrapPanel panel, string key)
+    private static void Label(TextBlock label, Panel panel, string key)
     {
         label.Text = LocExtension.Get(key);
         label.VerticalAlignment = VerticalAlignment.Top;
