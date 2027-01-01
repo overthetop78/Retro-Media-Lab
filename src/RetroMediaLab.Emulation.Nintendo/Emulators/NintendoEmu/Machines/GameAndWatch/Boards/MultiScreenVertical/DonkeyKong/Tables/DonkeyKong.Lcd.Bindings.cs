@@ -125,7 +125,7 @@ internal static partial class DonkeyKongLcdPaths
         ["mario51"] = ["bottom.lcd.mario51"],
         ["barrel63"] = ["bottom.lcd.barrel63"],
         ["alarm2"] = ["bottom.lcd.alarm2"],
-        ["Inlay"] = ["top.background", "top.inlay0", "top.inlay2", "top.inlay3", "top.inlay4", "top.inlayDark", "bottom.background", "bottom.inlay0", "bottom.inlay1", "bottom.inlayDark"],
+        ["Inlay"] = ["top.background", "top.inlay0", "top.inlayCyan", "top.inlayBrown", "top.inlayPurple", "top.inlayYellow", "top.inlayDark", "bottom.background", "bottom.inlay0", "bottom.inlayYellow", "bottom.inlayDark"],
         ["digit0:0"] = ["bottom.lcd.digit00", "bottom.lcd.digit01", "bottom.lcd.digit03", "bottom.lcd.digit04", "bottom.lcd.digit05", "bottom.lcd.digit06"],
         ["digit0:1"] = ["bottom.lcd.digit01", "bottom.lcd.digit03"],
         ["digit0:2"] = ["bottom.lcd.digit00", "bottom.lcd.digit01", "bottom.lcd.digit02", "bottom.lcd.digit04", "bottom.lcd.digit05"],

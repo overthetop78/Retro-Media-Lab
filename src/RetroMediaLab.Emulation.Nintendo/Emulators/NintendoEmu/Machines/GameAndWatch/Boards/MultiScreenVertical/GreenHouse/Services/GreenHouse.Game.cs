@@ -76,7 +76,14 @@ internal sealed partial class GreenHouseBoard
             if(_topSprayPhase>=interval){_topSprayPhase-=interval;_topSprayTick++;CheckTopSpray();if(_topSprayTick==3)_topSprayColumn=0;_dirty=true;}
         }
         AdvanceDeaths();AdvanceAwards();
-        if(_chanceFrames>0){_chanceFrames--;if(_chanceFrames==0&&_misses>0)_misses=0;_dirty=true;}
+        if(_chanceFrames>0)
+        {
+            var previousMissVisible = _chanceFrames/12%2==0;
+            _chanceFrames--;
+            if(_misses>0&&previousMissVisible!=(_chanceFrames/12%2==0))_dirty=true;
+            if(_doubleScore&&_clockFrames==30)_dirty=true;
+            if(_chanceFrames==0&&_misses>0){_misses=0;_dirty=true;}
+        }
         _gamePhase+=1000;
         if(_gamePhase>=TickPhase)
         {

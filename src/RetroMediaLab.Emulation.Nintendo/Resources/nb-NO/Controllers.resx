@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Bekreft</value></data>
   <data name="Controllers.Attack"><value>Angrep</value></data>
   <data name="Controllers.Open"><value>Åpne</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Skyt</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Opp/ned</value></data>
 </root>

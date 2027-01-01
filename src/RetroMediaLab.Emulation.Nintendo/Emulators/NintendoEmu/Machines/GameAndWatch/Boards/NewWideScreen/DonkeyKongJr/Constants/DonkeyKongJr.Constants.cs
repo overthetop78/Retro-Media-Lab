@@ -4,8 +4,8 @@ internal static class DonkeyKongJrConstants
 {
     internal const string Model = ModelConstants.GameWatchDonkeyKongJr;
     internal const string Prefix = "nintendoemu.game-watch.donkey-kong-jr.";
-    internal const int Width = 1647, Height = 1080, BytesPerPixel = 4;
-    internal const int LcdNativeWidth = Width, LcdNativeHeight = Height;
+    internal const int Width = 800, Height = 533, BytesPerPixel = 4;
+    internal const float AspectRatio = 3f / 2f;
     internal const uint LcdBackground = 0xff262727;
     internal const int OscillatorHz = 32768;
     internal const int LcdThreshold = 17, LcdMaximumCharge = 34;

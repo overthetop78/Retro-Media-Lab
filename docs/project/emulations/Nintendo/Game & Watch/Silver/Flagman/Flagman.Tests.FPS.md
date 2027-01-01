@@ -1,4 +1,4 @@
-﻿# Game & Watch — Flagman (Silver, FL-02) — tests
+# Game & Watch — Flagman (Silver, FL-02) — tests
 
 ## Machine et commandes
 
@@ -28,6 +28,8 @@ Résultats et captures du banc : `artifacts/Tests_Machines/Nintendo/Game & Watch
 | 30/12/2026 | afa19f43f5 + worktree | — | — | 12863.297 | — | — | — |
 | Fonctionnel C# · avant | afa19f43f5 + worktree | — | — | 12493.837 | — | — | — |
 | Fonctionnel C# · après | afa19f43f5 + worktree | — | — | 12918.088 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 26946.133 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 28278.525 | — | — | — |
 
 Mesure du 30/12/2026 : 10 s de chauffe et 30 s chronométrées, sans limite de vitesse. Rejeu Game A / Game B, 600 trames par scène, mêmes savestates et commandes entre configurations ; restauration incluse. Empreintes image/PCM vérifiées. Board, LCD et audio compris ; présentation RML et shaders exclus. Aucun dynarec disponible pour ces moteurs ; les colonnes Interpreter indiquent l’exécution C# actuelle. Résultats structurés dans `artifacts/Tests_Machines/Nintendo/Game & Watch/Silver/Flagman/Results/`.
 

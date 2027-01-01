@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
@@ -49,4 +49,9 @@
   <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenVertical"><value>Multi Screen — vertical</value></data>
   <data name="Emulation.Nintendo.GameAndWatch.Series.MultiScreenHorizontal"><value>Multi Screen — horizontal</value></data>
   <data name="Emulation.Nintendo.GameAndWatch.Series.NewWideScreen" xml:space="preserve"><value>New Wide Screen</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.SuperColor" xml:space="preserve"><value>Super Color</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.CrystalScreen" xml:space="preserve"><value>Crystal Screen</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.TableTop" xml:space="preserve"><value>Table Top</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.PanoramaScreen" xml:space="preserve"><value>Panorama Screen</value></data>
+  <data name="Emulation.Nintendo.GameAndWatch.Series.MicroVsSystem" xml:space="preserve"><value>Micro VS. System</value></data>
 </root>

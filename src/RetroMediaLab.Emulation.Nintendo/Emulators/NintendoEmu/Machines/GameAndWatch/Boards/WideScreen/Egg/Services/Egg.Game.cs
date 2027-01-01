@@ -35,10 +35,15 @@ internal sealed partial class EggBoard
     {
         if (_mode == EggMode.Miss)
         {
-            _dirty = true;
-            if (--_phaseFrames > 0) return;
+            var previousFailPose = Math.Min(5, 1 + (135 - _phaseFrames) / 27);
+            if (--_phaseFrames > 0)
+            {
+                _dirty |= previousFailPose != Math.Min(5, 1 + (135 - _phaseFrames) / 27);
+                return;
+            }
             if (_lives == 0) { _mode = EggMode.GameOver; _idleSeconds = 300; }
             else {  _mode = EggMode.Playing; _stepPhase = StepMilliseconds() * 60; }
+            _dirty = true;
             return;
         }
         if (_mode != EggMode.Playing) return;

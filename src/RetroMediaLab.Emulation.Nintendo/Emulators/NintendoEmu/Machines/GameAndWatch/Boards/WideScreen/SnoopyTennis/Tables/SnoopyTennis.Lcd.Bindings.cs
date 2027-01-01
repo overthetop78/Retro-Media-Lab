@@ -105,7 +105,7 @@ internal static partial class SnoopyTennisLcdPaths
         ["snoopy11"] = ["lcd.snoopy11"],
         ["ball21"] = ["lcd.ball21"],
         ["fail3"] = ["lcd.fail3"],
-        ["Inlay"] = ["inlay0", "inlay1", "inlay2", "inlay3", "inlay4", "inlay5", "inlay10", "inlay11", "inlayBlack"],
+        ["Inlay"] = ["inlayOchre", "inlayBrown", "inlayYellow", "inlayGreen", "inlayLightGreen", "inlayBlack"],
         ["digit0:0"] = ["lcd.digit00", "lcd.digit01", "lcd.digit03", "lcd.digit04", "lcd.digit05", "lcd.digit06"],
         ["digit0:1"] = ["lcd.digit01", "lcd.digit03"],
         ["digit0:2"] = ["lcd.digit00", "lcd.digit01", "lcd.digit02", "lcd.digit04", "lcd.digit05"],

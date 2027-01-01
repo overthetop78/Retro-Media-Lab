@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Bevestigen</value></data>
   <data name="Controllers.Attack"><value>Aanvallen</value></data>
   <data name="Controllers.Open"><value>Openen</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Schiet</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Omhoog / omlaag</value></data>
 </root>

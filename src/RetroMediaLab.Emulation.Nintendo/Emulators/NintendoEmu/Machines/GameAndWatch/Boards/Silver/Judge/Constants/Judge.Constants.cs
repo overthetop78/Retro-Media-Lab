@@ -4,7 +4,8 @@ internal static class JudgeConstants
 {
     internal const string Model = ModelConstants.GameWatchJudge, Prefix = "nintendoemu.game-watch.judge.";
     internal const string ResourcePrefix = "Emulation.Nintendo.GameAndWatch.Judge.";
-    internal const int Width = 1647, Height = 1080, FrameRate = 60, SampleRate = 44100;
+    internal const int Width = 640, Height = 400, FrameRate = 60, SampleRate = 44100;
+    internal const float AspectRatio = 8f / 5f;
     internal const int SamplesPerFrame = SampleRate / FrameRate, BytesPerPixel = 4;
     internal const int InputGroups = 3, OptionsGroup = 2;
     internal const short SpeakerLevel = 8192;

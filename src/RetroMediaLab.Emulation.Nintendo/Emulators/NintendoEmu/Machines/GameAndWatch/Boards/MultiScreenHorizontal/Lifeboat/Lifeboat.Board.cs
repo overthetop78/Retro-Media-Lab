@@ -16,18 +16,17 @@ internal sealed partial class LifeboatBoard : INintendoMachine, ISm51xPins
     internal LifeboatBoard()
     {
         _display = new GameAndWatchLcdDisplay(LifeboatLcdPaths.Paths, LifeboatLcdPaths.Bindings,
-            LifeboatConstants.Width, LifeboatConstants.Height,
-            LifeboatConstants.LcdNativeWidth, LifeboatConstants.LcdNativeHeight, LifeboatConstants.LcdBackground);
+            LifeboatConstants.OutputWidth, LifeboatConstants.OutputHeight, LifeboatConstants.LcdBackground);
         var initialized = false;
-        try { _chip = new Sm510(LifeboatFixedProgram.Program, this); Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay"); _chip = new Sm510(LifeboatFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
-    public int Width => LifeboatConstants.Width;
-    public int Height => LifeboatConstants.Height;
+    public int Width => LifeboatConstants.OutputWidth;
+    public int Height => LifeboatConstants.OutputHeight;
     public int Pitch => Width * LifeboatConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => LifeboatConstants.OutputAspectRatio;
     public double FramesPerSecond => LifeboatConstants.FrameRate;
     public int SampleRate => LifeboatConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

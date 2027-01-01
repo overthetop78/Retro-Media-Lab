@@ -1,3 +1,5 @@
+﻿using RetroMediaLab.Chips.CPU.Sharp.SM51x.SM512.Services;
+using RetroMediaLab.Chips.CPU.Sharp.SM51x.Common.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Common;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.BombSweeper.Constants;
@@ -5,26 +7,26 @@ using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWat
 namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.BombSweeper;
 
 /// <summary>BD-62 : labyrinthes, parois poussables et bombes, deux dalles LCD, commandes, horloge et état propres à l'appareil.</summary>
-internal sealed partial class BombSweeperBoard : INintendoMachine
+internal sealed partial class BombSweeperBoard : INintendoMachine, ISm51xPins
 {
     private readonly GameAndWatchLcdDisplay _display;
+    private readonly Sm512 _chip;
     private readonly short[] _audio = new short[BombSweeperConstants.SamplesPerFrame];
 
     internal BombSweeperBoard()
     {
         _display = new GameAndWatchLcdDisplay(BombSweeperLcdPaths.Paths, BombSweeperLcdPaths.Bindings,
-            BombSweeperConstants.Width, BombSweeperConstants.Height,
-            BombSweeperConstants.LcdNativeWidth, BombSweeperConstants.LcdNativeHeight, BombSweeperConstants.LcdBackground);
+            BombSweeperConstants.OutputWidth, BombSweeperConstants.OutputHeight, BombSweeperConstants.LcdBackground);
         var initialized = false;
-        try { Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay"); _display.PrepareLcd(); _chip = new Sm512(BombSweeperFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
-    public int Width => BombSweeperConstants.Width;
-    public int Height => BombSweeperConstants.Height;
+    public int Width => BombSweeperConstants.OutputWidth;
+    public int Height => BombSweeperConstants.OutputHeight;
     public int Pitch => Width * BombSweeperConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => BombSweeperConstants.OutputAspectRatio;
     public double FramesPerSecond => BombSweeperConstants.FrameRate;
     public int SampleRate => BombSweeperConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

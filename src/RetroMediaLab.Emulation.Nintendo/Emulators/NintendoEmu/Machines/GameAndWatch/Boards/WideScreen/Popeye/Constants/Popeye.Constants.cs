@@ -4,10 +4,10 @@ internal static class PopeyeConstants
 {
     internal const string Model = ModelConstants.GameWatchPopeye, Prefix = "nintendoemu.game-watch.popeye.";
     internal const string ResourcePrefix = "Emulation.Nintendo.GameAndWatch.Popeye.";
-    internal const int Width = 1628, Height = 1080, FrameRate = 60, SampleRate = 44100;
+    internal const int Width = 800, Height = 544, FrameRate = 60, SampleRate = 44100;
+    internal const float AspectRatio = 25f / 17f;
     internal const int SamplesPerFrame = SampleRate / FrameRate, BytesPerPixel = 4;
     internal const int InputGroups = 2, OptionsGroup = 1;
-    internal const int LcdNativeWidth = 1544, LcdNativeHeight = 1024;
     internal const uint LcdBackground = 0xff7f9089;
     internal const int FramePhaseUnit = 1000;
     internal const short SpeakerLevel = 8192;

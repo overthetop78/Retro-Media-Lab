@@ -71,7 +71,7 @@ internal static partial class FireLcdPaths
         ["flame2"] = ["lcd.flame2"],
         ["alarm2"] = ["lcd.alarm2"],
         ["player3"] = ["lcd.player3"],
-        ["Inlay"] = ["inlay0", "inlay1", "inlay2", "inlay3", "inlay4", "inlay5", "inlay6", "inlay7", "inlay11", "inlayBlack"],
+        ["Inlay"] = ["inlay0", "inlay4", "inlay3", "inlay6", "inlay11", "inlayBlack"],
         ["digit0:0"] = ["lcd.digit00", "lcd.digit01", "lcd.digit03", "lcd.digit04", "lcd.digit05", "lcd.digit06"],
         ["digit0:1"] = ["lcd.digit01", "lcd.digit03"],
         ["digit0:2"] = ["lcd.digit00", "lcd.digit01", "lcd.digit02", "lcd.digit04", "lcd.digit05"],

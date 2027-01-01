@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>確認する</value></data>
   <data name="Controllers.Attack"><value>攻撃</value></data>
   <data name="Controllers.Open"><value>営業部</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>シュート</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>アップ / ダウン</value></data>
 </root>

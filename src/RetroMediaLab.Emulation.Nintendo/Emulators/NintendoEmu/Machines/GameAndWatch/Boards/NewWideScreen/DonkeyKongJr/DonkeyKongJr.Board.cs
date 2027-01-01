@@ -16,10 +16,9 @@ internal sealed partial class DonkeyKongJrBoard : INintendoMachine, ISm51xPins
     internal DonkeyKongJrBoard()
     {
         _display = new GameAndWatchLcdDisplay(DonkeyKongJrLcdPaths.Paths, DonkeyKongJrLcdPaths.Bindings,
-            DonkeyKongJrConstants.Width, DonkeyKongJrConstants.Height,
-            DonkeyKongJrConstants.LcdNativeWidth, DonkeyKongJrConstants.LcdNativeHeight, DonkeyKongJrConstants.LcdBackground);
+            DonkeyKongJrConstants.Width, DonkeyKongJrConstants.Height, DonkeyKongJrConstants.LcdBackground);
         var initialized = false;
-        try { _chip = new Sm510(DonkeyKongJrFixedProgram.Program, this); Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay"); _chip = new Sm510(DonkeyKongJrFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
@@ -27,7 +26,7 @@ internal sealed partial class DonkeyKongJrBoard : INintendoMachine, ISm51xPins
     public int Height => DonkeyKongJrConstants.Height;
     public int Pitch => Width * DonkeyKongJrConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => DonkeyKongJrConstants.AspectRatio;
     public double FramesPerSecond => DonkeyKongJrConstants.FrameRate;
     public int SampleRate => DonkeyKongJrConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

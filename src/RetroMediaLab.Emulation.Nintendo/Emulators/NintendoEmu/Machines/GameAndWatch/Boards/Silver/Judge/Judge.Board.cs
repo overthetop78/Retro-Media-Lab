@@ -11,15 +11,15 @@ internal sealed partial class JudgeBoard : INintendoMachine
     private readonly short[] _audio = new short[JudgeConstants.SamplesPerFrame];
     internal JudgeBoard()
     {
-        _display = new GameAndWatchLcdDisplay(JudgeLcdPaths.Paths, JudgeLcdPaths.Bindings, JudgeConstants.Width, JudgeConstants.Height, JudgeLcdPaths.Width, JudgeLcdPaths.Height, JudgeLcdPaths.Background); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(JudgeLcdPaths.Paths, JudgeLcdPaths.Bindings, JudgeConstants.Width, JudgeConstants.Height, JudgeLcdPaths.Background); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => JudgeConstants.Width;
     public int Height => JudgeConstants.Height;
     public int Pitch => Width * JudgeConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => JudgeConstants.AspectRatio;
     public double FramesPerSecond => JudgeConstants.FrameRate;
     public int SampleRate => JudgeConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

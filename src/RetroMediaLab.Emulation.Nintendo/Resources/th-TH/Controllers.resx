@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>ยืนยัน</value></data>
   <data name="Controllers.Attack"><value>โจมตี</value></data>
   <data name="Controllers.Open"><value>เปิด</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>ยิง</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>ขึ้น / ลง</value></data>
 </root>

@@ -1,3 +1,5 @@
+﻿using RetroMediaLab.Chips.CPU.Sharp.SM51x.SM512.Services;
+using RetroMediaLab.Chips.CPU.Sharp.SM51x.Common.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Common;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Zelda.Constants;
@@ -5,26 +7,26 @@ using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWat
 namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Zelda;
 
 /// <summary>ZL-65 : combat, labyrinthes, Triforce et reprise de progression, deux dalles LCD, commandes, horloge et état propres à l'appareil.</summary>
-internal sealed partial class ZeldaBoard : INintendoMachine
+internal sealed partial class ZeldaBoard : INintendoMachine, ISm51xPins
 {
     private readonly GameAndWatchLcdDisplay _display;
+    private readonly Sm512 _chip;
     private readonly short[] _audio = new short[ZeldaConstants.SamplesPerFrame];
 
     internal ZeldaBoard()
     {
         _display = new GameAndWatchLcdDisplay(ZeldaLcdPaths.Paths, ZeldaLcdPaths.Bindings,
-            ZeldaConstants.Width, ZeldaConstants.Height,
-            ZeldaConstants.LcdNativeWidth, ZeldaConstants.LcdNativeHeight, ZeldaConstants.LcdBackground);
+            ZeldaConstants.OutputWidth, ZeldaConstants.OutputHeight, ZeldaConstants.LcdBackground);
         var initialized = false;
-        try { Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay");_display.PrepareLcd(); _chip = new Sm512(ZeldaFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
-    public int Width => ZeldaConstants.Width;
-    public int Height => ZeldaConstants.Height;
+    public int Width => ZeldaConstants.OutputWidth;
+    public int Height => ZeldaConstants.OutputHeight;
     public int Pitch => Width * ZeldaConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => ZeldaConstants.OutputAspectRatio;
     public double FramesPerSecond => ZeldaConstants.FrameRate;
     public int SampleRate => ZeldaConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

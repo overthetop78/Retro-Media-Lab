@@ -1,4 +1,4 @@
-﻿# Game & Watch — Vermin (Silver, MT-03) — tests
+# Game & Watch — Vermin (Silver, MT-03) — tests
 
 ## Machine et commandes
 
@@ -25,6 +25,8 @@ Empreinte du rejeu contrôlé : `2586D9BC5615FBE3DDA67CDFB3B9EBB4548D364A5325F16
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Fonctionnel C# | afa19f43f5 + worktree | — | — | 21242.605 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 58671.217 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 71282.886 | — | — | — |
 
 Mesure du 30/12/2026 : 10 s de chauffe et 30 s chronométrées, sans limite de vitesse. Rejeu Game A / Game B, 120 trames par scène, mêmes savestates et commandes entre configurations ; restauration incluse. Empreintes image/PCM vérifiées. Board, LCD et audio compris ; présentation RML et shaders exclus. Aucun dynarec disponible pour ces moteurs ; les colonnes Interpreter indiquent l’exécution C# actuelle. Résultats structurés dans `artifacts/Tests_Machines/Nintendo/Game & Watch/Silver/Vermin/Results/`.
 

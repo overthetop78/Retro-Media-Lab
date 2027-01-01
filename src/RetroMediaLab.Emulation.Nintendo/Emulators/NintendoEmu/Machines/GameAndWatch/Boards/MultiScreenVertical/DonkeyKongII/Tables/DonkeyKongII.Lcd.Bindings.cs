@@ -135,7 +135,7 @@ internal static partial class DonkeyKongIILcdPaths
         ["spark51"] = ["bottom.lcd.spark51"],
         ["snap81"] = ["bottom.lcd.snap81"],
         ["spark66"] = ["bottom.lcd.spark66"],
-        ["Inlay"] = ["top.background", "top.inlay0", "top.inlay1", "top.inlay2", "top.inlay3", "top.inlay6", "top.inlayDark", "bottom.background", "bottom.inlay0", "bottom.inlay1", "bottom.inlay2", "bottom.inlay3", "bottom.inlay6", "bottom.inlayDark"],
+        ["Inlay"] = ["top.background", "top.inlayBrown", "top.inlayLightBrown", "top.inlayGreen", "top.inlayLightGreen", "top.inlayVines", "top.inlayChain", "top.inlay0", "bottom.background", "bottom.inlayBrown", "bottom.inlayLightBrown", "bottom.inlayGreen", "bottom.inlayLightGreen", "bottom.inlayVines", "bottom.inlay0", "bottom.inlayDark"],
         ["digit0:0"] = ["bottom.lcd.digit00", "bottom.lcd.digit01", "bottom.lcd.digit03", "bottom.lcd.digit04", "bottom.lcd.digit05", "bottom.lcd.digit06"],
         ["digit0:1"] = ["bottom.lcd.digit01", "bottom.lcd.digit03"],
         ["digit0:2"] = ["bottom.lcd.digit00", "bottom.lcd.digit01", "bottom.lcd.digit02", "bottom.lcd.digit04", "bottom.lcd.digit05"],

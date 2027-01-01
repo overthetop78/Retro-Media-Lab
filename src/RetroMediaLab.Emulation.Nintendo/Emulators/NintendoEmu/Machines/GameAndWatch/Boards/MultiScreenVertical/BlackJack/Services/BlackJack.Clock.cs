@@ -8,34 +8,44 @@ namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAn
 internal sealed partial class BlackJackBoard
 {
     // Chiffres décimaux du programme BJ-60, unités avant dizaines ; heure sur 24 h.
-    internal int ReadClockSeconds() => (_memory[5] * 10 + _memory[4]) * 3600
-        + (_memory[3] * 10 + _memory[2]) * 60 + _memory[1] * 10 + _memory[0];
-    internal int ReadAlarmSeconds() => (_memory[9] * 10 + _memory[8]) * 3600
-        + (_memory[7] * 10 + _memory[6]) * 60;
-    internal bool AlarmEnabled => (_memory[0x2e] & 4) != 0;
+    internal int ReadClockSeconds()
+    {
+        var memory = _chip.CaptureDataMemory();
+        return (memory[5] * 10 + memory[4]) * 3600 + (memory[3] * 10 + memory[2]) * 60 + memory[1] * 10 + memory[0];
+    }
+    internal int ReadAlarmSeconds()
+    {
+        var memory = _chip.CaptureDataMemory();
+        return (memory[9] * 10 + memory[8]) * 3600 + (memory[7] * 10 + memory[6]) * 60;
+    }
+    internal bool AlarmEnabled => (_chip.CaptureDataMemory()[0x2e] & 4) != 0;
 
     private void WriteTime(int seconds, bool alarm)
     {
+        var memory = _chip.CaptureDataMemory();
         var start = alarm ? 6 : 0;
         if (!alarm)
         {
-            _memory[0] = (byte)(seconds % 10);
-            _memory[1] = (byte)(seconds / 10 % 6);
+            memory[0] = (byte)(seconds % 10);
+            memory[1] = (byte)(seconds / 10 % 6);
             start = 2;
         }
-        _memory[start] = (byte)(seconds / 60 % 10);
-        _memory[start + 1] = (byte)(seconds / 600 % 6);
-        _memory[start + 2] = (byte)(seconds / 3600 % 10);
-        _memory[start + 3] = (byte)(seconds / 36000);
+        memory[start] = (byte)(seconds / 60 % 10);
+        memory[start + 1] = (byte)(seconds / 600 % 6);
+        memory[start + 2] = (byte)(seconds / 3600 % 10);
+        memory[start + 3] = (byte)(seconds / 36000);
+        _chip.RestoreDataMemory(memory);
     }
 
     private void WriteMaximum(int start, int value)
     {
+        var memory = _chip.CaptureDataMemory();
         for (var index = 0; index < 4; index++)
         {
-            _memory[start + index] = (byte)(value == 0 && index != 0 ? 11 : value % 10);
+            memory[start + index] = (byte)(value == 0 && index != 0 ? 11 : value % 10);
             value /= 10;
         }
+        _chip.RestoreDataMemory(memory);
     }
 
     void INintendoMachine.ConfigurePersistentStorage(string? directory)
@@ -65,23 +75,16 @@ internal sealed partial class BlackJackBoard
                 / TimeSpan.TicksPerSecond + phase;
             seconds = (int)((seconds + elapsed / TimeSpan.TicksPerSecond % 86400
                 + fractional / BlackJackConstants.OscillatorHz) % 86400);
-            WriteTime(seconds, alarm: false);
-            WriteTime(alarm, alarm: true);
+            _panel = 1; _chip.SetWakeup(true); _chip.Advance(8192);
+            _panel = 0; _chip.SetWakeup(false); _chip.Advance(8192);
+            WriteTime(seconds, alarm: false); WriteTime(alarm, alarm: true);
             WriteMaximum(0x10, bestA); WriteMaximum(0x20, bestB);
-            _dividerTicks = (int)(fractional % BlackJackConstants.OscillatorHz);
-            _secondPending = false;
-            _memory[0x0d] = _memory[0x0e] = 0;
-            _memory[0x0f] = 1;
-            _memory[0x2e] = (byte)(enabled ? 4 : 0);
-            _continuation = 0x400; _halted = false; _pendingInstructionTicks = 0;
-            var budget = BlackJackConstants.OscillatorHz;
-            while (!_halted)
-            {
-                if (--budget == 0) throw new InvalidDataException("BJ-60 : reprise de l'horloge non terminée.");
-                AdvanceFixedProgram(1);
-            }
-            _memory.AsSpan(80, 48).CopyTo(_visibleSegments);
-            _frameL = _visibleL = EffectiveLcdL(); _frameX = _visibleX = _lcdX;
+            var memory = _chip.CaptureDataMemory();
+            memory[0x2e] = (byte)((memory[0x2e] & ~4) | (enabled ? 4 : 0));
+            _chip.RestoreDataMemory(memory);
+            _chip.RestoreDividerPhase((int)(fractional % BlackJackConstants.OscillatorHz));
+            _frameSegments.CopyTo(_visibleSegments, 0);
+            _visibleL = _frameL; _visibleX = _frameX;
             _dirty = true; RenderVideo();
         }
         _clockDirectory = root;
@@ -93,8 +96,8 @@ internal sealed partial class BlackJackBoard
         var data = NintendoMachineState.Capture(BlackJackConstants.Model + ".clock", writer =>
         {
             writer.Write(1);
-            writer.Write((ReadClockSeconds() + (_secondPending ? 1 : 0)) % 86400);
-            writer.Write(_dividerTicks);
+            writer.Write((ReadClockSeconds() + (_chip.DividerOverflowPending ? 1 : 0)) % 86400);
+            writer.Write(_chip.DividerPhase);
             writer.Write(DateTimeOffset.UtcNow.UtcTicks);
             writer.Write(BestA); writer.Write(BestB);
             writer.Write(ReadAlarmSeconds()); writer.Write(AlarmEnabled);

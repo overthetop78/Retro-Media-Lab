@@ -19,6 +19,7 @@ internal sealed partial class SnoopyTennisBoard
     {
         if (_hitFrames > 0 && !_hitConnected) return;
         var previousPose = _pose;
+        var previousRacketPose = _racketPose;
         if ((pressed & 1) != 0) _pose = Math.Max(1, _pose - 1);
         else if ((pressed & 2) != 0) _pose = Math.Min(3, _pose + 1);
         if (_pose != previousPose) { _hitFrames = 0; _hitConnected = false; _racketPose = 4; }
@@ -28,7 +29,7 @@ internal sealed partial class SnoopyTennisBoard
             if ((_incoming[lane] & 2) != 0) { _incoming[lane] &= ~2; _returningLeft[lane] |= 32; AddPoints(_bonusFrames > 0 ? 5 : 2); _hitConnected = true; }
             else if (((_returningLeft[lane] | _returningRight[lane]) & 32) != 0) { _returningRight[lane] &= ~32; _returningLeft[lane] |= 32; AddPoints(_bonusFrames > 0 ? 6 : 3); _hitConnected = true; }
         }
-        _dirty = true;
+        _dirty |= _pose != previousPose || _racketPose != previousRacketPose;
     }
     private void AnimateGame()
     {

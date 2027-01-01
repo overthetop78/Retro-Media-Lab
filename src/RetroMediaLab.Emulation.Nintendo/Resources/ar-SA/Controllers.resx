@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Confirm</value></data>
   <data name="Controllers.Attack"><value>هجوم</value></data>
   <data name="Controllers.Open"><value>افتح الباب</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>أطلق النار</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>فوق/ أسفل</value></data>
 </root>

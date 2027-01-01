@@ -18,7 +18,7 @@ internal sealed partial class BallBoard : INintendoMachine
     public int Height => BallConstants.Height;
     public int Pitch => Width * BallConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => BallConstants.AspectRatio;
     public double FramesPerSecond => BallConstants.FrameRate;
     public int SampleRate => BallConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

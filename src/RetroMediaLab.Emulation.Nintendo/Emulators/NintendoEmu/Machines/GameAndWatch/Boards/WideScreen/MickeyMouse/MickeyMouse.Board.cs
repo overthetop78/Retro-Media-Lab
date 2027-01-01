@@ -10,15 +10,15 @@ internal sealed partial class MickeyMouseBoard : INintendoMachine
     private readonly short[] _audio = new short[MickeyMouseConstants.SamplesPerFrame];
     internal MickeyMouseBoard()
     {
-        _display = new GameAndWatchLcdDisplay(MickeyMouseLcdPaths.Paths, MickeyMouseLcdPaths.Bindings, MickeyMouseConstants.Width, MickeyMouseConstants.Height, MickeyMouseConstants.LcdNativeWidth, MickeyMouseConstants.LcdNativeHeight, MickeyMouseConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(MickeyMouseLcdPaths.Paths, MickeyMouseLcdPaths.Bindings, MickeyMouseConstants.Width, MickeyMouseConstants.Height, MickeyMouseConstants.LcdBackground); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => MickeyMouseConstants.Width;
     public int Height => MickeyMouseConstants.Height;
     public int Pitch => Width * MickeyMouseConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => MickeyMouseConstants.AspectRatio;
     public double FramesPerSecond => MickeyMouseConstants.FrameRate;
     public int SampleRate => MickeyMouseConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

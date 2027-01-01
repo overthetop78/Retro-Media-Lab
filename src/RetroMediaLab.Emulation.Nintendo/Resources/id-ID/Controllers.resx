@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Konfirmasi</value></data>
   <data name="Controllers.Attack"><value>Serang!</value></data>
   <data name="Controllers.Open"><value>Buka</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Tembak</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Atas / bawah</value></data>
 </root>

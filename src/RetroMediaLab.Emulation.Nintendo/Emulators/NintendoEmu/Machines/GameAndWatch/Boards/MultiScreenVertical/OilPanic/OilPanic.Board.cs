@@ -10,15 +10,15 @@ internal sealed partial class OilPanicBoard : INintendoMachine
     private readonly short[] _audio = new short[OilPanicConstants.SamplesPerFrame];
     internal OilPanicBoard()
     {
-        _display = new GameAndWatchLcdDisplay(OilPanicLcdPaths.Paths, OilPanicLcdPaths.Bindings, OilPanicConstants.Width, OilPanicConstants.Height, OilPanicConstants.LcdNativeWidth, OilPanicConstants.LcdNativeHeight, OilPanicConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(OilPanicLcdPaths.Paths, OilPanicLcdPaths.Bindings, OilPanicConstants.OutputWidth, OilPanicConstants.OutputHeight, OilPanicConstants.LcdBackground); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
-    public int Width => OilPanicConstants.Width;
-    public int Height => OilPanicConstants.Height;
+    public int Width => OilPanicConstants.OutputWidth;
+    public int Height => OilPanicConstants.OutputHeight;
     public int Pitch => Width * OilPanicConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => OilPanicConstants.OutputAspectRatio;
     public double FramesPerSecond => OilPanicConstants.FrameRate;
     public int SampleRate => OilPanicConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

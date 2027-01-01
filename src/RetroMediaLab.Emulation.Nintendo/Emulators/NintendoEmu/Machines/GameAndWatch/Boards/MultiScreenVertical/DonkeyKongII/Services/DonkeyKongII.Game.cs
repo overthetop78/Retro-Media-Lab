@@ -78,7 +78,7 @@ internal sealed partial class DonkeyKongIIBoard
                 break;
         }
         if(hit)BeginMiss();else if(jumped)Tone(1536,45);else if(moved){_handPose=0;Tone(1024,30);}
-        _dirty=true;
+        _dirty |= moved || jumped;
     }
     private void Enter(){_row=8;_column=1;_juniorVisible=true;Tone(1024,30);_dirty=true;}
     private void Land()
@@ -91,7 +91,10 @@ internal sealed partial class DonkeyKongIIBoard
     {
         if(_chanceFrames>0)
         {
-            _chanceFrames--;if(_chanceFrames==0){if(_lives==3)_doubleScore=true;else{_lives++;_lifeDisplay=_lives==3?3:1;}}_dirty=true;return;
+            _chanceFrames--;
+            if(_doubleScore&&_clockFrames==30)_dirty=true;
+            if(_chanceFrames==0){if(_lives==3)_doubleScore=true;else{_lives++;_lifeDisplay=_lives==3?3:1;}_dirty=true;}
+            return;
         }
         if(_mode==DonkeyKongIIMode.Starting)
         {

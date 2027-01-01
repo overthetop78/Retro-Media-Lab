@@ -1,9 +1,31 @@
+﻿using DonkeyKongJrTableTopInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.DonkeyKongJr.Constants.DonkeyKongJrConstants;
+using DonkeyKongJrPanoramaScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.DonkeyKongJr.Constants.DonkeyKongJrConstants;
+using MariosCementFactoryTableTopInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.MariosCementFactory.Constants.MariosCementFactoryConstants;
+using SnoopyTableTopInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.Snoopy.Constants.SnoopyConstants;
+using SnoopyPanoramaScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.Snoopy.Constants.SnoopyConstants;
+using BoxingInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MicroVsSystem.Boxing.Constants.BoxingConstants;
+using DonkeyKongHockeyInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MicroVsSystem.DonkeyKongHockey.Constants.DonkeyKongHockeyConstants;
+using DonkeyKong3Inputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MicroVsSystem.DonkeyKong3.Constants.DonkeyKong3Constants;
+using MickeyMousePanoramaScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.MickeyMouse.Constants.MickeyMouseConstants;
+using DonkeyKongCircusPanoramaScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.DonkeyKongCircus.Constants.DonkeyKongCircusConstants;
+using MariosBombsAwayPanoramaScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.MariosBombsAway.Constants.MariosBombsAwayConstants;
+using PopeyePanoramaScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.Popeye.Constants.PopeyeConstants;
+using PopeyeTableTopInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.Popeye.Constants.PopeyeConstants;
 using PinballInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Pinball.Constants.PinballConstants;
 using SafebusterInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Safebuster.Constants.SafebusterConstants;
 using SquishInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Squish.Constants.SquishConstants;
 using MarioBrosInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenHorizontal.MarioBros.Constants.MarioBrosConstants;
 using RainShowerInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenHorizontal.RainShower.Constants.RainShowerConstants;
 using DonkeyKongJrInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.DonkeyKongJr.Constants.DonkeyKongJrConstants;
+using ClimberInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.Climber.Constants.ClimberConstants;
+using BalloonFightInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.BalloonFight.Constants.BalloonFightConstants;
+using MarioTheJugglerInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.MarioTheJuggler.Constants.MarioTheJugglerConstants;
+using SpitballSparkyInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.SuperColor.SpitballSparky.Constants.SpitballSparkyConstants;
+using CrabGrabInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.SuperColor.CrabGrab.Constants.CrabGrabConstants;
+using SuperMarioBrosInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.SuperMarioBros.Constants.SuperMarioBrosConstants;
+using SuperMarioBrosCrystalInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.CrystalScreen.SuperMarioBros.Constants.SuperMarioBrosConstants;
+using ClimberCrystalInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.CrystalScreen.Climber.Constants.ClimberConstants;
+using BalloonFightCrystalInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.CrystalScreen.BalloonFight.Constants.BalloonFightConstants;
 using MariosCementFactoryInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.MariosCementFactory.Constants.MariosCementFactoryConstants;
 using TropicalFishInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.TropicalFish.Constants.TropicalFishConstants;
 using ManholeNewWideScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.Manhole.Constants.ManholeConstants;
@@ -349,6 +371,97 @@ internal static partial class InputSettingsFunctions
             case ModelConstants.GameWatchDonkeyKongJr:
                 bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongJrControls, [new(PeripheralControlIds.Left, DonkeyKongJrInputs.Left), new(PeripheralControlIds.Right, DonkeyKongJrInputs.Right), new(PeripheralControlIds.Up, DonkeyKongJrInputs.Up), new(PeripheralControlIds.Down, DonkeyKongJrInputs.Down), new(PeripheralControlIds.A, DonkeyKongJrInputs.Jump)]);
                 bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongJrOptions, [new(PeripheralControlIds.Select, DonkeyKongJrInputs.Time), new(PeripheralControlIds.A, DonkeyKongJrInputs.GameA), new(PeripheralControlIds.B, DonkeyKongJrInputs.GameB), new(PeripheralControlIds.Mode, DonkeyKongJrInputs.Reset), new(PeripheralControlIds.X, DonkeyKongJrInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchDonkeyKongJrTableTop:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongJrTableTopControls, [new(PeripheralControlIds.Left, DonkeyKongJrTableTopInputs.Left), new(PeripheralControlIds.Right, DonkeyKongJrTableTopInputs.Right), new(PeripheralControlIds.Up, DonkeyKongJrTableTopInputs.Up), new(PeripheralControlIds.Down, DonkeyKongJrTableTopInputs.Down), new(PeripheralControlIds.A, DonkeyKongJrTableTopInputs.Jump)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongJrTableTopOptions, [new(PeripheralControlIds.Select, DonkeyKongJrTableTopInputs.Time), new(PeripheralControlIds.A, DonkeyKongJrTableTopInputs.GameA), new(PeripheralControlIds.B, DonkeyKongJrTableTopInputs.GameB), new(PeripheralControlIds.Mode, DonkeyKongJrTableTopInputs.Reset), new(PeripheralControlIds.X, DonkeyKongJrTableTopInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchDonkeyKongJrPanoramaScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongJrPanoramaScreenControls, [new(PeripheralControlIds.Left, DonkeyKongJrPanoramaScreenInputs.Left), new(PeripheralControlIds.Right, DonkeyKongJrPanoramaScreenInputs.Right), new(PeripheralControlIds.Up, DonkeyKongJrPanoramaScreenInputs.Up), new(PeripheralControlIds.Down, DonkeyKongJrPanoramaScreenInputs.Down), new(PeripheralControlIds.A, DonkeyKongJrPanoramaScreenInputs.Jump)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongJrPanoramaScreenOptions, [new(PeripheralControlIds.Select, DonkeyKongJrPanoramaScreenInputs.Time), new(PeripheralControlIds.A, DonkeyKongJrPanoramaScreenInputs.GameA), new(PeripheralControlIds.B, DonkeyKongJrPanoramaScreenInputs.GameB), new(PeripheralControlIds.Mode, DonkeyKongJrPanoramaScreenInputs.Reset), new(PeripheralControlIds.X, DonkeyKongJrPanoramaScreenInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchMariosCementFactoryTableTop:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchMariosCementFactoryTableTopControls, [new(PeripheralControlIds.Left, MariosCementFactoryTableTopInputs.Left), new(PeripheralControlIds.Right, MariosCementFactoryTableTopInputs.Right), new(PeripheralControlIds.A, MariosCementFactoryTableTopInputs.Open)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchMariosCementFactoryTableTopOptions, [new(PeripheralControlIds.Select, MariosCementFactoryTableTopInputs.Time), new(PeripheralControlIds.A, MariosCementFactoryTableTopInputs.GameA), new(PeripheralControlIds.B, MariosCementFactoryTableTopInputs.GameB), new(PeripheralControlIds.Mode, MariosCementFactoryTableTopInputs.Reset), new(PeripheralControlIds.X, MariosCementFactoryTableTopInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchSnoopyTableTop:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchSnoopyTableTopControls, [new(PeripheralControlIds.Left, SnoopyTableTopInputs.Left), new(PeripheralControlIds.Right, SnoopyTableTopInputs.Right), new(PeripheralControlIds.A, SnoopyTableTopInputs.Hit)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchSnoopyTableTopOptions, [new(PeripheralControlIds.Select, SnoopyTableTopInputs.Time), new(PeripheralControlIds.A, SnoopyTableTopInputs.GameA), new(PeripheralControlIds.B, SnoopyTableTopInputs.GameB), new(PeripheralControlIds.Mode, SnoopyTableTopInputs.Reset), new(PeripheralControlIds.X, SnoopyTableTopInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchSnoopyPanoramaScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchSnoopyPanoramaScreenControls, [new(PeripheralControlIds.Left, SnoopyPanoramaScreenInputs.Left), new(PeripheralControlIds.Right, SnoopyPanoramaScreenInputs.Right), new(PeripheralControlIds.A, SnoopyPanoramaScreenInputs.Hit)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchSnoopyPanoramaScreenOptions, [new(PeripheralControlIds.Select, SnoopyPanoramaScreenInputs.Time), new(PeripheralControlIds.A, SnoopyPanoramaScreenInputs.GameA), new(PeripheralControlIds.B, SnoopyPanoramaScreenInputs.GameB), new(PeripheralControlIds.Mode, SnoopyPanoramaScreenInputs.Reset), new(PeripheralControlIds.X, SnoopyPanoramaScreenInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchBoxing:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchBoxingControls, [new(PeripheralControlIds.Up, BoxingInputs.Up), new(PeripheralControlIds.Down, BoxingInputs.Down), new(PeripheralControlIds.Left, BoxingInputs.Left), new(PeripheralControlIds.Right, BoxingInputs.Right), new(PeripheralControlIds.A, BoxingInputs.Hit)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchBoxingPlayer2, [new(PeripheralControlIds.Up, BoxingInputs.Up), new(PeripheralControlIds.Down, BoxingInputs.Down), new(PeripheralControlIds.Left, BoxingInputs.Left), new(PeripheralControlIds.Right, BoxingInputs.Right), new(PeripheralControlIds.A, BoxingInputs.Hit)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchBoxingOptions, [new(PeripheralControlIds.Select, BoxingInputs.Time), new(PeripheralControlIds.A, BoxingInputs.GameA), new(PeripheralControlIds.B, BoxingInputs.GameB), new(PeripheralControlIds.Mode, BoxingInputs.Reset), new(PeripheralControlIds.X, BoxingInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchDonkeyKongHockey:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongHockeyControls, [new(PeripheralControlIds.Up, DonkeyKongHockeyInputs.Up), new(PeripheralControlIds.Down, DonkeyKongHockeyInputs.Down), new(PeripheralControlIds.Left, DonkeyKongHockeyInputs.Left), new(PeripheralControlIds.Right, DonkeyKongHockeyInputs.Right), new(PeripheralControlIds.A, DonkeyKongHockeyInputs.Hit)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongHockeyPlayer2, [new(PeripheralControlIds.Up, DonkeyKongHockeyInputs.Up), new(PeripheralControlIds.Down, DonkeyKongHockeyInputs.Down), new(PeripheralControlIds.Left, DonkeyKongHockeyInputs.Left), new(PeripheralControlIds.Right, DonkeyKongHockeyInputs.Right), new(PeripheralControlIds.A, DonkeyKongHockeyInputs.Hit)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongHockeyOptions, [new(PeripheralControlIds.Select, DonkeyKongHockeyInputs.Time), new(PeripheralControlIds.A, DonkeyKongHockeyInputs.GameA), new(PeripheralControlIds.B, DonkeyKongHockeyInputs.GameB), new(PeripheralControlIds.Mode, DonkeyKongHockeyInputs.Reset), new(PeripheralControlIds.X, DonkeyKongHockeyInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchDonkeyKong3:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKong3Controls, [new(PeripheralControlIds.Up, DonkeyKong3Inputs.Up), new(PeripheralControlIds.Down, DonkeyKong3Inputs.Down), new(PeripheralControlIds.Left, DonkeyKong3Inputs.Left), new(PeripheralControlIds.Right, DonkeyKong3Inputs.Right), new(PeripheralControlIds.A, DonkeyKong3Inputs.Spray)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKong3Player2, [new(PeripheralControlIds.Up, DonkeyKong3Inputs.Up), new(PeripheralControlIds.Down, DonkeyKong3Inputs.Down), new(PeripheralControlIds.Left, DonkeyKong3Inputs.Left), new(PeripheralControlIds.Right, DonkeyKong3Inputs.Right), new(PeripheralControlIds.A, DonkeyKong3Inputs.Spray)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKong3Options, [new(PeripheralControlIds.Select, DonkeyKong3Inputs.Time), new(PeripheralControlIds.A, DonkeyKong3Inputs.GameA), new(PeripheralControlIds.B, DonkeyKong3Inputs.GameB), new(PeripheralControlIds.Mode, DonkeyKong3Inputs.Reset), new(PeripheralControlIds.X, DonkeyKong3Inputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchMickeyMousePanoramaScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchMickeyMousePanoramaScreenControls, [new(PeripheralControlIds.Left, MickeyMousePanoramaScreenInputs.Left), new(PeripheralControlIds.Right, MickeyMousePanoramaScreenInputs.Right)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchMickeyMousePanoramaScreenOptions, [new(PeripheralControlIds.Select, MickeyMousePanoramaScreenInputs.Time), new(PeripheralControlIds.A, MickeyMousePanoramaScreenInputs.GameA), new(PeripheralControlIds.B, MickeyMousePanoramaScreenInputs.GameB), new(PeripheralControlIds.Mode, MickeyMousePanoramaScreenInputs.Reset), new(PeripheralControlIds.X, MickeyMousePanoramaScreenInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchDonkeyKongCircusPanoramaScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongCircusPanoramaScreenControls, [new(PeripheralControlIds.Left, DonkeyKongCircusPanoramaScreenInputs.Left), new(PeripheralControlIds.Right, DonkeyKongCircusPanoramaScreenInputs.Right)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchDonkeyKongCircusPanoramaScreenOptions, [new(PeripheralControlIds.Select, DonkeyKongCircusPanoramaScreenInputs.Time), new(PeripheralControlIds.A, DonkeyKongCircusPanoramaScreenInputs.GameA), new(PeripheralControlIds.B, DonkeyKongCircusPanoramaScreenInputs.GameB), new(PeripheralControlIds.Mode, DonkeyKongCircusPanoramaScreenInputs.Reset), new(PeripheralControlIds.X, DonkeyKongCircusPanoramaScreenInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchMariosBombsAwayPanoramaScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchMariosBombsAwayPanoramaScreenControls, [new(PeripheralControlIds.Left, MariosBombsAwayPanoramaScreenInputs.Left), new(PeripheralControlIds.Right, MariosBombsAwayPanoramaScreenInputs.Right), new(PeripheralControlIds.A, MariosBombsAwayPanoramaScreenInputs.UpDown)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchMariosBombsAwayPanoramaScreenOptions, [new(PeripheralControlIds.Select, MariosBombsAwayPanoramaScreenInputs.Time), new(PeripheralControlIds.A, MariosBombsAwayPanoramaScreenInputs.GameA), new(PeripheralControlIds.B, MariosBombsAwayPanoramaScreenInputs.GameB), new(PeripheralControlIds.Mode, MariosBombsAwayPanoramaScreenInputs.Reset), new(PeripheralControlIds.X, MariosBombsAwayPanoramaScreenInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchPopeyePanoramaScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchPopeyePanoramaScreenControls, [new(PeripheralControlIds.Left, PopeyePanoramaScreenInputs.Left), new(PeripheralControlIds.Right, PopeyePanoramaScreenInputs.Right), new(PeripheralControlIds.A, PopeyePanoramaScreenInputs.Hit)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchPopeyePanoramaScreenOptions, [new(PeripheralControlIds.Select, PopeyePanoramaScreenInputs.Time), new(PeripheralControlIds.A, PopeyePanoramaScreenInputs.GameA), new(PeripheralControlIds.B, PopeyePanoramaScreenInputs.GameB), new(PeripheralControlIds.Mode, PopeyePanoramaScreenInputs.Reset), new(PeripheralControlIds.X, PopeyePanoramaScreenInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchPopeyeTableTop:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchPopeyeTableTopControls, [new(PeripheralControlIds.Left, PopeyeTableTopInputs.Left), new(PeripheralControlIds.Right, PopeyeTableTopInputs.Right), new(PeripheralControlIds.A, PopeyeTableTopInputs.Hit)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchPopeyeTableTopOptions, [new(PeripheralControlIds.Select, PopeyeTableTopInputs.Time), new(PeripheralControlIds.A, PopeyeTableTopInputs.GameA), new(PeripheralControlIds.B, PopeyeTableTopInputs.GameB), new(PeripheralControlIds.Mode, PopeyeTableTopInputs.Reset), new(PeripheralControlIds.X, PopeyeTableTopInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchClimberNewWideScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchClimberControls, [new(PeripheralControlIds.Left, ClimberInputs.Left), new(PeripheralControlIds.Right, ClimberInputs.Right), new(PeripheralControlIds.Up, ClimberInputs.Up), new(PeripheralControlIds.Down, ClimberInputs.Down), new(PeripheralControlIds.A, ClimberInputs.Jump)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchClimberOptions, [new(PeripheralControlIds.Select, ClimberInputs.Time), new(PeripheralControlIds.A, ClimberInputs.Game), new(PeripheralControlIds.Mode, ClimberInputs.Reset), new(PeripheralControlIds.X, ClimberInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchBalloonFightNewWideScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchBalloonFightControls, [new(PeripheralControlIds.Left, BalloonFightInputs.Left), new(PeripheralControlIds.Right, BalloonFightInputs.Right), new(PeripheralControlIds.Up, BalloonFightInputs.Up), new(PeripheralControlIds.Down, BalloonFightInputs.Down), new(PeripheralControlIds.A, BalloonFightInputs.Eject)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchBalloonFightOptions, [new(PeripheralControlIds.Select, BalloonFightInputs.Time), new(PeripheralControlIds.A, BalloonFightInputs.Game), new(PeripheralControlIds.Mode, BalloonFightInputs.Reset), new(PeripheralControlIds.X, BalloonFightInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchMarioTheJugglerNewWideScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchMarioTheJugglerControls, [new(PeripheralControlIds.Left, MarioTheJugglerInputs.Left), new(PeripheralControlIds.Right, MarioTheJugglerInputs.Right)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchMarioTheJugglerOptions, [new(PeripheralControlIds.Select, MarioTheJugglerInputs.Time), new(PeripheralControlIds.A, MarioTheJugglerInputs.GameA), new(PeripheralControlIds.B, MarioTheJugglerInputs.GameB), new(PeripheralControlIds.Mode, MarioTheJugglerInputs.Reset), new(PeripheralControlIds.X, MarioTheJugglerInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchSpitballSparky:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchSpitballSparkyControls, [new(PeripheralControlIds.Left, SpitballSparkyInputs.Left), new(PeripheralControlIds.Right, SpitballSparkyInputs.Right), new(PeripheralControlIds.A, SpitballSparkyInputs.Shooter)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchSpitballSparkyOptions, [new(PeripheralControlIds.Select, SpitballSparkyInputs.Time), new(PeripheralControlIds.A, SpitballSparkyInputs.GameA), new(PeripheralControlIds.B, SpitballSparkyInputs.GameB), new(PeripheralControlIds.Mode, SpitballSparkyInputs.Reset), new(PeripheralControlIds.X, SpitballSparkyInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchCrabGrab:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchCrabGrabControls, [new(PeripheralControlIds.Left, CrabGrabInputs.Left), new(PeripheralControlIds.Right, CrabGrabInputs.Right), new(PeripheralControlIds.Up, CrabGrabInputs.Up), new(PeripheralControlIds.Down, CrabGrabInputs.Down)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchCrabGrabOptions, [new(PeripheralControlIds.Select, CrabGrabInputs.Time), new(PeripheralControlIds.A, CrabGrabInputs.GameA), new(PeripheralControlIds.B, CrabGrabInputs.GameB), new(PeripheralControlIds.Mode, CrabGrabInputs.Reset), new(PeripheralControlIds.X, CrabGrabInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchSuperMarioBrosNewWideScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchSuperMarioBrosControls, [new(PeripheralControlIds.Left, SuperMarioBrosInputs.Left), new(PeripheralControlIds.Right, SuperMarioBrosInputs.Right), new(PeripheralControlIds.Up, SuperMarioBrosInputs.Up), new(PeripheralControlIds.Down, SuperMarioBrosInputs.Down), new(PeripheralControlIds.A, SuperMarioBrosInputs.Jump)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchSuperMarioBrosOptions, [new(PeripheralControlIds.Select, SuperMarioBrosInputs.Time), new(PeripheralControlIds.A, SuperMarioBrosInputs.Game), new(PeripheralControlIds.Mode, SuperMarioBrosInputs.Reset), new(PeripheralControlIds.X, SuperMarioBrosInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchSuperMarioBrosCrystalScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchSuperMarioBrosCrystalControls, [new(PeripheralControlIds.Left, SuperMarioBrosCrystalInputs.Left), new(PeripheralControlIds.Right, SuperMarioBrosCrystalInputs.Right), new(PeripheralControlIds.Up, SuperMarioBrosCrystalInputs.Up), new(PeripheralControlIds.Down, SuperMarioBrosCrystalInputs.Down), new(PeripheralControlIds.A, SuperMarioBrosCrystalInputs.Jump)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchSuperMarioBrosCrystalOptions, [new(PeripheralControlIds.Select, SuperMarioBrosCrystalInputs.Time), new(PeripheralControlIds.A, SuperMarioBrosCrystalInputs.Game), new(PeripheralControlIds.Mode, SuperMarioBrosCrystalInputs.Reset), new(PeripheralControlIds.X, SuperMarioBrosCrystalInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchClimberCrystalScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchClimberCrystalControls, [new(PeripheralControlIds.Left, ClimberCrystalInputs.Left), new(PeripheralControlIds.Right, ClimberCrystalInputs.Right), new(PeripheralControlIds.Up, ClimberCrystalInputs.Up), new(PeripheralControlIds.Down, ClimberCrystalInputs.Down), new(PeripheralControlIds.A, ClimberCrystalInputs.Jump)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchClimberCrystalOptions, [new(PeripheralControlIds.Select, ClimberCrystalInputs.Time), new(PeripheralControlIds.A, ClimberCrystalInputs.Game), new(PeripheralControlIds.Mode, ClimberCrystalInputs.Reset), new(PeripheralControlIds.X, ClimberCrystalInputs.Alarm)]);
+                break;
+            case ModelConstants.GameWatchBalloonFightCrystalScreen:
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchBalloonFightCrystalControls, [new(PeripheralControlIds.Left, BalloonFightCrystalInputs.Left), new(PeripheralControlIds.Right, BalloonFightCrystalInputs.Right), new(PeripheralControlIds.Up, BalloonFightCrystalInputs.Up), new(PeripheralControlIds.Down, BalloonFightCrystalInputs.Down), new(PeripheralControlIds.A, BalloonFightCrystalInputs.Eject)]);
+                bindings.Add(PeripheralHardwareIds.NintendoGameWatchBalloonFightCrystalOptions, [new(PeripheralControlIds.Select, BalloonFightCrystalInputs.Time), new(PeripheralControlIds.A, BalloonFightCrystalInputs.Game), new(PeripheralControlIds.Mode, BalloonFightCrystalInputs.Reset), new(PeripheralControlIds.X, BalloonFightCrystalInputs.Alarm)]);
                 break;
             case ModelConstants.GameWatchMariosCementFactory:
                 bindings.Add(PeripheralHardwareIds.NintendoGameWatchMariosCementFactoryControls, [new(PeripheralControlIds.Left, MariosCementFactoryInputs.Left), new(PeripheralControlIds.Right, MariosCementFactoryInputs.Right), new(PeripheralControlIds.A, MariosCementFactoryInputs.Open)]);

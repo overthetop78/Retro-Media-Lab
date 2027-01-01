@@ -1,14 +1,16 @@
 # Game & Watch — Manhole — New Wide Screen
 
-NH-103 (1983), puce Sharp SM510. Appareil distinct du Manhole Gold MH-06 : identité RML `GameAndWatchManholeNewWideScreen`, board et programme fixe propres. Vidéo 1560 × 1080 à 60 Hz émulés, PCM mono 44 100 Hz ; aucun fichier ROM ou SVG à sélectionner.
+NH-103 (1983), puce Sharp SM510. Appareil distinct du Manhole Gold MH-06 : identité RML `GameAndWatchManholeNewWideScreen`, board et programme fixe propres. Vidéo 800 × 515 à 60 Hz émulés, PCM mono 44 100 Hz ; aucun fichier ROM ou SVG à sélectionner.
 
 ## FPS
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Fonctionnel C# | — | — | — | — | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 436.876 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 30721.723 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 31763.809 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 31047.014 | — | — | — |
 
-Aucune mesure FPS encore exécutée. Le SM510 exécute le programme fixe pré-décodé, sans dynarec raccordé.
 
 ## Temps par circuit
 

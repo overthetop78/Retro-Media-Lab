@@ -76,7 +76,7 @@ internal static partial class PopeyeLcdPaths
         ["bluto31"] = ["lcd.bluto31"],
         ["bluto34"] = ["lcd.bluto34"],
         ["olive2"] = ["lcd.olive2"],
-        ["Inlay"] = ["inlay0", "inlay1", "inlay5", "inlay6", "inlay11", "inlayBlack"],
+        ["Inlay"] = ["inlay11", "inlay1", "inlay6", "inlayBlack"],
         ["digit0:0"] = ["lcd.digit00", "lcd.digit01", "lcd.digit03", "lcd.digit04", "lcd.digit05", "lcd.digit06"],
         ["digit0:1"] = ["lcd.digit01", "lcd.digit03"],
         ["digit0:2"] = ["lcd.digit00", "lcd.digit01", "lcd.digit02", "lcd.digit04", "lcd.digit05"],

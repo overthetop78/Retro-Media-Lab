@@ -338,4 +338,6 @@
   <data name="Controllers.Open"><value>Open</value></data>
   <data name="Emulation.Nintendo.Controller.GameWatchMariosCementFactory" xml:space="preserve"><value>Nintendo Game &amp; Watch Mario’s Cement Factory (ML-102)</value></data>
   <data name="Emulation.Nintendo.Controller.GameWatchManholeNewWideScreen" xml:space="preserve"><value>Nintendo Game &amp; Watch Manhole (NH-103)</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Shoot</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Up / down</value></data>
 </root>

@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Підтвердження</value></data>
   <data name="Controllers.Attack"><value>Атака</value></data>
   <data name="Controllers.Open"><value>Відкрито</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Стріляти</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Вгору / вниз</value></data>
 </root>

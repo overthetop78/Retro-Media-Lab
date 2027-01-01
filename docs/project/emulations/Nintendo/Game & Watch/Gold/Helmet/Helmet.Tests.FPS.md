@@ -1,4 +1,4 @@
-﻿# Game & Watch — Helmet
+# Game & Watch — Helmet
 
 Série **Gold**, Nintendo, **CN-07 / CN-17**, 21 février 1981. Board propre à cet appareil, dans `NintendoEmu/Machines/GameAndWatch/Boards/Gold/Helmet/`.
 
@@ -24,6 +24,8 @@ Le moteur fonctionnel C# n’expose pas de choix interpréteur/dynarec.
 | Fonctionnel C# · avant | afa19f43f5 + worktree | — | — | 7660.597 | — | — | — |
 | Fonctionnel C# · après | afa19f43f5 + worktree | — | — | 11980.317 | — | — | — |
 | Fonctionnel C# | 41733ba7c2 + worktree | — | — | 10867.851 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 36932.011 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 36565.639 | — | — | — |
 
 ## Validation fonctionnelle
 

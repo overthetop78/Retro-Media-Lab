@@ -1,4 +1,4 @@
-﻿# Game & Watch — Ball (Silver, AC-01) — tests FPS
+# Game & Watch — Ball (Silver, AC-01) — tests FPS
 
 ## Machine testée
 
@@ -16,6 +16,8 @@ Une empreinte des sorties vidéo/PCM est calculée avant chronométrage et compa
 | 30/12/2026 | afa19f43f5 + worktree | — | — | 21700.429 | — | — | — |
 | Fonctionnel C# · avant | afa19f43f5 + worktree | — | — | 21721.101 | — | — | — |
 | Fonctionnel C# · après | afa19f43f5 + worktree | — | — | 21085.295 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 54177.248 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 54602.920 | — | — | — |
 
 Mesure du 30/12/2026 : 10 s de chauffe et 30 s chronométrées, sans limite de vitesse. Rejeu Game A / Game B, 600 trames par scène, mêmes savestates et commandes entre configurations ; restauration incluse. Empreintes image/PCM vérifiées. Board, LCD et audio compris ; présentation RML et shaders exclus. Aucun dynarec disponible pour ces moteurs ; les colonnes Interpreter indiquent l’exécution C# actuelle. Résultats structurés dans `artifacts/Tests_Machines/Nintendo/Game & Watch/Silver/Ball/Results/`.
 

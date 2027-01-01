@@ -10,15 +10,15 @@ internal sealed partial class ChefBoard : INintendoMachine
     private readonly short[] _audio = new short[ChefConstants.SamplesPerFrame];
     internal ChefBoard()
     {
-        _display = new GameAndWatchLcdDisplay(ChefLcdPaths.Paths, ChefLcdPaths.Bindings, ChefConstants.Width, ChefConstants.Height, ChefConstants.LcdNativeWidth, ChefConstants.LcdNativeHeight, ChefConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(ChefLcdPaths.Paths, ChefLcdPaths.Bindings, ChefConstants.Width, ChefConstants.Height, ChefConstants.LcdBackground); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => ChefConstants.Width;
     public int Height => ChefConstants.Height;
     public int Pitch => Width * ChefConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => ChefConstants.AspectRatio;
     public double FramesPerSecond => ChefConstants.FrameRate;
     public int SampleRate => ChefConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

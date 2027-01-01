@@ -74,7 +74,7 @@ internal static partial class OctopusLcdPaths
         ["player1-hand2"] = ["lcd.player1-hand2"],
         ["player1-body"] = ["lcd.player1-body"],
         ["player2-bag"] = ["lcd.player2-bag"],
-        ["Inlay"] = ["inlay0", "inlay1", "inlay3", "inlay4", "inlay5", "inlay6", "inlayBlack"],
+        ["Inlay"] = ["inlay0", "inlayOrange", "inlay3", "inlay4", "inlay6", "inlayBlack"],
         ["digit0:0"] = ["lcd.digit00", "lcd.digit01", "lcd.digit03", "lcd.digit04", "lcd.digit05", "lcd.digit06"],
         ["digit0:1"] = ["lcd.digit01", "lcd.digit03"],
         ["digit0:2"] = ["lcd.digit00", "lcd.digit01", "lcd.digit02", "lcd.digit04", "lcd.digit05"],

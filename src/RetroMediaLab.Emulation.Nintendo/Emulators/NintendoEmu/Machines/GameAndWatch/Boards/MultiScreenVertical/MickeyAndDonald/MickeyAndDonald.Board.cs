@@ -10,15 +10,15 @@ internal sealed partial class MickeyAndDonaldBoard : INintendoMachine
     private readonly short[] _audio = new short[MickeyAndDonaldConstants.SamplesPerFrame];
     internal MickeyAndDonaldBoard()
     {
-        _display = new GameAndWatchLcdDisplay(MickeyAndDonaldLcdPaths.Paths, MickeyAndDonaldLcdPaths.Bindings, MickeyAndDonaldConstants.Width, MickeyAndDonaldConstants.Height, MickeyAndDonaldConstants.LcdNativeWidth, MickeyAndDonaldConstants.LcdNativeHeight, MickeyAndDonaldConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(MickeyAndDonaldLcdPaths.Paths, MickeyAndDonaldLcdPaths.Bindings, MickeyAndDonaldConstants.OutputWidth, MickeyAndDonaldConstants.OutputHeight, MickeyAndDonaldConstants.LcdBackground); var initialized = false;
+        try { _display.PrepareBackground("Inlay");_display.PrepareLcd(); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
-    public int Width => MickeyAndDonaldConstants.Width;
-    public int Height => MickeyAndDonaldConstants.Height;
+    public int Width => MickeyAndDonaldConstants.OutputWidth;
+    public int Height => MickeyAndDonaldConstants.OutputHeight;
     public int Pitch => Width * MickeyAndDonaldConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => MickeyAndDonaldConstants.OutputAspectRatio;
     public double FramesPerSecond => MickeyAndDonaldConstants.FrameRate;
     public int SampleRate => MickeyAndDonaldConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

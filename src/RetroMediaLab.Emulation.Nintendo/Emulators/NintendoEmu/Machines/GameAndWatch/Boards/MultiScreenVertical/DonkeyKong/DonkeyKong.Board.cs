@@ -10,15 +10,15 @@ internal sealed partial class DonkeyKongBoard : INintendoMachine
     private readonly short[] _audio = new short[DonkeyKongConstants.SamplesPerFrame];
     internal DonkeyKongBoard()
     {
-        _display = new GameAndWatchLcdDisplay(DonkeyKongLcdPaths.Paths, DonkeyKongLcdPaths.Bindings, DonkeyKongConstants.Width, DonkeyKongConstants.Height, DonkeyKongConstants.LcdNativeWidth, DonkeyKongConstants.LcdNativeHeight, DonkeyKongConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(DonkeyKongLcdPaths.Paths, DonkeyKongLcdPaths.Bindings, DonkeyKongConstants.OutputWidth, DonkeyKongConstants.OutputHeight, DonkeyKongConstants.LcdBackground); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
-    public int Width => DonkeyKongConstants.Width;
-    public int Height => DonkeyKongConstants.Height;
+    public int Width => DonkeyKongConstants.OutputWidth;
+    public int Height => DonkeyKongConstants.OutputHeight;
     public int Pitch => Width * DonkeyKongConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => DonkeyKongConstants.OutputAspectRatio;
     public double FramesPerSecond => DonkeyKongConstants.FrameRate;
     public int SampleRate => DonkeyKongConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

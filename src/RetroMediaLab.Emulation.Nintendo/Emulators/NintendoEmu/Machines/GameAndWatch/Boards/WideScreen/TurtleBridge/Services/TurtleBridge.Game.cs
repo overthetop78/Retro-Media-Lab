@@ -35,10 +35,10 @@ internal sealed partial class TurtleBridgeBoard
     {
         if (_mode == TurtleBridgeMode.Miss)
         {
-            _dirty = true;
             if (--_phaseFrames > 0) return;
             if (_lives == 0) { _mode = TurtleBridgeMode.GameOver; _idleSeconds = 300; }
             else { _pose = 0; _baggage = true; _tripFrames = _jumpFrames = _centerFrames = 0; _mode = TurtleBridgeMode.Playing; _stepPhase = StepMilliseconds() * 60; }
+            _dirty = true;
             return;
         }
         if (_mode != TurtleBridgeMode.Playing) return;

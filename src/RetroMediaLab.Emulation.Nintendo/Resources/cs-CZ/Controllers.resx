@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Potvrdit</value></data>
   <data name="Controllers.Attack"><value>Útok</value></data>
   <data name="Controllers.Open"><value>Otevřít</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Střílej</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Nahoru / dolů</value></data>
 </root>

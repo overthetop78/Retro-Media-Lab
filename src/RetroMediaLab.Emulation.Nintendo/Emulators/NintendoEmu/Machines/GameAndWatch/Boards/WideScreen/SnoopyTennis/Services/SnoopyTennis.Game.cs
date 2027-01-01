@@ -35,10 +35,15 @@ internal sealed partial class SnoopyTennisBoard
     {
         if (_mode == SnoopyTennisMode.Miss)
         {
-            _dirty = true;
-            if (--_phaseFrames > 0) return;
+            var previousFailSegments = Math.Min(8, 1 + (360 - _phaseFrames) / 45);
+            if (--_phaseFrames > 0)
+            {
+                _dirty |= previousFailSegments != Math.Min(8, 1 + (360 - _phaseFrames) / 45);
+                return;
+            }
             if (_lives == 0) { _mode = SnoopyTennisMode.GameOver; _idleSeconds = 300; }
             else { ResetRound(); _mode = SnoopyTennisMode.Playing; _stepPhase = StepMilliseconds() * 60; }
+            _dirty = true;
             return;
         }
         if (_mode != SnoopyTennisMode.Playing) return;

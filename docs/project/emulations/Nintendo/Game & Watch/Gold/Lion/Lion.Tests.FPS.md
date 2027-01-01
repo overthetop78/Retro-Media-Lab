@@ -1,4 +1,4 @@
-﻿# Game & Watch — Lion
+# Game & Watch — Lion
 
 Série **Gold**, Nintendo, **LN-08**, 29 avril 1981. Board propre à cet appareil, dans `NintendoEmu/Machines/GameAndWatch/Boards/Gold/Lion/`.
 
@@ -26,6 +26,8 @@ Le moteur fonctionnel C# n’expose pas de choix interpréteur/dynarec.
 | Fonctionnel C# | afa19f43f5 + worktree | — | — | 11203.864 | — | — | — |
 | Fonctionnel C# | afa19f43f5 + worktree | — | — | 11227.752 | — | — | — |
 | Fonctionnel C# | afa19f43f5 + worktree | — | — | 11069.365 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 33451.947 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 35234.815 | — | — | — |
 
 Mesure du 30/12/2026 : 10 s de chauffe et 30 s chronométrées, sans limite de vitesse. Rejeu Game A / Game B, 120 trames par scène, mêmes savestates et commandes entre configurations ; restauration incluse. Empreintes image/PCM vérifiées. Board, LCD et audio compris ; présentation RML et shaders exclus. Aucun dynarec disponible pour ces moteurs ; les colonnes Interpreter indiquent l’exécution C# actuelle. Résultats structurés dans `artifacts/Tests_Machines/Nintendo/Game & Watch/Gold/Lion/Results/`.
 

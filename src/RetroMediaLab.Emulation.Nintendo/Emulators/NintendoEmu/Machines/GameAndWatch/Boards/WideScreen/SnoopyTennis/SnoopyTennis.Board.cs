@@ -10,15 +10,15 @@ internal sealed partial class SnoopyTennisBoard : INintendoMachine
     private readonly short[] _audio = new short[SnoopyTennisConstants.SamplesPerFrame];
     internal SnoopyTennisBoard()
     {
-        _display = new GameAndWatchLcdDisplay(SnoopyTennisLcdPaths.Paths, SnoopyTennisLcdPaths.Bindings, SnoopyTennisConstants.Width, SnoopyTennisConstants.Height, SnoopyTennisConstants.LcdNativeWidth, SnoopyTennisConstants.LcdNativeHeight, SnoopyTennisConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(SnoopyTennisLcdPaths.Paths, SnoopyTennisLcdPaths.Bindings, SnoopyTennisConstants.Width, SnoopyTennisConstants.Height, SnoopyTennisConstants.LcdBackground); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => SnoopyTennisConstants.Width;
     public int Height => SnoopyTennisConstants.Height;
     public int Pitch => Width * SnoopyTennisConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => SnoopyTennisConstants.AspectRatio;
     public double FramesPerSecond => SnoopyTennisConstants.FrameRate;
     public int SampleRate => SnoopyTennisConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

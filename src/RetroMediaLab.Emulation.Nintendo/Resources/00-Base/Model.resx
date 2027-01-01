@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
@@ -63,4 +63,26 @@
   <data name="Emulation.Nintendo.Model.GameAndWatchMariosCementFactory" xml:space="preserve"><value>Game &amp; Watch — Mario’s Cement Factory</value></data>
   <data name="Emulation.Nintendo.Model.GameAndWatchManholeNewWideScreen" xml:space="preserve"><value>Game &amp; Watch — Manhole (New Wide Screen)</value></data>
   <data name="Emulation.Nintendo.Model.GameAndWatchTropicalFish" xml:space="preserve"><value>Game &amp; Watch — Tropical Fish</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchSuperMarioBrosNewWideScreen" xml:space="preserve"><value>Game &amp; Watch — Super Mario Bros.</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchClimberNewWideScreen" xml:space="preserve"><value>Game &amp; Watch — Climber</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchBalloonFightNewWideScreen" xml:space="preserve"><value>Game &amp; Watch — Balloon Fight</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchMarioTheJugglerNewWideScreen" xml:space="preserve"><value>Game &amp; Watch — Mario the Juggler</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchSpitballSparky" xml:space="preserve"><value>Game &amp; Watch — Spitball Sparky</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchCrabGrab" xml:space="preserve"><value>Game &amp; Watch — Crab Grab</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchSuperMarioBrosCrystalScreen" xml:space="preserve"><value>Game &amp; Watch — Super Mario Bros.</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchClimberCrystalScreen" xml:space="preserve"><value>Game &amp; Watch — Climber</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchBalloonFightCrystalScreen" xml:space="preserve"><value>Game &amp; Watch — Balloon Fight</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchDonkeyKongJrTableTop" xml:space="preserve"><value>Game &amp; Watch — Donkey Kong Jr.</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchMariosCementFactoryTableTop" xml:space="preserve"><value>Game &amp; Watch — Mario’s Cement Factory</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchSnoopyTableTop" xml:space="preserve"><value>Game &amp; Watch — Snoopy</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchPopeyeTableTop" xml:space="preserve"><value>Game &amp; Watch — Popeye</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchSnoopyPanoramaScreen" xml:space="preserve"><value>Game &amp; Watch — Snoopy</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchPopeyePanoramaScreen" xml:space="preserve"><value>Game &amp; Watch — Popeye</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchDonkeyKongJrPanoramaScreen" xml:space="preserve"><value>Game &amp; Watch — Donkey Kong Jr.</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchMariosBombsAwayPanoramaScreen" xml:space="preserve"><value>Game &amp; Watch — Mario’s Bombs Away</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchMickeyMousePanoramaScreen" xml:space="preserve"><value>Game &amp; Watch — Mickey Mouse</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchDonkeyKongCircusPanoramaScreen" xml:space="preserve"><value>Game &amp; Watch — Donkey Kong Circus</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchBoxing" xml:space="preserve"><value>Game &amp; Watch — Boxing</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchDonkeyKong3" xml:space="preserve"><value>Game &amp; Watch — Donkey Kong 3</value></data>
+  <data name="Emulation.Nintendo.Model.GameAndWatchDonkeyKongHockey" xml:space="preserve"><value>Game &amp; Watch — Donkey Kong Hockey</value></data>
 </root>

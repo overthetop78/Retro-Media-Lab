@@ -75,7 +75,7 @@ internal static partial class ParachuteLcdPaths
         ["miss1"] = ["lcd.miss1"],
         ["miss3"] = ["lcd.miss3"],
         ["GameB"] = ["lcd.GameB"],
-        ["Inlay"] = ["inlay0", "inlay1", "inlay3", "inlay4", "inlay5", "inlay6", "inlayBlack"],
+        ["Inlay"] = ["inlay0", "inlay3", "inlay6"],
         ["digit0:0"] = ["lcd.digit00", "lcd.digit01", "lcd.digit03", "lcd.digit04", "lcd.digit05", "lcd.digit06"],
         ["digit0:1"] = ["lcd.digit01", "lcd.digit03"],
         ["digit0:2"] = ["lcd.digit00", "lcd.digit01", "lcd.digit02", "lcd.digit04", "lcd.digit05"],

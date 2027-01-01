@@ -1,9 +1,14 @@
-# Game & Watch — Black Jack — tests FPS
+﻿# Game & Watch — Black Jack — tests FPS
 
 ## FPS
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Fonctionnel C# | afa19f43f5 + worktree | — | — | 101.913 | — | — | — |
-
-Mesure du 30/12/2026 : 10 s de chauffe et 30 s chronométrées, sans limite de vitesse. Rejeu Game A / Game B, 120 trames par scène, mêmes savestates et commandes entre configurations ; restauration incluse. Empreintes image/PCM vérifiées. Board, LCD et audio compris ; présentation RML et shaders exclus. Aucun dynarec disponible pour ces moteurs ; les colonnes Interpreter indiquent l’exécution C# actuelle. Résultats structurés dans `artifacts/Tests_Machines/Nintendo/Game & Watch/Multi Screen vertical/Black Jack/Results/`.
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 97.401 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 9271.509 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 9237.415 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 9029.097 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 9497.221 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 12714.677 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 18583.945 | — | — | — |

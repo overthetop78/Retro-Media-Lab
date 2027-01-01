@@ -1,4 +1,4 @@
-namespace RetroMediaLab.Emulation.Nintendo.Common.Machines.Common.Dictionaries;
+﻿namespace RetroMediaLab.Emulation.Nintendo.Common.Machines.Common.Dictionaries;
 
 /// <summary>Classement des appareils physiques Game & Watch, indépendant de leurs boards.</summary>
 internal static class GameAndWatchCatalog
@@ -21,6 +21,28 @@ internal static class GameAndWatchCatalog
             [ModelConstants.GameWatchMarioBros] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesMultiScreenHorizontal),
             [ModelConstants.GameWatchRainShower] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesMultiScreenHorizontal),
             [ModelConstants.GameWatchDonkeyKongJr] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesNewWideScreen),
+            [ModelConstants.GameWatchDonkeyKongJrTableTop] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesTableTop),
+            [ModelConstants.GameWatchDonkeyKongJrPanoramaScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesPanoramaScreen),
+            [ModelConstants.GameWatchMariosCementFactoryTableTop] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesTableTop),
+            [ModelConstants.GameWatchSnoopyTableTop] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesTableTop),
+            [ModelConstants.GameWatchSnoopyPanoramaScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesPanoramaScreen),
+            [ModelConstants.GameWatchBoxing] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesMicroVsSystem),
+            [ModelConstants.GameWatchDonkeyKongHockey] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesMicroVsSystem),
+            [ModelConstants.GameWatchDonkeyKong3] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesMicroVsSystem),
+            [ModelConstants.GameWatchMickeyMousePanoramaScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesPanoramaScreen),
+            [ModelConstants.GameWatchDonkeyKongCircusPanoramaScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesPanoramaScreen),
+            [ModelConstants.GameWatchMariosBombsAwayPanoramaScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesPanoramaScreen),
+            [ModelConstants.GameWatchPopeyePanoramaScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesPanoramaScreen),
+            [ModelConstants.GameWatchPopeyeTableTop] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesTableTop),
+            [ModelConstants.GameWatchClimberNewWideScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesNewWideScreen),
+            [ModelConstants.GameWatchBalloonFightNewWideScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesNewWideScreen),
+            [ModelConstants.GameWatchMarioTheJugglerNewWideScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesNewWideScreen),
+            [ModelConstants.GameWatchSpitballSparky] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesSuperColor),
+            [ModelConstants.GameWatchCrabGrab] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesSuperColor),
+            [ModelConstants.GameWatchSuperMarioBrosNewWideScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesNewWideScreen),
+            [ModelConstants.GameWatchSuperMarioBrosCrystalScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesCrystalScreen),
+            [ModelConstants.GameWatchClimberCrystalScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesCrystalScreen),
+            [ModelConstants.GameWatchBalloonFightCrystalScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesCrystalScreen),
             [ModelConstants.GameWatchMariosCementFactory] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesNewWideScreen),
             [ModelConstants.GameWatchTropicalFish] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesNewWideScreen),
             [ModelConstants.GameWatchManholeNewWideScreen] = (ModelConstants.GameWatch, ModelResourceConstants.GameWatchSeriesNewWideScreen),

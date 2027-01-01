@@ -28,10 +28,11 @@ internal sealed partial class PopeyeBoard
     }
     private void MovePlayer(uint pressed)
     {
+        var previousPose = _pose;
         if ((pressed & 1) != 0) _pose = Math.Min(3, _pose + 1);
         else if ((pressed & 2) != 0) _pose = Math.Max(1, _pose - 1);
         if (_blutoLoop == 6 && _pose == _blutoSide) Miss(116); else CatchFood();
-        _dirty = true;
+        _dirty |= _pose != previousPose;
     }
     private void TickGame()
     {

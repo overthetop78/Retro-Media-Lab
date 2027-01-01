@@ -1,4 +1,4 @@
-namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.BlackJack;
+﻿namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.BlackJack;
 
 internal sealed partial class BlackJackBoard
 {
@@ -7,7 +7,6 @@ internal sealed partial class BlackJackBoard
         if (!_dirty) return;
         _display.Begin();
         _display.Show("Inlay");
-        if ((_backplate & 1) != 0 && !_bleeder)
         {
             foreach (var output in BlackJackLcdPaths.Outputs)
             {

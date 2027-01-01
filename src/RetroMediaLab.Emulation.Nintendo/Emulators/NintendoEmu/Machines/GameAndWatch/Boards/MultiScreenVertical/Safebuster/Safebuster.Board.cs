@@ -1,3 +1,5 @@
+﻿using RetroMediaLab.Chips.CPU.Sharp.SM51x.SM511.Services;
+using RetroMediaLab.Chips.CPU.Sharp.SM51x.Common.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Common;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Safebuster.Constants;
@@ -5,26 +7,26 @@ using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWat
 namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Safebuster;
 
 /// <summary>JB-63 : réception et vidage des bombes, deux dalles LCD, commandes, horloge et état propres à l'appareil.</summary>
-internal sealed partial class SafebusterBoard : INintendoMachine
+internal sealed partial class SafebusterBoard : INintendoMachine, ISm51xPins
 {
     private readonly GameAndWatchLcdDisplay _display;
+    private readonly Sm511 _chip;
     private readonly short[] _audio = new short[SafebusterConstants.SamplesPerFrame];
 
     internal SafebusterBoard()
     {
         _display = new GameAndWatchLcdDisplay(SafebusterLcdPaths.Paths, SafebusterLcdPaths.Bindings,
-            SafebusterConstants.Width, SafebusterConstants.Height,
-            SafebusterConstants.LcdNativeWidth, SafebusterConstants.LcdNativeHeight, SafebusterConstants.LcdBackground);
+            SafebusterConstants.OutputWidth, SafebusterConstants.OutputHeight, SafebusterConstants.LcdBackground);
         var initialized = false;
-        try { Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay");_display.PrepareLcd(); _chip = new Sm511(SafebusterFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
-    public int Width => SafebusterConstants.Width;
-    public int Height => SafebusterConstants.Height;
+    public int Width => SafebusterConstants.OutputWidth;
+    public int Height => SafebusterConstants.OutputHeight;
     public int Pitch => Width * SafebusterConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => SafebusterConstants.OutputAspectRatio;
     public double FramesPerSecond => SafebusterConstants.FrameRate;
     public int SampleRate => SafebusterConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;
@@ -50,8 +52,8 @@ internal sealed partial class SafebusterBoard : INintendoMachine
 
     public void Reset(bool cold)
     {
-        ResetGame();
         _pad = _panel = _previousPanel = 0;
+        ResetGame();
         _stopped = false;
         Array.Clear(_audio);
         RenderVideo();

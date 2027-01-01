@@ -1,3 +1,16 @@
+﻿using DonkeyKongJrTableTopInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.DonkeyKongJr.Constants.DonkeyKongJrConstants;
+using DonkeyKongJrPanoramaScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.DonkeyKongJr.Constants.DonkeyKongJrConstants;
+using MariosCementFactoryTableTopInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.MariosCementFactory.Constants.MariosCementFactoryConstants;
+using SnoopyTableTopInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.Snoopy.Constants.SnoopyConstants;
+using SnoopyPanoramaScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.Snoopy.Constants.SnoopyConstants;
+using BoxingInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MicroVsSystem.Boxing.Constants.BoxingConstants;
+using DonkeyKongHockeyInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MicroVsSystem.DonkeyKongHockey.Constants.DonkeyKongHockeyConstants;
+using DonkeyKong3Inputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MicroVsSystem.DonkeyKong3.Constants.DonkeyKong3Constants;
+using MickeyMousePanoramaScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.MickeyMouse.Constants.MickeyMouseConstants;
+using DonkeyKongCircusPanoramaScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.DonkeyKongCircus.Constants.DonkeyKongCircusConstants;
+using MariosBombsAwayPanoramaScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.MariosBombsAway.Constants.MariosBombsAwayConstants;
+using PopeyePanoramaScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.Popeye.Constants.PopeyeConstants;
+using PopeyeTableTopInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.Popeye.Constants.PopeyeConstants;
 using DonkeyKongIIInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.DonkeyKongII.Constants.DonkeyKongIIConstants;
 using PinballInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Pinball.Constants.PinballConstants;
 using SafebusterInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Safebuster.Constants.SafebusterConstants;
@@ -5,6 +18,15 @@ using SquishInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Mach
 using MarioBrosInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenHorizontal.MarioBros.Constants.MarioBrosConstants;
 using RainShowerInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenHorizontal.RainShower.Constants.RainShowerConstants;
 using DonkeyKongJrInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.DonkeyKongJr.Constants.DonkeyKongJrConstants;
+using ClimberInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.Climber.Constants.ClimberConstants;
+using BalloonFightInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.BalloonFight.Constants.BalloonFightConstants;
+using MarioTheJugglerInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.MarioTheJuggler.Constants.MarioTheJugglerConstants;
+using SpitballSparkyInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.SuperColor.SpitballSparky.Constants.SpitballSparkyConstants;
+using CrabGrabInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.SuperColor.CrabGrab.Constants.CrabGrabConstants;
+using SuperMarioBrosInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.SuperMarioBros.Constants.SuperMarioBrosConstants;
+using SuperMarioBrosCrystalInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.CrystalScreen.SuperMarioBros.Constants.SuperMarioBrosConstants;
+using ClimberCrystalInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.CrystalScreen.Climber.Constants.ClimberConstants;
+using BalloonFightCrystalInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.CrystalScreen.BalloonFight.Constants.BalloonFightConstants;
 using MariosCementFactoryInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.MariosCementFactory.Constants.MariosCementFactoryConstants;
 using TropicalFishInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.TropicalFish.Constants.TropicalFishConstants;
 using ManholeNewWideScreenInputs = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.Manhole.Constants.ManholeConstants;
@@ -283,6 +305,284 @@ internal static partial class ControllerVisualCatalog
                     [EmulationControllerVisualControl.Turbo] = DonkeyKongJrInputs.GameB,
                     [EmulationControllerVisualControl.LeftShoulder] = DonkeyKongJrInputs.Alarm,
                     [EmulationControllerVisualControl.Reset] = DonkeyKongJrInputs.Reset
+                }),
+            [ModelConstants.GameWatchDonkeyKongJrTableTop] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchDonkeyKongJrTableTopControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = DonkeyKongJrTableTopInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = DonkeyKongJrTableTopInputs.Right,
+                    [EmulationControllerVisualControl.DirectionUp] = DonkeyKongJrTableTopInputs.Up,
+                    [EmulationControllerVisualControl.DirectionDown] = DonkeyKongJrTableTopInputs.Down,
+                    [EmulationControllerVisualControl.PrimaryAction] = DonkeyKongJrTableTopInputs.Jump,
+                    [EmulationControllerVisualControl.Option] = DonkeyKongJrTableTopInputs.Time,
+                    [EmulationControllerVisualControl.Start] = DonkeyKongJrTableTopInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = DonkeyKongJrTableTopInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = DonkeyKongJrTableTopInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = DonkeyKongJrTableTopInputs.Reset
+                }),
+            [ModelConstants.GameWatchDonkeyKongJrPanoramaScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchDonkeyKongJrPanoramaScreenControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = DonkeyKongJrPanoramaScreenInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = DonkeyKongJrPanoramaScreenInputs.Right,
+                    [EmulationControllerVisualControl.DirectionUp] = DonkeyKongJrPanoramaScreenInputs.Up,
+                    [EmulationControllerVisualControl.DirectionDown] = DonkeyKongJrPanoramaScreenInputs.Down,
+                    [EmulationControllerVisualControl.PrimaryAction] = DonkeyKongJrPanoramaScreenInputs.Jump,
+                    [EmulationControllerVisualControl.Option] = DonkeyKongJrPanoramaScreenInputs.Time,
+                    [EmulationControllerVisualControl.Start] = DonkeyKongJrPanoramaScreenInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = DonkeyKongJrPanoramaScreenInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = DonkeyKongJrPanoramaScreenInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = DonkeyKongJrPanoramaScreenInputs.Reset
+                }),
+            [ModelConstants.GameWatchMariosCementFactoryTableTop] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchMariosCementFactoryTableTopControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = MariosCementFactoryTableTopInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = MariosCementFactoryTableTopInputs.Right,
+                    [EmulationControllerVisualControl.PrimaryAction] = MariosCementFactoryTableTopInputs.Open,
+                    [EmulationControllerVisualControl.Option] = MariosCementFactoryTableTopInputs.Time,
+                    [EmulationControllerVisualControl.Start] = MariosCementFactoryTableTopInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = MariosCementFactoryTableTopInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = MariosCementFactoryTableTopInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = MariosCementFactoryTableTopInputs.Reset
+                }),
+            [ModelConstants.GameWatchSnoopyTableTop] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchSnoopyTableTopControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = SnoopyTableTopInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = SnoopyTableTopInputs.Right,
+                    [EmulationControllerVisualControl.PrimaryAction] = SnoopyTableTopInputs.Hit,
+                    [EmulationControllerVisualControl.Option] = SnoopyTableTopInputs.Time,
+                    [EmulationControllerVisualControl.Start] = SnoopyTableTopInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = SnoopyTableTopInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = SnoopyTableTopInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = SnoopyTableTopInputs.Reset
+                }),
+            [ModelConstants.GameWatchSnoopyPanoramaScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchSnoopyPanoramaScreenControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = SnoopyPanoramaScreenInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = SnoopyPanoramaScreenInputs.Right,
+                    [EmulationControllerVisualControl.PrimaryAction] = SnoopyPanoramaScreenInputs.Hit,
+                    [EmulationControllerVisualControl.Option] = SnoopyPanoramaScreenInputs.Time,
+                    [EmulationControllerVisualControl.Start] = SnoopyPanoramaScreenInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = SnoopyPanoramaScreenInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = SnoopyPanoramaScreenInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = SnoopyPanoramaScreenInputs.Reset
+                }),
+            [ModelConstants.GameWatchBoxing] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchBoxingControls, PeripheralHardwareIds.NintendoGameWatchBoxingPlayer2], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionUp] = BoxingInputs.Up,
+                    [EmulationControllerVisualControl.DirectionDown] = BoxingInputs.Down,
+                    [EmulationControllerVisualControl.DirectionLeft] = BoxingInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = BoxingInputs.Right,
+                    [EmulationControllerVisualControl.PrimaryAction] = BoxingInputs.Hit,
+                    [EmulationControllerVisualControl.Option] = BoxingInputs.Time,
+                    [EmulationControllerVisualControl.Start] = BoxingInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = BoxingInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = BoxingInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = BoxingInputs.Reset
+                }),
+            [ModelConstants.GameWatchDonkeyKongHockey] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchDonkeyKongHockeyControls, PeripheralHardwareIds.NintendoGameWatchDonkeyKongHockeyPlayer2], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionUp] = DonkeyKongHockeyInputs.Up,
+                    [EmulationControllerVisualControl.DirectionDown] = DonkeyKongHockeyInputs.Down,
+                    [EmulationControllerVisualControl.DirectionLeft] = DonkeyKongHockeyInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = DonkeyKongHockeyInputs.Right,
+                    [EmulationControllerVisualControl.PrimaryAction] = DonkeyKongHockeyInputs.Hit,
+                    [EmulationControllerVisualControl.Option] = DonkeyKongHockeyInputs.Time,
+                    [EmulationControllerVisualControl.Start] = DonkeyKongHockeyInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = DonkeyKongHockeyInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = DonkeyKongHockeyInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = DonkeyKongHockeyInputs.Reset
+                }),
+            [ModelConstants.GameWatchDonkeyKong3] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchDonkeyKong3Controls, PeripheralHardwareIds.NintendoGameWatchDonkeyKong3Player2], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionUp] = DonkeyKong3Inputs.Up,
+                    [EmulationControllerVisualControl.DirectionDown] = DonkeyKong3Inputs.Down,
+                    [EmulationControllerVisualControl.DirectionLeft] = DonkeyKong3Inputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = DonkeyKong3Inputs.Right,
+                    [EmulationControllerVisualControl.PrimaryAction] = DonkeyKong3Inputs.Spray,
+                    [EmulationControllerVisualControl.Option] = DonkeyKong3Inputs.Time,
+                    [EmulationControllerVisualControl.Start] = DonkeyKong3Inputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = DonkeyKong3Inputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = DonkeyKong3Inputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = DonkeyKong3Inputs.Reset
+                }),
+            [ModelConstants.GameWatchMickeyMousePanoramaScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchMickeyMousePanoramaScreenControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = MickeyMousePanoramaScreenInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = MickeyMousePanoramaScreenInputs.Right,
+                    [EmulationControllerVisualControl.Option] = MickeyMousePanoramaScreenInputs.Time,
+                    [EmulationControllerVisualControl.Start] = MickeyMousePanoramaScreenInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = MickeyMousePanoramaScreenInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = MickeyMousePanoramaScreenInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = MickeyMousePanoramaScreenInputs.Reset
+                }),
+            [ModelConstants.GameWatchDonkeyKongCircusPanoramaScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchDonkeyKongCircusPanoramaScreenControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = DonkeyKongCircusPanoramaScreenInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = DonkeyKongCircusPanoramaScreenInputs.Right,
+                    [EmulationControllerVisualControl.Option] = DonkeyKongCircusPanoramaScreenInputs.Time,
+                    [EmulationControllerVisualControl.Start] = DonkeyKongCircusPanoramaScreenInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = DonkeyKongCircusPanoramaScreenInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = DonkeyKongCircusPanoramaScreenInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = DonkeyKongCircusPanoramaScreenInputs.Reset
+                }),
+            [ModelConstants.GameWatchMariosBombsAwayPanoramaScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchMariosBombsAwayPanoramaScreenControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = MariosBombsAwayPanoramaScreenInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = MariosBombsAwayPanoramaScreenInputs.Right,
+                    [EmulationControllerVisualControl.PrimaryAction] = MariosBombsAwayPanoramaScreenInputs.UpDown,
+                    [EmulationControllerVisualControl.Option] = MariosBombsAwayPanoramaScreenInputs.Time,
+                    [EmulationControllerVisualControl.Start] = MariosBombsAwayPanoramaScreenInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = MariosBombsAwayPanoramaScreenInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = MariosBombsAwayPanoramaScreenInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = MariosBombsAwayPanoramaScreenInputs.Reset
+                }),
+            [ModelConstants.GameWatchPopeyePanoramaScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchPopeyePanoramaScreenControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = PopeyePanoramaScreenInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = PopeyePanoramaScreenInputs.Right,
+                    [EmulationControllerVisualControl.PrimaryAction] = PopeyePanoramaScreenInputs.Hit,
+                    [EmulationControllerVisualControl.Option] = PopeyePanoramaScreenInputs.Time,
+                    [EmulationControllerVisualControl.Start] = PopeyePanoramaScreenInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = PopeyePanoramaScreenInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = PopeyePanoramaScreenInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = PopeyePanoramaScreenInputs.Reset
+                }),
+            [ModelConstants.GameWatchPopeyeTableTop] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchPopeyeTableTopControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = PopeyeTableTopInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = PopeyeTableTopInputs.Right,
+                    [EmulationControllerVisualControl.PrimaryAction] = PopeyeTableTopInputs.Hit,
+                    [EmulationControllerVisualControl.Option] = PopeyeTableTopInputs.Time,
+                    [EmulationControllerVisualControl.Start] = PopeyeTableTopInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = PopeyeTableTopInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = PopeyeTableTopInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = PopeyeTableTopInputs.Reset
+                }),
+            [ModelConstants.GameWatchClimberNewWideScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchClimberControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = ClimberInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = ClimberInputs.Right,
+                    [EmulationControllerVisualControl.DirectionUp] = ClimberInputs.Up,
+                    [EmulationControllerVisualControl.DirectionDown] = ClimberInputs.Down,
+                    [EmulationControllerVisualControl.PrimaryAction] = ClimberInputs.Jump,
+                    [EmulationControllerVisualControl.Option] = ClimberInputs.Time,
+                    [EmulationControllerVisualControl.Start] = ClimberInputs.Game,
+                    [EmulationControllerVisualControl.LeftShoulder] = ClimberInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = ClimberInputs.Reset
+                }),
+            [ModelConstants.GameWatchBalloonFightNewWideScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchBalloonFightControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = BalloonFightInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = BalloonFightInputs.Right,
+                    [EmulationControllerVisualControl.DirectionUp] = BalloonFightInputs.Up,
+                    [EmulationControllerVisualControl.DirectionDown] = BalloonFightInputs.Down,
+                    [EmulationControllerVisualControl.PrimaryAction] = BalloonFightInputs.Eject,
+                    [EmulationControllerVisualControl.Option] = BalloonFightInputs.Time,
+                    [EmulationControllerVisualControl.Start] = BalloonFightInputs.Game,
+                    [EmulationControllerVisualControl.LeftShoulder] = BalloonFightInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = BalloonFightInputs.Reset
+                }),
+            [ModelConstants.GameWatchMarioTheJugglerNewWideScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchMarioTheJugglerControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = MarioTheJugglerInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = MarioTheJugglerInputs.Right,
+                    [EmulationControllerVisualControl.Option] = MarioTheJugglerInputs.Time,
+                    [EmulationControllerVisualControl.Start] = MarioTheJugglerInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = MarioTheJugglerInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = MarioTheJugglerInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = MarioTheJugglerInputs.Reset
+                }),
+            [ModelConstants.GameWatchSpitballSparky] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchSpitballSparkyControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = SpitballSparkyInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = SpitballSparkyInputs.Right,
+                    [EmulationControllerVisualControl.PrimaryAction] = SpitballSparkyInputs.Shooter,
+                    [EmulationControllerVisualControl.Option] = SpitballSparkyInputs.Time,
+                    [EmulationControllerVisualControl.Start] = SpitballSparkyInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = SpitballSparkyInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = SpitballSparkyInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = SpitballSparkyInputs.Reset
+                }),
+            [ModelConstants.GameWatchCrabGrab] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchCrabGrabControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = CrabGrabInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = CrabGrabInputs.Right,
+                    [EmulationControllerVisualControl.DirectionUp] = CrabGrabInputs.Up,
+                    [EmulationControllerVisualControl.DirectionDown] = CrabGrabInputs.Down,
+                    [EmulationControllerVisualControl.Option] = CrabGrabInputs.Time,
+                    [EmulationControllerVisualControl.Start] = CrabGrabInputs.GameA,
+                    [EmulationControllerVisualControl.Turbo] = CrabGrabInputs.GameB,
+                    [EmulationControllerVisualControl.LeftShoulder] = CrabGrabInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = CrabGrabInputs.Reset
+                }),
+            [ModelConstants.GameWatchSuperMarioBrosNewWideScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchSuperMarioBrosControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = SuperMarioBrosInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = SuperMarioBrosInputs.Right,
+                    [EmulationControllerVisualControl.DirectionUp] = SuperMarioBrosInputs.Up,
+                    [EmulationControllerVisualControl.DirectionDown] = SuperMarioBrosInputs.Down,
+                    [EmulationControllerVisualControl.PrimaryAction] = SuperMarioBrosInputs.Jump,
+                    [EmulationControllerVisualControl.Option] = SuperMarioBrosInputs.Time,
+                    [EmulationControllerVisualControl.Start] = SuperMarioBrosInputs.Game,
+                    [EmulationControllerVisualControl.LeftShoulder] = SuperMarioBrosInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = SuperMarioBrosInputs.Reset
+                }),
+            [ModelConstants.GameWatchSuperMarioBrosCrystalScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchSuperMarioBrosCrystalControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = SuperMarioBrosCrystalInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = SuperMarioBrosCrystalInputs.Right,
+                    [EmulationControllerVisualControl.DirectionUp] = SuperMarioBrosCrystalInputs.Up,
+                    [EmulationControllerVisualControl.DirectionDown] = SuperMarioBrosCrystalInputs.Down,
+                    [EmulationControllerVisualControl.PrimaryAction] = SuperMarioBrosCrystalInputs.Jump,
+                    [EmulationControllerVisualControl.Option] = SuperMarioBrosCrystalInputs.Time,
+                    [EmulationControllerVisualControl.Start] = SuperMarioBrosCrystalInputs.Game,
+                    [EmulationControllerVisualControl.LeftShoulder] = SuperMarioBrosCrystalInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = SuperMarioBrosCrystalInputs.Reset
+                }),
+            [ModelConstants.GameWatchClimberCrystalScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchClimberCrystalControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = ClimberCrystalInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = ClimberCrystalInputs.Right,
+                    [EmulationControllerVisualControl.DirectionUp] = ClimberCrystalInputs.Up,
+                    [EmulationControllerVisualControl.DirectionDown] = ClimberCrystalInputs.Down,
+                    [EmulationControllerVisualControl.PrimaryAction] = ClimberCrystalInputs.Jump,
+                    [EmulationControllerVisualControl.Option] = ClimberCrystalInputs.Time,
+                    [EmulationControllerVisualControl.Start] = ClimberCrystalInputs.Game,
+                    [EmulationControllerVisualControl.LeftShoulder] = ClimberCrystalInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = ClimberCrystalInputs.Reset
+                }),
+            [ModelConstants.GameWatchBalloonFightCrystalScreen] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
+                [PeripheralHardwareIds.NintendoGameWatchBalloonFightCrystalControls], new Dictionary<EmulationControllerVisualControl, string>
+                {
+                    [EmulationControllerVisualControl.DirectionLeft] = BalloonFightCrystalInputs.Left,
+                    [EmulationControllerVisualControl.DirectionRight] = BalloonFightCrystalInputs.Right,
+                    [EmulationControllerVisualControl.DirectionUp] = BalloonFightCrystalInputs.Up,
+                    [EmulationControllerVisualControl.DirectionDown] = BalloonFightCrystalInputs.Down,
+                    [EmulationControllerVisualControl.PrimaryAction] = BalloonFightCrystalInputs.Eject,
+                    [EmulationControllerVisualControl.Option] = BalloonFightCrystalInputs.Time,
+                    [EmulationControllerVisualControl.Start] = BalloonFightCrystalInputs.Game,
+                    [EmulationControllerVisualControl.LeftShoulder] = BalloonFightCrystalInputs.Alarm,
+                    [EmulationControllerVisualControl.Reset] = BalloonFightCrystalInputs.Reset
                 }),
             [ModelConstants.GameWatchMariosCementFactory] = new(InputSettingsFunctionsConstants.ResourceControllerJoystick,
                 [PeripheralHardwareIds.NintendoGameWatchMariosCementFactoryControls], new Dictionary<EmulationControllerVisualControl, string>

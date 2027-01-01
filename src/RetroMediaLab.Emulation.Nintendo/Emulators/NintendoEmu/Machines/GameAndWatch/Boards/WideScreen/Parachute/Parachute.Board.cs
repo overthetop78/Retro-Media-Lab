@@ -10,15 +10,15 @@ internal sealed partial class ParachuteBoard : INintendoMachine
     private readonly short[] _audio = new short[ParachuteConstants.SamplesPerFrame];
     internal ParachuteBoard()
     {
-        _display = new GameAndWatchLcdDisplay(ParachuteLcdPaths.Paths, ParachuteLcdPaths.Bindings, ParachuteConstants.Width, ParachuteConstants.Height, ParachuteConstants.LcdNativeWidth, ParachuteConstants.LcdNativeHeight, ParachuteConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(ParachuteLcdPaths.Paths, ParachuteLcdPaths.Bindings, ParachuteConstants.Width, ParachuteConstants.Height, ParachuteConstants.LcdBackground); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => ParachuteConstants.Width;
     public int Height => ParachuteConstants.Height;
     public int Pitch => Width * ParachuteConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => ParachuteConstants.AspectRatio;
     public double FramesPerSecond => ParachuteConstants.FrameRate;
     public int SampleRate => ParachuteConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

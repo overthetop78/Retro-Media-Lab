@@ -12,8 +12,9 @@ internal sealed partial class MickeyMouseBoard
     private int StepMilliseconds() => (_gameB ? 200 : 240) - _score % 100 / 10 * 15 / 2;
     private void MovePlayer(uint pressed)
     {
+        var previousPose = _pose;
         for (var lane = 0; lane < 4; lane++) if ((pressed & (1u << lane)) != 0) { _pose = lane + 1; break; }
-        _dirty = true;
+        _dirty |= _pose != previousPose;
     }
     private void AnimateGame() { _gameFrames++; if (_gameFrames % 300 == 0) _dirty = true; }
     private void TickGame()

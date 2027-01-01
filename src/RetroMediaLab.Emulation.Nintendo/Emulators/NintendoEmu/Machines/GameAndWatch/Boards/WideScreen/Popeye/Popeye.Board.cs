@@ -10,15 +10,15 @@ internal sealed partial class PopeyeBoard : INintendoMachine
     private readonly short[] _audio = new short[PopeyeConstants.SamplesPerFrame];
     internal PopeyeBoard()
     {
-        _display = new GameAndWatchLcdDisplay(PopeyeLcdPaths.Paths, PopeyeLcdPaths.Bindings, PopeyeConstants.Width, PopeyeConstants.Height, PopeyeConstants.LcdNativeWidth, PopeyeConstants.LcdNativeHeight, PopeyeConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(PopeyeLcdPaths.Paths, PopeyeLcdPaths.Bindings, PopeyeConstants.Width, PopeyeConstants.Height, PopeyeConstants.LcdBackground); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => PopeyeConstants.Width;
     public int Height => PopeyeConstants.Height;
     public int Pitch => Width * PopeyeConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => PopeyeConstants.AspectRatio;
     public double FramesPerSecond => PopeyeConstants.FrameRate;
     public int SampleRate => PopeyeConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

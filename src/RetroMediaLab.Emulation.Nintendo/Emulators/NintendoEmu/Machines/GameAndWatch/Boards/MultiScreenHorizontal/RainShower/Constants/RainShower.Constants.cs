@@ -4,9 +4,11 @@ internal static class RainShowerConstants
 {
     internal const string Model = ModelConstants.GameWatchRainShower;
     internal const string Prefix = "nintendoemu.game-watch.rain-shower.";
-    internal const int Width = 2184, Height = 720, BytesPerPixel = 4;
-    internal const int LcdNativeWidth = Width, LcdNativeHeight = Height;
-    internal const int LeftWidth = 1063, RightX = 1111, RightWidth = 1073;
+    internal const int Width = 640, Height = 415, BytesPerPixel = 4;
+    internal const float AspectRatio = 54f / 35f;
+    internal const int OutputWidth = Width * 2 + 26, OutputHeight = Height;
+    internal const float OutputAspectRatio = (float)OutputWidth / OutputHeight;
+
     internal const uint LcdBackground = 0xff262727;
     internal const int OscillatorHz = 32768;
     internal const int LcdThreshold = 17, LcdMaximumCharge = 34;

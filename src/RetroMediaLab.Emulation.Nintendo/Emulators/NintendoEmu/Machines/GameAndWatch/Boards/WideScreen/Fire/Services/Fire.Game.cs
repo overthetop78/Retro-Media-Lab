@@ -35,10 +35,10 @@ internal sealed partial class FireBoard
     {
         if (_mode == FireMode.Miss)
         {
-            _dirty = true;
             if (--_phaseFrames > 0) return;
             if (_lives == 0) { _mode = FireMode.GameOver; _idleSeconds = 300; }
             else {  _mode = FireMode.Playing; _stepPhase = StepMilliseconds() * 60; }
+            _dirty = true;
             return;
         }
         if (_mode != FireMode.Playing) return;

@@ -105,7 +105,7 @@ internal static partial class OilPanicLcdPaths
         ["lady0"] = ["bottom.lcd.lady0"],
         ["lady1"] = ["bottom.lcd.lady1"],
         ["lady2"] = ["bottom.lcd.lady2"],
-        ["Inlay"] = ["top.background", "top.inlay0", "top.inlay1", "top.inlay3", "top.inlay4", "top.inlay6", "top.inlayDark", "bottom.background", "bottom.inlay0", "bottom.inlay1", "bottom.inlay3", "bottom.inlay4", "bottom.inlay6", "bottom.inlayDark"],
+        ["Inlay"] = ["top.background", "top.inlay3", "top.inlay0", "top.inlay1", "top.inlayPipe", "top.inlayReflection", "top.inlayDark", "bottom.background", "bottom.inlay3", "bottom.inlay4", "bottom.inlay0", "bottom.inlay1", "bottom.inlayReflection", "bottom.inlayDark"],
         ["digit0:0"] = ["bottom.lcd.digit00", "bottom.lcd.digit01", "bottom.lcd.digit03", "bottom.lcd.digit04", "bottom.lcd.digit05", "bottom.lcd.digit06"],
         ["digit0:1"] = ["bottom.lcd.digit01", "bottom.lcd.digit03"],
         ["digit0:2"] = ["bottom.lcd.digit00", "bottom.lcd.digit01", "bottom.lcd.digit02", "bottom.lcd.digit04", "bottom.lcd.digit05"],

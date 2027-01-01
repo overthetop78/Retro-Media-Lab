@@ -8,163 +8,51 @@ namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAn
 internal sealed partial class SquishBoard
 {
     bool INintendoMachine.SupportsSaveStates => true;
-
     byte[] INintendoMachine.SaveState()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_remainingTicks != 0) throw new InvalidOperationException("MG-61 : capture pendant une routine active.");
         return NintendoMachineState.Capture(SquishConstants.Model, writer =>
         {
-            writer.Write(1);
-            writer.Write(_continuation);
-            writer.Write(_accumulator);
-            writer.Write(_bank);
-            writer.Write(_cell);
-            writer.Write(_bankOverride);
-            writer.Write(_carry);
-            writer.Write(_return0);
-            writer.Write(_return1);
-            writer.Write(_clockDivisor);
-            writer.Write(_pendingInstructionTicks);
-            writer.Write(_dividerTicks);
-            writer.Write(_shiftLatch);
-            writer.Write(_inputScan);
-            writer.Write(_backplate);
-            writer.Write(_lcdL);
-            writer.Write(_lcdX);
-            writer.Write(_lcdBlink);
-            writer.Write(_visibleL);
-            writer.Write(_visibleX);
-            writer.Write(_oscillatorPhase);
-            writer.Write(_cueTicks);
-            writer.Write(_tonePhase);
-            writer.Write(_elapsedSamples);
-            writer.Write(_pad);
-            writer.Write(_panel);
-            writer.Write(_previousPanel);
-            writer.Write(_skipInstruction);
-            writer.Write(_previousWasLoad);
-            writer.Write(_halted);
-            writer.Write(_secondPending);
-            writer.Write(_bleeder);
-            writer.Write(_cueEnabled);
-            writer.Write(_cueEnd);
-            writer.Write(_cueStarted);
-            writer.Write(_stopped);
-            writer.Write(_memory);
-            writer.Write(_visibleSegments);
-            writer.Write(_lcdPhase);
-            writer.Write(_lcdCharge);
+            writer.Write(2);
+            var cpu = _chip.CaptureState(); writer.Write(cpu.Length); writer.Write(cpu);
+            writer.Write(_oscillatorPhase); writer.Write(_elapsedSamples);
+            writer.Write(_pad); writer.Write(_panel); writer.Write(_previousPanel); writer.Write(_stopped);
+            writer.Write(_frameL); writer.Write(_frameX); writer.Write(_visibleL); writer.Write(_visibleX);
+            writer.Write(_lcdCharge); writer.Write(_frameSegments); writer.Write(_visibleSegments);
             foreach (var sample in _audio) writer.Write(sample);
         });
     }
-
     void INintendoMachine.LoadState(ReadOnlySpan<byte> state)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         using var reader = NintendoMachineState.Open(state, SquishConstants.Model);
-        if (reader.ReadInt32() != 1) throw new InvalidDataException();
-        var continuation = ReadStateInteger(reader, 0, 4095);
-        var accumulator = ReadStateInteger(reader, 0, 15);
-        var bank = ReadStateInteger(reader, 0, 7);
-        var cell = ReadStateInteger(reader, 0, 15);
-        var bankOverride = ReadStateInteger(reader, 0, 64);
-        var carry = ReadStateInteger(reader, 0, 1);
-        var return0 = ReadStateInteger(reader, 0, 4095);
-        var return1 = ReadStateInteger(reader, 0, 4095);
-        var clockDivisor = ReadStateInteger(reader, 2, 4);
-        var pendingInstructionTicks = ReadStateInteger(reader, 0, 8);
-        var dividerTicks = ReadStateInteger(reader, 0, 32767);
-        var shiftLatch = ReadStateInteger(reader, 0, 255);
-        var inputScan = ReadStateInteger(reader, 0, 255);
-        var backplate = ReadStateInteger(reader, 0, 15);
-        var lcdL = ReadStateInteger(reader, 0, 15);
-        var lcdX = ReadStateInteger(reader, 0, 15);
-        var lcdBlink = ReadStateInteger(reader, 0, 15);
-        var visibleL = ReadStateInteger(reader, 0, 15);
-        var visibleX = ReadStateInteger(reader, 0, 15);
-        var oscillatorPhase = ReadStateInteger(reader, 0, 44099);
-        var cueTicks = ReadStateInteger(reader, 0, 2048);
-        var tonePhase = ReadStateInteger(reader, 0, 88199);
-        if (bankOverride is not (0 or 64) || clockDivisor != 2) throw new InvalidDataException();
-        var elapsedSamples = reader.ReadInt64();
-        if (elapsedSamples < 0) throw new InvalidDataException();
-        var pad = reader.ReadUInt32();
-        var panel = reader.ReadUInt32();
-        var previousPanel = reader.ReadUInt32();
-        if (pad > 15 || panel > 31 || previousPanel > 31) throw new InvalidDataException();
-        var skipInstruction = reader.ReadBoolean();
-        var previousWasLoad = reader.ReadBoolean();
-        var halted = reader.ReadBoolean();
-        var secondPending = reader.ReadBoolean();
-        var bleeder = reader.ReadBoolean();
-        var cueEnabled = reader.ReadBoolean();
-        var cueEnd = reader.ReadBoolean();
-        var cueStarted = reader.ReadBoolean();
-        var stopped = reader.ReadBoolean();
-        var memory = reader.ReadBytes(128);
-        var visibleSegments = reader.ReadBytes(32);
-        if (memory.Length != 128 || visibleSegments.Length != 32) throw new InvalidDataException();
-        foreach (var value in memory) if (value > 15) throw new InvalidDataException();
-        foreach (var value in visibleSegments) if (value > 15) throw new InvalidDataException();
-        var lcdPhase = ReadStateInteger(reader, 0, SquishConstants.LcdSampleTicks - 1);
-        var lcdCharge = reader.ReadBytes(136);
-        if (lcdCharge.Length != 136) throw new InvalidDataException();
-        foreach (var value in lcdCharge) if (value > SquishConstants.LcdMaximumCharge) throw new InvalidDataException();
-        var audio = new short[SquishConstants.SamplesPerFrame];
+        var version = reader.ReadInt32();
+        if (version != 2) throw new InvalidDataException();
+        var size = reader.ReadInt32();
+        if (size is < 1 or > 4096) throw new InvalidDataException();
+        var cpu = reader.ReadBytes(size);
+        if (cpu.Length != size) throw new InvalidDataException();
+        var phase = reader.ReadInt32(); var elapsed = reader.ReadInt64();
+        var pad = reader.ReadUInt32(); var panel = reader.ReadUInt32(); var previousPanel = reader.ReadUInt32();
+        var stoppedByte = reader.ReadByte();
+        var frameL = reader.ReadInt32(); var frameX = reader.ReadInt32();
+        var visibleL = reader.ReadInt32(); var visibleX = reader.ReadInt32();
+        if (phase is < 0 or >= SquishConstants.SampleRate || elapsed < 0 || pad > 15 || panel > 31
+            || previousPanel > 31 || stoppedByte > 1 || frameL is < 0 or > 15 || frameX is < 0 or > 15
+            || visibleL is < 0 or > 15 || visibleX is < 0 or > 15) throw new InvalidDataException();
+        var charge = reader.ReadBytes(136); var frame = reader.ReadBytes(32); var visible = reader.ReadBytes(32);
+        if (charge.Length != 136 || frame.Length != 32 || visible.Length != 32) throw new InvalidDataException();
+        foreach (var value in charge) if (value > SquishConstants.LcdMaximumCharge) throw new InvalidDataException();
+        foreach (var value in frame) if (value > 15) throw new InvalidDataException();
+        foreach (var value in visible) if (value > 15) throw new InvalidDataException();
+        var audio = new short[_audio.Length];
         for (var index = 0; index < audio.Length; index++) audio[index] = reader.ReadInt16();
         NintendoMachineState.End(reader);
-
-        // Tous les champs sont validés avant la première mutation de la board.
-        _continuation = continuation;
-        _accumulator = accumulator;
-        _bank = bank;
-        _cell = cell;
-        _bankOverride = bankOverride;
-        _carry = carry;
-        _return0 = return0;
-        _return1 = return1;
-        _clockDivisor = clockDivisor;
-        _pendingInstructionTicks = pendingInstructionTicks;
-        _dividerTicks = dividerTicks;
-        _shiftLatch = shiftLatch;
-        _inputScan = inputScan;
-        _backplate = backplate;
-        _lcdL = lcdL;
-        _lcdX = lcdX;
-        _lcdBlink = lcdBlink;
-        _visibleL = visibleL;
-        _visibleX = visibleX;
-        _oscillatorPhase = oscillatorPhase;
-        _cueTicks = cueTicks;
-        _tonePhase = tonePhase;
-        _elapsedSamples = elapsedSamples;
-        _pad = pad;
-        _panel = panel;
-        _previousPanel = previousPanel;
-        _skipInstruction = skipInstruction;
-        _previousWasLoad = previousWasLoad;
-        _halted = halted;
-        _secondPending = secondPending;
-        _bleeder = bleeder;
-        _cueEnabled = cueEnabled;
-        _cueEnd = cueEnd;
-        _cueStarted = cueStarted;
-        _stopped = stopped;
-        memory.CopyTo(_memory, 0);
-        visibleSegments.CopyTo(_visibleSegments, 0);
-        visibleSegments.CopyTo(_frameSegments, 0);
-        audio.CopyTo(_audio, 0);
-        _lcdPhase = lcdPhase; lcdCharge.CopyTo(_lcdCharge, 0);
-        _remainingTicks = 0; _frameL = _visibleL; _frameX = _visibleX;
-        _dirty = true;
-        RenderVideo();
-    }
-
-    private static int ReadStateInteger(BinaryReader reader, int minimum, int maximum)
-    {
-        var value = reader.ReadInt32();
-        if (value < minimum || value > maximum) throw new InvalidDataException();
-        return value;
+        _chip.RestoreState(cpu);
+        _oscillatorPhase = phase; _elapsedSamples = elapsed; _pad = pad; _panel = panel;
+        _previousPanel = previousPanel; _stopped = stoppedByte != 0;
+        _frameL = frameL; _frameX = frameX; _visibleL = visibleL; _visibleX = visibleX;
+        charge.CopyTo(_lcdCharge, 0); frame.CopyTo(_frameSegments, 0); visible.CopyTo(_visibleSegments, 0);
+        audio.CopyTo(_audio, 0); _dirty = true; RenderVideo();
     }
 }

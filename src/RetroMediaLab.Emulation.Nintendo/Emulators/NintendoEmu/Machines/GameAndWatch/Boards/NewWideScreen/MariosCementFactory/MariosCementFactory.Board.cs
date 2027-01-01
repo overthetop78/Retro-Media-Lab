@@ -16,10 +16,9 @@ internal sealed partial class MariosCementFactoryBoard : INintendoMachine, ISm51
     internal MariosCementFactoryBoard()
     {
         _display = new GameAndWatchLcdDisplay(MariosCementFactoryLcdPaths.Paths, MariosCementFactoryLcdPaths.Bindings,
-            MariosCementFactoryConstants.Width, MariosCementFactoryConstants.Height,
-            MariosCementFactoryConstants.LcdNativeWidth, MariosCementFactoryConstants.LcdNativeHeight, MariosCementFactoryConstants.LcdBackground);
+            MariosCementFactoryConstants.Width, MariosCementFactoryConstants.Height, MariosCementFactoryConstants.LcdBackground);
         var initialized = false;
-        try { _chip = new Sm510(MariosCementFactoryFixedProgram.Program, this); Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay"); _chip = new Sm510(MariosCementFactoryFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
@@ -27,7 +26,7 @@ internal sealed partial class MariosCementFactoryBoard : INintendoMachine, ISm51
     public int Height => MariosCementFactoryConstants.Height;
     public int Pitch => Width * MariosCementFactoryConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => MariosCementFactoryConstants.AspectRatio;
     public double FramesPerSecond => MariosCementFactoryConstants.FrameRate;
     public int SampleRate => MariosCementFactoryConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

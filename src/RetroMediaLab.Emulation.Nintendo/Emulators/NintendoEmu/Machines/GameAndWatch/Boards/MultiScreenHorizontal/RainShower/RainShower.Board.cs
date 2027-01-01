@@ -16,18 +16,17 @@ internal sealed partial class RainShowerBoard : INintendoMachine, ISm51xPins
     internal RainShowerBoard()
     {
         _display = new GameAndWatchLcdDisplay(RainShowerLcdPaths.Paths, RainShowerLcdPaths.Bindings,
-            RainShowerConstants.Width, RainShowerConstants.Height,
-            RainShowerConstants.LcdNativeWidth, RainShowerConstants.LcdNativeHeight, RainShowerConstants.LcdBackground);
+            RainShowerConstants.OutputWidth, RainShowerConstants.OutputHeight, RainShowerConstants.LcdBackground);
         var initialized = false;
-        try { _chip = new Sm510(RainShowerFixedProgram.Program, this); Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay"); _chip = new Sm510(RainShowerFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
-    public int Width => RainShowerConstants.Width;
-    public int Height => RainShowerConstants.Height;
+    public int Width => RainShowerConstants.OutputWidth;
+    public int Height => RainShowerConstants.OutputHeight;
     public int Pitch => Width * RainShowerConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => RainShowerConstants.OutputAspectRatio;
     public double FramesPerSecond => RainShowerConstants.FrameRate;
     public int SampleRate => RainShowerConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

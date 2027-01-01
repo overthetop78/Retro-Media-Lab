@@ -21,8 +21,11 @@ internal sealed class FlagmanLcdDecoder : IDisposable
             _digits[digit, common, bit] = _indices.GetValueOrDefault($"{digit + 3}.{bit}.{common}", -1);
         _display = new GameAndWatchLcdDisplay(
             FlagmanLcdPaths.Segments.Select(segment => new GameAndWatchLcdPath(segment.Name, segment.Path, 0xff000000)).ToArray(),
-            new Dictionary<string, string[]>(), FlagmanConstants.Width, FlagmanConstants.Height,
-            FlagmanLcdPaths.Width, FlagmanLcdPaths.Height, FlagmanConstants.LcdBackground);
+            new Dictionary<string, string[]>(), FlagmanConstants.Width, FlagmanConstants.Height, FlagmanConstants.LcdBackground);
+        var initialized = false;
+        try { _display.PrepareBackground(); initialized = true; }
+        finally { if (!initialized) _display.Dispose(); }
+
     }
     internal void Clear() => Array.Clear(_visible);
     internal void Show(string name) => _visible[_indices[name]] = true;

@@ -106,7 +106,7 @@ internal static partial class GreenHouseLcdPaths
         ["player13"] = ["bottom.lcd.player13"],
         ["alarm1"] = [],
         ["alarm3"] = ["bottom.lcd.alarm3"],
-        ["Inlay"] = ["top.background", "top.inlay0", "top.inlay1", "top.inlay2", "top.inlay3", "top.inlay6", "top.inlayDark", "bottom.background", "bottom.inlay0", "bottom.inlay1", "bottom.inlay2", "bottom.inlay3", "bottom.inlay5", "bottom.inlayDark"],
+        ["Inlay"] = ["top.background", "top.inlay0", "top.inlayGreen", "top.inlayCyan", "bottom.background", "bottom.inlay0", "bottom.inlayGreen", "bottom.inlayLightGreen", "bottom.inlayCyan", "bottom.inlayPink", "bottom.inlayDark"],
         ["digit0:0"] = ["top.lcd.digit00", "top.lcd.digit01", "top.lcd.digit03", "top.lcd.digit04", "top.lcd.digit05", "top.lcd.digit06"],
         ["digit0:1"] = ["top.lcd.digit01", "top.lcd.digit03"],
         ["digit0:2"] = ["top.lcd.digit00", "top.lcd.digit01", "top.lcd.digit02", "top.lcd.digit04", "top.lcd.digit05"],

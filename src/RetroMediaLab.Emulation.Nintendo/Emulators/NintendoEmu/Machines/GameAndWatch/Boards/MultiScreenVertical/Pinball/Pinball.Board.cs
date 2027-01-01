@@ -1,3 +1,5 @@
+﻿using RetroMediaLab.Chips.CPU.Sharp.SM51x.SM511.Services;
+using RetroMediaLab.Chips.CPU.Sharp.SM51x.Common.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Common;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Pinball.Constants;
@@ -5,26 +7,26 @@ using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWat
 namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Pinball;
 
 /// <summary>PB-59 : règles du flipper, deux dalles LCD, commandes, horloge et état propres à l'appareil.</summary>
-internal sealed partial class PinballBoard : INintendoMachine
+internal sealed partial class PinballBoard : INintendoMachine, ISm51xPins
 {
     private readonly GameAndWatchLcdDisplay _display;
+    private readonly Sm511 _chip;
     private readonly short[] _audio = new short[PinballConstants.SamplesPerFrame];
 
     internal PinballBoard()
     {
         _display = new GameAndWatchLcdDisplay(PinballLcdPaths.Paths, PinballLcdPaths.Bindings,
-            PinballConstants.Width, PinballConstants.Height,
-            PinballConstants.LcdNativeWidth, PinballConstants.LcdNativeHeight, PinballConstants.LcdBackground);
+            PinballConstants.OutputWidth, PinballConstants.OutputHeight, PinballConstants.LcdBackground);
         var initialized = false;
-        try { Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay");_display.PrepareLcd(); _chip = new Sm511(PinballFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
-    public int Width => PinballConstants.Width;
-    public int Height => PinballConstants.Height;
+    public int Width => PinballConstants.OutputWidth;
+    public int Height => PinballConstants.OutputHeight;
     public int Pitch => Width * PinballConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => PinballConstants.OutputAspectRatio;
     public double FramesPerSecond => PinballConstants.FrameRate;
     public int SampleRate => PinballConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;
@@ -50,8 +52,8 @@ internal sealed partial class PinballBoard : INintendoMachine
 
     public void Reset(bool cold)
     {
-        ResetGame();
         _pad = _panel = _previousPanel = 0;
+        ResetGame();
         _stopped = false;
         Array.Clear(_audio);
         RenderVideo();

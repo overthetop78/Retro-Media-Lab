@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Megerősítés</value></data>
   <data name="Controllers.Attack"><value>Támadás</value></data>
   <data name="Controllers.Open"><value>Megnyitás</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Lőj</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Fel / le</value></data>
 </root>

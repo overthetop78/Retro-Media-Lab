@@ -1,3 +1,5 @@
+using RetroMediaLab.Chips.CPU.Sharp.SM51x.SM512.Services;
+using RetroMediaLab.Chips.CPU.Sharp.SM51x.Common.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Common;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.BlackJack.Constants;
@@ -5,26 +7,26 @@ using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWat
 namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.BlackJack;
 
 /// <summary>BJ-60 : règles du blackjack et des combinaisons, deux dalles LCD, commandes, horloge et état propres à l'appareil.</summary>
-internal sealed partial class BlackJackBoard : INintendoMachine
+internal sealed partial class BlackJackBoard : INintendoMachine, ISm51xPins
 {
     private readonly GameAndWatchLcdDisplay _display;
+    private readonly Sm512 _chip;
     private readonly short[] _audio = new short[BlackJackConstants.SamplesPerFrame];
 
     internal BlackJackBoard()
     {
         _display = new GameAndWatchLcdDisplay(BlackJackLcdPaths.Paths, BlackJackLcdPaths.Bindings,
-            BlackJackConstants.Width, BlackJackConstants.Height,
-            BlackJackConstants.LcdNativeWidth, BlackJackConstants.LcdNativeHeight, BlackJackConstants.LcdBackground);
+            BlackJackConstants.OutputWidth, BlackJackConstants.OutputHeight, BlackJackConstants.LcdBackground);
         var initialized = false;
-        try { Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay");_display.PrepareLcd(); _chip = new Sm512(BlackJackFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
-    public int Width => BlackJackConstants.Width;
-    public int Height => BlackJackConstants.Height;
+    public int Width => BlackJackConstants.OutputWidth;
+    public int Height => BlackJackConstants.OutputHeight;
     public int Pitch => Width * BlackJackConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => BlackJackConstants.OutputAspectRatio;
     public double FramesPerSecond => BlackJackConstants.FrameRate;
     public int SampleRate => BlackJackConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

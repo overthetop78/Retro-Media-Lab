@@ -35,11 +35,10 @@ internal sealed partial class PopeyeBoard
     {
         if (_mode == PopeyeMode.Miss)
         {
-            _dirty = true;
             if (--_phaseFrames > 0) return;
             if (_lives == 0) { _mode = PopeyeMode.GameOver; _idleSeconds = 300; }
             else {  _mode = PopeyeMode.Playing; _stepPhase = StepMilliseconds() * 60; }
-            return;
+            _dirty = true; return;
         }
         if (_mode != PopeyeMode.Playing) return;
         if (_bonusFrames > 0) _bonusFrames--;

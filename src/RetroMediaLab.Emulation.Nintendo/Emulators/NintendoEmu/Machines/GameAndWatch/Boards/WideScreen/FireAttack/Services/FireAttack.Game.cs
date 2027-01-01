@@ -35,10 +35,15 @@ internal sealed partial class FireAttackBoard
     {
         if (_mode == FireAttackMode.Miss)
         {
-            _dirty = true;
-            if (--_phaseFrames > 0) return;
+            var previousFlames = Math.Min(12, 1 + (360 - _phaseFrames) / 30);
+            if (--_phaseFrames > 0)
+            {
+                _dirty |= previousFlames != Math.Min(12, 1 + (360 - _phaseFrames) / 30);
+                return;
+            }
             if (_lives == 0) { _mode = FireAttackMode.GameOver; _idleSeconds = 300; }
             else {  _mode = FireAttackMode.Playing; _stepPhase = StepMilliseconds() * 60; }
+            _dirty = true;
             return;
         }
         if (_mode != FireAttackMode.Playing) return;

@@ -10,7 +10,7 @@ internal sealed partial class LionBoard : INintendoMachine
     private readonly short[] _audio = new short[LionConstants.SamplesPerFrame];
     internal LionBoard()
     {
-        _display = new GameAndWatchLcdDisplay(LionLcdPaths.Paths, LionLcdPaths.Bindings, LionConstants.Width, LionConstants.Height, LionConstants.LcdNativeWidth, LionConstants.LcdNativeHeight, LionConstants.LcdBackground, LionConstants.OutputOffsetX, LionConstants.OutputOffsetY); var initialized = false;
+        _display = new GameAndWatchLcdDisplay(LionLcdPaths.Paths, LionLcdPaths.Bindings, LionConstants.Width, LionConstants.Height, LionConstants.LcdBackground, LionConstants.OutputOffsetX, LionConstants.OutputOffsetY); var initialized = false;
         try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
@@ -18,7 +18,7 @@ internal sealed partial class LionBoard : INintendoMachine
     public int Height => LionConstants.Height;
     public int Pitch => Width * LionConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => LionConstants.AspectRatio;
     public double FramesPerSecond => LionConstants.FrameRate;
     public int SampleRate => LionConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

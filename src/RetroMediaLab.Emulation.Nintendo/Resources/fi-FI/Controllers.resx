@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Vahvista</value></data>
   <data name="Controllers.Attack"><value>Hyökkäys</value></data>
   <data name="Controllers.Open"><value>Avaa</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Ammu</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Ylös / alas</value></data>
 </root>

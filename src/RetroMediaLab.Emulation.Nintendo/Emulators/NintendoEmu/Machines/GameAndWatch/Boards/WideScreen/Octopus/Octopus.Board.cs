@@ -10,15 +10,15 @@ internal sealed partial class OctopusBoard : INintendoMachine
     private readonly short[] _audio = new short[OctopusConstants.SamplesPerFrame];
     internal OctopusBoard()
     {
-        _display = new GameAndWatchLcdDisplay(OctopusLcdPaths.Paths, OctopusLcdPaths.Bindings, OctopusConstants.Width, OctopusConstants.Height, OctopusConstants.LcdNativeWidth, OctopusConstants.LcdNativeHeight, OctopusConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(OctopusLcdPaths.Paths, OctopusLcdPaths.Bindings, OctopusConstants.Width, OctopusConstants.Height, OctopusConstants.LcdBackground); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => OctopusConstants.Width;
     public int Height => OctopusConstants.Height;
     public int Pitch => Width * OctopusConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => OctopusConstants.AspectRatio;
     public double FramesPerSecond => OctopusConstants.FrameRate;
     public int SampleRate => OctopusConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

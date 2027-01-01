@@ -14,9 +14,10 @@ internal sealed partial class FireBoard
     private void Catch(int index) { if (_jumpers[index] != 1) return; _jumpers[index] = 2; AddPoints(1); }
     private void MovePlayer(uint pressed)
     {
+        var previousPose = _pose;
         if ((pressed & 1) != 0) _pose = Math.Max(1, _pose - 1);
         else if ((pressed & 2) != 0) _pose = Math.Min(3, _pose + 1);
-        Catch(_pose == 1 ? 5 : _pose == 2 ? 13 : 19); _dirty = true;
+        Catch(_pose == 1 ? 5 : _pose == 2 ? 13 : 19); _dirty |= _pose != previousPose;
     }
     private void AnimateGame() { if (++_flameFrames >= 36) { _flameFrames = 0; _flamePose = (_flamePose + 1) % 16; _dirty = true; } }
     private bool MoveSection(int first, int last, int catchPose, int previousPose)

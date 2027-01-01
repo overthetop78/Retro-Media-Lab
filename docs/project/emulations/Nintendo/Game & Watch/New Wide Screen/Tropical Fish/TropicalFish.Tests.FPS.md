@@ -1,14 +1,17 @@
 # Game & Watch — Tropical Fish — New Wide Screen
 
-TF-104 (1985), puce Sharp SM510. Board et programme fixe propres. Vidéo 1572 × 1080 à 60 Hz émulés, PCM mono 44 100 Hz ; aucun fichier ROM ou SVG à sélectionner.
+TF-104 (1985), puce Sharp SM510. Board et programme fixe propres. Vidéo 800 × 515 à 60 Hz émulés, PCM mono 44 100 Hz ; aucun fichier ROM ou SVG à sélectionner.
 
 ## FPS
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Fonctionnel C# | — | — | — | — | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 342.735 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 14434.408 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 14407.135 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 14287.055 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 13072.427 | — | — | — |
 
-Aucune mesure FPS encore exécutée. Le SM510 exécute le programme fixe pré-décodé, sans dynarec raccordé.
 
 ## Temps par circuit
 

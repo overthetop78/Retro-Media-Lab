@@ -35,10 +35,15 @@ internal sealed partial class ChefBoard
     {
         if (_mode == ChefMode.Miss)
         {
-            _dirty = true;
-            if (--_phaseFrames > 0) return;
+            var previousMouse = Math.Min(5, _mousePose + (130 - _phaseFrames) / 11);
+            if (--_phaseFrames > 0)
+            {
+                _dirty |= previousMouse != Math.Min(5, _mousePose + (130 - _phaseFrames) / 11);
+                return;
+            }
             if (_lives == 0) { _mode = ChefMode.GameOver; _idleSeconds = 300; }
             else { ResetRound(); _mode = ChefMode.Playing; _stepPhase = StepMilliseconds() * 60; }
+            _dirty = true;
             return;
         }
         if (_mode != ChefMode.Playing) return;

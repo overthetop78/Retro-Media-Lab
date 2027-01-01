@@ -20,6 +20,9 @@ internal sealed partial class OilPanicBoard
     }
     private void MovePlayer(uint pressed)
     {
+        var previousPose = _pose;
+        var previousBucketDown = _bucketDown;
+        var previousOilLevel = _oilLevel;
         if ((pressed & 1) != 0)
         {
             if (_pose > 1) { if (_pose == 5 && _bucketDown) _bucketDown = false; else { _pose--; _bucketDown = false; } }
@@ -30,7 +33,7 @@ internal sealed partial class OilPanicBoard
             if (_pose < 5) { if (_pose == 1 && _bucketDown) _bucketDown = false; else { _pose++; _bucketDown = false; } }
             else if (!_bucketDown) Pour(5);
         }
-        _dirty = true;
+        _dirty |= _pose != previousPose || _bucketDown != previousBucketDown || _oilLevel != previousOilLevel;
     }
     private void Pour(int side)
     {
@@ -88,9 +91,10 @@ internal sealed partial class OilPanicBoard
     }
     private void StepHelper()
     {
+        var previousHelperPose = _helperPose;
         if (_helperDirection < 0) { if (_helperPose > 1) _helperPose--; else _helperDirection = 1; }
         else { if (_helperPose < 4) _helperPose++; else _helperDirection = -1; }
-        _dirty = true;
+        _dirty |= _helperPose != previousHelperPose;
     }
     private void StartMiss(int kind, int side)
     {

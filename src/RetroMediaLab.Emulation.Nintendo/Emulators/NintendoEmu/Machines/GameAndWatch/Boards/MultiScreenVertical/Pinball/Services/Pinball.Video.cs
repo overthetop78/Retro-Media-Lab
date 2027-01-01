@@ -1,4 +1,4 @@
-namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Pinball;
+﻿namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Pinball;
 
 internal sealed partial class PinballBoard
 {
@@ -7,7 +7,7 @@ internal sealed partial class PinballBoard
         if (!_dirty) return;
         _display.Begin();
         _display.Show("Inlay");
-        if ((_backplate & 1) != 0 && !_bleeder)
+
         {
             foreach (var output in PinballLcdPaths.Outputs)
             {

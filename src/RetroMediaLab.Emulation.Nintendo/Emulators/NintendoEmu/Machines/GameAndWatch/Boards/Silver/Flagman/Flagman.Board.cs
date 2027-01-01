@@ -18,7 +18,7 @@ internal sealed partial class FlagmanBoard : INintendoMachine
     public int Height => FlagmanConstants.Height;
     public int Pitch => Width * FlagmanConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => FlagmanConstants.AspectRatio;
     public double FramesPerSecond => FlagmanConstants.FrameRate;
     public int SampleRate => FlagmanConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

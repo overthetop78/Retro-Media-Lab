@@ -1,4 +1,4 @@
-﻿# Game & Watch — Judge (Silver, IP-05) — tests
+# Game & Watch — Judge (Silver, IP-05) — tests
 
 ## Machine et commandes
 
@@ -25,6 +25,11 @@ Empreinte du rejeu contrôlé : `DFE91DBCC821F07F9E6215AEEF28BAEA268E2826B1840FB
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Fonctionnel C# | afa19f43f5 + worktree | — | — | 29021.255 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 72557.511 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 61164.516 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 54136.224 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 62032.627 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 63167.819 | — | — | — |
 
 Mesure du 30/12/2026 : 10 s de chauffe et 30 s chronométrées, sans limite de vitesse. Rejeu Game A / Game B, 120 trames par scène, mêmes savestates et commandes entre configurations ; restauration incluse. Empreintes image/PCM vérifiées. Board, LCD et audio compris ; présentation RML et shaders exclus. Aucun dynarec disponible pour ces moteurs ; les colonnes Interpreter indiquent l’exécution C# actuelle. Résultats structurés dans `artifacts/Tests_Machines/Nintendo/Game & Watch/Silver/Judge/Results/`.
 
@@ -46,3 +51,5 @@ Références directes : [simulation de référence](https://flyzy67.itch.io/game
 Les illustrations de console utilisées dans le catalogue et les panneaux de commande restent des PNG ; elles ne servent pas à produire la vidéo du jeu.
 
 Build complet DebugOptimized du 29 décembre 2026 réussi avec les 24 modules. Exécutable : `build/DebugOptimized/Retro Media Lab/retromedialab.exe`. Présence des trois modèles, des illustrations et des assemblies des 24 modules vérifiée. Les contrôles fonctionnels préexistants de Ball et Flagman passent aussi avec les catalogues actuels.
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 53291.727 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 57669.570 | — | — | — |

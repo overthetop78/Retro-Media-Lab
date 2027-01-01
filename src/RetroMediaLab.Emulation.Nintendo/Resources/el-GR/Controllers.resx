@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Επιβεβαίωση</value></data>
   <data name="Controllers.Attack"><value>Επίθεση</value></data>
   <data name="Controllers.Open"><value>Άνοιγμα</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Ρίξε</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Πάνω / κάτω</value></data>
 </root>

@@ -11,15 +11,15 @@ internal sealed partial class VerminBoard : INintendoMachine
     private readonly short[] _audio = new short[VerminConstants.SamplesPerFrame];
     internal VerminBoard()
     {
-        _display = new GameAndWatchLcdDisplay(VerminLcdPaths.Paths, VerminLcdPaths.Bindings, VerminConstants.Width, VerminConstants.Height, VerminLcdPaths.Width, VerminLcdPaths.Height, VerminLcdPaths.Background); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(VerminLcdPaths.Paths, VerminLcdPaths.Bindings, VerminConstants.Width, VerminConstants.Height, VerminLcdPaths.Background); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => VerminConstants.Width;
     public int Height => VerminConstants.Height;
     public int Pitch => Width * VerminConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => VerminConstants.AspectRatio;
     public double FramesPerSecond => VerminConstants.FrameRate;
     public int SampleRate => VerminConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

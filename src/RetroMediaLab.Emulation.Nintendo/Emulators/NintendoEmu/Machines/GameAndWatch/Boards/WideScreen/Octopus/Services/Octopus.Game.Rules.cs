@@ -20,6 +20,7 @@ internal sealed partial class OctopusBoard
     private void MovePlayer(uint pressed)
     {
         if (_depositFrames > 0 || _collectFrames > 0 && (pressed & 1) == 0) return;
+        var previousPose = _pose; var previousCollectStep = _collectStep;
         if ((pressed & 1) != 0) { _collectFrames = 0; _collectStep = 0; }
         if ((pressed & 1) != 0 && (_pose < 5 || _pose == 5 && _treasure))
         {
@@ -32,7 +33,7 @@ internal sealed partial class OctopusBoard
             else if (_pose > 1) _pose--;
             else { _collectStep = 0; _collectFrames = 11; }
         }
-        _dirty = true;
+        _dirty |= _pose != previousPose || _collectStep != previousCollectStep;
     }
     private void AnimateGame()
     {

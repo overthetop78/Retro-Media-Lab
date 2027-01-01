@@ -16,18 +16,17 @@ internal sealed partial class MarioBrosBoard : INintendoMachine, ISm51xPins
     internal MarioBrosBoard()
     {
         _display = new GameAndWatchLcdDisplay(MarioBrosLcdPaths.Paths, MarioBrosLcdPaths.Bindings,
-            MarioBrosConstants.Width, MarioBrosConstants.Height,
-            MarioBrosConstants.LcdNativeWidth, MarioBrosConstants.LcdNativeHeight, MarioBrosConstants.LcdBackground);
+            MarioBrosConstants.OutputWidth, MarioBrosConstants.OutputHeight, MarioBrosConstants.LcdBackground);
         var initialized = false;
-        try { _chip = new Sm510(MarioBrosFixedProgram.Program, this); Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay"); _chip = new Sm510(MarioBrosFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
-    public int Width => MarioBrosConstants.Width;
-    public int Height => MarioBrosConstants.Height;
+    public int Width => MarioBrosConstants.OutputWidth;
+    public int Height => MarioBrosConstants.OutputHeight;
     public int Pitch => Width * MarioBrosConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => MarioBrosConstants.OutputAspectRatio;
     public double FramesPerSecond => MarioBrosConstants.FrameRate;
     public int SampleRate => MarioBrosConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

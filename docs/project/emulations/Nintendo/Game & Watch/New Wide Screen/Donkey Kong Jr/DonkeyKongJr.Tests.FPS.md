@@ -1,14 +1,16 @@
 # Game & Watch — Donkey Kong Jr. — New Wide Screen
 
-DJ-101 (1982), puce Sharp SM510. Une board propre à cet appareil, distinct des versions Table Top et Panorama. Programme fixe ; aucun fichier ROM ou SVG à sélectionner dans RML. Vidéo 1647 × 1080 à 60 Hz émulés, PCM mono 44 100 Hz.
+DJ-101 (1982), puce Sharp SM510. Une board propre à cet appareil, distinct des versions Table Top et Panorama. Programme fixe ; aucun fichier ROM ou SVG à sélectionner dans RML. Vidéo 800 × 515 à 60 Hz émulés, PCM mono 44 100 Hz.
 
 ## FPS
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Fonctionnel C# | — | — | — | — | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 209.699 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 14528.820 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 14939.532 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 14052.327 | — | — | — |
 
-Aucune mesure FPS de ce nouveau modèle à ce stade. Le SM510 exécute le programme fixe pré-décodé, sans dynarec raccordé.
 
 ## Temps par circuit
 

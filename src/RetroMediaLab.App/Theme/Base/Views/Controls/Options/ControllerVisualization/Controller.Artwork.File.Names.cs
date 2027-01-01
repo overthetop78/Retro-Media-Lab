@@ -1,4 +1,4 @@
-namespace RetroMediaLab.App.Views.Controls.Options.ControllerVisualization;
+﻿namespace RetroMediaLab.App.Views.Controls.Options.ControllerVisualization;
 
 internal static class ControllerArtworkFileNames
 {
@@ -20,7 +20,29 @@ internal static class ControllerArtworkFileNames
     internal const string NintendoGameWatchSquish = "nintendo-game-watch-squish.png";
     internal const string NintendoGameWatchMarioBros = "nintendo-game-watch-mario-bros.png";
     internal const string NintendoGameWatchRainShower = "nintendo-game-watch-rain-shower.png";
+    internal const string NintendoGameWatchSuperMarioBros = "nintendo-game-watch-super-mario-bros-new-wide-screen.png";
+    internal const string NintendoGameWatchSuperMarioBrosCrystal = "nintendo-game-watch-super-mario-bros-crystal-screen.png";
+    internal const string NintendoGameWatchClimberCrystal = "nintendo-game-watch-climber-crystal-screen.png";
+    internal const string NintendoGameWatchBalloonFightCrystal = "nintendo-game-watch-balloon-fight-crystal-screen.png";
+    internal const string NintendoGameWatchClimber = "nintendo-game-watch-climber-new-wide-screen.png";
+    internal const string NintendoGameWatchBalloonFight = "nintendo-game-watch-balloon-fight-new-wide-screen.png";
+    internal const string NintendoGameWatchMarioTheJuggler = "nintendo-game-watch-mario-the-juggler-new-wide-screen.png";
+    internal const string NintendoGameWatchSpitballSparky = "nintendo-game-watch-spitball-sparky.png";
+    internal const string NintendoGameWatchCrabGrab = "nintendo-game-watch-crab-grab.png";
     internal const string NintendoGameWatchDonkeyKongJr = "nintendo-game-watch-donkey-kong-jr.png";
+    internal const string NintendoGameWatchDonkeyKongJrTableTop = "nintendo-game-watch-donkey-kong-jr-table-top.png";
+    internal const string NintendoGameWatchDonkeyKongJrPanoramaScreen = "nintendo-game-watch-donkey-kong-jr-panorama-screen.png";
+    internal const string NintendoGameWatchMariosCementFactoryTableTop = "nintendo-game-watch-marios-cement-factory-table-top.png";
+    internal const string NintendoGameWatchSnoopyTableTop = "nintendo-game-watch-snoopy-table-top.png";
+    internal const string NintendoGameWatchSnoopyPanoramaScreen = "nintendo-game-watch-snoopy-panorama-screen.png";
+    internal const string NintendoGameWatchBoxing = "nintendo-game-watch-boxing.png";
+    internal const string NintendoGameWatchDonkeyKongHockey = "nintendo-game-watch-donkey-kong-hockey.png";
+    internal const string NintendoGameWatchDonkeyKong3 = "nintendo-game-watch-donkey-kong-3.png";
+    internal const string NintendoGameWatchMickeyMousePanoramaScreen = "nintendo-game-watch-mickey-mouse-panorama-screen.png";
+    internal const string NintendoGameWatchDonkeyKongCircusPanoramaScreen = "nintendo-game-watch-donkey-kong-circus-panorama-screen.png";
+    internal const string NintendoGameWatchMariosBombsAwayPanoramaScreen = "nintendo-game-watch-marios-bombs-away-panorama-screen.png";
+    internal const string NintendoGameWatchPopeyePanoramaScreen = "nintendo-game-watch-popeye-panorama-screen.png";
+    internal const string NintendoGameWatchPopeyeTableTop = "nintendo-game-watch-popeye-table-top.png";
     internal const string NintendoGameWatchMariosCementFactory = "nintendo-game-watch-marios-cement-factory.png";
     internal const string NintendoGameWatchTropicalFish = "nintendo-game-watch-tropical-fish.png";
     internal const string NintendoGameWatchManholeNewWideScreen = "nintendo-game-watch-manhole-new-wide-screen.png";

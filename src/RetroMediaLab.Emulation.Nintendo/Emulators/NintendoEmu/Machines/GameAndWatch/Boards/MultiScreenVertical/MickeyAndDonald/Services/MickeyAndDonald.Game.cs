@@ -18,18 +18,27 @@ internal sealed partial class MickeyAndDonaldBoard
     }
     private void MovePlayer(uint moved)
     {
+        var previousMickey = _mickey;
+        var previousDonald = _donald;
+        var previousLeak = _leak;
         if((moved&4)!=0&&_mickey<3)_mickey++;
         else if((moved&8)!=0&&_mickey>1)_mickey--;
         if((moved&1)!=0&&_donald>1)_donald--;
         else if((moved&2)!=0&&_donald<3)_donald++;
         if((_mickey==2&&_leak==6)||(_mickey==3&&_leak==12)){_leak=0;_leakPose=0;Tone(1536,45);}
         else if((_mickey==2&&_hose[6])||(_mickey==3&&_hose[12])){_patched=_mickey;Tone(1536,45);}
-        _dirty=true;
+        _dirty |= _mickey != previousMickey || _donald != previousDonald || _leak != previousLeak;
     }
     private void AdvanceGame()
     {
         if(_mode==MickeyAndDonaldMode.Playing&&_elapsedSamples*25/44100!=(_elapsedSamples-735)*25/44100)_dirty=true;
-        if(_chanceFrames>0){_chanceFrames--;_dirty=true;if(_chanceFrames==0&&_misses>0)_misses=0;return;}
+        if(_chanceFrames>0)
+        {
+            _chanceFrames--;
+            if(_doubleScore&&_clockFrames==30)_dirty=true;
+            if(_chanceFrames==0&&_misses>0){_misses=0;_dirty=true;}
+            return;
+        }
         if(_leak!=0&&_mode==MickeyAndDonaldMode.Playing)
         {
             _leakPhase+=1000;if(_leakPhase>=12000){_leakPhase-=12000;_leakPose=(_leakPose+1)%4;_dirty=true;}

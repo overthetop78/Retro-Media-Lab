@@ -10,15 +10,15 @@ internal sealed partial class GreenHouseBoard : INintendoMachine
     private readonly short[] _audio = new short[GreenHouseConstants.SamplesPerFrame];
     internal GreenHouseBoard()
     {
-        _display = new GameAndWatchLcdDisplay(GreenHouseLcdPaths.Paths, GreenHouseLcdPaths.Bindings, GreenHouseConstants.Width, GreenHouseConstants.Height, GreenHouseConstants.LcdNativeWidth, GreenHouseConstants.LcdNativeHeight, GreenHouseConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(GreenHouseLcdPaths.Paths, GreenHouseLcdPaths.Bindings, GreenHouseConstants.OutputWidth, GreenHouseConstants.OutputHeight, GreenHouseConstants.LcdBackground); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
-    public int Width => GreenHouseConstants.Width;
-    public int Height => GreenHouseConstants.Height;
+    public int Width => GreenHouseConstants.OutputWidth;
+    public int Height => GreenHouseConstants.OutputHeight;
     public int Pitch => Width * GreenHouseConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => GreenHouseConstants.OutputAspectRatio;
     public double FramesPerSecond => GreenHouseConstants.FrameRate;
     public int SampleRate => GreenHouseConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

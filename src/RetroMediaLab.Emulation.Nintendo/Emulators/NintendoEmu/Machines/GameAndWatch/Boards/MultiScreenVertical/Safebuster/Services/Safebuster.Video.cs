@@ -1,4 +1,4 @@
-namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Safebuster;
+﻿namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Safebuster;
 
 internal sealed partial class SafebusterBoard
 {
@@ -7,7 +7,7 @@ internal sealed partial class SafebusterBoard
         if (!_dirty) return;
         _display.Begin();
         _display.Show("Inlay");
-        if ((_backplate & 1) != 0 && !_bleeder)
+
         {
             foreach (var output in SafebusterLcdPaths.Outputs)
             {

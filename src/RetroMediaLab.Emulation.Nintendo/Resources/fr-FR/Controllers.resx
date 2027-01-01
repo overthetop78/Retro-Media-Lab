@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Valider</value></data>
   <data name="Controllers.Attack"><value>Attaquer</value></data>
   <data name="Controllers.Open"><value>Ouvrir</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Tirer</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Haut / bas</value></data>
 </root>

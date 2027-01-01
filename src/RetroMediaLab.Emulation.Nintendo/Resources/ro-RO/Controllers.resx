@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Confirmă</value></data>
   <data name="Controllers.Attack"><value>Atacă!</value></data>
   <data name="Controllers.Open"><value>Deschide</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Trage</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Sus / jos</value></data>
 </root>

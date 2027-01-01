@@ -10,15 +10,15 @@ internal sealed partial class TurtleBridgeBoard : INintendoMachine
     private readonly short[] _audio = new short[TurtleBridgeConstants.SamplesPerFrame];
     internal TurtleBridgeBoard()
     {
-        _display = new GameAndWatchLcdDisplay(TurtleBridgeLcdPaths.Paths, TurtleBridgeLcdPaths.Bindings, TurtleBridgeConstants.Width, TurtleBridgeConstants.Height, TurtleBridgeConstants.LcdNativeWidth, TurtleBridgeConstants.LcdNativeHeight, TurtleBridgeConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(TurtleBridgeLcdPaths.Paths, TurtleBridgeLcdPaths.Bindings, TurtleBridgeConstants.Width, TurtleBridgeConstants.Height, TurtleBridgeConstants.LcdBackground); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => TurtleBridgeConstants.Width;
     public int Height => TurtleBridgeConstants.Height;
     public int Pitch => Width * TurtleBridgeConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => TurtleBridgeConstants.AspectRatio;
     public double FramesPerSecond => TurtleBridgeConstants.FrameRate;
     public int SampleRate => TurtleBridgeConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

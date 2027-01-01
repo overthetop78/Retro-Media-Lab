@@ -16,10 +16,9 @@ internal sealed partial class TropicalFishBoard : INintendoMachine, ISm51xPins
     internal TropicalFishBoard()
     {
         _display = new GameAndWatchLcdDisplay(TropicalFishLcdPaths.Paths, TropicalFishLcdPaths.Bindings,
-            TropicalFishConstants.Width, TropicalFishConstants.Height,
-            TropicalFishConstants.LcdNativeWidth, TropicalFishConstants.LcdNativeHeight, TropicalFishConstants.LcdBackground);
+            TropicalFishConstants.Width, TropicalFishConstants.Height, TropicalFishConstants.LcdBackground);
         var initialized = false;
-        try { _chip = new Sm510(TropicalFishFixedProgram.Program, this); Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay"); _chip = new Sm510(TropicalFishFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
@@ -27,7 +26,7 @@ internal sealed partial class TropicalFishBoard : INintendoMachine, ISm51xPins
     public int Height => TropicalFishConstants.Height;
     public int Pitch => Width * TropicalFishConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => TropicalFishConstants.AspectRatio;
     public double FramesPerSecond => TropicalFishConstants.FrameRate;
     public int SampleRate => TropicalFishConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

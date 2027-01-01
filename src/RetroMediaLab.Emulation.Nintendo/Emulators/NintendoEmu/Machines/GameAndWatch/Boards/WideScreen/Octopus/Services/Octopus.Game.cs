@@ -35,11 +35,15 @@ internal sealed partial class OctopusBoard
     {
         if (_mode == OctopusMode.Miss)
         {
-            _dirty = true;
-            if (--_phaseFrames > 0) return;
+            var previousBlink = _phaseFrames % 48 < 24;
+            if (--_phaseFrames > 0)
+            {
+                _dirty |= previousBlink != (_phaseFrames % 48 < 24);
+                return;
+            }
             if (_lives == 0) { _mode = OctopusMode.GameOver; _idleSeconds = 300; }
             else { _pose = 6; _treasure = false; _collectFrames = _depositFrames = 0; _arms[2] = 2; _arms[1] = Math.Max(2, _arms[1]); _idleTicks = 0; _mode = OctopusMode.Playing; _stepPhase = StepMilliseconds() * 60; }
-            return;
+            _dirty = true; return;
         }
         if (_mode != OctopusMode.Playing) return;
         if (_bonusFrames > 0) _bonusFrames--;

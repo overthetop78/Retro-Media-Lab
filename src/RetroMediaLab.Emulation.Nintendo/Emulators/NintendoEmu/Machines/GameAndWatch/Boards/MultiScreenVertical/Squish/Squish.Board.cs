@@ -1,3 +1,5 @@
+using RetroMediaLab.Chips.CPU.Sharp.SM51x.SM510.Services;
+using RetroMediaLab.Chips.CPU.Sharp.SM51x.Common.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Common;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Squish.Constants;
@@ -5,26 +7,26 @@ using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWat
 namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Squish;
 
 /// <summary>MG-61 : labyrinthe mobile, deux dalles LCD, commandes, horloge et état propres à l'appareil.</summary>
-internal sealed partial class SquishBoard : INintendoMachine
+internal sealed partial class SquishBoard : INintendoMachine, ISm51xPins
 {
     private readonly GameAndWatchLcdDisplay _display;
+    private readonly Sm510 _chip;
     private readonly short[] _audio = new short[SquishConstants.SamplesPerFrame];
 
     internal SquishBoard()
     {
         _display = new GameAndWatchLcdDisplay(SquishLcdPaths.Paths, SquishLcdPaths.Bindings,
-            SquishConstants.Width, SquishConstants.Height,
-            SquishConstants.LcdNativeWidth, SquishConstants.LcdNativeHeight, SquishConstants.LcdBackground);
+            SquishConstants.OutputWidth, SquishConstants.OutputHeight, SquishConstants.LcdBackground);
         var initialized = false;
-        try { Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay");_display.PrepareLcd(); _chip = new Sm510(SquishFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
-    public int Width => SquishConstants.Width;
-    public int Height => SquishConstants.Height;
+    public int Width => SquishConstants.OutputWidth;
+    public int Height => SquishConstants.OutputHeight;
     public int Pitch => Width * SquishConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => SquishConstants.OutputAspectRatio;
     public double FramesPerSecond => SquishConstants.FrameRate;
     public int SampleRate => SquishConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

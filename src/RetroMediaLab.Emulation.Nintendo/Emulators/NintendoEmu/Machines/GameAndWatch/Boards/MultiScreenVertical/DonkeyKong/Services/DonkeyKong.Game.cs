@@ -45,6 +45,8 @@ internal sealed partial class DonkeyKongBoard
     private void MoveMario(int mask)
     {
         if (!_actorActive) return;
+        var previousHandVisible = _handFrames > 0;
+        var previousLeverPose = _leverPose;
         var moved = false; var collision = false;
         switch(mask)
         {
@@ -73,10 +75,13 @@ internal sealed partial class DonkeyKongBoard
                 break;
         }
         if (collision) BeginMiss(); else if (moved) Tone(2048,25);
-        _dirty = true;
+        _dirty |= moved || (_handFrames > 0) != previousHandVisible || _leverPose != previousLeverPose;
     }
     private void Jump()
     {
+        var previousColumn = _column;
+        var previousRow = _row;
+        var previousMode = _mode;
         if (!_actorActive)
         {
             if (_lives == 0) return;
@@ -90,7 +95,7 @@ internal sealed partial class DonkeyKongBoard
         }
         else if (At(1,1) || At(4,1) || At(3,3) || At(4,3))
         { _row++; Tone(4096,40); if (IronCollision()) BeginMiss(); }
-        _dirty = true;
+        _dirty |= _column != previousColumn || _row != previousRow || _mode != previousMode;
     }
     private void DropMario()
     {

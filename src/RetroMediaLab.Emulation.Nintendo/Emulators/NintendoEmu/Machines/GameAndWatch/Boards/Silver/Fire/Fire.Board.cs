@@ -11,15 +11,15 @@ internal sealed partial class FireBoard : INintendoMachine
     private readonly short[] _audio = new short[FireConstants.SamplesPerFrame];
     internal FireBoard()
     {
-        _display = new GameAndWatchLcdDisplay(FireLcdPaths.Paths, FireLcdPaths.Bindings, FireConstants.Width, FireConstants.Height, FireLcdPaths.Width, FireLcdPaths.Height, FireLcdPaths.Background); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(FireLcdPaths.Paths, FireLcdPaths.Bindings, FireConstants.Width, FireConstants.Height, FireLcdPaths.Background); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => FireConstants.Width;
     public int Height => FireConstants.Height;
     public int Pitch => Width * FireConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => FireConstants.AspectRatio;
     public double FramesPerSecond => FireConstants.FrameRate;
     public int SampleRate => FireConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

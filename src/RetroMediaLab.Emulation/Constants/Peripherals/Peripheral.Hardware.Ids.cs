@@ -1,7 +1,37 @@
-namespace RetroMediaLab.Emulation.Constants;
+﻿namespace RetroMediaLab.Emulation.Constants;
 
 public static class PeripheralHardwareIds
 {
+    public const string NintendoGameWatchDonkeyKongJrTableTopControls = "nintendo-game-watch-donkey-kong-jr-table-top-controls";
+    public const string NintendoGameWatchDonkeyKongJrPanoramaScreenControls = "nintendo-game-watch-donkey-kong-jr-panorama-screen-controls";
+    public const string NintendoGameWatchMariosCementFactoryTableTopControls = "nintendo-game-watch-marios-cement-factory-table-top-controls";
+    public const string NintendoGameWatchSnoopyTableTopControls = "nintendo-game-watch-snoopy-table-top-controls";
+    public const string NintendoGameWatchSnoopyPanoramaScreenControls = "nintendo-game-watch-snoopy-panorama-screen-controls";
+    public const string NintendoGameWatchBoxingPlayer2 = "nintendo-game-watch-boxing-player2";
+    public const string NintendoGameWatchDonkeyKongHockeyPlayer2 = "nintendo-game-watch-donkey-kong-hockey-player2";
+    public const string NintendoGameWatchDonkeyKong3Player2 = "nintendo-game-watch-donkey-kong-3-player2";
+    public const string NintendoGameWatchBoxingControls = "nintendo-game-watch-boxing-controls";
+    public const string NintendoGameWatchDonkeyKongHockeyControls = "nintendo-game-watch-donkey-kong-hockey-controls";
+    public const string NintendoGameWatchDonkeyKong3Controls = "nintendo-game-watch-donkey-kong-3-controls";
+    public const string NintendoGameWatchMickeyMousePanoramaScreenControls = "nintendo-game-watch-mickey-mouse-panorama-screen-controls";
+    public const string NintendoGameWatchDonkeyKongCircusPanoramaScreenControls = "nintendo-game-watch-donkey-kong-circus-panorama-screen-controls";
+    public const string NintendoGameWatchMariosBombsAwayPanoramaScreenControls = "nintendo-game-watch-marios-bombs-away-panorama-screen-controls";
+    public const string NintendoGameWatchPopeyePanoramaScreenControls = "nintendo-game-watch-popeye-panorama-screen-controls";
+    public const string NintendoGameWatchPopeyeTableTopControls = "nintendo-game-watch-popeye-table-top-controls";
+    public const string NintendoGameWatchDonkeyKongJrTableTopOptions = "nintendo-game-watch-donkey-kong-jr-table-top-options";
+    public const string NintendoGameWatchDonkeyKongJrPanoramaScreenOptions = "nintendo-game-watch-donkey-kong-jr-panorama-screen-options";
+    public const string NintendoGameWatchMariosCementFactoryTableTopOptions = "nintendo-game-watch-marios-cement-factory-table-top-options";
+    public const string NintendoGameWatchSnoopyTableTopOptions = "nintendo-game-watch-snoopy-table-top-options";
+    public const string NintendoGameWatchSnoopyPanoramaScreenOptions = "nintendo-game-watch-snoopy-panorama-screen-options";
+    public const string NintendoGameWatchBoxingOptions = "nintendo-game-watch-boxing-options";
+    public const string NintendoGameWatchDonkeyKongHockeyOptions = "nintendo-game-watch-donkey-kong-hockey-options";
+    public const string NintendoGameWatchDonkeyKong3Options = "nintendo-game-watch-donkey-kong-3-options";
+    public const string NintendoGameWatchMickeyMousePanoramaScreenOptions = "nintendo-game-watch-mickey-mouse-panorama-screen-options";
+    public const string NintendoGameWatchDonkeyKongCircusPanoramaScreenOptions = "nintendo-game-watch-donkey-kong-circus-panorama-screen-options";
+    public const string NintendoGameWatchMariosBombsAwayPanoramaScreenOptions = "nintendo-game-watch-marios-bombs-away-panorama-screen-options";
+    public const string NintendoGameWatchPopeyePanoramaScreenOptions = "nintendo-game-watch-popeye-panorama-screen-options";
+    public const string NintendoGameWatchPopeyeTableTopOptions = "nintendo-game-watch-popeye-table-top-options";
+
     public const string NintendoComputerTvGameLeft = "nintendo-computer-tv-game-left";
     public const string NintendoComputerTvGameRight = "nintendo-computer-tv-game-right";
     public const string NintendoComputerTvGameOptions = "nintendo-computer-tv-game-options";
@@ -34,6 +64,24 @@ public static class PeripheralHardwareIds
     public const string NintendoGameWatchSquishControls = "nintendo-game-watch-squish-controls";
     public const string NintendoGameWatchMarioBrosControls = "nintendo-game-watch-mario-bros-controls";
     public const string NintendoGameWatchRainShowerControls = "nintendo-game-watch-rain-shower-controls";
+    public const string NintendoGameWatchSuperMarioBrosControls = "nintendo-game-watch-super-mario-bros-new-wide-screen-controls";
+    public const string NintendoGameWatchSuperMarioBrosOptions = "nintendo-game-watch-super-mario-bros-new-wide-screen-options";
+    public const string NintendoGameWatchSuperMarioBrosCrystalControls = "nintendo-game-watch-super-mario-bros-crystal-screen-controls";
+    public const string NintendoGameWatchSuperMarioBrosCrystalOptions = "nintendo-game-watch-super-mario-bros-crystal-screen-options";
+    public const string NintendoGameWatchClimberCrystalControls = "nintendo-game-watch-climber-crystal-screen-controls";
+    public const string NintendoGameWatchClimberCrystalOptions = "nintendo-game-watch-climber-crystal-screen-options";
+    public const string NintendoGameWatchBalloonFightCrystalControls = "nintendo-game-watch-balloon-fight-crystal-screen-controls";
+    public const string NintendoGameWatchBalloonFightCrystalOptions = "nintendo-game-watch-balloon-fight-crystal-screen-options";
+    public const string NintendoGameWatchMarioTheJugglerControls = "nintendo-game-watch-mario-the-juggler-new-wide-screen-controls";
+    public const string NintendoGameWatchMarioTheJugglerOptions = "nintendo-game-watch-mario-the-juggler-new-wide-screen-options";
+    public const string NintendoGameWatchSpitballSparkyControls = "nintendo-game-watch-spitball-sparky-controls";
+    public const string NintendoGameWatchSpitballSparkyOptions = "nintendo-game-watch-spitball-sparky-options";
+    public const string NintendoGameWatchCrabGrabControls = "nintendo-game-watch-crab-grab-controls";
+    public const string NintendoGameWatchCrabGrabOptions = "nintendo-game-watch-crab-grab-options";
+    public const string NintendoGameWatchBalloonFightControls = "nintendo-game-watch-balloon-fight-new-wide-screen-controls";
+    public const string NintendoGameWatchBalloonFightOptions = "nintendo-game-watch-balloon-fight-new-wide-screen-options";
+    public const string NintendoGameWatchClimberControls = "nintendo-game-watch-climber-new-wide-screen-controls";
+    public const string NintendoGameWatchClimberOptions = "nintendo-game-watch-climber-new-wide-screen-options";
     public const string NintendoGameWatchDonkeyKongJrControls = "nintendo-game-watch-donkey-kong-jr-controls";
     public const string NintendoGameWatchMariosCementFactoryControls = "nintendo-game-watch-marios-cement-factory-controls";
     public const string NintendoGameWatchTropicalFishControls = "nintendo-game-watch-tropical-fish-controls";

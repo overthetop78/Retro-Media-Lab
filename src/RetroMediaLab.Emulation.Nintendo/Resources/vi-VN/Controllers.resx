@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Xác nhận</value></data>
   <data name="Controllers.Attack"><value>Tấn công</value></data>
   <data name="Controllers.Open"><value>Mở</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Bắn</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Lên / xuống</value></data>
 </root>

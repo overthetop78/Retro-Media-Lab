@@ -1,3 +1,29 @@
+﻿using DonkeyKongJrTableTopSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.DonkeyKongJr.Constants.DonkeyKongJrConstants;
+using DonkeyKongJrPanoramaScreenSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.DonkeyKongJr.Constants.DonkeyKongJrConstants;
+using MariosCementFactoryTableTopSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.MariosCementFactory.Constants.MariosCementFactoryConstants;
+using SnoopyTableTopSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.Snoopy.Constants.SnoopyConstants;
+using SnoopyPanoramaScreenSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.Snoopy.Constants.SnoopyConstants;
+using BoxingSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MicroVsSystem.Boxing.Constants.BoxingConstants;
+using DonkeyKongHockeySettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MicroVsSystem.DonkeyKongHockey.Constants.DonkeyKongHockeyConstants;
+using DonkeyKong3Settings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MicroVsSystem.DonkeyKong3.Constants.DonkeyKong3Constants;
+using MickeyMousePanoramaScreenSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.MickeyMouse.Constants.MickeyMouseConstants;
+using DonkeyKongCircusPanoramaScreenSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.DonkeyKongCircus.Constants.DonkeyKongCircusConstants;
+using MariosBombsAwayPanoramaScreenSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.MariosBombsAway.Constants.MariosBombsAwayConstants;
+using PopeyePanoramaScreenSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.Popeye.Constants.PopeyeConstants;
+using PopeyeTableTopSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.Popeye.Constants.PopeyeConstants;
+using DonkeyKongJrTableTopControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.DonkeyKongJr.Functions.DonkeyKongJrInputFunctions;
+using DonkeyKongJrPanoramaScreenControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.DonkeyKongJr.Functions.DonkeyKongJrInputFunctions;
+using MariosCementFactoryTableTopControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.MariosCementFactory.Functions.MariosCementFactoryInputFunctions;
+using SnoopyTableTopControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.Snoopy.Functions.SnoopyInputFunctions;
+using SnoopyPanoramaScreenControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.Snoopy.Functions.SnoopyInputFunctions;
+using BoxingControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MicroVsSystem.Boxing.Functions.BoxingInputFunctions;
+using DonkeyKongHockeyControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MicroVsSystem.DonkeyKongHockey.Functions.DonkeyKongHockeyInputFunctions;
+using DonkeyKong3Controls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MicroVsSystem.DonkeyKong3.Functions.DonkeyKong3InputFunctions;
+using MickeyMousePanoramaScreenControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.MickeyMouse.Functions.MickeyMouseInputFunctions;
+using DonkeyKongCircusPanoramaScreenControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.DonkeyKongCircus.Functions.DonkeyKongCircusInputFunctions;
+using MariosBombsAwayPanoramaScreenControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.MariosBombsAway.Functions.MariosBombsAwayInputFunctions;
+using PopeyePanoramaScreenControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.PanoramaScreen.Popeye.Functions.PopeyeInputFunctions;
+using PopeyeTableTopControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.TableTop.Popeye.Functions.PopeyeInputFunctions;
 using MickeyAndDonaldSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.MickeyAndDonald.Constants.MickeyAndDonaldConstants;
 using GreenHouseSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.GreenHouse.Constants.GreenHouseConstants;
 using DonkeyKongIISettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.DonkeyKongII.Constants.DonkeyKongIIConstants;
@@ -7,6 +33,15 @@ using SquishSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Ma
 using MarioBrosSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenHorizontal.MarioBros.Constants.MarioBrosConstants;
 using RainShowerSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenHorizontal.RainShower.Constants.RainShowerConstants;
 using DonkeyKongJrSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.DonkeyKongJr.Constants.DonkeyKongJrConstants;
+using ClimberSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.Climber.Constants.ClimberConstants;
+using BalloonFightSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.BalloonFight.Constants.BalloonFightConstants;
+using MarioTheJugglerSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.MarioTheJuggler.Constants.MarioTheJugglerConstants;
+using SpitballSparkySettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.SuperColor.SpitballSparky.Constants.SpitballSparkyConstants;
+using CrabGrabSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.SuperColor.CrabGrab.Constants.CrabGrabConstants;
+using SuperMarioBrosSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.SuperMarioBros.Constants.SuperMarioBrosConstants;
+using SuperMarioBrosCrystalSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.CrystalScreen.SuperMarioBros.Constants.SuperMarioBrosConstants;
+using ClimberCrystalSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.CrystalScreen.Climber.Constants.ClimberConstants;
+using BalloonFightCrystalSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.CrystalScreen.BalloonFight.Constants.BalloonFightConstants;
 using MariosCementFactorySettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.MariosCementFactory.Constants.MariosCementFactoryConstants;
 using TropicalFishSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.TropicalFish.Constants.TropicalFishConstants;
 using ManholeNewWideScreenSettings = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.Manhole.Constants.ManholeConstants;
@@ -25,6 +60,15 @@ using SquishControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Ma
 using MarioBrosControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenHorizontal.MarioBros.Functions.MarioBrosInputFunctions;
 using RainShowerControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenHorizontal.RainShower.Functions.RainShowerInputFunctions;
 using DonkeyKongJrControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.DonkeyKongJr.Functions.DonkeyKongJrInputFunctions;
+using ClimberControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.Climber.Functions.ClimberInputFunctions;
+using BalloonFightControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.BalloonFight.Functions.BalloonFightInputFunctions;
+using MarioTheJugglerControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.MarioTheJuggler.Functions.MarioTheJugglerInputFunctions;
+using SpitballSparkyControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.SuperColor.SpitballSparky.Functions.SpitballSparkyInputFunctions;
+using CrabGrabControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.SuperColor.CrabGrab.Functions.CrabGrabInputFunctions;
+using SuperMarioBrosControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.SuperMarioBros.Functions.SuperMarioBrosInputFunctions;
+using SuperMarioBrosCrystalControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.CrystalScreen.SuperMarioBros.Functions.SuperMarioBrosInputFunctions;
+using ClimberCrystalControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.CrystalScreen.Climber.Functions.ClimberInputFunctions;
+using BalloonFightCrystalControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.CrystalScreen.BalloonFight.Functions.BalloonFightInputFunctions;
 using MariosCementFactoryControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.MariosCementFactory.Functions.MariosCementFactoryInputFunctions;
 using TropicalFishControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.TropicalFish.Functions.TropicalFishInputFunctions;
 using ManholeNewWideScreenControls = RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.NewWideScreen.Manhole.Functions.ManholeInputFunctions;
@@ -125,6 +169,50 @@ internal static class NativePanelCatalog
                 RainShowerControls.Definitions, RainShowerControls.TabName, RainShowerControls.VisualId),
             [ModelConstants.GameWatchDonkeyKongJr] = new(DonkeyKongJrSettings.OptionsGroup, DonkeyKongJrControls.Prepare,
                 DonkeyKongJrControls.Definitions, DonkeyKongJrControls.TabName, DonkeyKongJrControls.VisualId),
+            [ModelConstants.GameWatchDonkeyKongJrTableTop] = new(DonkeyKongJrTableTopSettings.OptionsGroup, DonkeyKongJrTableTopControls.Prepare,
+                DonkeyKongJrTableTopControls.Definitions, DonkeyKongJrTableTopControls.TabName, DonkeyKongJrTableTopControls.VisualId),
+            [ModelConstants.GameWatchDonkeyKongJrPanoramaScreen] = new(DonkeyKongJrPanoramaScreenSettings.OptionsGroup, DonkeyKongJrPanoramaScreenControls.Prepare,
+                DonkeyKongJrPanoramaScreenControls.Definitions, DonkeyKongJrPanoramaScreenControls.TabName, DonkeyKongJrPanoramaScreenControls.VisualId),
+            [ModelConstants.GameWatchMariosCementFactoryTableTop] = new(MariosCementFactoryTableTopSettings.OptionsGroup, MariosCementFactoryTableTopControls.Prepare,
+                MariosCementFactoryTableTopControls.Definitions, MariosCementFactoryTableTopControls.TabName, MariosCementFactoryTableTopControls.VisualId),
+            [ModelConstants.GameWatchSnoopyTableTop] = new(SnoopyTableTopSettings.OptionsGroup, SnoopyTableTopControls.Prepare,
+                SnoopyTableTopControls.Definitions, SnoopyTableTopControls.TabName, SnoopyTableTopControls.VisualId),
+            [ModelConstants.GameWatchSnoopyPanoramaScreen] = new(SnoopyPanoramaScreenSettings.OptionsGroup, SnoopyPanoramaScreenControls.Prepare,
+                SnoopyPanoramaScreenControls.Definitions, SnoopyPanoramaScreenControls.TabName, SnoopyPanoramaScreenControls.VisualId),
+            [ModelConstants.GameWatchBoxing] = new(BoxingSettings.OptionsGroup, BoxingControls.Prepare,
+                BoxingControls.Definitions, BoxingControls.TabName, BoxingControls.VisualId),
+            [ModelConstants.GameWatchDonkeyKongHockey] = new(DonkeyKongHockeySettings.OptionsGroup, DonkeyKongHockeyControls.Prepare,
+                DonkeyKongHockeyControls.Definitions, DonkeyKongHockeyControls.TabName, DonkeyKongHockeyControls.VisualId),
+            [ModelConstants.GameWatchDonkeyKong3] = new(DonkeyKong3Settings.OptionsGroup, DonkeyKong3Controls.Prepare,
+                DonkeyKong3Controls.Definitions, DonkeyKong3Controls.TabName, DonkeyKong3Controls.VisualId),
+            [ModelConstants.GameWatchMickeyMousePanoramaScreen] = new(MickeyMousePanoramaScreenSettings.OptionsGroup, MickeyMousePanoramaScreenControls.Prepare,
+                MickeyMousePanoramaScreenControls.Definitions, MickeyMousePanoramaScreenControls.TabName, MickeyMousePanoramaScreenControls.VisualId),
+            [ModelConstants.GameWatchDonkeyKongCircusPanoramaScreen] = new(DonkeyKongCircusPanoramaScreenSettings.OptionsGroup, DonkeyKongCircusPanoramaScreenControls.Prepare,
+                DonkeyKongCircusPanoramaScreenControls.Definitions, DonkeyKongCircusPanoramaScreenControls.TabName, DonkeyKongCircusPanoramaScreenControls.VisualId),
+            [ModelConstants.GameWatchMariosBombsAwayPanoramaScreen] = new(MariosBombsAwayPanoramaScreenSettings.OptionsGroup, MariosBombsAwayPanoramaScreenControls.Prepare,
+                MariosBombsAwayPanoramaScreenControls.Definitions, MariosBombsAwayPanoramaScreenControls.TabName, MariosBombsAwayPanoramaScreenControls.VisualId),
+            [ModelConstants.GameWatchPopeyePanoramaScreen] = new(PopeyePanoramaScreenSettings.OptionsGroup, PopeyePanoramaScreenControls.Prepare,
+                PopeyePanoramaScreenControls.Definitions, PopeyePanoramaScreenControls.TabName, PopeyePanoramaScreenControls.VisualId),
+            [ModelConstants.GameWatchPopeyeTableTop] = new(PopeyeTableTopSettings.OptionsGroup, PopeyeTableTopControls.Prepare,
+                PopeyeTableTopControls.Definitions, PopeyeTableTopControls.TabName, PopeyeTableTopControls.VisualId),
+            [ModelConstants.GameWatchClimberNewWideScreen] = new(ClimberSettings.OptionsGroup, ClimberControls.Prepare,
+                ClimberControls.Definitions, ClimberControls.TabName, ClimberControls.VisualId),
+            [ModelConstants.GameWatchBalloonFightNewWideScreen] = new(BalloonFightSettings.OptionsGroup, BalloonFightControls.Prepare,
+                BalloonFightControls.Definitions, BalloonFightControls.TabName, BalloonFightControls.VisualId),
+            [ModelConstants.GameWatchMarioTheJugglerNewWideScreen] = new(MarioTheJugglerSettings.OptionsGroup, MarioTheJugglerControls.Prepare,
+                MarioTheJugglerControls.Definitions, MarioTheJugglerControls.TabName, MarioTheJugglerControls.VisualId),
+            [ModelConstants.GameWatchSpitballSparky] = new(SpitballSparkySettings.OptionsGroup, SpitballSparkyControls.Prepare,
+                SpitballSparkyControls.Definitions, SpitballSparkyControls.TabName, SpitballSparkyControls.VisualId),
+            [ModelConstants.GameWatchCrabGrab] = new(CrabGrabSettings.OptionsGroup, CrabGrabControls.Prepare,
+                CrabGrabControls.Definitions, CrabGrabControls.TabName, CrabGrabControls.VisualId),
+            [ModelConstants.GameWatchSuperMarioBrosNewWideScreen] = new(SuperMarioBrosSettings.OptionsGroup, SuperMarioBrosControls.Prepare,
+                SuperMarioBrosControls.Definitions, SuperMarioBrosControls.TabName, SuperMarioBrosControls.VisualId),
+            [ModelConstants.GameWatchSuperMarioBrosCrystalScreen] = new(SuperMarioBrosCrystalSettings.OptionsGroup, SuperMarioBrosCrystalControls.Prepare,
+                SuperMarioBrosCrystalControls.Definitions, SuperMarioBrosCrystalControls.TabName, SuperMarioBrosCrystalControls.VisualId),
+            [ModelConstants.GameWatchClimberCrystalScreen] = new(ClimberCrystalSettings.OptionsGroup, ClimberCrystalControls.Prepare,
+                ClimberCrystalControls.Definitions, ClimberCrystalControls.TabName, ClimberCrystalControls.VisualId),
+            [ModelConstants.GameWatchBalloonFightCrystalScreen] = new(BalloonFightCrystalSettings.OptionsGroup, BalloonFightCrystalControls.Prepare,
+                BalloonFightCrystalControls.Definitions, BalloonFightCrystalControls.TabName, BalloonFightCrystalControls.VisualId),
             [ModelConstants.GameWatchMariosCementFactory] = new(MariosCementFactorySettings.OptionsGroup, MariosCementFactoryControls.Prepare,
                 MariosCementFactoryControls.Definitions, MariosCementFactoryControls.TabName, MariosCementFactoryControls.VisualId),
             [ModelConstants.GameWatchTropicalFish] = new(TropicalFishSettings.OptionsGroup, TropicalFishControls.Prepare,

@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>Bekräftelse</value></data>
   <data name="Controllers.Attack"><value>Attack</value></data>
   <data name="Controllers.Open"><value>Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Öppet Ö</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>Skjut</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>Upp / Ned</value></data>
 </root>

@@ -19,10 +19,11 @@ internal sealed partial class ChefBoard
     }
     private void MovePlayer(uint pressed)
     {
+        var previousPose = _pose;
         if (_foodRows[_pose - 1] == 1 && _foodDirections[_pose - 1] == -1) Toss(_pose - 1);
         if ((pressed & 1) != 0) _pose = Math.Max(1, _pose - 1);
         else if ((pressed & 2) != 0) _pose = Math.Min(4, _pose + 1);
-        _dirty = true;
+        _dirty |= _pose != previousPose;
     }
     private void AnimateGame() { if (_tossFrames > 0 && --_tossFrames == 0) _dirty = true; }
     private void TickGame()

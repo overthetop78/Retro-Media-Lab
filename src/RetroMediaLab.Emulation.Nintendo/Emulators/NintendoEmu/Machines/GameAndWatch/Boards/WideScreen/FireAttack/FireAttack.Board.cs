@@ -10,15 +10,15 @@ internal sealed partial class FireAttackBoard : INintendoMachine
     private readonly short[] _audio = new short[FireAttackConstants.SamplesPerFrame];
     internal FireAttackBoard()
     {
-        _display = new GameAndWatchLcdDisplay(FireAttackLcdPaths.Paths, FireAttackLcdPaths.Bindings, FireAttackConstants.Width, FireAttackConstants.Height, FireAttackConstants.LcdNativeWidth, FireAttackConstants.LcdNativeHeight, FireAttackConstants.LcdBackground); var initialized = false;
-        try { Reset(true); initialized = true; }
+        _display = new GameAndWatchLcdDisplay(FireAttackLcdPaths.Paths, FireAttackLcdPaths.Bindings, FireAttackConstants.Width, FireAttackConstants.Height, FireAttackConstants.LcdBackground); var initialized = false;
+        try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
     public int Width => FireAttackConstants.Width;
     public int Height => FireAttackConstants.Height;
     public int Pitch => Width * FireAttackConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => FireAttackConstants.AspectRatio;
     public double FramesPerSecond => FireAttackConstants.FrameRate;
     public int SampleRate => FireAttackConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

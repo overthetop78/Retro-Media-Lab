@@ -16,10 +16,9 @@ internal sealed partial class ManholeBoard : INintendoMachine, ISm51xPins
     internal ManholeBoard()
     {
         _display = new GameAndWatchLcdDisplay(ManholeLcdPaths.Paths, ManholeLcdPaths.Bindings,
-            ManholeConstants.Width, ManholeConstants.Height,
-            ManholeConstants.LcdNativeWidth, ManholeConstants.LcdNativeHeight, ManholeConstants.LcdBackground);
+            ManholeConstants.Width, ManholeConstants.Height, ManholeConstants.LcdBackground);
         var initialized = false;
-        try { _chip = new Sm510(ManholeFixedProgram.Program, this); Reset(true); initialized = true; }
+        try { _display.PrepareBackground("Inlay"); _chip = new Sm510(ManholeFixedProgram.Program, this); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
 
@@ -27,7 +26,7 @@ internal sealed partial class ManholeBoard : INintendoMachine, ISm51xPins
     public int Height => ManholeConstants.Height;
     public int Pitch => Width * ManholeConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => ManholeConstants.AspectRatio;
     public double FramesPerSecond => ManholeConstants.FrameRate;
     public int SampleRate => ManholeConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

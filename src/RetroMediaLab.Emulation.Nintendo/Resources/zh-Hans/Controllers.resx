@@ -52,4 +52,6 @@
   <data name="Controllers.Enter"><value>确认</value></data>
   <data name="Controllers.Attack"><value>攻击</value></data>
   <data name="Controllers.Open"><value>打开</value></data>
+  <data name="Controllers.Shooter" xml:space="preserve"><value>开枪</value></data>
+  <data name="Controllers.UpDown" xml:space="preserve"><value>上 / 下</value></data>
 </root>

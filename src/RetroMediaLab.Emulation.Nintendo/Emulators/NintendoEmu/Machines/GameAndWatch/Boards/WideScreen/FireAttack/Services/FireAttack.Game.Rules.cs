@@ -18,13 +18,15 @@ internal sealed partial class FireAttackBoard
     private void MovePlayer(uint pressed)
     {
         if (_hitFrames > 0) return;
+        var previousPose = _pose;
+        var previousHitFrames = _hitFrames;
         for (var lane = 0; lane < 4; lane++) if ((pressed & (1u << lane)) != 0)
         {
             if (_pose == lane + 1) { _hitFrames = 15; _hitPose = lane; }
             else _pose = lane + 1;
             break;
         }
-        _dirty = true;
+        _dirty |= _pose != previousPose || _hitFrames != previousHitFrames;
     }
     private void Hit(int lane)
     {

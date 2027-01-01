@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.State;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.BombSweeper.Constants;
@@ -11,37 +11,42 @@ internal sealed partial class BombSweeperBoard
     // Les autres chiffres sont les données décimales du programme fixe.
     internal int ReadClockSeconds() => ReadTime(0x10, includeSeconds: true);
     internal int ReadAlarmSeconds() => ReadTime(0x00, includeSeconds: false);
-    internal bool AlarmEnabled => (_memory[0x4b] & 1) != 0;
+    internal bool AlarmEnabled => (_chip.CaptureDataMemory()[0x4b] & 1) != 0;
 
     private int ReadTime(int start, bool includeSeconds)
     {
-        var hour = (_memory[start] & 1) * 10 + _memory[start + 1];
-        var minute = _memory[start + 2] * 10 + _memory[start + 3];
-        return (hour % 12 + ((_memory[start] & 2) != 0 ? 12 : 0)) * 3600
-            + minute * 60 + (includeSeconds ? _memory[start + 4] * 10 + _memory[start + 5] : 0);
+        var memory = _chip.CaptureDataMemory();
+        var hour = (memory[start] & 1) * 10 + memory[start + 1];
+        var minute = memory[start + 2] * 10 + memory[start + 3];
+        return (hour % 12 + ((memory[start] & 2) != 0 ? 12 : 0)) * 3600
+            + minute * 60 + (includeSeconds ? memory[start + 4] * 10 + memory[start + 5] : 0);
     }
 
     private void WriteTime(int start, int seconds, bool includeSeconds)
     {
+        var memory = _chip.CaptureDataMemory();
         var hour = seconds / 3600 % 12;
         if (hour == 0) hour = 12;
-        _memory[start] = (byte)(hour / 10 | (seconds >= 43200 ? 2 : 0));
-        _memory[start + 1] = (byte)(hour % 10);
-        _memory[start + 2] = (byte)(seconds / 600 % 6);
-        _memory[start + 3] = (byte)(seconds / 60 % 10);
-        if (!includeSeconds) return;
-        _memory[start + 4] = (byte)(seconds / 10 % 6);
-        _memory[start + 5] = (byte)(seconds % 10);
+        memory[start] = (byte)(hour / 10 | (seconds >= 43200 ? 2 : 0));
+        memory[start + 1] = (byte)(hour % 10);
+        memory[start + 2] = (byte)(seconds / 600 % 6);
+        memory[start + 3] = (byte)(seconds / 60 % 10);
+        if (!includeSeconds) { _chip.RestoreDataMemory(memory); return; }
+        memory[start + 4] = (byte)(seconds / 10 % 6);
+        memory[start + 5] = (byte)(seconds % 10);
+        _chip.RestoreDataMemory(memory);
     }
 
     private void WriteDecimal(int start, int points)
     {
+        var memory = _chip.CaptureDataMemory();
         var value = points;
         for (var index = 3; index >= 0; index--)
         {
-            _memory[start + index] = (byte)(value % 10);
+            memory[start + index] = (byte)(value % 10);
             value /= 10;
         }
+        _chip.RestoreDataMemory(memory);
     }
 
     void INintendoMachine.ConfigurePersistentStorage(string? directory)
@@ -71,17 +76,15 @@ internal sealed partial class BombSweeperBoard
                 / TimeSpan.TicksPerSecond + phase;
             seconds = (int)((seconds + elapsed / TimeSpan.TicksPerSecond % 86400
                 + fractional / BombSweeperConstants.OscillatorHz) % 86400);
+            _panel = 1; _chip.SetWakeup(true); _chip.Advance(4096);
+            _panel = 0; _chip.SetWakeup(false); _chip.Advance(4096);
             WriteTime(0x10, seconds, includeSeconds: true);
             WriteTime(0x00, alarm, includeSeconds: false);
             WriteDecimal(0x20, bestA); WriteDecimal(0x30, bestB);
-            _dividerTicks = (int)(fractional % BombSweeperConstants.OscillatorHz);
-            _secondPending = false;
-            // Réouverture sur l'heure : ces indicateurs appartiennent aux
-            // routines BD-62, et non à une configuration de jeu interchangeable.
-            _memory[0x04] = 0; _memory[0x06] = 1; _memory[0x07] = 0;
-            _memory[0x36] = 1; _memory[0x4b] = (byte)(enabled ? 1 : 0);
-            _continuation = 0x400; _halted = false; _pendingInstructionTicks = 0;
-            AdvanceFixedProgram(2048);
+            var memory = _chip.CaptureDataMemory();
+            memory[0x4b] = (byte)((memory[0x4b] & ~1) | (enabled ? 1 : 0));
+            _chip.RestoreDataMemory(memory);
+            _chip.RestoreDividerPhase((int)(fractional % BombSweeperConstants.OscillatorHz));
             _frameSegments.CopyTo(_visibleSegments, 0);
             _visibleL = _frameL; _visibleX = _frameX;
             _dirty = true; RenderVideo();
@@ -95,8 +98,8 @@ internal sealed partial class BombSweeperBoard
         var data = NintendoMachineState.Capture(BombSweeperConstants.Model + ".clock", writer =>
         {
             writer.Write(1);
-            writer.Write((ReadClockSeconds() + (_secondPending ? 1 : 0)) % 86400);
-            writer.Write(_dividerTicks);
+            writer.Write((ReadClockSeconds() + (_chip.DividerOverflowPending ? 1 : 0)) % 86400);
+            writer.Write(_chip.DividerPhase);
             writer.Write(DateTimeOffset.UtcNow.UtcTicks);
             writer.Write(BestA); writer.Write(BestB);
             writer.Write(ReadAlarmSeconds()); writer.Write(AlarmEnabled);

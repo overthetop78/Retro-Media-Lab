@@ -1,13 +1,20 @@
-namespace RetroMediaLab.Emulation.Nintendo.Common.Machines.Common.Constants;
+﻿namespace RetroMediaLab.Emulation.Nintendo.Common.Machines.Common.Constants;
 
 /// <summary>Clés des libellés de modèles et de composants ; les valeurs viennent des ressources du module.</summary>
 internal static class ModelResourceConstants
 {
+    internal const string GameWatchSeriesMicroVsSystem = "Emulation.Nintendo.GameAndWatch.Series.MicroVsSystem";
+    internal const string GameWatchSeriesPanoramaScreen = "Emulation.Nintendo.GameAndWatch.Series.PanoramaScreen";
+
+    internal const string GameWatchSeriesTableTop = "Emulation.Nintendo.GameAndWatch.Series.TableTop";
+
     internal const string SharpSm510 = "Emulation.Nintendo.Hardware.SharpSm510";
     internal const string SharpSm511 = "Emulation.Nintendo.Hardware.SharpSm511";
     internal const string SharpSm512 = "Emulation.Nintendo.Hardware.SharpSm512";
     internal const string GameWatchSeriesMultiScreenVertical = "Emulation.Nintendo.GameAndWatch.Series.MultiScreenVertical";
     internal const string GameWatchSeriesMultiScreenHorizontal = "Emulation.Nintendo.GameAndWatch.Series.MultiScreenHorizontal";
+    internal const string GameWatchSeriesCrystalScreen = "Emulation.Nintendo.GameAndWatch.Series.CrystalScreen";
+    internal const string GameWatchSeriesSuperColor = "Emulation.Nintendo.GameAndWatch.Series.SuperColor";
     internal const string GameWatchSeriesNewWideScreen = "Emulation.Nintendo.GameAndWatch.Series.NewWideScreen";
     internal const string GameWatchSeriesWideScreen = "Emulation.Nintendo.GameAndWatch.Series.WideScreen";
     internal const string SharpSm5A = "Emulation.Nintendo.Hardware.SharpSm5A";

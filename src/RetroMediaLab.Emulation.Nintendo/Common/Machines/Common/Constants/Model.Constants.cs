@@ -1,7 +1,34 @@
-namespace RetroMediaLab.Emulation.Nintendo.Common.Machines.Common.Constants;
+﻿namespace RetroMediaLab.Emulation.Nintendo.Common.Machines.Common.Constants;
 
 internal static class ModelConstants
 {
+    internal const string GameWatchDonkeyKongJrTableTop = "GameAndWatchDonkeyKongJrTableTop";
+    internal const string GameWatchDonkeyKongJrPanoramaScreen = "GameAndWatchDonkeyKongJrPanoramaScreen";
+    internal const string GameWatchMariosCementFactoryTableTop = "GameAndWatchMariosCementFactoryTableTop";
+    internal const string GameWatchSnoopyTableTop = "GameAndWatchSnoopyTableTop";
+    internal const string GameWatchSnoopyPanoramaScreen = "GameAndWatchSnoopyPanoramaScreen";
+    internal const string GameWatchBoxing = "GameAndWatchBoxing";
+    internal const string GameWatchDonkeyKongHockey = "GameAndWatchDonkeyKongHockey";
+    internal const string GameWatchDonkeyKong3 = "GameAndWatchDonkeyKong3";
+    internal const string GameWatchMickeyMousePanoramaScreen = "GameAndWatchMickeyMousePanoramaScreen";
+    internal const string GameWatchDonkeyKongCircusPanoramaScreen = "GameAndWatchDonkeyKongCircusPanoramaScreen";
+    internal const string GameWatchMariosBombsAwayPanoramaScreen = "GameAndWatchMariosBombsAwayPanoramaScreen";
+    internal const string GameWatchPopeyePanoramaScreen = "GameAndWatchPopeyePanoramaScreen";
+    internal const string GameWatchPopeyeTableTop = "GameAndWatchPopeyeTableTop";
+    internal const string BackendGameWatchDonkeyKongJrTableTop = "gamewatch-donkey-kong-jr-table-top";
+    internal const string BackendGameWatchDonkeyKongJrPanoramaScreen = "gamewatch-donkey-kong-jr-panorama-screen";
+    internal const string BackendGameWatchMariosCementFactoryTableTop = "gamewatch-marios-cement-factory-table-top";
+    internal const string BackendGameWatchSnoopyTableTop = "gamewatch-snoopy-table-top";
+    internal const string BackendGameWatchSnoopyPanoramaScreen = "gamewatch-snoopy-panorama-screen";
+    internal const string BackendGameWatchBoxing = "gamewatch-boxing";
+    internal const string BackendGameWatchDonkeyKongHockey = "gamewatch-donkey-kong-hockey";
+    internal const string BackendGameWatchDonkeyKong3 = "gamewatch-donkey-kong-3";
+    internal const string BackendGameWatchMickeyMousePanoramaScreen = "gamewatch-mickey-mouse-panorama-screen";
+    internal const string BackendGameWatchDonkeyKongCircusPanoramaScreen = "gamewatch-donkey-kong-circus-panorama-screen";
+    internal const string BackendGameWatchMariosBombsAwayPanoramaScreen = "gamewatch-marios-bombs-away-panorama-screen";
+    internal const string BackendGameWatchPopeyePanoramaScreen = "gamewatch-popeye-panorama-screen";
+    internal const string BackendGameWatchPopeyeTableTop = "gamewatch-popeye-table-top";
+
     internal const string ColorTvGame6 = "ColorTvGame6";
     internal const string ColorTvGame15 = "ColorTvGame15";
     public const string ColorTvGameBlockKuzushi = "ColorTvGameBlockKuzushi";
@@ -31,6 +58,24 @@ internal static class ModelConstants
     internal const string GameWatchSquish = "GameAndWatchSquish";
     internal const string GameWatchMarioBros = "GameAndWatchMarioBros";
     internal const string GameWatchRainShower = "GameAndWatchRainShower";
+    internal const string GameWatchSuperMarioBrosNewWideScreen = "GameAndWatchSuperMarioBrosNewWideScreen";
+    internal const string BackendGameWatchSuperMarioBrosNewWideScreen = "gamewatch-super-mario-bros-new-wide-screen";
+    internal const string GameWatchSuperMarioBrosCrystalScreen = "GameAndWatchSuperMarioBrosCrystalScreen";
+    internal const string BackendGameWatchSuperMarioBrosCrystalScreen = "gamewatch-super-mario-bros-crystal-screen";
+    internal const string GameWatchClimberCrystalScreen = "GameAndWatchClimberCrystalScreen";
+    internal const string BackendGameWatchClimberCrystalScreen = "gamewatch-climber-crystal-screen";
+    internal const string GameWatchBalloonFightCrystalScreen = "GameAndWatchBalloonFightCrystalScreen";
+    internal const string BackendGameWatchBalloonFightCrystalScreen = "gamewatch-balloon-fight-crystal-screen";
+    internal const string GameWatchMarioTheJugglerNewWideScreen = "GameAndWatchMarioTheJugglerNewWideScreen";
+    internal const string BackendGameWatchMarioTheJugglerNewWideScreen = "gamewatch-mario-the-juggler-new-wide-screen";
+    internal const string GameWatchSpitballSparky = "GameAndWatchSpitballSparky";
+    internal const string BackendGameWatchSpitballSparky = "gamewatch-spitball-sparky";
+    internal const string GameWatchCrabGrab = "GameAndWatchCrabGrab";
+    internal const string BackendGameWatchCrabGrab = "gamewatch-crab-grab";
+    internal const string GameWatchBalloonFightNewWideScreen = "GameAndWatchBalloonFightNewWideScreen";
+    internal const string BackendGameWatchBalloonFightNewWideScreen = "gamewatch-balloon-fight-new-wide-screen";
+    internal const string GameWatchClimberNewWideScreen = "GameAndWatchClimberNewWideScreen";
+    internal const string BackendGameWatchClimberNewWideScreen = "gamewatch-climber-new-wide-screen";
     internal const string GameWatchDonkeyKongJr = "GameAndWatchDonkeyKongJr";
     internal const string GameWatchMariosCementFactory = "GameAndWatchMariosCementFactory";
     internal const string GameWatchTropicalFish = "GameAndWatchTropicalFish";

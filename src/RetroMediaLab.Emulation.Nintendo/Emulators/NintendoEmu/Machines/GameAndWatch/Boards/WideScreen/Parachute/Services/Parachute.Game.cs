@@ -35,11 +35,10 @@ internal sealed partial class ParachuteBoard
     {
         if (_mode == ParachuteMode.Miss)
         {
-            _dirty = true;
             if (--_phaseFrames > 0) return;
             if (_lives == 0) { _mode = ParachuteMode.GameOver; _idleSeconds = 300; }
             else {  _mode = ParachuteMode.Playing; _stepPhase = StepMilliseconds() * 60; }
-            return;
+            _dirty = true; return;
         }
         if (_mode != ParachuteMode.Playing) return;
         if (_bonusFrames > 0) _bonusFrames--;

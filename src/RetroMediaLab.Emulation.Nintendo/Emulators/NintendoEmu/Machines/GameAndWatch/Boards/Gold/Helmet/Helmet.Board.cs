@@ -10,7 +10,7 @@ internal sealed partial class HelmetBoard : INintendoMachine
     private readonly short[] _audio = new short[HelmetConstants.SamplesPerFrame];
     internal HelmetBoard()
     {
-        _display = new GameAndWatchLcdDisplay(HelmetLcdPaths.Paths, HelmetLcdPaths.Bindings, HelmetConstants.Width, HelmetConstants.Height, HelmetConstants.LcdNativeWidth, HelmetConstants.LcdNativeHeight, HelmetConstants.LcdBackground); var initialized = false;
+        _display = new GameAndWatchLcdDisplay(HelmetLcdPaths.Paths, HelmetLcdPaths.Bindings, HelmetConstants.Width, HelmetConstants.Height, HelmetConstants.LcdBackground); var initialized = false;
         try { _display.PrepareBackground("Inlay"); Reset(true); initialized = true; }
         finally { if (!initialized) _display.Dispose(); }
     }
@@ -18,7 +18,7 @@ internal sealed partial class HelmetBoard : INintendoMachine
     public int Height => HelmetConstants.Height;
     public int Pitch => Width * HelmetConstants.BytesPerPixel;
     public EmulationPixelFormat PixelFormat => EmulationPixelFormat.Xrgb8888;
-    public float AspectRatio => (float)Width / Height;
+    public float AspectRatio => HelmetConstants.AspectRatio;
     public double FramesPerSecond => HelmetConstants.FrameRate;
     public int SampleRate => HelmetConstants.SampleRate;
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Mono;

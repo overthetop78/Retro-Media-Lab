@@ -5,5 +5,7 @@
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Fonctionnel C# | afa19f43f5 + worktree | — | — | 2209.542 | — | — | — |
-
-Mesure du 30/12/2026 : 10 s de chauffe et 30 s chronométrées, sans limite de vitesse. Rejeu Game A / Game B, 120 trames par scène, mêmes savestates et commandes entre configurations ; restauration incluse. Empreintes image/PCM vérifiées. Board, LCD et audio compris ; présentation RML et shaders exclus. Aucun dynarec disponible pour ces moteurs ; les colonnes Interpreter indiquent l’exécution C# actuelle. Résultats structurés dans `artifacts/Tests_Machines/Nintendo/Game & Watch/Multi Screen vertical/Donkey Kong II/Results/`.
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 2219.484 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 17927.197 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 16582.007 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 18303.872 | — | — | — |

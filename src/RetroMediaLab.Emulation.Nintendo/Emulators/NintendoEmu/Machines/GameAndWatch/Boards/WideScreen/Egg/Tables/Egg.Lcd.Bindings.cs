@@ -76,7 +76,7 @@ internal static partial class EggLcdPaths
         ["alarm1"] = ["lcd.alarm1"],
         ["enemy44"] = ["lcd.enemy44"],
         ["alarm2"] = ["lcd.alarm2"],
-        ["Inlay"] = ["inlay0", "inlay1", "inlay3", "inlay4", "inlay5", "inlay11", "inlayBlack"],
+        ["Inlay"] = ["inlay1", "inlay4", "inlay11", "inlayBlack"],
         ["digit0:0"] = ["lcd.digit00", "lcd.digit01", "lcd.digit03", "lcd.digit04", "lcd.digit05", "lcd.digit06"],
         ["digit0:1"] = ["lcd.digit01", "lcd.digit03"],
         ["digit0:2"] = ["lcd.digit00", "lcd.digit01", "lcd.digit02", "lcd.digit04", "lcd.digit05"],

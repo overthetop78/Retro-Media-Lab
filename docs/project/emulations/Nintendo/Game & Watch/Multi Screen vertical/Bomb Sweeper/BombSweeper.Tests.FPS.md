@@ -1,9 +1,13 @@
-# Game & Watch — Bomb Sweeper — tests FPS
+﻿# Game & Watch — Bomb Sweeper — tests FPS
 
 ## FPS
 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Fonctionnel C# | afa19f43f5 + worktree | — | — | 16455.176 | — | — | — |
-
-Mesure du 30/12/2026 : 10 s de chauffe et 30 s chronométrées, sans limite de vitesse. Rejeu Game A / Game B, 120 trames par scène, mêmes savestates et commandes entre configurations ; restauration incluse. Empreintes image/PCM vérifiées. Board, LCD et audio compris ; présentation RML et shaders exclus. Aucun dynarec disponible pour ces moteurs ; les colonnes Interpreter indiquent l’exécution C# actuelle. Résultats structurés dans `artifacts/Tests_Machines/Nintendo/Game & Watch/Multi Screen vertical/Bomb Sweeper/Results/`.
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 15782.378 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 50066.671 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 44530.965 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 51011.459 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 49202.229 | — | — | — |
+| Fonctionnel C# | 57d7a060a7 + worktree | — | — | 42106.099 | — | — | — |

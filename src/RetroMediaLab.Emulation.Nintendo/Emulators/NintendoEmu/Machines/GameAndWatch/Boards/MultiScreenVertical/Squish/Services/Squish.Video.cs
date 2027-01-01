@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Sharp.SM51x.Common.Interfaces;
 using RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Squish.Constants;
 
 namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAndWatch.Boards.MultiScreenVertical.Squish;
@@ -13,28 +14,15 @@ internal sealed partial class SquishBoard
         return charge >= SquishConstants.LcdThreshold;
     }
 
-    private void SampleLcd()
+    void ISm51xPins.WriteLcd(int bank, int cell, byte commons)
     {
-        var enabled = (_backplate & 1) != 0 && !_bleeder;
-        for (var cell = 0; cell < 32; cell++)
-        {
-            var data = enabled ? _memory[96 + cell] : 0;
-            var mask = 0;
-            for (var bit = 0; bit < 4; bit++)
-                if (SampleCharge(cell * 4 + bit, (data & (1 << bit)) != 0)) mask |= 1 << bit;
-            if (_frameSegments[cell] != mask) _dirty = true;
-            _frameSegments[cell] = (byte)mask;
-        }
-        var lcdL = EffectiveLcdL();
-        var lcdX = enabled ? _lcdX : 0;
-        var filteredL = 0; var filteredX = 0;
+        var offset = bank < 2 ? (bank * 16 + cell) * 4 : 128 + cell * 4;
+        var mask = 0;
         for (var bit = 0; bit < 4; bit++)
-        {
-            if (SampleCharge(128 + bit, (lcdL & (1 << bit)) != 0)) filteredL |= 1 << bit;
-            if (SampleCharge(132 + bit, (lcdX & (1 << bit)) != 0)) filteredX |= 1 << bit;
-        }
-        if (_frameL != filteredL || _frameX != filteredX) _dirty = true;
-        _frameL = filteredL; _frameX = filteredX;
+            if (SampleCharge(offset + bit, (commons & (1 << bit)) != 0)) mask |= 1 << bit;
+        if (bank < 2) _frameSegments[bank * 16 + cell] = (byte)mask;
+        else if (cell == 0) _frameL = mask;
+        else _frameX = mask;
     }
 
     private void RenderVideo()

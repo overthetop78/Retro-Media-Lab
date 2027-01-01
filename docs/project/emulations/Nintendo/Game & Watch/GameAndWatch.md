@@ -442,3 +442,19 @@ Le NH-103 possède sa propre board et son SM510, distinct du Gold MH-06. Identit
 ## Tropical Fish New Wide Screen — TF-104
 
 Board propre au TF-104 avec SM510 autonome. Gauche/droite et Options raccordés à GameInput, vidéo vectorielle avec 116 groupes LCD, savestate, pile, heure réglée + temps écoulé, records A/B et alarme. Les échanges transitoires heure/alarme sont pris en compte lors de la capture. Voir [la fiche TF-104](New%20Wide%20Screen/Tropical%20Fish/TropicalFish.Tests.FPS.md) pour les résultats et limites.
+
+## Édition spéciale Super Mario Bros. — YM-901-S
+
+L’édition de 1987 existe bien : boîtier jaune Disk-kun et distribution au Japon comme prix du concours Famicom Grand Prix: F1 Race. Son gameplay est celui des versions YM-801 et YM-105. Le personnage Mario y utilise le dessin détaillé également présent sur YM-105, contrairement au dessin simplifié de YM-801. Sources : [présentation des trois versions](https://www.mariowiki.com/Super_Mario_Bros._(Game_%26_Watch)) et [FAQ YM-901](https://www.gameandwatch.ch/en/faq-questions-answers/super-mario-bros-ym-901.html), consultées le 31 décembre 2026.
+
+RML possède déjà deux appareils séparés : `Boards/NewWideScreen/SuperMarioBros/` (YM-105) et `Boards/CrystalScreen/SuperMarioBros/` (YM-801), chacun avec ses dessins et raccordements. Il n’existe pas actuellement de board YM-901-S. La référence matérielle locale `artifacts/References/Machines/Nintendo/GameAndWatch/Silver/Ball/hh_sm510.cpp` regroupe les trois versions sous SM511 et suppose leur programme identique jusqu’à preuve contraire ; elle ne fournit pas de relevé indépendant du programme YM-901-S. Les deux boards existantes ne suffisent donc pas à établir une identité complète de cet appareil. Aucune troisième board n’est créée à partir de cette seule supposition, et aucune dimension physique du YM-901-S n’est déduite des photographies.
+
+## Attribution des illustrations
+
+Boxing BX-301 : photographie de Miguel Discart (24 février 2021, Pixel Museum), [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Nintendo_Game_%26_Watch_-_Boxing.jpg), sous [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). L’illustration dérivée destinée aux fichiers `nintendo-game-watch-boxing.png` et `GameAndWatchBoxing.png` conserve cette licence ; modifications : détourage du fond et évidement de la fenêtre LCD.
+
+## Table Top, Panorama et Micro VS. — état courant
+
+Les treize appareils sont raccordés à leur board propre, au SM511 de Chips, aux catalogues et aux profils de commandes. Fond et segments sont préparés une seule fois ; les captures sans LCD et avec tous les LCD sont conservées dans chaque banc. Table Top : 800 × 602, 93:70 ; Panorama : 800 × 412, 68:35 ; Micro VS. : 800 × 247, 94:29, deux manettes indépendantes et panneau séparé. Les coins des treize modèles récents ont été revus sans reprendre les dessins déjà approuvés.
+
+Le catalogue contient 59 boards. Les fiches FPS de chaque modèle contiennent les mesures DebugOptimized et leur référence Git. Les limites de provenance CJ-71/CJ-93, SM-73/SM-91 et PG-74/PG-92 restent explicites dans les références de chaque Table Top ; aucune identité de programme indépendamment prouvée n’est affirmée pour ces trois paires. CM-72 dispose de sa donnée propre. Pour Donkey Kong 3, seule la fenêtre Game B retenue est silencieuse, avec PCM contrôlé contre R1 du SM511 direct ; Game A produit un PCM non nul.

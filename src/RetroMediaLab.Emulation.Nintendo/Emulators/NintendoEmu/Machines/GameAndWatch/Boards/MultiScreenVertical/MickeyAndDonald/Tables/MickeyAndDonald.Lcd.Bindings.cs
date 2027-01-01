@@ -117,7 +117,7 @@ internal static partial class MickeyAndDonaldLcdPaths
         ["bonus2"] = ["bottom.lcd.bonus2"],
         ["bonus3"] = ["bottom.lcd.bonus3"],
         ["bonus1"] = ["bottom.lcd.bonus1"],
-        ["Inlay"] = ["top.background", "top.inlay0", "top.inlay1", "top.inlay2", "top.inlay3", "top.inlay4", "top.inlayDark", "bottom.background", "bottom.inlay0", "bottom.inlay1", "bottom.inlay2", "bottom.inlay3", "bottom.inlay4", "bottom.inlay6", "bottom.inlayDark"],
+        ["Inlay"] = ["top.background", "top.inlayPaleBrick", "top.inlayOchre", "top.inlay0", "top.inlayBlue", "top.inlayDark", "bottom.background", "bottom.inlayPaleBrick", "bottom.inlayOchre", "bottom.inlay0", "bottom.inlayBlue", "bottom.inlayGreen", "bottom.inlayDark"],
         ["digit0:0"] = ["top.lcd.digit00", "top.lcd.digit01", "top.lcd.digit03", "top.lcd.digit04", "top.lcd.digit05", "top.lcd.digit06"],
         ["digit0:1"] = ["top.lcd.digit01", "top.lcd.digit03"],
         ["digit0:2"] = ["top.lcd.digit00", "top.lcd.digit01", "top.lcd.digit02", "top.lcd.digit04", "top.lcd.digit05"],

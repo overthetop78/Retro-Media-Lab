@@ -2,7 +2,8 @@ namespace RetroMediaLab.Emulation.Nintendo.Emulators.NintendoEmu.Machines.GameAn
 internal static class FlagmanConstants
 {
     internal const string Model = ModelConstants.GameWatchFlagman, Prefix = "nintendoemu.game-watch.flagman.";
-    internal const int Width = 1510, Height = 1080, FrameRate = 60, SampleRate = 44100;
+    internal const int Width = 640, Height = 400, FrameRate = 60, SampleRate = 44100;
+    internal const float AspectRatio = 8f / 5f;
     internal const int SamplesPerFrame = SampleRate / FrameRate, BytesPerPixel = 4;
     internal const int InputGroups = 2, OptionsGroup = 1, InitialLives = 3, MaximumScore = 100, StoredFlags = 60;
     internal const int RoundPauseFrames = 54, CueFrames = 40, CueLeadFrames = 14, CueEndFrames = 28;

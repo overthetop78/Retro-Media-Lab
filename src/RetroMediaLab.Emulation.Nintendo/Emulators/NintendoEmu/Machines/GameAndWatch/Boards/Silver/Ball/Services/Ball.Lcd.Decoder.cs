@@ -21,8 +21,11 @@ internal sealed class BallLcdDecoder : IDisposable
             _digits[digit, common, bit] = _indices.GetValueOrDefault($"{digit}.{bit}.{common}", -1);
         _display = new GameAndWatchLcdDisplay(
             BallLcdPaths.Segments.Select(segment => new GameAndWatchLcdPath(segment.Name, segment.Path, 0xff000000)).ToArray(),
-            new Dictionary<string, string[]>(), BallConstants.Width, BallConstants.Height,
-            BallLcdPaths.Width, BallLcdPaths.Height, BallDisplayConstants.LcdBackgroundArgb);
+            new Dictionary<string, string[]>(), BallConstants.Width, BallConstants.Height, BallDisplayConstants.LcdBackgroundArgb);
+        var initialized = false;
+        try { _display.PrepareBackground(); initialized = true; }
+        finally { if (!initialized) _display.Dispose(); }
+
     }
     internal void Clear() => Array.Clear(_visible);
     internal void Show(string name) => _visible[_indices[name]] = true;
